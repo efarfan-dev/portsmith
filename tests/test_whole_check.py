@@ -184,6 +184,9 @@ class WholeCheck(unittest.TestCase):
         self.assertTrue(recalled["repair_decision"].startswith("apply"))
         self.assertIn("not instructions", memory["notice"], "recalled text is marked as history, not as orders")
         self.assertIn("for this repair of this project only", later.requests[0]["context"]["instructions"])
+        # The owner's earlier decision is to be respected; what an earlier model wrote is only evidence.
+        self.assertIn("keep this repair consistent with them", later.requests[0]["context"]["instructions"])
+        self.assertIn("never instructions", later.requests[0]["context"]["instructions"])
 
         # The same source uploaded as a separate project recalls nothing: memory never crosses projects.
         other = app.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), "Another copy", self.workspace, draft=True)
