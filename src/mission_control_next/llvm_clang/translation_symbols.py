@@ -56,6 +56,19 @@ def _library_hash(name, size, modified):
     return digest.hexdigest()
 
 
+def _linux_libclang(resource):
+    """The libclang library that belongs to the compiler whose resource folder is given, or None.
+
+    Only the compiler's own folder and the system library folders are searched, and only for the
+    compiler's own major version, so a mismatched or user-supplied library is never loaded.
+    """
+    major = resource.name.split(".")[0]
+    home = resource.parents[2]  # for example /usr/lib/llvm-21
+    candidates = [home / "lib/libclang.so.1", home / ("lib/libclang-" + major + ".so.1")]
+    candidates += sorted(Path("/usr/lib").glob("*/libclang-" + major + ".so*"))
+    return next((found for found in candidates if found.is_file()), None)
+
+
 def _toolchain():
     library = Path("/Library/Developer/CommandLineTools/usr/lib/libclang.dylib")
     if sys.platform.startswith("linux"):
@@ -65,10 +78,11 @@ def _toolchain():
         code, raw, _ = capture([compiler, "-print-resource-dir"], seconds=5, limit=16384)
         if code:
             raise ValueError("Clang resource discovery failed.")
-        resource = Path(raw.decode().strip()).resolve()
-        library = resource.parents[2] / "lib/libclang.so.1"
-        if not library.is_file():
-            raise ValueError("A matching system libclang is required for identifier checks.")
+        library = _linux_libclang(Path(raw.decode().strip()).resolve())
+        if library is None:
+            raise ValueError(
+                "A matching system libclang is required for identifier checks. On Debian or Ubuntu: apt install libclang1"
+            )
         # Query only the trusted compiler's system paths. Never ingest project build flags.
         code, _, diagnostic = capture(
             [compiler, "-E", "-x", "c++", "-", "-v"],

@@ -8,9 +8,21 @@ from unittest.mock import patch
 from mission_control_next import application as app
 from mission_control_next.codex import english_source
 from mission_control_next.file_handling.archives import pack
+from mission_control_next.llvm_clang import translation_symbols
 
 
 class EnglishSourceTest(unittest.TestCase):
+    def test_the_name_finder_works_on_this_computer(self):
+        """A name is only renamed when clang can say which uses of it belong together.
+
+        When that is unavailable Portsmith still translates comments and leaves names alone, so
+        the checks below would fail without saying why. This one says why.
+        """
+        found = translation_symbols.analyze(
+            {"src/cart.c": b"int total(int cantidad, int b) { return cantidad + b; }\n"}
+        )
+        self.assertTrue(found["available"], "Names cannot be checked here: " + str(found.get("reason")))
+
     def test_reader_and_download_use_the_same_revision_bound_copy(self):
         files = {
             "src/cart.cpp": "// Suma los precios.\r\nint total(int cantidad, int b) { return cantidad + b; }\r\n".encode(),
