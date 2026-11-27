@@ -90,6 +90,14 @@ def settings(workspace: Path, asked: Asked) -> Json:
     return {"selections": public_data.settings(load_settings(workspace))}
 
 
+@page("/api/weather")
+def weather_now(workspace: Path, asked: Asked) -> Json:
+    """For the chat's weather panel. See weather.py for exactly what this contacts."""
+    from mission_control_next import weather
+
+    return weather.now(workspace)
+
+
 @page("/api/system-info")
 def system_information(asked: SystemInfo) -> Json:
     return system_info.local_memory(asked.detect == "true")

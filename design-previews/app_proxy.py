@@ -14,9 +14,7 @@ import json
 import mimetypes
 import re
 import sys
-import time
 import urllib.parse
-import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
@@ -40,138 +38,8 @@ WIDE = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
 _wide_cache = {}
 
-# Weather for the chat's side panel.
-# Where: if weather.json in the private data folder (see serve.DEV_DATA) names a place ({"name", "latitude", "longitude", "unit"}) that is
-# used. Otherwise the place is found from the internet connection, to city level, by asking a
-# public lookup service where this connection is; the answer is remembered for a day.
-# What: one request to open-meteo.com (free, no account) with the place's coordinates rounded to
-# two decimals, at most once every ten minutes.
-# Nothing about the user or the project is sent to either service beyond the connection itself.
-PLACE = serve.DEV_DATA / "weather.json"
-LOOKUPS = ("https://ipapi.co/json/", "https://get.geojs.io/v1/ip/geo.json")
-FAHRENHEIT = {"US", "BS", "KY", "LR", "PW", "FM", "MH"}
-
-
-def locate():
-    """City-level place for this connection, or None."""
-    for url in LOOKUPS:
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "portsmith-preview"})
-            with urllib.request.urlopen(request, timeout=6) as response:
-                found = json.load(response)
-            name, country = str(found["city"])[:60], str(found.get("country_code") or "")
-            if not name:
-                continue
-            return dict(
-                name=name,
-                latitude=round(float(found["latitude"]), 2),
-                longitude=round(float(found["longitude"]), 2),
-                unit="F" if country in FAHRENHEIT else "C",
-                found_at=time.time(),
-            )
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-    return None
-
-
-def place():
-    saved = None
-    try:
-        saved = json.loads(PLACE.read_text())
-        float(saved["latitude"])
-        float(saved["longitude"])
-        str(saved["name"])
-    except (OSError, ValueError, KeyError, TypeError):
-        saved = None
-    # A place the user set by hand has no "found_at" and is never replaced.
-    if saved and ("found_at" not in saved or time.time() - float(saved["found_at"]) < 86400):
-        return saved
-    found = locate()
-    if found:
-        try:
-            PLACE.parent.mkdir(parents=True, exist_ok=True)
-            PLACE.write_text(json.dumps(found))
-        except OSError:
-            pass
-        return found
-    return saved  # an older found place is better than none when the lookup fails
-
-
-SKY = {
-    0: ("clear", "Clear"),
-    1: ("clear", "Mostly clear"),
-    2: ("cloud", "Partly cloudy"),
-    3: ("cloud", "Overcast"),
-    45: ("fog", "Fog"),
-    48: ("fog", "Freezing fog"),
-    51: ("rain", "Light drizzle"),
-    53: ("rain", "Drizzle"),
-    55: ("rain", "Heavy drizzle"),
-    56: ("rain", "Freezing drizzle"),
-    57: ("rain", "Freezing drizzle"),
-    61: ("rain", "Light rain"),
-    63: ("rain", "Rain"),
-    65: ("rain", "Heavy rain"),
-    66: ("rain", "Freezing rain"),
-    67: ("rain", "Freezing rain"),
-    71: ("snow", "Light snow"),
-    73: ("snow", "Snow"),
-    75: ("snow", "Heavy snow"),
-    77: ("snow", "Snow grains"),
-    80: ("rain", "Light showers"),
-    81: ("rain", "Showers"),
-    82: ("rain", "Heavy showers"),
-    85: ("snow", "Snow showers"),
-    86: ("snow", "Heavy snow showers"),
-    95: ("storm", "Thunderstorm"),
-    96: ("storm", "Thunderstorm, hail"),
-    99: ("storm", "Thunderstorm, hail"),
-}
-_sky = {"at": 0.0, "key": None, "data": None}
-
-
-def weather():
-    spot = place()
-    if not spot:
-        return {"set": False}
-    name, lat, lon = str(spot["name"])[:60], round(float(spot["latitude"]), 2), round(float(spot["longitude"]), 2)
-    imperial = spot.get("unit") == "F"
-    key = (name, lat, lon, imperial)
-    if _sky["data"] and _sky["key"] == key and time.time() - _sky["at"] < 600:
-        return _sky["data"]
-    query = urllib.parse.urlencode(
-        dict(
-            latitude=lat,
-            longitude=lon,
-            current="temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
-            daily="temperature_2m_max,temperature_2m_min",
-            forecast_days=1,
-            timezone="auto",
-            temperature_unit="fahrenheit" if imperial else "celsius",
-            wind_speed_unit="mph" if imperial else "kmh",
-        )
-    )
-    try:
-        with urllib.request.urlopen("https://api.open-meteo.com/v1/forecast?" + query, timeout=8) as response:
-            raw = json.load(response)
-        now, day = raw["current"], raw["daily"]
-        kind, label = SKY.get(int(now["weather_code"]), ("cloud", "Unsettled"))
-        data = dict(
-            set=True,
-            name=name,
-            temp=now["temperature_2m"],
-            feels=now["apparent_temperature"],
-            wind=now["wind_speed_10m"],
-            wind_unit="MPH" if imperial else "KM/H",
-            high=day["temperature_2m_max"][0],
-            low=day["temperature_2m_min"][0],
-            kind=kind,
-            label=label,
-        )
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
-        return {"set": True, "name": name, "error": True}
-    _sky.update(at=time.time(), key=key, data=data)
-    return data
+# The chat's weather is served by the app itself (/api/weather), which this relay passes through
+# like every other /api address.
 
 
 # Replays: how a run looked at an earlier point in its own history, for looking at states that
@@ -343,8 +211,6 @@ class Handler(serve.Handler):
                 except OSError:
                     parts.append(name + ":missing")
             return self._send(200, "|".join(parts).encode(), "text/plain; charset=utf-8")
-        if path == "/__up/weather":
-            return self._send(200, json.dumps(weather()).encode(), "application/json")
         if path.startswith("/__up/"):
             target = (UPGRADE / path[6:]).resolve()
             if UPGRADE not in target.parents or not target.is_file():

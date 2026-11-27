@@ -45,6 +45,13 @@ And this is what a suggested fix looks like before you accept it:
 - **It never lets the AI mark its own homework.** The tests are locked in before any fix is suggested. If a "fix" tries to weaken the tests, Portsmith throws it out.
 - **It never loses track of what happened.** Every step is saved with a fingerprint, and nothing gets overwritten.
 
+### What it contacts on the internet
+
+Only what you connect, plus one small extra:
+
+- **GitHub and the AI model you sign in to**, when you start a build or ask for a fix. Nothing is sent before you approve it.
+- **The weather in the chat.** When you open the chat, Portsmith asks a public service which city your connection is in, then asks [open-meteo.com](https://open-meteo.com) for that city's weather. Nothing about you or your code is sent. To turn it off, start Portsmith with `PORTSMITH_WEATHER=off`.
+
 ## Try it with the built-in examples
 
 Portsmith comes with two small projects. Each one has a bug planted in it on purpose, so you can watch a whole check from start to finish without bringing your own code.

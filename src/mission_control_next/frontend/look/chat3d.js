@@ -210,7 +210,7 @@ export function mountChat(dialog) {
     d.fillStyle = g; d.fillRect(0, 0, 128, 128);
   }
   /* Real things for the side panels: this project's run and model (read from the page behind the
-     chat), this Mac's battery and connection, and the weather for the place set in the preview. */
+     chat), this Mac's battery and connection, and the weather for this connection's city (or the place set in weather.json). */
   let page = {}, power = null, sky = null, skyAt = -1e9;
   const readPage = () => {
     const shell = [...document.querySelectorAll(".branch-shell")].find(s => s.getClientRects().length) || document;
@@ -229,7 +229,7 @@ export function mountChat(dialog) {
   let zone = "", twelve = false;
   try {twelve = new Intl.DateTimeFormat(undefined, {hour: "numeric"}).resolvedOptions().hour12 === true;} catch {}
   try {zone = new Intl.DateTimeFormat(undefined, {timeZoneName: "short"}).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value || "";} catch {}
-  const readSky = () => {skyAt = performance.now(); fetch("/__up/weather").then(r => r.ok ? r.json() : null).then(v => {if (v) sky = v;}).catch(() => {});};
+  const readSky = () => {skyAt = performance.now(); fetch("/api/weather").then(r => r.ok ? r.json() : null).then(v => {if (v) sky = v;}).catch(() => {});};
   let pointX = -1e4, pointY = -1e4, fresh = null, lastState = 0, stateAt = -9, typing = 1;
   let activeAt = performance.now(), restful = false;        // when the person last did something here, and whether the picture itself is at rest
   for (const kind of ["pointermove", "pointerdown", "keydown", "input", "wheel"]) dialog.addEventListener(kind, () => {activeAt = performance.now();}, {passive: true, capture: true});
@@ -1205,14 +1205,36 @@ export function mountChat(dialog) {
         /* WEATHER: the temperature, a window on the sky that behaves like the sky outside, and where today's temperature sits between its low and its high */
         panel(0, 0, "WEATHER", (bx, by, bw, bh) => {
           if (!sky) {text("FINDING YOUR PLACE", bx, by + 8, 10, "#dff7ec"); return null;}
+          if (sky.off) {text("WEATHER IS OFF", bx, by + 8, 10, "#dff7ec"); text("PORTSMITH_WEATHER=OFF", bx, by + 26, 9, DIM, "left", 500); return null;}
           if (sky.set === false) {text("PLACE NOT FOUND", bx, by + 8, 10, "#dff7ec"); text("CHECK THE CONNECTION", bx, by + 26, 9, DIM, "left", 500); return null;}
           if (sky.error) {text(fit(String(sky.name).toUpperCase(), bw, 10), bx, by + 8, 10, KEY); text("NO SIGNAL", bx, by + 30, 12, "#dff7ec"); return null;}
           const demo = wxDemo >= 0 ? DEMOS[wxDemo] : null, hr = now2.getHours() + now2.getMinutes() / 60, dayNow = hr >= 6 && hr < 18;
           const kind = demo ? demo[0] : sky.kind, label = demo ? demo[1] : sky.label, wind = +sky.wind || 0, day = demo ? demo[2] : dayNow;
-          const big = clamp(bh * .25, 22, 36);
-          text(Math.round(sky.temp) + "°", bx - 1, by + big / 2 + 1, big, LIT);
-          text(fit(String(label).toUpperCase(), bw * .58, 10.5), bx + bw, by + big * .28 + 1, 10.5, "#dff7ec", "right");
-          text(demo ? "PREVIEW " + (wxDemo + 1) + "/" + DEMOS.length : fit(String(sky.name).toUpperCase(), bw * .58, 9, 500), bx + bw, by + big * .78 + 1, 9, KEY, "right", 500);
+          /* The number and the words share the panel's width, so each is sized from what the other
+             needs (the words used to get a fixed 58%, and a long name such as "Thunderstorm, hail"
+             or a three-figure temperature ran into the number):
+             - the number keeps its full size whenever the words fit beside it, and gives way (down
+               to 20) only as far as the longest single word needs;
+             - a name too long for one line breaks into two at the space nearest its middle;
+             - "…" is the last resort. */
+          const temp = Math.round(sky.temp) + "°";
+          const wide = (s, size, weight = 600) => {ctx.font = `${weight} ${pt(size)}px ${MONO}`; return ctx.measureText(s).width;};
+          const name = String(label).toUpperCase(), under = demo ? "DEMO " + (wxDemo + 1) + "/" + DEMOS.length : String(sky.name).toUpperCase();
+          /* a very long place name is shortened with "…" rather than allowed to shrink the number */
+          const need = Math.max(Math.min(wide(under, 8.5, 500), bw * .45), ...name.split(" ").map(word => wide(word.replace(/[,;]$/, ""), 9)));
+          let big = clamp(bh * .25, 22, 36);
+          while (big > 20 && bw - wide(temp, big) - 8 < need) big -= 1;
+          text(temp, bx - 1, by + big / 2 + 1, big, LIT);
+          const free = Math.max(24, bw - wide(temp, big) - 8);
+          const sized = (s, from, floor, weight = 600) => {let size = from; while (size > floor && wide(s, size, weight) > free) size -= .5; return size;};
+          let lines = [name];
+          if (wide(name, sized(name, 10.5, 9.5)) > free && name.includes(" ")) {
+            const half = name.length / 2, cut = [...name].map((ch, i) => ch === " " ? i : -1).filter(i => i > 0).reduce((a, b) => Math.abs(b - half) < Math.abs(a - half) ? b : a);
+            lines = [name.slice(0, cut).replace(/[,;]$/, ""), name.slice(cut + 1)];      // the line break stands in for the comma
+          }
+          const rows = lines.length + (lines.length === 1 || big >= 28 ? 1 : 0), pitch = big / rows, largest = lines.length > 1 ? 9.5 : 10.5;
+          lines.forEach((s, i) => {const size = sized(s, largest, 8); text(fit(s, free, size), bx + bw, by + pitch * (i + .5) + 1, size, "#dff7ec", "right");});
+          if (rows > lines.length) {const size = sized(under, 9, 8, 500); text(fit(under, free, size, 500), bx + bw, by + pitch * (rows - .5) + 1, size, KEY, "right", 500);}
           const yr = by + bh - 6, lo = Math.round(sky.low), hi = Math.round(sky.high), x0 = bx + 30, x1 = bx + bw - 30, at = clamp((sky.temp - sky.low) / Math.max(1, sky.high - sky.low));
           text(lo + "°", bx, yr, 9.5, SOFT, "left", 500); text(hi + "°", bx + bw, yr, 9.5, SOFT, "right", 500);
           ctx.fillStyle = mint(.2); ctx.fillRect(x0, yr - 1.5, x1 - x0, 3);
