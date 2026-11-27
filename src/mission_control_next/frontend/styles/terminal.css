@@ -1,0 +1,86 @@
+/* The two receivers share transcript colors. Their hardware keeps the run accent. */
+#main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane {
+  --log-signal: #7bffdf;
+  --log-text: #e9f7ef;
+  --log-muted: #e2eee7;
+  --log-pass: #dbf7b7;
+  --log-fault: #ffaaa8;
+  --log-warn: #ffdb91;
+  --log-rule: #23413e;
+  --log-paper: #07110f;
+
+  .console-controls {
+    background: linear-gradient(108deg, #102622, #0c1715 74%);
+    border-bottom-color: #30534d;
+  }
+  .console-controls .console-face, .console-controls .terminal-toolbar {background: transparent;}
+  .console-controls .console-mast h2 {
+    color: #d8f7ee;
+    font: 600 .86rem/1.35 var(--console-mono);
+    letter-spacing: -.025em;
+  }
+  .console-channel, .console-scale {color: var(--log-muted);}
+  .console-latest {
+    background: #112a26;
+    border-color: var(--log-rule);
+    strong {font: 500 .85rem/1.5 var(--console-mono); color: #d4f7ec;}
+    time {color: var(--log-muted);}
+  }
+  :is(.terminal-output, .terminal-empty) {
+    background: linear-gradient(115deg, #0b1916, transparent 48%), var(--log-paper);
+    scrollbar-color: #436a63 var(--log-paper);
+    color: var(--log-text);
+    font: 400 .82rem/1.64 var(--console-mono);
+    font-variant-numeric: tabular-nums;
+    font-variant-ligatures: none;
+  }
+  .terminal-output {
+    .command-record, .console-event {border-color: var(--log-rule);}
+    .cmd-prompt, .cmd-program {color: var(--log-signal); text-shadow: 0 0 6px #62f8d62b;}
+    .cmd-program {font-weight: 600;}
+    .cmd-args, .field-name {color: #b3d8d1;}
+    .cmd-path, .log-clock {color: var(--log-muted);}
+    .field-value {color: #ddf9ee;}
+    .log-source {color: #8dd8d2;}
+    .log-message {color: var(--log-text);}
+    .log-outcome {color: #c2ded8;}
+    .terminal-error {color: var(--log-fault);}
+    .terminal-warning {color: var(--log-warn);}
+    .test-summary-ok {color: var(--log-pass); font-weight: 500;}
+    [data-status=pass], .exit-ok {--status-ink: var(--log-pass); --status-fill: #213221;}
+    [data-status=fail], .exit-error {--status-ink: var(--log-fault); --status-fill: #392024;}
+    [data-status=skip] {--status-ink: var(--log-warn); --status-fill: #322a1d;}
+    :is([data-status], .exit-ok, .exit-error) {
+      color: var(--status-ink);
+      background: var(--status-fill);
+      padding: 0 .34em;
+      border-radius: 3px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    [data-status]::before {
+      content: "";
+      display: inline-block;
+      width: .58em;
+      height: .58em;
+      margin-inline-end: .42em;
+      box-sizing: border-box;
+    }
+    [data-status=pass]::before {
+      height: .35em;
+      border: solid currentColor;
+      border-width: 0 0 1.5px 1.5px;
+      transform: translateY(-.17em) rotate(-45deg);
+    }
+    [data-status=fail]::before {
+      background: linear-gradient(45deg, transparent 41%, currentColor 42% 58%, transparent 59%),
+        linear-gradient(-45deg, transparent 41%, currentColor 42% 58%, transparent 59%);
+    }
+    [data-status=skip]::before {height: .12em; background: currentColor; vertical-align: .23em;}
+    mark, mark * {background: #ffdf91; color: #192019; text-shadow: none;}
+    ::selection {background: #365e59; color: white; text-shadow: none;}
+  }
+}
+@media (forced-colors: active) {
+  .terminal-pane .terminal-output :is([data-status], .exit-ok, .exit-error) {outline: 1px solid CanvasText;}
+}

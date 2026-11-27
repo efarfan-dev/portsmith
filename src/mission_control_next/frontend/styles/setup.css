@@ -1,0 +1,54 @@
+.guided-setup .source-intake #source-help {
+  margin: 8px 0 0;
+  font: 500 .88rem/1.4 var(--interface-type);
+  overflow-wrap: anywhere;
+}
+.guided-setup .source-intake #selected-file {overflow-wrap: anywhere;}
+@media (max-width: 799px) {
+  .guided-setup .intake-grid:has(#recent-work:not([hidden])) {grid-template-rows: auto;}
+  .guided-setup .intake-grid .inspect-actions {margin-top: 0;}
+  .guided-setup .intake-grid .platform-pair select {min-height: 42px;}
+}
+@media (max-width: 540px) {
+  .guided-setup .intake-hero .source-actions {min-width: 0; max-width: 100%;}
+  .guided-setup .source-actions :is(.file-picker, #example-source) {padding-inline: 10px;}
+  .guided-setup .intake-grid .inspect-actions {align-items: flex-start;}
+}
+
+/* The upload surface keeps the large processor and the Workbench's reading typography. */
+body.guided-setup .app-main .source-intake h1 {
+  text-transform: none; font: 560 clamp(1.4rem, 2.4vw, 2.2rem)/1.12 var(--console-sans);
+}
+body.guided-setup #intake-title #invitation em {
+  margin-top: 3px; mask-image: none; color: #d2f9e3;
+  font-size: clamp(2.6rem, 5.5vw, 5rem);
+}
+body.guided-setup .source-intake #upload-policy {color: var(--glass-secondary); margin: 14px 0 18px;}
+body.guided-setup .intake-hero::before {
+  background-image: radial-gradient(ellipse at 78% 45%,#72d2aa20,transparent 49%), var(--panel-grid);
+  background-size: auto,32px 32px,32px 32px;
+}
+body.guided-setup .intake-grid :is(.route-controls, #recent-work) > h2,
+body.guided-setup #latest-result h2 {
+  font: 620 1.06rem/1.4 var(--console-sans); text-transform: none; letter-spacing: -.02em;
+}
+body.guided-setup .intake-grid .platform-pair fieldset {min-width: 0; border-color: #425f50;}
+body.guided-setup .intake-grid .platform-pair legend {color: var(--glass-ink); font: 600 .94rem/1.45 var(--console-sans);}
+body.guided-setup .intake-grid .two-col label {color: var(--glass-secondary); font: 500 .8rem/1.45 var(--console-sans);}
+body.guided-setup .intake-grid .inspect-actions {gap: 12px;}
+body.guided-setup .example-choices {display: grid; gap: 8px;}
+body.guided-setup dialog .example-choice {
+  display: grid; grid-template-columns: 29px minmax(0,1fr) 17px; align-items: center; gap: 11px;
+  width: 100%; min-height: 62px; margin: 0; padding: 10px 14px; text-align: left;
+  background: #15231c; color: var(--glass-ink); border: 1px solid #3a5043; border-radius: 8px;
+}
+body.guided-setup dialog .example-choice:is(:hover,:focus-visible) {background: #20382b; border-color: #83b7a0; color: #f3fff8;}
+.example-choice strong, .example-choice small {display: block; font: 600 .96rem/1.45 var(--console-sans);}
+.example-choice small {color: var(--glass-secondary); font-size: .8rem; font-weight: 450;}
+.example-choice svg {color: var(--glass-action);}
+.example-choice svg:last-child {width: 15px;}
+@media (prefers-reduced-motion:no-preference) {
+  .example-choice svg:last-child {transition: transform 160ms ease-out;}
+  .example-choice:is(:hover,:focus-visible) svg:last-child {transform: translateX(2px);}
+}
+

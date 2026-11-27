@@ -1,0 +1,5 @@
+RECEIPT
+TEA x3 = 750
+subtotal_cents=750
+discount_cents=75
+total_cents=675

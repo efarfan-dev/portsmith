@@ -1,0 +1,4 @@
+# SKU  centavos  prioridad
+TEA 250 80
+RICE 125 255
+OIL 600 60

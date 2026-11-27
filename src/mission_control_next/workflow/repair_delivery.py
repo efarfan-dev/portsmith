@@ -1,0 +1,78 @@
+"""Collect a single reviewed request across workbench restarts."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+
+from mission_control_next.workflow import journal
+
+
+def marker(workspace, request):
+    folder = Path(workspace) / ".local" / "delivery"
+    folder.mkdir(mode=0o700, exist_ok=True)  # owner-only, like the rest of the workspace's private files
+    return folder / (request["id"] + ".json")
+
+
+def launch(workspace, request):
+    path = marker(workspace, request)
+    path.touch(mode=0o600, exist_ok=False)
+    process = subprocess.Popen(
+        [sys.executable, "-m", __name__, str(workspace), request["id"]],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=(os.name == "posix"),
+    )
+    threading.Thread(target=process.wait, daemon=True).start()
+
+
+def collect(workspace, request, token):
+    from .journey import finish_proposal
+
+    path = marker(workspace, request)
+    while True:
+        response = journal.child(workspace, request, "repair-response")
+        if response:
+            return finish_proposal(workspace, request, response)
+        failure = journal.child(workspace, request, "repair-failure")
+        if failure:
+            raise ValueError("This request was already reserved. " + failure["document"]["message"])
+        if token.is_set():
+            raise ValueError("The workbench stopped monitoring this request.")
+        if not path.exists() or time.time() - path.stat().st_mtime > 45:
+            raise ValueError(
+                "Delivery status is unavailable. The request is preserved. Reopen to collect its response."
+            )
+        time.sleep(1)
+
+
+def run(workspace, identifier):
+    from .journey import deliver_proposal
+    from .repair import RepairEngineer
+
+    request = journal.get(workspace, identifier, "repair-request")
+    path = marker(workspace, request)
+    token = threading.Event()
+    done = threading.Event()
+
+    def monitor():
+        while not done.wait(2):
+            path.touch()
+            if journal.child(workspace, request, "provider-cancellation"):
+                token.set()
+
+    monitor_thread = threading.Thread(target=monitor, daemon=True)
+    monitor_thread.start()
+    try:
+        deliver_proposal(workspace, request, token, RepairEngineer(workspace))
+    finally:
+        done.set()
+        monitor_thread.join()
+        path.touch()
+
+
+if __name__ == "__main__":
+    run(Path(sys.argv[1]), sys.argv[2])

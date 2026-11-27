@@ -1,0 +1,5 @@
+RECEIPT
+MANGO x2 = 360
+subtotal_cents=360
+discount_cents=0
+total_cents=360

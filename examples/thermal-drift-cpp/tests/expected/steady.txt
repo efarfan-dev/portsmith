@@ -1,0 +1,2 @@
+THERMAL REPORT
+roof samples=1 min_c=20 max_c=20 temperature_c=20

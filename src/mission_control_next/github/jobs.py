@@ -1,0 +1,188 @@
+"""Unchanged published worker, existing gh authentication, exact run receipts."""
+
+import mission_control_next.github.account as github_account
+
+import base64
+from pathlib import Path
+import re
+
+import mission_control_next.github.wire as wire
+import mission_control_next.github.worker as worker_setup
+from mission_control_next.github.artifacts import read_archive
+from mission_control_next.storage.identities import sha256
+
+
+def log_archive_text(raw):
+    """Bounded readable projection; original authenticated ZIP is retained too."""
+    files = read_archive(raw)
+    if sum(len(v) + len(k.encode()) + 12 for k, v in files.items()) > 8 * 1048576:
+        raise ValueError("GitHub log archive exceeds the bounded readable log size.")
+    return b"\n".join(b"--- " + name.encode() + b" ---\n" + data for name, data in sorted(files.items()))
+
+
+class GitHub:
+    def __init__(self, workspace, binding):
+        if binding is None:
+            raise ValueError(
+                "Historical attempt has no account binding. Its saved evidence opens offline; no connection is inferred for remote resume."
+            )
+        self.workspace, self.binding = workspace, binding
+        self.selected, self.client = github_account.github_binding(workspace, binding)
+        self.repository = binding["repository"]["full_name"]
+        self.commit = binding["worker"]["commit"]
+
+    def command(self, arguments, *, stdin=None, limit=8 * 1048576):
+        return self.client.command(arguments, data=wire.decode(stdin) if stdin else None, limit=limit)
+
+    def api(self, route, *, data=None, raw=False, limit=8 * 1048576):
+        return self.client.api("repos/" + self.repository + "/" + route, data, raw=raw, limit=limit)
+
+    def published(self):
+        result = worker_setup.check(self.workspace, self.commit, client=self.client, persist=False)
+        if result["connection"] != self.binding:
+            raise ValueError("Repository/account/worker binding changed since plan review.")
+        return dict(
+            repository=self.repository,
+            workflow=wire.WORKFLOW,
+            commit=self.commit,
+            tag=wire.tag(self.commit),
+            files=self.binding["worker"]["files"],
+        )
+
+    def logs(self, run_id):
+        wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid saved run ID for log retrieval.")
+        # Same pinned account/repository and first attempt; no gh filesystem cache.
+        raw = self.api("actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576)
+        text = log_archive_text(raw)
+        self.log_archive = raw
+        return text
+
+    def dispatch(self, request):
+        github_account.github_binding(self.workspace, self.binding)
+        if request["repository"] != self.repository or request["source_revision"] != self.commit:
+            raise ValueError("Request differs from selected connection/repository/worker.")
+        wire.validate(request, historical=False)
+        self.api(
+            "actions/workflows/" + Path(wire.WORKFLOW).name + "/dispatches",
+            data={
+                "ref": wire.tag(self.commit),
+                "inputs": {
+                    "request_base64": base64.b64encode(wire.encode(request)).decode(),
+                    "review_sha256": request["review_sha256"],
+                    "approve_reviewed_checks": "true",
+                },
+            },
+            raw=True,
+        )
+
+    @staticmethod
+    def check_run(request, run):
+        wire.require(
+            type(run.get("id")) is int
+            and run["id"] > 0
+            and run.get("head_sha") == request["source_revision"]
+            and run.get("path") == wire.WORKFLOW
+            and run.get("event") == "workflow_dispatch"
+            and run.get("run_attempt") == 1
+            and run.get("display_title") == wire.PREFIX + request["review_sha256"]
+            and run.get("html_url")
+            == "https://github.com/" + request["repository"] + "/actions/runs/" + str(run["id"]),
+            "Run differs from the exact reviewed workflow, producer, request or attempt.",
+        )
+        return run
+
+    def observe(self, request, run_id=None):
+        if run_id:
+            wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid run ID.")
+            return self.check_run(request, self.api("actions/runs/" + str(run_id)))
+        # Page until the request creation date, rather than looking only at the newest runs.
+        import datetime
+
+        found, finished = [], False
+        for page in range(1, 101):
+            result = self.api(
+                "actions/workflows/"
+                + Path(wire.WORKFLOW).name
+                + "/runs?event=workflow_dispatch&per_page=100&page="
+                + str(page)
+            )
+            runs = result["workflow_runs"]
+            found += [r for r in runs if r.get("display_title") == wire.PREFIX + request["review_sha256"]]
+            oldest = min(
+                (datetime.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")).timestamp() for r in runs),
+                default=0,
+            )
+            if len(runs) < 100 or oldest < request["created_at"] - 60:
+                finished = True
+                break
+        wire.require(
+            finished and len(found) <= 1, "Run reconciliation is incomplete or ambiguous. No redispatch is allowed."
+        )
+        return self.check_run(request, found[0]) if found else None
+
+    def cancel(self, request, run_id):
+        wire.require(
+            request["repository"] == self.repository and request["source_revision"] == self.commit,
+            "Cancellation differs from the reviewed repository/worker.",
+        )
+        github_account.github_binding(self.workspace, self.binding)
+        run = self.observe(request, run_id)
+        if run["status"] == "completed":
+            return dict(already_completed=True, run_id=run_id)
+        self.client.api(
+            "repos/" + self.repository + "/actions/runs/" + str(run_id) + "/cancel", method="POST", raw=True
+        )
+        return dict(cancellation_requested=True, run_id=run_id, terminal_state="Not assumed")
+
+    def collect(self, request, run):
+        self.check_run(request, run)
+        wire.require(run["status"] == "completed", "Run is not complete.")
+        metadata = self.api("actions/runs/" + str(run["id"]) + "/artifacts?per_page=100")
+        wire.require(metadata.get("total_count", 0) <= 100, "Artifact inventory exceeds its bound.")
+        matches = [a for a in metadata["artifacts"] if a["name"] == wire.artifact(request, run["id"])]
+        if not matches:
+            return None
+        wire.require(
+            len(matches) == 1
+            and matches[0].get("expired") is False
+            and type(matches[0].get("size_in_bytes")) is int
+            and 0 <= matches[0]["size_in_bytes"] <= wire.LIMITS["artifact_bytes"],
+            "Artifact missing, ambiguous, expired or oversized.",
+        )
+        artifact = matches[0]
+        wire.require(type(artifact.get("id")) is int and artifact["id"] > 0, "Invalid artifact ID.")
+        archive = self.api(
+            "actions/artifacts/" + str(artifact["id"]) + "/zip", raw=True, limit=wire.LIMITS["artifact_bytes"]
+        )
+        digest = artifact.get("digest")
+        if digest:
+            wire.require(digest == "sha256:" + sha256(archive), "Artifact archive differs from GitHub's digest.")
+        files = read_archive(archive)
+        if "comparison.json" not in files:
+            self.partial_evidence = {"archive": archive, "artifact": artifact}
+            return None
+        report = wire.decode(files["comparison.json"])
+        wire.require(
+            report.get("ci")
+            == dict(
+                repository=request["repository"],
+                run_id=str(run["id"]),
+                run_attempt="1",
+                commit=request["source_revision"],
+            ),
+            "Receipt identifies another run/attempt/producer.",
+        )
+        worker_setup.protocol(self.binding).verify_response(request, report, files)
+        logs = self.logs(run["id"])
+        wire.require(
+            ("PROJECT_EVIDENCE " + report["record_sha256"]).encode() in logs,
+            "Receipt checksum is missing from authenticated GitHub logs.",
+        )
+        return {
+            "report": report,
+            "archive": archive,
+            "logs": logs,
+            "log_archive": self.log_archive,
+            "artifact": artifact,
+            "manifest": wire.manifest(files),
+        }

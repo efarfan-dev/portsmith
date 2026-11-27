@@ -1,0 +1,208 @@
+"""Read a branch outcome from the selected revision and its observed checks."""
+
+from xml.etree import ElementTree
+
+PLATFORMS = {
+    "macos-x64": "macOS x86-64",
+    "macos-arm64": "macOS Apple silicon",
+    "linux-x64": "Linux x86-64",
+    "linux-arm64": "Linux ARM64",
+    "linux-riscv64": "Linux RISC-V",
+    "windows-x64": "Windows x64",
+    "windows-arm64": "Windows ARM64",
+}
+
+
+def platform_name(key):
+    return PLATFORMS.get(key, "the selected platform")
+
+
+def check_statuses(doc):
+    checks = []
+    for step in doc.get("stages", []):
+        if step.get("phase") != "check":
+            continue
+        xml = step.get("ctest_junit")
+        if xml and "<!DOCTYPE" not in xml and "<!ENTITY" not in xml:
+            try:
+                for case in ElementTree.fromstring(xml).iter("testcase"):
+                    skipped = case.find("skipped") is not None or case.get("status") == "notrun"
+                    failed = (
+                        case.find("failure") is not None
+                        or case.find("error") is not None
+                        or case.get("status") == "fail"
+                    )
+                    checks.append(
+                        dict(
+                            name=case.get("name"),
+                            status=(
+                                "Skipped"
+                                if skipped
+                                else "Failed" if failed else "Passed" if case.get("status") == "run" else "Unconfirmed"
+                            ),
+                        )
+                    )
+                continue
+            except ElementTree.ParseError:
+                pass
+        code = step.get("exit_code")
+        checks.append(
+            dict(
+                name=step.get("name"),
+                status="Passed" if code == 0 else "Failed" if code is not None else "Unconfirmed",
+                exit_code=code,
+            )
+        )
+    return checks
+
+
+def case_outputs(stages):
+    """An observed empty output is comparable. Missing or truncated output is unknown."""
+    values = {}
+    for stage in stages:
+        if stage.get("phase") != "check" or stage.get("reason"):
+            continue
+        xml = stage.get("ctest_junit")
+        if not xml:
+            if "stdout" in stage and "stderr" in stage:
+                values[stage["name"]] = (stage["stdout"], stage["stderr"], stage.get("exit_code"))
+            continue
+        if len(xml.encode()) > 262144 or "<!" in xml:
+            continue
+        try:
+            cases = ElementTree.fromstring(xml).findall("testcase")
+        except ElementTree.ParseError:
+            continue
+        for case in cases:
+            node = case.find("system-out")
+            output = (node.text or "") if node is not None else None
+            if output is None or "output truncated" in output.lower() or "output has been truncated" in output.lower():
+                continue
+            error = case.findtext("system-err") or ""
+            passed = case.get("status") == "run" and all(
+                case.find(name) is None for name in ("failure", "error", "skipped")
+            )
+            values[case.get("name")] = (output, error, 0 if passed else 1)
+    return values
+
+
+def compare_outputs(left, right, names):
+    missing = [name for name in names if name not in left or name not in right]
+    different = [name for name in names if name in left and name in right and left[name] != right[name]]
+    return dict(complete=bool(names) and not missing, different=different, missing=missing)
+
+
+def describe(root, original_key, revision, runs, imported, target_decision, changed):
+    original_name = platform_name(original_key)
+    target_name = platform_name(root.get("target"))
+    provider = "Claude" if root.get("provider") == "claude" else "Codex"
+    detail = "The ZIP contains " + (provider + "’s changes." if changed else "the original source.")
+    original = next(
+        (
+            r
+            for r in reversed(runs)
+            if r.get("label") == "Original baseline"
+            and r.get("authenticated")
+            and r.get("source_revision") == root.get("revision_id")
+        ),
+        None,
+    )
+    target = next(
+        (
+            r
+            for r in reversed(runs)
+            if r.get("label") == "Target tests" and r.get("authenticated") and r.get("source_revision") == revision
+        ),
+        None,
+    )
+    baseline = (
+        check_statuses(original)
+        if original
+        else [
+            dict(name=c["name"], status="Passed" if c["result"] in ("Passed", "Exit 0") else c["result"])
+            for c in (imported or {}).get("cases", [])
+        ]
+    )
+    original_passes = sum(c["status"] == "Passed" for c in baseline)
+    original_phrase = f"{original_passes}/{len(baseline)} checks passed on {original_name}" if baseline else ""
+    status = "Unconfirmed"
+    proof = None
+    matched = False
+    if target is None:
+        if target_decision == "skip_tests":
+            status = "Skipped"
+            if changed:
+                heading = target_name + " checks haven’t run"
+                if original_phrase:
+                    detail += " " + original_phrase + "."
+            else:
+                phrase = target_name + " testing skipped" if original_phrase else target_name + " checks haven’t run"
+                heading = " · ".join(p for p in (original_phrase, phrase) if p)
+        else:
+            heading = " · ".join(p for p in (original_phrase, target_name + " result unconfirmed") if p)
+    else:
+        actual = check_statuses(target)
+        names = [c["name"] for c in actual]
+        passed = sum(c["status"] == "Passed" for c in actual)
+        checks_passed = bool(actual) and passed == len(actual)
+        status = (
+            "Passed" if checks_passed else "Failed" if any(c["status"] == "Failed" for c in actual) else "Unconfirmed"
+        )
+        if not actual:
+            built = any(
+                s.get("name") == "build" and s.get("exit_code") == 0 and not s.get("reason")
+                for s in target.get("stages", [])
+            )
+            failed = any(
+                s.get("phase") == "build" and s.get("exit_code") not in (None, 0) for s in target.get("stages", [])
+            )
+            heading = (
+                "Build failed on " if failed else "Built on " if built else "Execution incomplete on "
+            ) + target_name
+            status = "Failed" if failed else "Unconfirmed"
+        else:
+            left = case_outputs(original.get("stages", [])) if original else {}
+            if imported:
+                left.update(
+                    {
+                        c["name"]: (c["stdout"], c.get("stderr", ""), c.get("exit_code", 0))
+                        for c in imported.get("cases", [])
+                        if "stdout" in c
+                    }
+                )
+            right = case_outputs(target.get("stages", []))
+            proof = compare_outputs(left, right, names)
+            comparison = target.get("comparison") or {}
+            if (
+                checks_passed
+                and target.get("matched")
+                and comparison.get("matched")
+                and proof["complete"]
+                and not proof["different"]
+            ):
+                matched = True
+                heading = (
+                    f"All {len(names)} checks matched on {target_name}"
+                    if len(names) != 1
+                    else f"One check matched on {target_name}"
+                )
+            elif proof["different"]:
+                heading = proof["different"][0] + " differed on " + target_name
+                name = proof["different"][0]
+                detail = (
+                    f'{original_name} returned {left[name][0].strip()[:140] or "(empty)"}. {target_name} returned {right[name][0].strip()[:140] or "(empty)"}. '
+                    + detail
+                )
+            elif checks_passed:
+                heading = f"{passed}/{len(actual)} target checks passed on {target_name}"
+            else:
+                heading = f"{passed}/{len(actual)} checks passed on {target_name}"
+    return dict(
+        heading=heading,
+        detail=detail,
+        matched=matched,
+        target_status=status,
+        original_passed=original_passes,
+        original_count=len(baseline),
+        output_comparison=proof,
+    )

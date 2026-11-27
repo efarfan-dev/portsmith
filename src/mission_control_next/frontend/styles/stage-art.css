@@ -1,0 +1,91 @@
+/* The stage is a single board. The DOM readout provides the source contacts;
+   the die, traces and evidence contact are drawn in its responsive SVG. */
+#main-content.workbench-workspace #journey-layout .branch-shell {
+  container-type:inline-size;container-name:run-lane;
+  .run-circuit-board .panel-processor {display:block;color:#adc3b7;}
+  .run-circuit-board .die-name {font:650 15px/1 var(--console-mono);letter-spacing:-.045em;}
+  .run-circuit-board .die-name.long-architecture {font-size:12px;}
+  .edit-trace {stroke:#82998b;stroke-width:1;opacity:.64;}
+  .edit-pad {fill:#13251d;stroke:#869f91;stroke-width:1;}
+  .edit-trace[data-current] {stroke:var(--lane-number);stroke-width:1.6;opacity:.94;}
+  &:is([data-signal-scene=waiting],[data-signal-scene=attention]) .edit-trace {
+    stroke-dasharray:3 5;opacity:.64;
+  }
+  .edit-pad[data-current],.evidence-contact {fill:var(--lane-number);stroke:#15281e;stroke-width:1;}
+  .stage-packet {stroke:#e7fff3;stroke-width:2.4;stroke-dasharray:5 101;opacity:0;}
+  .circuit-return {stroke:var(--lane-number);opacity:.65;}
+  &[data-signal-scene=review] .circuit-return-flow {stroke:#def9ea;stroke-dasharray:5 101;}
+  /* The grid placeholder sizes the die. Its readable name is engraved in the SVG. */
+  .step-workbench .processor-engraving {visibility:hidden;}
+  .step-workbench:has(.build-platform) .decision-scroll h2 {
+    font:620 clamp(1.25rem,2.25vw,2rem)/1.13 var(--console-sans);
+    letter-spacing:-.035em;overflow-wrap:anywhere;
+  }
+  .decision-scroll .phase-timing {
+    margin-block-start:.55rem;color:#a0b6ab;
+    font:450 .71rem/1.4 var(--console-mono);font-variant-numeric:tabular-nums;
+  }
+  &[data-stage=attention] {
+    .journey-decision > button {margin:4px 6px 2px 0;}
+    .decision-actions {display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;}
+  }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  .branch-shell[data-signal-running] .stage-packet {
+    animation:stage-current 3.2s linear infinite;
+  }
+  .branch-shell[data-signal-running] .circuit-return-flow {
+    stroke-dasharray:5 101;animation:stage-return 3.2s linear infinite;
+  }
+  .branch-shell[data-signal-running] .processor-state-rim {
+    animation:stage-transfer 3.2s ease-out infinite;
+  }
+  .branch-shell .run-circuit-board[data-suspended] :is(.stage-packet,.circuit-flow,.processor-state-rim) {
+    animation-play-state:paused;
+  }
+  @keyframes stage-current {
+    0% {stroke-dashoffset:5;opacity:0;} 4%,40% {opacity:1;}
+    44%,100% {stroke-dashoffset:-100;opacity:0;}
+  }
+  @keyframes stage-transfer {
+    0%,39%,64%,100% {opacity:.26;} 46% {opacity:.95;}
+  }
+  @keyframes stage-return {
+    0%,44% {stroke-dashoffset:5;opacity:0;} 48%,87% {opacity:1;}
+    92%,100% {stroke-dashoffset:-100;opacity:0;}
+  }
+  .stage-arrival > :is(h2,p,.workflow-readout) {animation:stage-arrive 260ms cubic-bezier(.16,1,.3,1);}
+  @keyframes stage-arrive {from {opacity:.65;transform:translateY(3px);} to {opacity:1;transform:none;}}
+}
+@media (forced-colors:active) {
+  #main-content.workbench-workspace #journey-layout .branch-shell .step-workbench .processor-engraving {visibility:visible;}
+}
+@media (max-width:500px) {
+  #journey-layout .branch-shell[data-compact-stage] .step-workbench > .journey-provider {
+    justify-self:start;
+  }
+  #main-content.workbench-workspace #journey-layout .branch-shell[data-stage=attention] .journey-decision > button {
+    margin-block:2px;
+  }
+}
+@media (max-width:600px) {
+  #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell[data-stage=attention] > :is(#codex-workbench,#claude-workbench) {
+    max-height:min(48dvh,360px);
+  }
+}
+
+/* Give the processor room on both sides for the input bank and return lead. */
+@container run-lane (min-width:760px) {
+  #main-content #journey-layout .branch-shell[data-compact-stage] .step-workbench > .processor .processor-face {
+    right:clamp(18px,7cqw,120px);
+  }
+}
+@container run-lane (max-width:520px) {
+  #main-content.workbench-workspace #journey-layout .branch-shell {
+    .run-circuit-board .die-name {font-size:20px;}
+    .run-circuit-board .die-name.long-architecture {font-size:16px;}
+  }
+  #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell[data-compact-stage] > :is(#codex-workbench,#claude-workbench) > .processor .processor-face {
+    width:min(146px,calc(100% + 18px));
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Portsmith",
+  "short_name": "Portsmith",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#030605",
+  "theme_color": "#09120f",
+  "icons": [
+    {"src": "/images/portsmith-mark.png", "type": "image/png", "sizes": "448x448", "purpose": "any"}
+  ]
+}

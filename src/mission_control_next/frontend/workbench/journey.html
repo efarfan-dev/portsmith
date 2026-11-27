@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Portsmith's look. The script holds the first paint so a page is first shown already dressed. -->
+    <script src="/__up/flag.js"></script>
+    <link rel="stylesheet" href="/__up/wide-journey.css">
+    <link rel="stylesheet" href="/__up/upgrades.css">
+    <link rel="modulepreload" href="/__up/cpu3d.js">
+    <link rel="modulepreload" href="/__up/matrix.js">
+    <script type="module" src="/__up/upgrades.js" blocking="render"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Workbench · Portsmith</title>
+    <meta name="application-name" content="Portsmith">
+    <link rel="icon" type="image/png" href="/images/portsmith-mark.png">
+    <link rel="apple-touch-icon" href="/images/portsmith-mark.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles/style.css" />
+    <link rel="stylesheet" href="/styles/journey.css" />
+    <link rel="stylesheet" href="/styles/porting.css" />
+    <link rel="stylesheet" href="/styles/workbench-design.css" />
+    <script type="module" src="/workbench/journey-page.js"></script>
+    <link rel="stylesheet" href="/styles/instruments.css" />
+    <link rel="stylesheet" href="/styles/source-reader.css" />
+    <link rel="stylesheet" href="/styles/workbench-dialogs.css" />
+    <link rel="stylesheet" href="/styles/dialogs.css" />
+    <link rel="stylesheet" href="/styles/comparison.css" />
+    <link rel="stylesheet" href="/styles/console-shell.css" />
+    <link rel="stylesheet" href="/styles/workbench-frame.css" />
+    <link rel="stylesheet" href="/styles/mission-console.css" />
+    <link rel="stylesheet" href="/styles/smoked-glass.css" />
+    <link rel="stylesheet" href="/styles/workbench-results.css" />
+    <link rel="stylesheet" href="/styles/terminal.css" />
+    <link rel="stylesheet" href="/styles/panel-header.css" />
+    <link rel="stylesheet" href="/styles/baseline-checks.css" />
+    <link rel="stylesheet" href="/styles/stage-art.css" />
+    <link rel="stylesheet" href="/styles/titles.css" />
+    <link rel="stylesheet" href="/styles/build-board.css" />
+    <link rel="stylesheet" href="/styles/evidence-shelf.css" />
+  </head>
+  <body data-page="workspace" class="guided-app">
+    <a class="skip-link" href="#main-content">Skip to workbench</a>
+    <div id="app-shell"></div>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <main class="app-main workbench-workspace" id="main-content" tabindex="-1">
+      <header class="project-header project-masthead" id="workbench-header">
+        <div class="mast-identity">
+          <span class="console-core" aria-hidden="true"></span>
+          <div class="mast-title">
+            <nav class="mast-path" aria-label="Breadcrumb"><a href="/projects.html">Projects</a><span aria-hidden="true">/</span><span aria-current="page">Workbench</span></nav>
+            <h1 id="journey-name">Opening your project…</h1>
+            <div id="journey-environments" class="platform-route-display"></div>
+          </div>
+        </div>
+        <dl class="mast-hardware"><div id="project-ram"></div></dl>
+        <div id="project-tools" role="group" aria-label="Project actions">
+          <div id="retention-actions"></div>
+          <div class="model-actions" id="model-actions">
+            <button id="select-primary-model" class="quiet" hidden>Choose model</button>
+            <label class="inline comparison-switch"><input id="compare-journeys" type="checkbox" disabled /><span>Compare models</span></label>
+          </div>
+        </div>
+        <div id="comparison-controls" class="comparison-toolbar" hidden>
+          <div id="comparison-notes" hidden></div>
+        </div>
+      </header>
+      <section id="comparison-overview" aria-label="Run comparison" hidden></section>
+      <div id="journey-layout">
+        <div class="branch-shell" id="codex-shell">
+          <section id="codex-workbench" class="step-workbench" aria-label="Codex workbench"></section>
+        </div>
+        <div class="branch-shell" id="claude-shell" hidden>
+          <section id="claude-workbench" class="step-workbench" aria-label="Claude workbench"></section>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

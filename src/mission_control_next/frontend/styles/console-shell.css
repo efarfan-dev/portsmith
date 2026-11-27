@@ -1,0 +1,406 @@
+/* Shared instrument frame. The matte surface also underlies scrollable reading areas. */
+body[data-page] {
+  --dial-face: conic-gradient(from -35deg,#98edcf 0 59deg,#255764 59deg 70deg,#518d94 70deg 148deg,#eab48b 148deg 163deg,#285562 163deg 248deg,#73b6b3 248deg 328deg,#204352 328deg);
+  --console-base: #0c2028;
+  --console-inset: #091b23;
+  --console-rule: #345461;
+  --console-muted: #b1cbd3;
+  --console-ink: #effbf9;
+  --console-mint: #8bedd1;
+  --console-copper: #efb78b;
+  --console-mono: "IBM Plex Mono", monospace;
+  --console-sans: "Onest", system-ui, sans-serif;
+  --console-time: clamp(.92rem, 1.1vw, 1.04rem);
+  --console-rim: linear-gradient(90deg, #92edce 0 44px, #467d80 44px 78%, #dba67c 78% 81%, #345461 81%);
+}
+#app-shell .app-rail .brand svg {
+  fill: var(--console-mint);
+  border: 1px solid #4d858a;
+  border-radius: 3px 9px 3px 9px;
+  background: linear-gradient(140deg,#20474e,#0b232b);
+  box-shadow: inset 0 -2px #29675f;
+}
+body[data-page] main.app-main :is(.intake-hero,.instrument-header) {
+  border-top: 2px solid #558e8d;
+  box-shadow: inset 0 1px 0 #a0ebce20;
+}
+.instrument-header .section-identity {
+  min-width: 0; display: flex; align-items: center; gap: clamp(14px,2vw,24px);
+}
+.instrument-header .section-identity .console-core {width: 36px;}
+.instrument-header .section-identity .console-core::after {inset: 8px;}
+body[data-page] main.app-main .instrument-header .section-identity h1 {
+  color: var(--console-ink); font: 800 clamp(23px,2.65vw,40px)/1.08 "Zalando Sans Expanded",sans-serif;
+  letter-spacing: -.045em;
+}
+body[data-page=workspace] main.app-main .project-masthead {
+  display: grid;
+  grid-template: "identity route" auto "actions actions" auto / minmax(0,1fr) auto;
+  gap: 0;
+  flex: none;
+  position: relative;
+  padding: 0;
+  margin-block-end: 10px;
+  min-height: 0;
+  border: 1px solid var(--console-rule);
+  border-radius: 4px 13px 4px 4px;
+  background: var(--console-rim) top / 100% 2px no-repeat,
+    radial-gradient(ellipse at 6% 0, #193238, transparent 54%),
+    repeating-linear-gradient(115deg, transparent 0 34px, #a1d5cb06 34px 35px),
+    linear-gradient(100deg, #112127, #0b141a 78%);
+}
+body[data-page=workspace] .project-masthead > .mast-identity {
+  grid-area: identity;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+  padding: 14px 22px;
+}
+.console-core {
+  width: 49px;
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 50%;
+  background: var(--dial-face);
+  box-shadow: 0 0 0 4px #09252e, 0 0 0 5px #46727b;
+}
+.console-core::before, .console-core::after {
+  content: ""; position: absolute; border-radius: 50%;
+}
+.console-core::before {
+  inset: 3px;
+  border: 4px solid #102c34;
+  background: repeating-conic-gradient(#8caeae 0deg 1.5deg, #183640 1.5deg 15deg);
+}
+.console-core::after {
+  inset: 11px;
+  border: 1px solid #7abeb0;
+  background: radial-gradient(circle, #e9fff5 0 14%, #94f4d0 15% 24%, #20544f 26% 36%, #10242a 38% 52%, #38666a 54% 57%, #103038 59%);
+  box-shadow: 0 0 0 2px #0c2933;
+}
+.mast-title {min-width: 0;}
+.mast-path {display: flex; align-items: center; gap: 8px; margin: 0 0 3px; color: var(--console-muted); font: 500 .7rem/1.4 var(--console-mono);}
+.mast-path a {color: var(--console-mint); text-decoration: none;}
+.mast-path a:hover {text-decoration: underline; text-underline-offset: 3px;}
+body[data-page=workspace] .project-masthead :is(#journey-name,#selected-project-name) {
+  margin: 0; color: var(--console-ink);
+  font: 800 clamp(22px,2.3vw,36px)/1.1 "Zalando Sans Expanded",sans-serif;
+  letter-spacing: -.045em; overflow-wrap: anywhere;
+}
+body[data-page=workspace] .project-masthead :is(#journey-environments,#selected-environments) {
+  grid-area: route; justify-self: end; align-self: center;
+  display: grid; grid-template-columns: minmax(0,auto) minmax(24px,48px) minmax(0,auto);
+  gap: 10px; margin: 0 20px 0 0; padding: 7px 13px;
+  background: #0a2029; border: 1px solid #345862; border-radius: 3px 9px 3px 3px;
+}
+body[data-page=workspace] .project-masthead .platform-endpoint {gap: 2px;}
+body[data-page=workspace] .project-masthead .platform-endpoint small {font: 500 .62rem/1.25 var(--console-mono); letter-spacing: .11em; color: var(--console-muted);}
+body[data-page=workspace] .project-masthead .platform-endpoint:last-child small {color: var(--console-mint);}
+body[data-page=workspace] .project-masthead .platform-endpoint strong {font: 600 .9rem/1.3 var(--console-sans); color: var(--console-ink);}
+.project-masthead .route-bus {width: 100%; height: 1px; border: 0; background: #76aaa9;}
+.project-masthead .route-bus::before {left: 0; top: -2px; width: 4px; height: 4px; background: var(--console-copper);}
+.project-masthead .route-bus::after {right: 0; top: -3px; width: 6px; height: 6px; border: solid var(--console-mint); border-width: 1px 1px 0 0; border-radius: 0; background: none; transform: rotate(45deg);}
+body[data-page=workspace] .project-masthead > .mast-actions {
+  grid-area: actions; display: flex; align-items: center; justify-content: space-between;
+  gap: 6px 15px; flex-wrap: wrap; padding: 5px 15px;
+  margin: 0; border-top: 1px solid var(--console-rule);
+  border-radius: 0 0 4px 4px; background: #0d181e;
+}
+.project-masthead .model-actions {margin-inline-start: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;}
+body[data-page=workspace] .project-masthead .mast-actions :is(button,.comparison-switch) {min-height: 32px; margin: 0; font: 600 .8rem/1.3 var(--console-sans);}
+body[data-page=workspace] .project-masthead #retention-actions {gap: 4px;}
+body[data-page=workspace] .project-masthead #retention-actions:empty {display: none;}
+
+/* The same rim and reading surface follow the user into secondary workflows. */
+body[data-page] dialog.mc-dialog {
+  color: var(--console-ink); background-color: var(--console-base);
+  border: 1px solid #426774; border-radius: 5px 14px 5px 5px;
+}
+body[data-page] .mc-dialog > .dialog-heading {
+  background: var(--console-rim) top / 100% 2px no-repeat,
+    linear-gradient(110deg,#1a3d45,#102a34 62%,#10242d);
+  border-bottom-color: var(--console-rule);
+}
+body[data-page] .mc-dialog > .dialog-heading h2 {color: var(--console-ink);}
+body[data-page] .mc-dialog > .dialog-heading .dialog-close {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  border: 1px solid #44626a; background-color: #0d242c; min-height: 32px;
+  border-radius: 4px; font: 550 .79rem/1 var(--console-sans);
+}
+.dialog-close svg, .baseline-review svg, .command-inspector svg {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+body[data-page] .baseline-review[open] {
+  --review-inset: clamp(14px,2.2vw,26px);
+  display: flex; flex-direction: column; width: min(710px,calc(100% - 28px));
+  height: min(630px, calc(100dvh - 36px)); max-height: calc(100dvh - 36px); overflow: hidden;
+}
+body[data-page] .baseline-review > .dialog-heading {padding: 15px var(--review-inset);}
+body[data-page] .baseline-review > .dialog-body {
+  min-height: 0; max-height: none; flex: 1; padding: 18px var(--review-inset);
+  overflow: auto; scrollbar-gutter: auto; scrollbar-color: #476c74 var(--console-base);
+}
+body[data-page] .baseline-review .baseline-run-scope {
+  display: grid; grid-template-columns: minmax(0,.75fr) minmax(0,1.25fr); align-items: center; gap: 12px 22px;
+  padding: 15px 17px 12px; border: 1px solid #385d65; border-inline-start: 3px solid var(--console-mint);
+  border-radius: 2px 9px 2px 2px;
+  background: radial-gradient(ellipse at top left,#1c4147,transparent 76%), #102932;
+}
+.baseline-platform small, .baseline-destination dt, .baseline-limits dt {
+  color: var(--console-muted); font: 500 .66rem/1.5 var(--console-mono); letter-spacing: .025em;
+}
+.baseline-platform small {text-transform: uppercase; color: var(--console-mint); letter-spacing: .09em;}
+body[data-page] .baseline-review .baseline-platform h3 {
+  margin: 3px 0 0; color: var(--console-ink); font: 650 clamp(19px,2vw,27px)/1.15 var(--console-sans);
+  letter-spacing: -.04em; text-transform: none; overflow-wrap: anywhere;
+}
+.baseline-destination, .baseline-limits {margin: 0;}
+.baseline-destination {display: grid; gap: 6px; padding-left: 16px; border-left: 1px solid var(--console-rule);}
+.baseline-destination dd, .baseline-limits dd {margin: 1px 0 0; font: 500 .79rem/1.45 var(--console-mono); color: var(--console-ink); overflow-wrap: anywhere;}
+body[data-page] .baseline-review .baseline-sharing {
+  grid-column: 1/-1; margin: 0; padding-top: 9px; border-top: 1px solid #35545b;
+  display: flex; gap: 8px; align-items: baseline; color: #d1e2e5; font: 400 .82rem/1.45 var(--console-sans);
+}
+.baseline-sharing svg {align-self: start; margin-top: 2px; width: 14px; height: 14px; color: var(--console-copper);}
+body[data-page] .baseline-review .review-checks {margin: 16px 0; padding: 0; border: 0;}
+body[data-page] .baseline-review .review-checks:first-child {margin-top: 0;}
+body[data-page] .baseline-review .check-manager-tools {display: flex; align-items: center; justify-content: space-between; gap: 10px;}
+body[data-page] .baseline-review .check-manager-tools h3 {margin: 0; font: 650 1.02rem/1.4 var(--console-sans); letter-spacing: -.02em; text-transform: none; color: var(--console-ink);}
+body[data-page] .baseline-review .review-checks .baseline-check-list {margin-top: 6px; border-block: 1px solid var(--console-rule);}
+body[data-page] .baseline-review .baseline-check-list > li {
+  display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; padding: 2px 4px;
+  margin: 0; min-height: 36px; border: 0; border-bottom: 1px solid #243f49;
+}
+body[data-page] .baseline-review .baseline-check-list > li:last-child {border-bottom: 0;}
+body[data-page] .baseline-review .baseline-check-list > li:focus-within {background: #12313a;}
+body[data-page] .baseline-review .baseline-case {flex: 1; min-width: 0;}
+body[data-page] .baseline-review .baseline-case strong {color: var(--console-ink); font: 550 .82rem/1.4 var(--console-mono);}
+body[data-page] .baseline-review .baseline-case:has(>.check-source) {grid-template-columns: minmax(0,.95fr) minmax(0,1.05fr); gap: 4px 10px;}
+body[data-page] .baseline-review .case-actions {flex: none; display: flex; gap: 2px; flex-wrap: wrap; margin: 0;}
+body[data-page] .baseline-review :is(.case-actions button,.edit-checks) {
+  min-height: 31px; padding: 4px 8px; margin: 0; color: #afe6dc; font: 550 .79rem/1.25 var(--console-sans); border-radius: 4px;
+}
+body[data-page] .baseline-review .check-source {margin: 0; padding: 0;}
+body[data-page] .baseline-review .check-source > summary {min-height: 30px; align-content: center; padding: 2px 0; color: #b8ddd9; font: 400 .75rem/1.4 var(--console-mono);}
+body[data-page] .baseline-review .check-source[open] {grid-column: 1/-1; justify-self: stretch;}
+body[data-page] .baseline-review .check-source pre {background: var(--console-inset); color: var(--console-ink);}
+body[data-page] details.command-inspector {
+  min-width: 0; margin: 0; padding: 0; border: 1px solid var(--console-rule);
+  border-radius: 5px; background: var(--console-inset);
+}
+body[data-page] .command-inspector summary {
+  display: flex; align-items: center; gap: 9px; margin: 0; padding: 10px 12px; min-height: 38px;
+  list-style: none; cursor: pointer; color: var(--console-ink); font: 550 .86rem/1.3 var(--console-sans);
+}
+body[data-page] .command-inspector summary:hover {background: #16343d; color: var(--console-mint);}
+body[data-page] .command-inspector summary:focus-visible {outline: 2px solid var(--console-mint); outline-offset: -2px;}
+.command-inspector summary::-webkit-details-marker {display: none;}
+.command-inspector summary > svg:first-child {color: var(--console-mint);}
+.command-inspector summary > svg:last-child {margin-left: auto; width: 13px; height: 13px; color: var(--console-muted);}
+.command-inspector[open] > summary > svg:last-child, .command-step[open] > summary > svg:last-child {transform: rotate(90deg);}
+.command-inspector > summary small {font: 500 .72rem/1.3 var(--console-mono); color: var(--console-muted);}
+body[data-page] .command-inspector > ol {margin: 0; padding: 0 12px 5px; list-style: none;}
+body[data-page] .command-inspector > ol > li {margin: 0; padding: 0;}
+body[data-page] .command-inspector .command-step {border: 0; border-top: 1px solid #29434c; margin: 0; padding: 0; border-radius: 0; background: transparent;}
+body[data-page] .command-step > summary {padding: 7px 1px; font: 500 .8rem/1.4 var(--console-mono); overflow-wrap: anywhere;}
+.command-index {color: var(--console-copper); font-size: .68rem;}
+body[data-page] .command-inspector .command-code {
+  margin: 0 0 8px; padding: 10px 12px; min-width: 0; max-width: 100%; border: 0; border-inline-start: 2px solid #53807d;
+  color: #cde6e8; background: #102932; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+body[data-page] .command-inspector .command-code code {padding: 0; background: transparent; color: inherit; font: 400 .76rem/1.55 var(--console-mono);}
+body[data-page] .baseline-footer {
+  flex: none; display: flex; flex-wrap: wrap; gap: 10px 15px; align-items: center;
+  justify-content: space-between; padding: 12px var(--review-inset); border-top: 1px solid var(--console-rule); background: #102832;
+}
+.baseline-footer p {flex: 1; margin: 0; min-width: 12ch; font: 450 .85rem/1.4 var(--console-sans);}
+.baseline-limits {display: flex; flex-wrap: wrap; gap: 8px 20px;}
+.baseline-limits dd {font-weight: 600; font-variant-numeric: tabular-nums;}
+body[data-page] .baseline-footer .primary {display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 38px; margin: 0; font: 650 .85rem/1.25 var(--console-sans);}
+@media (prefers-reduced-motion:no-preference) {
+  .console-core::before {animation: console-align .55s cubic-bezier(.18,.65,.3,1) both;}
+  .command-inspector summary>svg:last-child {transition: transform .16s ease;}
+  @keyframes console-align {from {transform: rotate(-26deg);} to {transform: rotate(0);}}
+}
+@media (max-width:760px) {
+  body[data-page=workspace] main.app-main .project-masthead {grid-template: "identity" auto "route" auto "actions" auto / minmax(0,1fr);}
+  body[data-page=workspace] .project-masthead > .mast-identity {padding: 12px 16px 10px; gap: 12px;}
+  .console-core {width: 36px;}
+  .console-core::after {inset: 8px;}
+  body[data-page=workspace] .project-masthead :is(#journey-environments,#selected-environments) {justify-self: start; margin: 0 12px 9px; padding: 5px 9px; gap: 8px;}
+  body[data-page=workspace] .project-masthead .platform-endpoint {display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 5px;}
+  body[data-page=workspace] .project-masthead .platform-endpoint strong {font-size: .78rem;}
+  body[data-page=workspace] .project-masthead .mast-actions {padding: 5px 8px; gap: 4px;}
+  .project-masthead .model-actions {gap: 4px;}
+}
+@media (max-width:520px) {
+  body[data-page] .baseline-review[open] {width: calc(100% - 16px); height: min(650px,calc(100dvh - 16px)); max-height: calc(100dvh - 16px);}
+  body[data-page] .baseline-review > .dialog-heading {padding-block: 10px;}
+  body[data-page] .baseline-review > .dialog-body {padding-block: 12px;}
+  body[data-page] .baseline-review .baseline-run-scope {grid-template-columns: minmax(0,1fr); gap: 8px; padding: 12px;}
+  .baseline-destination {border: 0; padding: 0; gap: 8px; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr);}
+  .baseline-destination dd {font-size: .73rem;}
+  body[data-page] .baseline-review .review-checks {margin: 12px 0;}
+  body[data-page] .baseline-review .review-checks .baseline-case:has(>.check-source) {grid-template-columns: minmax(0,1fr); gap: 0;}
+  body[data-page] .baseline-review .check-source .source-filename {display: inline;}
+  body[data-page] .baseline-review .check-source .compact-source-line {display: none;}
+  body[data-page] .baseline-review .check-source > summary {min-height: 26px;}
+  body[data-page] .baseline-review .baseline-check-list > li {gap: 6px; padding: 4px 0;}
+  body[data-page] .baseline-footer {display: grid; grid-template-columns: 1fr; padding-block: 10px; gap: 8px;}
+  .baseline-limits {display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;}
+  body[data-page] .baseline-footer .primary {width: 100%; min-height: 42px;}
+  body[data-page] .baseline-review .case-actions {max-width: 65px; justify-content: end;}
+  .instrument-header .section-identity {gap: 10px;}
+  .instrument-header .section-identity .console-core {width: 26px;}
+  .instrument-header .section-identity .console-core::after {inset: 6px;}
+}
+@media (forced-colors:active) {
+  .console-core {outline: 1px solid CanvasText;}
+  .project-masthead .route-bus {border-top: 1px solid CanvasText;}
+}
+
+/* The local machine is shared by both runs. Its readout stays outside the run switcher. */
+body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
+  grid-template: "identity route hardware" auto "actions actions actions" auto / minmax(0,1fr) auto auto;
+}
+.project-masthead .mast-hardware {
+  grid-area: hardware; align-self: center; margin: 8px 16px 8px 0;
+  padding: 0 0 0 16px; border-inline-start: 1px solid var(--console-rule);
+}
+.mast-hardware .local-ram {position: relative; width: 163px;}
+.mast-hardware dt {
+  display: flex; gap: 6px; align-items: center; margin: 0; color: var(--console-muted);
+  font: 550 .71rem/1.35 var(--console-sans);
+}
+.mast-hardware dt svg {color: var(--console-mint); width: 15px;}
+.mast-hardware dd {margin: 0;}
+.ram-sample {display: inline-grid; justify-items: start; min-width: 0; gap: 1px;}
+.ram-qualifier {white-space: nowrap; color: #aac9cf; font: 450 .63rem/1.2 var(--console-sans);}
+.mast-hardware .ram-value {font: 650 1.02rem/1.25 var(--console-mono); letter-spacing: -.035em;}
+body.guided-app .run-readouts.run-metrics-only {grid-template-columns: repeat(3,minmax(0,1fr));}
+body.guided-app .run-metrics-only>div:nth-child(3) {border-top: 0;}
+body.guided-app .run-metrics-only>div:nth-child(3)::before {display: block;}
+
+/* Reuse the masthead dial at reading size. Color and text identify the active lane. */
+body[data-page] dialog[data-lane=comparison] {--console-rim: linear-gradient(90deg,#efb78b 0 44px,#776052 44px 78%,#98d9c9 78% 81%,#345461 81%);}
+body[data-page] dialog.mc-dialog > .dialog-heading h2 {
+  display: flex; align-items: center; gap: 11px; min-width: 0; overflow-wrap: anywhere;
+}
+body[data-page] dialog.mc-dialog > .dialog-heading h2::before {
+  content: ""; display: block; flex: none; position: static; width: 25px; height: 25px; margin: 0;
+  border-radius: 50%; box-shadow: 0 0 0 2px #0b232b, 0 0 0 3px #456570;
+  background: radial-gradient(circle,#e7fff8 0 9%,#74d7bb 10% 16%,#10313a 18% 31%,#588e8e 33% 36%,#112c35 38% 51%,transparent 53%), var(--dial-face);
+}
+body[data-page] .mc-dialog>.dialog-heading .dialog-close {flex: none; margin-inline-start: auto; min-width: 38px; min-height: 36px;}
+body[data-page] .mc-dialog :is(.usage-title,.review-title)>p {margin-inline-start: 36px;}
+body.guided-app #journey-layout .journey-provider {
+  height: auto; min-height: 34px; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+}
+body.guided-app #journey-layout[data-loading-comparison] {display: none!important;}
+body.guided-app #comparison-setup:not([hidden]) {
+  box-sizing: border-box; min-height: 50px; padding: 6px 13px; gap: 8px 12px;
+  border: 1px solid var(--console-rule); border-radius: 4px 10px 4px 4px;
+  background: linear-gradient(105deg,#17272d,#101b21 72%);
+}
+.comparison-loading-meter {
+  width: clamp(52px,12vw,128px); height: 3px; margin-inline-start: auto;
+  border: 0; accent-color: var(--console-mint);
+}
+@media (prefers-reduced-motion:reduce) {
+  .comparison-loading-meter {visibility: hidden;}
+}
+body[data-page] dialog:is(.model-picker,.comparison-review)[open] {
+  display: flex; flex-direction: column; width: min(545px,calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: hidden;
+}
+body[data-page] dialog.model-picker[open] {height: min(390px,calc(100dvh - 24px));}
+body[data-page] dialog:is(.model-picker,.comparison-review)>.dialog-body {
+  min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1 1 auto; padding: clamp(14px,2.2vw,23px); background: var(--console-base);
+}
+body[data-page] .model-reference {
+  display: flex; flex-wrap: wrap; gap: 5px 12px; align-items: baseline; padding: 9px 12px; margin: 0 0 16px;
+  background: #102e34; border-inline-start: 2px solid var(--console-mint); color: var(--console-ink);
+}
+.model-reference span,.model-reference small {color: var(--console-muted); font: 500 .76rem/1.4 var(--console-sans);}
+.model-reference strong {font: 550 .85rem/1.4 var(--console-mono); overflow-wrap: anywhere;}
+body[data-page] .mc-dialog>.model-picker-actions {
+  display: flex; justify-content: flex-end; flex: none; margin: 0; padding: 10px clamp(14px,2.2vw,23px);
+  background: #102832; border-top: 1px solid var(--console-rule);
+}
+body[data-page] .model-picker-actions .primary {margin: 0; min-height: 38px; font: 650 .86rem/1.35 var(--console-sans);}
+body[data-page] .model-picker .model-fields label {
+  display: grid; gap: 5px; margin: 0; color: var(--console-muted); font: 550 .8rem/1.4 var(--console-sans);
+}
+body[data-page] .model-picker .model-fields select {
+  margin: 0; min-height: 40px; width: 100%; background-color: var(--console-inset); border-color: #486873;
+  color: var(--console-ink); font: 550 .84rem/1.3 var(--console-sans);
+}
+body[data-page] .model-picker .effort-picker {margin: 0; min-width: 0;}
+body[data-page] .model-picker .effort-picker legend {
+  margin: 0; padding: 0 0 7px; font: 550 .8rem/1.4 var(--console-sans); color: var(--console-muted);
+}
+body[data-page] .model-picker .model-options-state {padding: 16px 0 0; min-block-size: 0;}
+body[data-page] .model-picker .effort-options {gap: 5px; margin: 0;}
+body[data-page] .model-picker .effort-options label {margin: 0;}
+body[data-page] .model-picker .effort-options span {
+  background: #102932; border-color: #48646e; color: #d2e5e8; padding: 5px 9px; font: 550 .8rem/1.4 var(--console-sans);
+}
+body[data-page] .model-picker .effort-options input:checked+span {
+  color: #defff2; background: #21483f; border-color: #7dc9ad; box-shadow: inset 0 -2px #96e1c7;
+}
+body[data-page] .model-picker .effort-options input:focus-visible+span {outline: 2px solid var(--console-mint); outline-offset: 2px;}
+body[data-page] .workflow-view .provider-context, body[data-page] .workflow-view .task-header {
+  background: var(--console-rim) top/100% 2px no-repeat,linear-gradient(105deg,#15353e,#0c222c);
+  border-color: var(--console-rule); color: var(--console-ink);
+}
+@media (max-width:1000px) {
+  body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
+    grid-template: "identity hardware" auto "route hardware" auto "actions actions" auto / minmax(0,1fr) auto;
+  }
+  body.guided-app .project-masthead #journey-environments {justify-self: start; margin: 0 14px 10px; padding: 5px 8px;}
+  .project-masthead .mast-hardware {align-self: center;}
+}
+@media (max-width:600px) {
+  body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
+    grid-template: "identity hardware" auto "route route" auto "actions actions" auto / minmax(0,1fr) auto;
+  }
+  body.guided-app .project-masthead>.mast-identity {padding: 13px 9px 12px 13px; gap: 9px;}
+  body.guided-app .project-masthead .console-core {width: 27px;}
+  body.guided-app .project-masthead .console-core::after {inset: 6px;}
+  body.guided-app .project-masthead #journey-name {font-size: clamp(18px,4.3vw,24px);}
+  body.guided-app .project-masthead #journey-environments {margin: 0 10px 7px; width: calc(100% - 20px); justify-content: space-between;}
+  .project-masthead .mast-hardware {align-self: start; margin: 9px 7px 5px 0; padding: 0 0 0 8px;}
+  .mast-hardware .local-ram {width: 131px;}
+  .mast-hardware dt {gap: 3px; font-size: .65rem;}
+  .mast-hardware .ram-value {font-size: .86rem;}
+  body[data-page] dialog.model-picker[open] {height: min(495px,calc(100dvh - 18px));}
+}
+
+/* The last open project sits beside the page title on both navigation stops. */
+body[data-page] .instrument-header:has(.return-project:not([hidden])) {
+  grid-template-columns: auto minmax(0,auto) minmax(0,1fr);
+  justify-content:start; column-gap:clamp(12px,2vw,26px);
+}
+body[data-page] .instrument-header .return-project:not([hidden]) {
+  display:grid;grid-template-columns:18px minmax(0,1fr);align-items:center;column-gap:8px;
+  width:fit-content;max-width:min(34vw,280px);padding:6px 12px;
+  background:#103239;border:1px solid #507c80;border-radius:5px;
+  text-decoration:none;color:#dffcf4;font:650 .8rem/1.3 var(--console-sans);
+}
+.instrument-header .return-project svg {grid-row:span 2;width:18px;fill:none;stroke:var(--console-mint);stroke-width:1.7;transform:rotate(180deg);}
+.instrument-header .return-project strong {font:500 .7rem/1.4 var(--console-mono);color:#a4d5d2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+body[data-page] .instrument-header .return-project:hover {background:#1b4449;border-color:var(--console-mint);}
+@media(max-width:700px) {
+  body[data-page] .instrument-header:has(.return-project:not([hidden])) {grid-template-columns:minmax(0,1fr) auto;gap:8px;}
+  body[data-page] .instrument-header:has(.return-project:not([hidden]))>img {display:none;}
+  body[data-page] .instrument-header .return-project:not([hidden]) {max-width:43vw;padding:5px 8px;}
+}
+
+/* The chip is printed on the same board as its stage. */
+body[data-page] .processor-face .processor-dial {opacity:.56;}
+body[data-page] .processor-face .processor-engraving {font-family:var(--console-mono);letter-spacing:-.04em;}

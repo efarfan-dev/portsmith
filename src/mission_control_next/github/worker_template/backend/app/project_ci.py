@@ -1,0 +1,553 @@
+"""Data-only, reusable Clang execution contract. Uploaded code runs on GitHub only.
+
+Legacy fixture readers remain separate so historical evidence keeps its original
+meaning. This profile admits bounded source/configuration, never fixture names.
+"""
+import base64
+import configparser
+import json
+from pathlib import PurePosixPath
+import re
+import time
+
+from backend.app.project_execution_data import encode, decode, sha, identity, manifest
+
+PROFILE = 'project-execution-ci-v1'
+REPOSITORY = '__EXECUTION_REPOSITORY__'
+WORKFLOW = '.github/workflows/byteorder-repaired-build.yml'
+PREFIX = 'reviewed project execution '
+WORKSPACE = '/tmp/mission-control-project'
+PLATFORMS = {
+    'linux-x64': {'os': 'linux', 'cpu': 'x86_64'},
+    'linux-arm64': {'os': 'linux', 'cpu': 'arm64'},
+    'linux-riscv64': {'os': 'linux', 'cpu': 'riscv64'},
+    'macos-x64': {'os': 'macos', 'cpu': 'x86_64'},
+    'macos-arm64': {'os': 'macos', 'cpu': 'arm64'},
+    'windows-x64': {'os': 'windows', 'cpu': 'x86_64'},
+    'windows-arm64': {'os': 'windows', 'cpu': 'arm64'},
+}
+RUNNERS = {'linux-x64': 'ubuntu-24.04', 'linux-arm64': 'ubuntu-24.04-arm',
+           'macos-x64': 'macos-15-intel', 'macos-arm64': 'macos-15',
+           'windows-x64': 'windows-2025', 'windows-arm64': 'windows-11-arm'}
+TRIPLES = {'linux-x64': 'x86_64-linux-gnu', 'linux-arm64': 'aarch64-linux-gnu',
+           'linux-riscv64': 'riscv64-linux-gnu', 'macos-x64': 'x86_64-apple-darwin',
+           'macos-arm64': 'arm64-apple-darwin', 'windows-x64': 'x86_64-pc-windows-msvc',
+           'windows-arm64': 'aarch64-pc-windows-msvc'}
+LIMITS = dict(job_minutes=60, build_seconds=180, dependency_seconds=600,
+              check_seconds=60, output_bytes=16384, source_bytes=24576,
+              artifact_bytes=32*1048576, retries=0)
+PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
+          'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
+WORKER_RELEASE = 'native-longer-limits-v11'
+SOURCE = {'.c', '.cc', '.cpp', '.cxx'}
+HEADERS = {'.h', '.hh', '.hpp', '.hxx'}
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def path(value, directory=False):
+    require(isinstance(value, str) and 0 < len(value) <= 180, 'Select a bounded project-relative path.')
+    if value == '.' and directory:
+        return value
+    parts = PurePosixPath(value).parts
+    require(value == '/'.join(parts) and not value.startswith('/') and
+            all(re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}', p) and p not in ('.', '..') for p in parts),
+            'Execution paths must be relative, without traversal or shell expressions.')
+    return value
+
+
+def source_files(files):
+    require(isinstance(files, dict) and 0 < len(files) <= 64 and
+            sum(len(v) for v in files.values()) <= LIMITS['source_bytes'],
+            'GitHub execution supports at most64 UTF-8 files /24KiB source; reduce the submitted execution scope.')
+    require(len({n.casefold() for n in files})==len(files),'Source paths conflict on the selected case-insensitive platform.')
+    for name, raw in files.items():
+        path(name)
+        require(isinstance(raw, bytes) and b'\0' not in raw, 'Execution source must be UTF-8 text without NULs.')
+        raw.decode('utf-8')
+        require(not any(p in ('.git', '.github', '.ssh', '.codex', '.claude') for p in PurePosixPath(name).parts)
+                and PurePosixPath(name).name not in ('.env', 'auth.json'), 'Authentication and CI configuration are outside project execution source.')
+    return files
+
+
+def platform_id(value):
+    for key, platform in PLATFORMS.items():
+        if value == platform:
+            return key
+    raise ValueError('Choose a supported operating system and CPU pair.')
+
+
+def dependency_metadata(files, manager=None):
+    """Inspect declarations as data; no install, Python recipe import or lookup."""
+    original_files=files
+    if manager=='conan':files={n:v for n,v in files.items() if n not in ('vcpkg.json','vcpkg-configuration.json')}
+    elif manager=='vcpkg':files={n:v for n,v in files.items() if n not in ('conanfile.txt','conanfile.py','conan.lock')}
+    managers = [m for m, names in [('conan', ('conanfile.txt', 'conanfile.py')), ('vcpkg', ('vcpkg.json',))]
+                if any(n in files for n in names)]
+    result = dict(manager=managers[0] if len(managers) == 1 else 'none', manifests=[], declared=[],
+                  pinned=False, missing=[], documentation=[], setup_state='Not run')
+    result['available_managers']=[m for m,names in [('conan',('conanfile.txt','conanfile.py')),('vcpkg',('vcpkg.json',))] if any(n in original_files for n in names)]
+    result['manifests'] = [n for n in ('conanfile.txt', 'conanfile.py', 'conan.lock', 'vcpkg.json', 'vcpkg-configuration.json') if n in files]
+    if len(managers) > 1:
+        result['manager'] = 'selection-required'
+        result['missing'].append('Both Conan and vcpkg manifests exist. Select the existing manager to use; neither is migrated or removed.')
+        result['per_manager']={}
+        for chosen in managers:
+            try:result['per_manager'][chosen]=dependency_metadata(original_files,chosen)
+            except (ValueError,KeyError,TypeError) as error:result['per_manager'][chosen]=dict(missing=[str(error)])
+        result['declared']=[r for row in result['per_manager'].values() for r in row.get('declared',[])]
+        return result
+    if 'conanfile.txt' in files:
+        parser = configparser.ConfigParser(interpolation=None, allow_no_value=True, delimiters=('=',), strict=True)
+        parser.optionxform = str
+        parser.read_string(files['conanfile.txt'].decode())
+        require(not set(parser.sections()) - {'requires', 'tool_requires', 'generators', 'options'},
+                'Unsupported Conan manifest section; review the supported Conan2 CMake configuration.')
+        for section in ('requires','tool_requires'):
+            result['declared'] += [dict(reference=k,manager='conan',kind=section) for k in parser[section]] if parser.has_section(section) else []
+        if parser.has_section('generators'):require(not set(parser['generators'])-{'CMakeDeps','CMakeToolchain','VirtualRunEnv','VirtualBuildEnv'},'Review a supported Conan2 CMake generator; unknown generators are not activated.')
+        result['pinned'] = bool(result['declared']) and all(re.fullmatch(r'[A-Za-z0-9_.+-]+/[A-Za-z0-9_.+-]+(?:#[a-f0-9]{32,40})?', r['reference']) for r in result['declared'])
+        if not result['pinned']:
+            result['missing'].append('Conan requirements need explicit versions; version ranges or Python recipes need a reviewed configuration change.')
+        result['documentation'] += ['https://docs.conan.io/2/reference/commands/install.html', 'https://docs.conan.io/2/reference/tools/cmake/cmakedeps.html']
+    elif 'conanfile.py' in files:
+        result['missing'].append('Python Conan recipes require an explicit supported configuration; automatic recipe execution is not enabled. Preserve the recipe and review a data-only Conan2 manifest.')
+    if 'vcpkg.json' in files:
+        value = decode(files['vcpkg.json'])
+        require(isinstance(value, dict), 'Invalid vcpkg manifest.')
+        result['declared'] += [dict(reference=r if isinstance(r,str) else r.get('name'), constraint=r if isinstance(r,dict) else None, manager='vcpkg') for r in value.get('dependencies', [])]
+        require(not value.get('overlay-ports') and not value.get('overlay-triplets'),'Custom vcpkg overlays require a separate supported configuration review.')
+        if 'vcpkg-configuration.json' in files:
+            registry=decode(files['vcpkg-configuration.json'])
+            require(not registry.get('registries') and registry.get('default-registry',{}).get('kind','builtin')=='builtin','Custom vcpkg registries are outside this bounded execution profile; preserve the configuration and review supported dependency setup.')
+        result['baseline'] = value.get('builtin-baseline')
+        result['pinned'] = bool(re.fullmatch('[a-f0-9]{40}', str(result['baseline'])))
+        if not result['pinned']:
+            result['missing'].append('vcpkg execution needs the existing builtin-baseline commit pinned in vcpkg.json. Review adding a baseline; versions are not selected silently.')
+        result['documentation'] += ['https://learn.microsoft.com/vcpkg/consume/manifest-mode', 'https://learn.microsoft.com/vcpkg/reference/vcpkg-json']
+    result['cmake_packages'] = [dict(name=m[0], declaration=m[1].strip()) for raw in files.values()
+        for m in re.findall(r'\bfind_package\s*\(\s*([A-Za-z0-9_+-]+)([^)]{0,200})\)', raw.decode(), re.I)]
+    result['external_packages']=[p for p in result['cmake_packages'] if p['name'] not in ('Threads',)]
+    if not managers and result['external_packages']:
+        result['missing'].append('CMake declares libraries without a managed resolution. Review dependency configuration; documentation lookup does not install them.')
+    return result
+
+
+def inspect(files):
+    source_files(files)
+    names = sorted(n for n in files if PurePosixPath(n).suffix.lower() in SOURCE)
+    mains = [n for n in names if re.search(r'\bmain\s*\(', files[n].decode())]
+    targets = re.findall(r'\badd_executable\s*\(\s*([A-Za-z_][A-Za-z0-9_.-]{0,79})\s', files.get('CMakeLists.txt', b'').decode(), re.I)
+    deps = dependency_metadata(files)
+    cmake = 'CMakeLists.txt' in files
+    missing = list(deps['missing'])
+    if 'CMakePresets.json' in files or 'CMakeUserPresets.json' in files:
+        missing.append('Existing CMake presets must be reviewed; this execution profile currently uses an explicit root CMake target, not automatic preset selection. Preserve the preset and supply a reviewed supported configuration.')
+    if cmake and len(targets) != 1:
+        missing.append('Select the existing CMake executable target and its build-relative executable path.')
+    if not cmake and any(n.endswith('.c') for n in names) and any(not n.endswith('.c') for n in names):
+        missing.append('Mixed C/C++ compilation requires the existing root CMake configuration; direct compilation will not reinterpret C as C++.')
+    if not cmake and len(mains) != 1:
+        missing.append('Select exactly one executable entry point and its C/C++ source files.')
+    if not names:
+        missing.append('No supported C or C++ source was found.')
+    if not cmake and deps['manager'] != 'none':
+        missing.append('Managed dependencies currently require the existing root CMake project; review build instructions.')
+    config = dict(version=1, build=dict(system='cmake' if cmake else 'direct', target=targets[0] if len(targets)==1 else 'program',
+        executable=targets[0] if len(targets)==1 else 'program', sources=names, include_dirs=sorted({'.', *(str(PurePosixPath(n).parent) for n in files if PurePosixPath(n).suffix.lower() in HEADERS)}),
+        c_standard='c11', cxx_standard='c++17', definitions=[]), dependencies=dict(manager=deps['manager'], manifest='conanfile.txt' if 'conanfile.txt' in files else 'vcpkg.json' if 'vcpkg.json' in files else None,
+        tool_version='2.27.1' if deps['manager']=='conan' else deps.get('baseline')), sanitizers=['undefined'])
+    return dict(state='Configuration required' if missing else 'Ready for review', missing=missing, detected=dict(sources=names,main_candidates=mains,executable_targets=targets), config=config, dependencies=deps)
+
+
+def configuration(files, value):
+    source_files(files)
+    require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
+    require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
+    b, d = value['build'], value['dependencies']
+    require(set(b)=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
+    path(b['executable'])
+    require(b['c_standard'] in ('c99','c11','c17') and b['cxx_standard'] in ('c++11','c++14','c++17','c++20'), 'Unsupported language standard.')
+    require(isinstance(b['sources'],list) and 0<len(b['sources'])<=24 and len(set(b['sources']))==len(b['sources']) and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b['sources']), 'Select existing C/C++ translation units without duplicates.')
+    require(isinstance(b['include_dirs'],list) and len(b['include_dirs'])<=16, 'Too many include directories.')
+    for directory in b['include_dirs']:
+        path(directory, True)
+        require(directory=='.' or any(n.startswith(directory+'/') for n in files), 'Include directory is absent from the submitted source.')
+    require(isinstance(b['definitions'],list) and len(b['definitions'])<=16 and all(re.fullmatch('[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_+.-]{1,80})?', v) for v in b['definitions']), 'Definitions must be bounded compiler definitions, not command options.')
+    require(value['sanitizers'] in ([], ['undefined'], ['signed-integer-overflow']), 'Supported sanitizer policy is undefined-behavior checks or explicitly disabled.')
+    require(set(d)=={'manager','manifest','tool_version'} and d['manager'] in ('none','conan','vcpkg'), 'Select one existing dependency manager.')
+    metadata = dependency_metadata(files,d['manager'] if d['manager']!='none' else None)
+    if d['manager']=='none':
+        require(not metadata['manifests'] and not metadata['external_packages'] and d['manifest'] is None and d['tool_version'] is None, 'Declared dependencies cannot be silently skipped. Select and review the existing manager.')
+    elif d['manager']=='conan':
+        require(b['system']=='cmake' and d['manifest']=='conanfile.txt' and 'conanfile.txt' in files and d['tool_version']=='2.27.1', 'Conan execution supports existing conanfile.txt with reviewed Conan2.27.1 and root CMake.')
+        require(metadata['pinned'], 'Conan requirements must preserve explicit version constraints.')
+    else:
+        require(b['system']=='cmake' and d['manifest']=='vcpkg.json' and 'vcpkg.json' in files and metadata.get('baseline')==d['tool_version'] and metadata['pinned'], 'vcpkg execution requires its exact existing builtin-baseline commit and root CMake.')
+    modes=value.get('build_modes',[])
+    require(isinstance(modes,list) and len(modes)<=3,'Review at most3 optimization/sanitizer modes.')
+    for mode in modes:
+        require(set(mode)=={'name','optimization','sanitizers'} and re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,31}',mode['name']) and mode['optimization'] in ('O0','O2') and mode['sanitizers'] in ([],['undefined'],['signed-integer-overflow']),'Invalid frozen build mode.')
+    require(len({m['name'] for m in modes})==len(modes),'Build mode names must be distinct.')
+    harnesses=value.get('test_harnesses',[])
+    require(isinstance(harnesses,list) and len(harnesses)<=8,'Review at most8 auxiliary test harnesses.')
+    for h in harnesses:
+        require(set(h)=={'name','files','sources','include_dirs'} and re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,47}',h['name']),'Invalid auxiliary harness configuration.')
+        require(isinstance(h['files'],dict) and 0<len(h['files'])<=8 and all(isinstance(v,str) and len(v)<=12000 for v in h['files'].values()),'Review bounded test source bytes.')
+        auxiliary=source_files({n:base64.b64decode(raw,validate=True) for n,raw in h['files'].items()})
+        require(not set(auxiliary)&set(files),'Test harness source must stay outside production project source.')
+        require(isinstance(h['sources'],list) and h['sources'] and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in h['sources']),'Select the existing production translation units used by this harness.')
+        require(isinstance(h['include_dirs'],list) and len(h['include_dirs'])<=16,'Invalid harness include directories.')
+        for folder in h['include_dirs']:path(folder,True)
+    require(len({h['name'] for h in harnesses})==len(harnesses),'Auxiliary harness names must be distinct.')
+    if b['system']=='cmake':
+        require('CMakeLists.txt' in files, 'Root CMakeLists.txt is missing.')
+    else:
+        require(not (any(n.endswith('.c') for n in b['sources']) and any(not n.endswith('.c') for n in b['sources'])),'Mixed C/C++ translation units require a root CMake configuration.')
+        require(sum(bool(re.search(r'\bmain\s*\(',files[n].decode())) for n in b['sources'])==1, 'Select one recognizable main() for the direct executable.')
+    return value
+
+
+def normalize(checks):
+    require(isinstance(checks,list) and 0 < len(checks)<=64, 'Review one to16 input-only checks, reusing existing project tests.')
+    names=[]
+    for c in checks:
+        require(set(c) in ({'name','command','inputs','behavior'},{'name','command','inputs','behavior','mode'}) and re.fullmatch('[A-Za-z0-9_-]{1,48}',c['name']), 'Invalid input-only check.')
+        require(c['name'] not in ('configure','build','dependencies','compiler') and c['name'] not in names, 'Check names must be unique and separate from build operations.')
+        require(set(c['inputs'])=={'stdin'} and isinstance(c['inputs']['stdin'],str) and len(c['inputs']['stdin'].encode())<=8192 and '\0' not in c['inputs']['stdin'], 'Invalid stdin.')
+        cmd=c['command']
+        require(isinstance(cmd,list) and 1<=len(cmd)<=33 and (cmd[0] in ('{program}','{ctest}') or re.fullmatch(r'\{harness:[A-Za-z][A-Za-z0-9_-]{0,47}\}',cmd[0])) and all(isinstance(a,str) and len(a)<=1024 and '\0' not in a for a in cmd), 'Checks must invoke the configured program or existing CTest suite; no shell.')
+        if cmd[0]=='{ctest}':
+            require(not c['inputs']['stdin'] and len(cmd)<=11 and len(set(cmd[1:]))==len(cmd)-1 and
+                    all(re.fullmatch(r'[A-Za-z0-9_.+:-]{1,96}', n) for n in cmd[1:]),
+                    'Select up to ten literal CTest names without arguments or stdin.')
+        require(isinstance(c['behavior'],str) and 0<len(c['behavior'])<=512, 'Describe each proposed check without expected answers.')
+        if 'mode' in c:require(bool(re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,31}',c['mode'])),'Invalid check mode.')
+        names.append(c['name'])
+        if c['command'][0]=='{ctest}':names.append(c['name']+'-inventory')
+    require(len(names)==len(set(names)) and sum(c['command'][0]=='{ctest}' for c in checks)<=1,'Check/inventory names must be distinct; reuse one existing CTest suite.')
+    return checks
+
+
+def execution_root(platform):
+    return 'C:/mission-control-project' if platform['os']=='windows' else ('/private' if platform['os']=='macos' else '')+WORKSPACE
+
+
+def executable_name(name, platform):
+    return name+'.exe' if platform['os']=='windows' and not name.lower().endswith('.exe') else name
+
+
+def conan_profile(platform,config,clang_major):
+    """Native compiler/CRT identity; Windows LLVM uses MSVC, never libstdc++."""
+    key=platform_id(platform)
+    values=dict(os='Windows' if platform['os']=='windows' else 'Macos' if platform['os']=='macos' else 'Linux',arch='armv8' if platform['cpu']=='arm64' else 'x86_64',compiler='apple-clang' if platform['os']=='macos' else 'clang')
+    values['compiler.version']=str(clang_major)
+    if platform['os']=='windows':
+        values.update({'compiler.runtime':'static','compiler.runtime_type':'Release','compiler.runtime_version':'v144'})
+    else:values['compiler.libcxx']='libc++' if platform['os']=='macos' else 'libstdc++11'
+    values.update({'compiler.cppstd':config['build']['cxx_standard'].replace('c++',''),'build_type':'Release'})
+    conf='tools.build:jobs=1\ntools.cmake.cmaketoolchain:user_presets=\n'
+    if platform['os']=='windows':conf+='tools.cmake.cmaketoolchain:generator=Ninja\ntools.build:compiler_executables={"c":"clang","cpp":"clang++"}\n'
+    return '[settings]\n'+''.join(k+'='+v+'\n' for k,v in values.items())+'[conf]\n'+conf
+
+
+def cacheable_packages(files, config, platform):
+    if platform != PLATFORMS['windows-x64'] or config['dependencies']['manager'] != 'vcpkg':
+        return False
+    if 'vcpkg-configuration.json' in files or config.get('build_modes'):
+        return False
+    doc = decode(files['vcpkg.json'])
+    allowed = {'name','version','version-string','version-semver','description','dependencies','builtin-baseline'}
+    return (not set(doc) - allowed and bool(doc.get('dependencies'))
+            and all(isinstance(n,str) and re.fullmatch(r'[a-z0-9][a-z0-9-]*',n)
+                    for n in doc['dependencies']))
+
+
+def _steps(files, config, checks, platform, phase):
+    """Deterministic commands; all uploaded build instructions execute remotely."""
+    configuration(files,config);normalize(checks)
+    require(not any(c['command'][0]=='{ctest}' for c in checks) or config['build']['system']=='cmake','Existing CTest checks require the root CMake project; direct builds cannot invent a suite.')
+    key=platform_id(platform)
+    windows=platform['os']=='windows'
+    root=execution_root(platform)
+    src,build=root+'/source',root+'/build'
+    b,d=config['build'],config['dependencies']
+    clang='clang++' if any(PurePosixPath(n).suffix.lower()!='.c' for n in b['sources']) else 'clang'
+    result=[]
+    def add(name,argv,kind='build',stdin=''):
+        result.append(dict(name=name,argv=argv,phase=kind,stdin=stdin))
+    if phase!='target-verify':
+        if d['manager']=='conan':
+            python=root+('/tools/Scripts/python.exe' if windows else '/tools/bin/python')
+            add('dependency-tools',['python' if windows else 'python3','-m','venv',root+'/tools'],'dependency')
+            add('dependency-tool-install',[python,'-m','pip','install','--disable-pip-version-check','conan=='+d['tool_version']],'dependency')
+            args=[root+('/tools/Scripts/conan.exe' if windows else '/tools/bin/conan'),'install',src+'/conanfile.txt','--profile:host',root+'/conan-profile','--profile:build',root+'/conan-profile','--build=missing','--output-folder',root+'/dependencies','--format=json','--out-file',root+'/resolved-graph.json','--lockfile-out',root+'/resolved.lock']
+            if 'conan.lock' in files:args += ['--lockfile',src+'/conan.lock']
+            parser=configparser.ConfigParser(allow_no_value=True,interpolation=None);parser.optionxform=str;parser.read_string(files['conanfile.txt'].decode())
+            generators=list(parser['generators']) if parser.has_section('generators') else []
+            for generator in ('CMakeDeps','CMakeToolchain'):
+                if generator not in generators:args+=['-g',generator]
+            add('dependencies',args,'dependency')
+            add('dependency-policy',['python' if windows else 'python3','tools/ci/project_execution.py','dependency-policy','--root',root],'dependency')
+        elif d['manager']=='vcpkg':
+            add('dependency-checkout',['git','clone','--filter=blob:none','https://github.com/microsoft/vcpkg.git',root+'/vcpkg'],'dependency')
+            add('dependency-pin',['git','-C',root+'/vcpkg','checkout','--detach',d['tool_version']],'dependency')
+            add('dependency-bootstrap',(['cmd.exe','/d','/c',root+'/vcpkg/bootstrap-vcpkg.bat','-disableMetrics'] if windows else [root+'/vcpkg/bootstrap-vcpkg.sh','-disableMetrics']),'dependency')
+            if cacheable_packages(files, config, platform):
+                add('dependency-package-install',[root+'/vcpkg/vcpkg.exe','install','--triplet=x64-windows-static',
+                    '--x-manifest-root='+root+'/package-manifest','--x-install-root='+root+'/packages-installed',
+                    '--binarysource=clear','--binarysource=files,'+root+'/package-cache,readwrite'],'dependency')
+        flags=['-O2','-Wall','-Wextra','-fno-color-diagnostics',*['-D'+v for v in b['definitions']]]
+        if key in ('macos-arm64','linux-x64','windows-arm64'):
+            flags.append('--target='+TRIPLES[key])
+        if windows and b['system']=='direct':flags+=['-fms-runtime-lib=static']
+        if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
+        if b['system']=='cmake':
+            argv=['cmake','-S',src,'-B',build,'-G','Ninja' if windows else 'Unix Makefiles','-DCMAKE_BUILD_TYPE=Release','-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++','-DCMAKE_EXPORT_COMPILE_COMMANDS=ON','-DCMAKE_C_FLAGS='+' '.join(flags),'-DCMAKE_CXX_FLAGS='+' '.join(flags),'-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF','-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF']
+            if windows:argv+=['-DCMAKE_POLICY_DEFAULT_CMP0091=NEW','-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded']
+            if d['manager']=='conan':argv+=['-DCMAKE_TOOLCHAIN_FILE='+root+'/dependencies/conan_toolchain.cmake']
+            elif d['manager']=='vcpkg':argv+=['-DCMAKE_TOOLCHAIN_FILE='+root+'/vcpkg/scripts/buildsystems/vcpkg.cmake','-DVCPKG_TARGET_TRIPLET='+( ('arm64' if platform['cpu']=='arm64' else 'x64') + '-' + {'macos':'osx','windows':'windows-static','linux':'linux'}[platform['os']] )]
+            if cacheable_packages(files, config, platform):
+                argv+=['-DVCPKG_INSTALLED_DIR='+root+'/packages-installed','-DVCPKG_MANIFEST_INSTALL=OFF']
+            add('configure',argv)
+            add('build',['cmake','--build',build,'--target','all' if phase!='target-analysis' and any(c['command'][0]=='{ctest}' for c in checks) else b['target'],'--parallel','1','--verbose'])
+        else:
+            add('build',[clang,'-std='+b['cxx_standard' if clang=='clang++' else 'c_standard'],*flags,*sum((['-I',src+('/'+n if n!='.' else '')] for n in b['include_dirs']),[]),*[src+'/'+n for n in b['sources']],'-o',build+'/'+executable_name(b['executable'],platform)])
+        if phase!='target-analysis':
+            for h in config.get('test_harnesses',[]):
+                add('harness-build-'+h['name'],['clang','-std='+b['c_standard'],*flags,*sum((['-I',src+('/'+n if n!='.' else '')] for n in h['include_dirs']),[]),*[root+'/harnesses/'+h['name']+'/'+n for n in sorted(h['files']) if PurePosixPath(n).suffix.lower() in SOURCE],*[src+'/'+n for n in h['sources']],'-o',build+'/'+executable_name('harness-'+h['name'],platform)])
+        if phase=='target-analysis' or (windows and phase=='target-check'):
+            # LLVM is generated from source on this target. These IR files are
+            # diagnostic artifacts, never claimed as the input of target builds.
+            for i,name in enumerate(b['sources']):
+                compiler='clang' if name.endswith('.c') else 'clang++'
+                add('llvm-'+str(i),[compiler,'-S','-emit-llvm','-g','-O0','-fno-color-diagnostics','-std='+b['c_standard' if compiler=='clang' else 'cxx_standard'],*['-D'+v for v in b['definitions']],*sum((['-I',src+('/'+n if n!='.' else '')] for n in b['include_dirs']),[]),*[src+'/'+name],'-o',root+'/ir/'+str(i)+'.ll'],'analysis') if d['manager']=='none' and b['system']=='direct' else None
+            if b['system']=='cmake':
+                add('llvm-evidence',['python' if windows else 'python3','tools/ci/project_execution.py','emit-ir','--root',root,'--sources-json',json.dumps(b['sources'],separators=(',',':'))],'analysis')
+    if phase in ('original','target-verify','target-check'):
+        for c in checks:
+            if c['command'][0]=='{ctest}':
+                selected = c['command'][1:]
+                match = ['-R', '^(' + '|'.join(re.escape(n) for n in selected) + ')$'] if selected else []
+                add(c['name']+'-inventory',['ctest','--test-dir',build,*match,'--show-only=json-v1'],'inventory')
+                add(c['name'],['ctest','--test-dir',build,*match,'--output-on-failure','--no-tests=error','--output-junit',root+'/'+c['name']+'-junit.xml'],'check')
+            else:
+                executable=b['executable']
+                if c['command'][0].startswith('{harness:'):
+                    name=c['command'][0][9:-1]
+                    require(name in [h['name'] for h in config.get('test_harnesses',[])],'Select and review the existing auxiliary harness source before execution; it is never silently omitted.')
+                    executable='harness-'+name
+                add(c['name'],[build+'/'+executable_name(executable,platform),*c['command'][1:]],'check',c['inputs']['stdin'])
+    return result
+
+
+def steps(files,config,checks,platform,phase):
+    configuration(files,config);normalize(checks)
+    if not config.get('build_modes'):
+        return _steps(files,config,checks,platform,phase)
+    result=[]
+    for mode in config['build_modes']:
+        subset=[{k:v for k,v in c.items() if k!='mode'} for c in checks if c.get('mode')==mode['name']]
+        require(subset,'Each frozen build mode needs its original reviewed inputs.')
+        selected={k:v for k,v in config.items() if k!='build_modes'}
+        selected=dict(selected,sanitizers=mode['sanitizers'])
+        for command in _steps(files,selected,subset,platform,phase):
+            command=dict(command)
+            if command['phase']!='check':command['name']=mode['name']+'-'+command['name']
+            command['mode']=mode['name']
+            root=execution_root(platform)
+            def relocate(argument):
+                for folder in ('build','ir'):
+                    argument=re.sub(re.escape(root+'/'+folder)+r'(?=/|$)',root+'/'+folder+'/'+mode['name'],argument,count=1)
+                return argument
+            # Only the executable is a path in a check. Its remaining argv are
+            # frozen user input bytes and must never undergo path substitution.
+            command['argv']=([relocate(command['argv'][0]),*command['argv'][1:]] if command['phase']=='check' else [relocate(a) for a in command['argv']])
+            if command['phase']!='check':
+                def optimization(argument):
+                    if argument=='-O2':return '-'+mode['optimization']
+                    for flag in ('-DCMAKE_C_FLAGS=','-DCMAKE_CXX_FLAGS='):
+                        if argument.startswith(flag+'-O2 '):return flag+'-'+mode['optimization']+argument[len(flag+'-O2'):]
+                    return argument
+                command['argv']=[optimization(a) for a in command['argv']]
+            if command['name'].endswith('llvm-evidence'):command['argv']+=['--mode',mode['name']]
+            result.append(command)
+    return [s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
+
+
+def describe(files,checks,platform,nonce,config):
+    configuration(files,config);normalize(checks);key=platform_id(platform)
+    require(re.fullmatch('[a-f0-9]{32}',nonce), 'Invalid execution correlation identity.')
+    require(key in RUNNERS, 'No matching native runner is configured for this CPU. Target-aware local analysis is available; runtime checks remain untested.')
+    return dict(provider=PROFILE,platform=platform,runner=RUNNERS[key],workspace=execution_root(platform),
+        source_files={n:base64.b64encode(raw).decode() for n,raw in sorted(files.items())},config=config,config_sha256=identity(config),
+        toolchain=dict(policy='Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.',clang_major=20 if platform['os']=='windows' else 17 if platform['os']=='macos' else 18,sanitizers=config['sanitizers'],commands=[['clang','--version'],['clang++','--version'],['cmake','--version']]),limits=LIMITS)
+
+
+def request(plan, commit, phase, *, build=None):
+    require(phase in PHASES,'Unsupported execution phase.')
+    result=dict(version=1,profile=PROFILE,repository=REPOSITORY,workflow=WORKFLOW,source_revision=commit,phase=phase,capture_plan=plan,capture_plan_sha256=identity(plan),created_at=plan['created_at'],expires_at=plan['expires_at'],build=build)
+    result['review_sha256']=identity(result);validate(result)
+    return result
+
+
+def validate(value,*,historical=True):
+    require(set(value)=={'version','profile','repository','workflow','source_revision','phase','capture_plan','capture_plan_sha256','created_at','expires_at','build','review_sha256'} and value['version']==1 and value['profile']==PROFILE and value['repository']==REPOSITORY and value['workflow']==WORKFLOW,'Unknown shared execution profile or missing explicit repository.')
+    require(re.fullmatch('[a-f0-9]{40}',value['source_revision']) and value['phase'] in PHASES,'Unknown producer or operation.')
+    require(value['review_sha256']==identity({k:v for k,v in value.items() if k!='review_sha256'}),'Reviewed execution request changed.')
+    p=value['capture_plan'];r=p['runner']
+    require(all(re.fullmatch('[a-f0-9]{32}',str(p.get(k,''))) for k in ('id','revision','execution_source_revision','original_revision')) and all(re.fullmatch('[a-f0-9]{64}',str(p.get(k,''))) for k in ('source_sha256','current_source_sha256','original_source_sha256')),'Execution and current-source revision identities must be explicit.')
+    if value['phase']=='target-analysis':require(p['execution_source_revision']==p['original_revision'] and p['source_sha256']==p['original_source_sha256'],'Target analysis must compile unchanged original source.')
+    else:require(p['execution_source_revision']==p['revision'] and p['current_source_sha256']==p['source_sha256'],'Accepted/current-source execution revision changed.')
+    require(identity(p)==value['capture_plan_sha256'] and value['created_at']==p['created_at'] and value['expires_at']==p['expires_at'] and 0<value['expires_at']-value['created_at']<=901,'Invalid plan identity or lifetime.')
+    require(historical or value['created_at']<=time.time()+30 and value['expires_at']>=time.time(),'Execution review expired.')
+    require(isinstance(r.get('source_files'),dict) and len(r['source_files'])<=64 and all(isinstance(s,str) and len(s)<=32768 for s in r['source_files'].values()),'Source payload exceeds its bound.')
+    files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
+    require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
+    require(r==describe(files,p['checks'],p['platform'],p['nonce'],r['config']),'Commands, dependencies, configuration or platform changed.')
+    baseline=p.get('baseline_reference')
+    if value['phase'] not in ('original','target-check'):
+        require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')
+    if baseline:
+        require(baseline['source_sha256']==p['original_source_sha256'] and baseline.get('record')==p.get('baseline') and re.fullmatch(('arithmetic' if baseline['profile']=='dojo-arithmetic-ci-v1' else 'project-execution')+'-'+baseline['run_id']+'-[a-f0-9]{64}',baseline['artifact']),'Original source, artifact or baseline record identity changed.')
+    cache=p.get('build_cache')
+    if cache:require(set(cache)=={'requested','mode','label','reused','reason'} and type(cache['requested']) is bool and cache['mode']=='fresh' and cache['label']=='Fresh build' and cache['reused'] is False,'The reviewed GitHub profile cannot assert unobserved build-cache reuse.')
+    lock=p.get('dependency_lock')
+    if lock:
+        require(set(lock)=={'data_base64','sha256','origin'} and isinstance(lock['data_base64'],str) and len(lock['data_base64'])<=16384 and re.fullmatch('[a-f0-9]{32}',lock['origin']) and sha(base64.b64decode(lock['data_base64'],validate=True))==lock['sha256'],'Frozen original dependency lock changed.')
+    require((value['phase']=='original')==(p['mode']=='original'),'Original/target scope changed.')
+    if value['phase']=='target-verify':
+        b=value['build']
+        require(isinstance(b,dict) and set(b)=={'run_id','artifact','report_sha256','artifact_sha256','record','plan_sha256'} and re.fullmatch('[1-9][0-9]*',b['run_id']) and re.fullmatch('[a-f0-9]{32}',b['record']) and all(re.fullmatch('[a-f0-9]{64}',b[k]) for k in ('report_sha256','artifact_sha256','plan_sha256')) and re.fullmatch('project-execution-'+b['run_id']+'-[a-f0-9]{64}',b['artifact']),'Verification requires an exact successful retained build.')
+    else:require(value['build'] is None,'Unexpected retained build.')
+    require(len(base64.b64encode(encode(value)))<=60000,'Source, inputs and review exceed GitHub manual-dispatch60KiB bound. Reduce execution scope.')
+    return files
+
+
+def tag(commit):return 'project-execution-'+commit[:12]
+def artifact(value,run):return 'project-execution-'+str(run)+'-'+value['review_sha256']
+
+
+def approved_steps(request):
+    p=request['capture_plan']
+    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'])
+    if p.get('dependency_lock'):
+        for command in commands:
+            if command['name'].endswith('dependencies'):
+                argv=command['argv']
+                if '--lockfile' in argv:
+                    i=argv.index('--lockfile');argv[i+1]=p['runner']['workspace']+'/frozen-conan.lock'
+                else:argv+=['--lockfile',p['runner']['workspace']+'/frozen-conan.lock']
+    return commands
+
+
+def verify_response(request,report,files):
+    source=validate(request);p=request['capture_plan']
+    require(report.get('record_sha256')==identity({k:v for k,v in report.items() if k!='record_sha256'}) and report.get('request')==request,'Report differs from its reviewed request.')
+    response=report['response']
+    require(response.get('source_sha256')==p['source_sha256'] and response.get('plan_sha256')==identity(p) and response.get('platform')==p['platform'] and response.get('source_manifest_after')==p['manifest'] and response.get('simulated') is False,'Receipt source/plan/platform changed.')
+    expected=approved_steps(request);stages=response['stages']
+    require(0<len(stages)<=len(expected),'Missing or extra process evidence.')
+    for i,(stage,step) in enumerate(zip(stages,expected)):
+        require(all(stage.get(k)==step[k] for k in ('name','argv','stdin','phase')),'Executed command differs from approval.')
+        require(type(stage.get('exit_code')) is int and type(stage.get('child_reaped')) is bool and stage.get('state')==('passed' if stage['exit_code']==0 and not stage.get('reason') else 'failed'),'Process status contradicts its evidence.')
+        for stream in ('stdout','stderr'):
+            raw=files['streams/'+str(i)+'-'+stream]
+            require(len(raw)<=LIMITS['output_bytes'] and raw.decode()==stage[stream] and sha(raw)==stage[stream+'_sha256'],'Process stream differs from retained bytes.')
+        if len(stages)<len(expected) and i==len(stages)-1:
+            require(stage['exit_code']!=0 or stage.get('reason'),'Approved commands were omitted without a recorded failure.')
+    require(response.get('cleanup_confirmed')==(all(s['child_reaped'] for s in stages) and response.get('workspace_cleanup_confirmed') is True),'Cleanup assertion differs from process evidence.')
+    cache = report.get('dependencies',{}).get('package_cache')
+    if cache and request['phase'] != 'target-verify':
+        scope=cache['scope']
+        require(cacheable_packages(source,p['runner']['config'],p['platform'])
+                and cache['key']==identity(scope) and scope['manifest_sha256']==sha(source['vcpkg.json'])
+                and scope['producer']==request['source_revision'] and scope['platform']==p['platform'],
+                'Package cache scope differs from the reviewed manifest or producer.')
+        prefix='retained/package-cache/'
+        packages={n[len(prefix):]:raw for n,raw in files.items() if n.startswith(prefix)}
+        require(manifest(packages)==cache.get('archives',[]),'Binary package archive identity changed.')
+        if cache.get('state')=='hit':
+            step=next((s for s in stages if s['name']=='dependency-package-install'),{})
+            counts=re.findall(r'(?im)^Restored\s+(\d+)\s+package',step.get('stdout','')+'\n'+step.get('stderr',''))
+            require(packages and step.get('exit_code')==0 and sum(map(int,counts))==cache['manager_restored']>0
+                    and cache.get('source_run')==p.get('baseline_reference',{}).get('run_id'),
+                    'A package cache hit needs authenticated original packages and manager restore output.')
+    retained=report.get('retained_files',[])
+    require(retained==manifest({n:raw for n,raw in files.items() if n.startswith('retained/')}),'Retained artifact manifest changed.')
+    for entry in p['manifest']:
+        if request['phase'] in ('original','target-build','target-analysis','target-check') and any(s['name']=='build' and s['exit_code']==0 for s in stages):
+            require(files.get('retained/source/'+entry['path'])==source[entry['path']],'Retained source differs from accepted source.')
+    require(report.get('build_input')=='source' if request['phase']!='target-verify' else report.get('build_input')=='retained-binary','Build input must accurately identify source or retained binaries.')
+    return response
+
+
+def baseline_report(request,files):
+    """Authenticate the exact already-imported original artifact by its bindings.
+
+    Legacy reports are data readers only. They do not admit a project, supply an
+    expected answer or select execution commands for the shared producer.
+    """
+    binding=request['capture_plan'].get('baseline_reference')
+    require(binding is not None,'Frozen original artifact reference is missing.')
+    require(identity(manifest(files))==binding['artifact_sha256'],'Original artifact differs from the reviewed authenticated baseline.')
+    report=decode(files['comparison.json'])
+    require(report['record_sha256']==binding['report_sha256'] and report['record_sha256']==identity({k:v for k,v in report.items() if k!='record_sha256'}),'Original report checksum changed.')
+    ci=report['ci'];require(str(ci['run_id'])==binding['run_id'] and ci['repository']==REPOSITORY and str(ci['run_attempt'])=='1','Original report identifies another run or attempt.')
+    original_request=report['request']
+    require(original_request['phase']=='original' and original_request['profile']==binding['profile'],'The referenced receipt is not this original-capture profile.')
+    digest=(report.get('response') or {}).get('source_sha256',original_request.get('source_sha256'))
+    require(digest==request['capture_plan']['original_source_sha256']==binding['source_sha256'],'Original artifact belongs to another source revision.')
+    if original_request['profile']==PROFILE:verify_response(original_request,report,files)
+    else:require(original_request['profile']=='dojo-arithmetic-ci-v1','Unsupported historical original format; reconcile it with the supported receipt reader.')
+    return report
+
+
+def observations(report):
+    """Raw captured observations keyed by frozen input name, without an oracle."""
+    stages=(report.get('response') or {}).get('stages',report.get('stages',[]))
+    return {s['name']:s for s in stages if s['phase']=='check'}
+
+
+def suite_observation(report,name,portable_paths=False):
+    """Normalize only worker workspace paths; test inventory remains frozen."""
+    from backend.app.project_suite import suite_result
+    p=report['request']['capture_plan'];stages={s['name']:s for s in report['response']['stages']}
+    check=stages.get(name);listing=stages.get(name+'-inventory')
+    if not check or not listing or listing.get('reason') or listing['exit_code'] or not check.get('ctest_junit'):return None
+    tests=decode(listing['stdout'])['tests'];names=[t['name'] for t in tests]
+    require(names and len(names)==len(set(names)),'Original/target CTest inventory is empty or ambiguous.')
+    def relative(value):
+        if isinstance(value,str):
+            if portable_paths:
+                workspace=p['runner']['workspace'];prefix=workspace.replace('/','\\')
+                if value.startswith(prefix):value=value.replace('\\','/')
+                program=workspace+'/build/'+executable_name(p['runner']['config']['build']['executable'],p['platform'])
+                if value==program:return '{program}'
+            return value.replace(p['runner']['workspace'],'{workspace}')
+        if isinstance(value,list):return [relative(v) for v in value]
+        if isinstance(value,dict):return {k:relative(v) for k,v in value.items()}
+        return value
+    return dict(names=names,inventory=relative([{k:t.get(k) for k in ('name','command','properties')} for t in tests]),passed=suite_result(check['ctest_junit'],names)['passed'] and check['exit_code']==0 and not check.get('reason'))
+
+
+def compare_original(request,report,original):
+    require(request['phase'] in ('target-verify','target-check'),'Behavior comparison belongs to target verification only.')
+    expected=observations(original);actual=observations(report);rows=[]
+    require(set(expected)=={c['name'] for c in request['capture_plan']['checks']},'Frozen original input membership changed; no check can be omitted or replaced.')
+    for c in request['capture_plan']['checks']:
+        old,current=expected[c['name']],actual.get(c['name'])
+        require(old.get('stdin')==c['inputs']['stdin'],'Frozen original stdin changed.')
+        if c['command'][0]!='{ctest}':require(old['argv'][1:]==c['command'][1:],'Frozen original program arguments changed.')
+        if c['command'][0]=='{ctest}':
+            left=suite_observation(original,c['name'],request['phase']=='target-check');right=suite_observation(report,c['name'],request['phase']=='target-check')
+            fields=dict(inventory=bool(left and right and left['names']==right['names'] and left['inventory']==right['inventory']),passed=bool(left and right and left['passed'] and right['passed']))
+            rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,expected=left,actual=right))
+        else:
+            fields={k:bool(current and not current.get('reason') and current.get('child_reaped') is True and current[k]==old[k]) for k in ('stdout','stderr','exit_code')}
+            rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None))
+    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))

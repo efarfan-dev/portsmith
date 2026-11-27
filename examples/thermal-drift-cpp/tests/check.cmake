@@ -1,0 +1,11 @@
+set(fixtures "${CMAKE_CURRENT_LIST_DIR}/../fixtures")
+if(DEFINED CAL)
+  set(calibration "${fixtures}/${CAL}")
+endif()
+execute_process(COMMAND "${APP}" "${fixtures}/${INPUT}.pkt" ${calibration}
+                RESULT_VARIABLE status OUTPUT_VARIABLE actual ERROR_VARIABLE diagnostic)
+file(READ "${CMAKE_CURRENT_LIST_DIR}/expected/${CASE}.txt" expected)
+string(REPLACE "\r\n" "\n" actual "${actual}")
+if(NOT status EQUAL 0 OR NOT actual STREQUAL expected)
+  message(FATAL_ERROR "exit=${status} ${diagnostic}\nExpected:\n${expected}\nReceived:\n${actual}")
+endif()

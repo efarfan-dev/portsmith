@@ -1,0 +1,110 @@
+"""Bounded IO for trusted provider CLIs only; never receives project commands."""
+
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+import time
+
+
+def provider_environment():
+    return {
+        k: os.environ[k]
+        for k in (
+            "PATH",
+            "HOME",
+            "USER",
+            "LOGNAME",
+            "LANG",
+            "TMPDIR",
+            "SYSTEMROOT",
+            "SystemRoot",
+            "WINDIR",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+            "PATHEXT",
+            "SSL_CERT_FILE",
+            "SSL_CERT_DIR",
+        )
+        if k in os.environ
+    }
+
+
+# How long a model may take on one request that is not a repair (explanations, test planning,
+# translation, reading aids). It was 120 seconds, which cut off slower, more careful answers at
+# higher reasoning effort. Repairs have no time limit of their own.
+MODEL_REQUEST_SECONDS = 900
+
+
+def capture(
+    argv, *, stdin=None, seconds=60, limit=8 * 1048576, env=None, cwd=None, cancel=None, on_output=None, on_stdout=None
+):
+    with (
+        tempfile.TemporaryDirectory(prefix="mc-provider-io-") as scratch,
+        (Path(scratch) / "stdout").open("w+b") as out,
+        (Path(scratch) / "stdout").open("rb") as reader,
+        tempfile.TemporaryFile() as err,
+        tempfile.TemporaryFile() as inp,
+    ):
+
+        def read_metering():
+            if on_stdout and reader.tell() < limit:
+                chunk = reader.read(max(0, min(os.fstat(out.fileno()).st_size, limit) - reader.tell()))
+                if chunk:
+                    on_stdout(chunk)
+
+        inp.write(stdin or b"")
+        inp.seek(0)
+        process = subprocess.Popen(
+            argv,
+            stdin=inp,
+            stdout=out,
+            stderr=err,
+            env=env or provider_environment(),
+            cwd=cwd,
+            start_new_session=os.name != "nt",
+        )
+        started = time.monotonic()
+        deadline = started + seconds if seconds is not None else None
+        last_status = started
+        observed = 0
+        try:
+            while process.poll() is None:
+                read_metering()
+                if cancel is not None and cancel.is_set():
+                    raise ValueError("Provider request canceled; preserve the exact saved attempt before new work.")
+                size = os.fstat(out.fileno()).st_size
+                if on_output is not None and size > observed:
+                    on_output()
+                    observed = size
+                now = time.monotonic()
+                if deadline is not None and now > deadline:
+                    raise ValueError("Application timeout after " + str(seconds) + " seconds.")
+                err_size = os.fstat(err.fileno()).st_size
+                if max(size, err_size) > limit:
+                    raise ValueError(
+                        f"Application output limit {limit} bytes exceeded: stdout={size}, stderr={err_size}."
+                    )
+                if on_output and now - last_status >= 20:
+                    on_output()
+                    last_status = now
+                time.sleep(0.05)
+            out.seek(0)
+            err.seek(0)
+            raw, diagnostic = out.read(limit + 1), err.read(limit + 1)
+            if len(raw) > limit or len(diagnostic) > limit:
+                raise ValueError(f"Application output limit {limit} bytes exceeded after process exit.")
+            return process.returncode, raw, diagnostic
+        finally:
+            if process.poll() is None:
+                import signal
+
+                if os.name == "nt":
+                    process.kill()
+                else:
+                    os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            read_metering()

@@ -1,0 +1,75 @@
+[build-system]
+requires = ["setuptools==82.0.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mission-control-next"
+version = "0.5.2"
+description = "Portsmith local C/C++ portability workflow"
+requires-python = ">=3.9"
+dependencies = ["reportlab==4.5.1", "fastapi==0.128.8", "uvicorn==0.39.0", "keyring==25.6.0"]
+
+[project.scripts]
+mission-control-next = "mission_control_next.cli:main"
+mission-control-launch = "mission_control_next.launcher:main"
+
+[tool.setuptools]
+include-package-data = false
+package-dir = {"" = "src"}
+packages = [
+    "mission_control_next", "mission_control_next.baseline_creation",
+    "mission_control_next.codex", "mission_control_next.file_handling",
+    "mission_control_next.frontend", "mission_control_next.github", "mission_control_next.llvm_clang",
+    "mission_control_next.project_analysis", "mission_control_next.providers",
+    "mission_control_next.reports", "mission_control_next.storage",
+    "mission_control_next.workflow",
+]
+
+[tool.setuptools.package-data]
+mission_control_next = [
+    "reports/fonts/*.ttf", "reports/fonts/OFL.txt", "reports/fonts/PROVENANCE.md",
+]
+"mission_control_next.frontend" = [
+    "new-check/*.html", "new-check/*.js", "projects/*.html", "projects/*.js",
+    "settings/*.html", "settings/*.js", "workbench/*.html", "workbench/*.js",
+    "source-workspace/*.html", "source-workspace/*.js", "shared/*.js",
+    "manifest.json", "styles/*.css", "images/*.webp", "images/*.png", "fonts/*.woff2", "fonts/*-OFL.txt", "fonts/fonts.css",
+    "examples/shopping-total.zip", "examples/thermal-drift-cpp.zip",
+    "look/*.js", "look/*.css",
+]
+"mission_control_next.storage" = ["migrations/*.sql"]
+"mission_control_next.codex" = ["codex_model_policy.json"]
+"mission_control_next.github" = ["worker_provenance.json", "worker_versions/worker_*.zip", "worker_template/backend/app/*.py", "worker_template/tools/ci/*.py", "worker_template/.github/workflows/byteorder-repaired-build.yml"]
+
+[tool.setuptools.exclude-package-data]
+"*" = ["*/credentials.*", "*/secrets.*", "*/auth.json", "*/.env", "*/.env.*"]
+
+# One layout for all Python in the project:  black .   (black 25 or newer)
+# Three kinds of file are left exactly as they are, because their text is used as data: the
+# GitHub worker is compared byte for byte with the copy in a user's repository, and the capture
+# kit's two files are packed into a download whose contents are recorded.
+[tool.black]
+line-length = 120
+target-version = ["py39"]
+extend-exclude = """
+(
+    src/mission_control_next/github/worker_template/
+  | src/mission_control_next/baseline_creation/capture_kit\\.py
+  | src/mission_control_next/baseline_creation/portable_format\\.py
+)
+"""
+
+# Mistake finder for all Python in the project:  ruff check .   (ruff 0.12 or newer)
+# It looks for names that are never used, names that do not exist, and a list of well-known
+# traps. The same three kinds of file are left alone, for the same reason as above.
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+extend-exclude = [
+    "src/mission_control_next/github/worker_template",
+    "src/mission_control_next/baseline_creation/capture_kit.py",
+    "src/mission_control_next/baseline_creation/portable_format.py",
+]
+
+[tool.ruff.lint]
+select = ["F", "E9", "B"]

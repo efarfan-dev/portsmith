@@ -1,0 +1,466 @@
+/* The rail, project header and view picker belong to the window. Each reader
+   owns its overflow, including the report when no run is selected. */
+html:has(body.guided-app #journey-layout) {height:100%;overflow:hidden;}
+body.guided-app:has(#journey-layout) {
+  --workbench-gap:12px;
+  display:flex;flex-direction:column;box-sizing:border-box;height:100dvh;min-height:0;overflow:hidden;
+}
+body.guided-app:has(#journey-layout) #app-shell {flex:none;}
+body.guided-app:has(#journey-layout) main.app-main {
+  display:flex;flex-direction:column;flex:1 1 0%;height:auto;min-height:0;overflow:hidden;
+  max-width:none;padding-inline:var(--workbench-gap);
+}
+body.guided-app #journey-layout, body.guided-app #journey-layout.journey-layout-compare {
+  flex:1 1 0%;height:auto;min-height:0;overflow:hidden;
+}
+body.guided-app #comparison-overview {flex:0 0 auto;min-height:0;margin:0 0 8px;}
+body.guided-app #comparison-overview:has(.comparison-sheet:not([hidden])) {
+  display:flex;flex-direction:column;flex:1 1 0%;overflow:hidden;margin-bottom:0;
+}
+body.guided-app #comparison-overview:has(.comparison-sheet[hidden]) {display:none;}
+body.guided-app #comparison-controls:not([hidden]) {
+  display:flex;flex:1 1 auto;align-items:center;justify-content:flex-end;flex-wrap:wrap;
+  gap:5px 16px;min-width:0;min-height:32px;padding:0;border:0;background:none;
+}
+body.guided-app .mast-actions:has(#comparison-controls:not([hidden])) .model-actions {margin-inline-start:0;}
+#comparison-controls .comparison-timing {display:none;}
+#comparison-controls[data-view=split] .comparison-timing:not([hidden]) {
+  display:flex;align-items:center;gap:10px;color:#c5d3d8;font:550 .82rem/1.4 var(--console-sans);
+}
+.comparison-timing .timing-bars:not([hidden]) {
+  display:grid;align-content:center;gap:4px;width:33px;flex:none;
+}
+.timing-bars i {display:block;height:3px;background:var(--primary-trace);}
+.timing-bars i+i {background:var(--peer-trace);}
+body.guided-app #comparison-controls .comparison-panes {
+  gap:3px;padding:0;border:0;background:transparent;
+}
+body.guided-app #comparison-controls .comparison-panes button {
+  min-height:32px;border:0;border-radius:3px;padding:5px 12px;
+}
+body.guided-app #comparison-controls .comparison-panes button[aria-pressed=true] {
+  background:#172b2c;color:#d7f7e9;box-shadow:inset 0 -2px var(--primary-trace);
+}
+body.guided-app #comparison-controls .comparison-panes button[aria-controls=claude-shell][aria-pressed=true] {
+  background:#2c2520;color:#ffe5ca;box-shadow:inset 0 -2px var(--peer-trace);
+}
+#comparison-overview .comparison-sheet {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;}
+#comparison-overview .comparison-sheet:focus-visible {outline:2px solid var(--console-mint);outline-offset:-2px;}
+body.guided-app #comparison-setup:not([hidden]) {justify-content:space-between;flex:none;max-height:22dvh;overflow:auto;}
+.setup-model {display:grid;min-width:0;gap:1px;}
+.setup-model small,.setup-model strong {font:550 .7rem/1.3 var(--console-sans);color:var(--console-muted);}
+.setup-model strong {font:600 .82rem/1.4 var(--console-mono);color:var(--console-ink);overflow-wrap:anywhere;}
+.setup-choices {display:flex;gap:5px 12px;align-items:center;flex-wrap:wrap;}
+body.guided-app #comparison-setup .setup-choices button:first-of-type {border:1px solid #8c715b;background:#342e2a;color:#ffe4cb;}
+body.guided-app #journey-layout .branch-shell:not([hidden]) {
+  display:grid;height:auto!important;min-height:0;align-content:stretch;overflow:hidden;
+  grid-template:"track" auto "decision" auto "usage" auto "dock" minmax(0,1fr) / minmax(0,1fr);
+}
+body.guided-app #journey-layout .branch-shell>.working-area {
+  grid-area:dock;align-self:stretch;height:auto;min-height:0;overflow:hidden;
+}
+body.guided-app #journey-layout .branch-shell>.step-workbench {
+  align-self:stretch;min-height:0;max-height:clamp(152px,28dvh,305px);overflow:auto;overscroll-behavior:contain;
+}
+body.guided-app #journey-layout .branch-shell:has(.working-area[data-view=Output] .terminal-output:not([hidden]))>.step-workbench {
+  min-height:0;row-gap:4px;padding-block:10px;
+}
+body.guided-app #journey-layout .step-workbench .decision-scroll {height:auto;min-height:0;max-height:none;}
+/* One set of row tracks aligns both readers even when the runs are at different stages. */
+body.guided-app #journey-layout.journey-layout-compare {
+  grid-template-rows:auto auto clamp(170px,19dvh,214px) minmax(0,1fr)!important;row-gap:0;
+}
+body.guided-app #journey-layout.journey-layout-compare :is(#codex-shell,#claude-shell) {
+  display:grid;grid-template:subgrid / minmax(0,1fr);grid-row:1 / span 4;grid-column:1;align-self:stretch;overflow:hidden;
+}
+body.guided-app #journey-layout.journey-layout-compare[data-active-run=split] #claude-shell {grid-column:2;}
+.journey-layout-compare .branch-shell>.lane-identity {grid-area:1 / 1;padding:7px 12px;gap:10px;}
+body.guided-app #journey-layout.journey-layout-compare .workflow-track {grid-area:2 / 1;}
+body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
+  --stage-chip:clamp(100px,10vw,158px);
+  grid-area:3 / 1;display:grid;align-items:start;align-content:safe center;
+  grid-template:"provider chip" max-content "copy chip" max-content "actions actions" max-content / minmax(0,1fr) var(--stage-chip);
+  min-height:0;max-height:none;height:auto;align-self:stretch;
+  gap:5px;padding:10px 13px;overflow:auto;overscroll-behavior:contain;
+
+}
+body.guided-app #journey-layout.journey-layout-compare .branch-shell>.working-area {grid-area:4 / 1;margin-top:8px;}
+body.guided-app #journey-layout.journey-layout-compare .step-workbench>:is(.journey-provider,.decision-scroll) {
+  box-sizing:border-box;min-width:0;padding-inline-end:0;align-self:start;
+}
+body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) .processor {
+  position:relative;inset:auto;grid-area:chip;align-self:center;justify-self:center;width:100%;height:auto;max-height:none;
+}
+.journey-layout-compare .lane-name {grid-template-columns:auto 1fr;align-items:baseline;column-gap:8px;}
+.journey-layout-compare .lane-name>span {grid-column:1/-1;font-size:.63rem;}
+.journey-layout-compare .lane-name strong {font-size:clamp(.95rem,1.3vw,1.19rem);}
+.journey-layout-compare .lane-name small {font-size:.73rem;color:#a5b5bc;}
+.lane-provider-mark {
+  flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:7px;
+  color:var(--lane-ink);background:color-mix(in srgb,var(--lane-ink) 8%,#0b1318);
+}
+.lane-provider-mark .provider-mark {width:21px;height:21px;fill:currentColor;color:inherit;}
+body.guided-app .lane-clock {padding:3px 7px 3px 10px;background:transparent;border:1px solid transparent;}
+.guided-app .journey-layout-compare .workflow-track li.done[data-status=Completed] .stage-marker {
+  width:5px;height:5px;border:0;border-radius:50%;background:var(--lane-ink);opacity:.72;
+}
+.guided-app .journey-layout-compare .workflow-track li.done[data-status=Completed] .stage-marker svg {display:none;}
+.guided-app .journey-layout-compare .workflow-track li.done .step-link {color:#a1afb5;font-weight:500;}
+.guided-app .journey-layout-compare .workflow-track li.done .step-link:is(:hover,:focus-visible) {color:#edf5f6;}
+.journey-layout-compare .lane-clock small {font-size:.59rem;letter-spacing:.09em;color:#aebbc1;}
+body.guided-app #journey-layout.journey-layout-compare .decision-scroll h2 {color:#e6f3ee;}
+body.guided-app #journey-layout.journey-layout-compare .branch-shell[data-stage=complete] .decision-scroll h2 {color:#cbf8dd;}
+body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor figcaption {font-size:.62rem;line-height:1.15;}
+body.guided-app #journey-layout.journey-layout-compare .step-workbench .decision-scroll :is(h2,h2.split-result) {margin:1px 0 4px;text-wrap:pretty;}
+body.guided-app #journey-layout.journey-layout-compare .step-workbench .decision-scroll p {font-size:.87rem;}
+body.guided-app #journey-layout .step-workbench .verified-reading {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 15px;width:fit-content;max-width:100%;
+  text-transform:none;letter-spacing:normal;
+}
+body.guided-app #journey-layout .step-workbench:has(.verified-reading) .processor figcaption {visibility:hidden;}
+body.guided-app #journey-layout .step-workbench .verified-reading+p {color:#adbec4;font-weight:450;}
+/* A smaller faceplate leaves the transcript as the largest part of the terminal. */
+body.guided-app .terminal-pane .console-face {
+  min-height:0;gap:10px;padding:7px 12px;border-block:0;border-bottom:1px solid #34535e;
+  background:linear-gradient(102deg,#173b43,#0c212a 72%);
+}
+.console-face::after {content:none;}
+body.guided-app .console-face .console-prompt {
+  box-sizing:border-box;width:28px;height:28px;padding:5px;border:1px solid #427570;border-radius:5px;background:#113139;
+}
+body.guided-app .console-mast {min-width:0;}
+body.guided-app .console-mast h2 {font:650 1rem/1.15 var(--console-sans);letter-spacing:-.02em;text-transform:none;gap:0;}
+.console-face .console-lamp {display:none;}
+body.guided-app .console-channel {margin:2px 0 0;color:#bad4da;line-height:1.3;}
+body.guided-app .console-strip {flex:0 1 145px;max-width:38%;}
+body.guided-app .console-distribution {height:13px;gap:1px;}
+body.guided-app .console-scale {margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+body.guided-app .dock-output .terminal-toolbar {padding:4px 10px;gap:5px 7px;}
+body.guided-app .terminal-toolbar .output-picker {flex:1 1 10ch;}
+body.guided-app .terminal-toolbar .output-picker select {width:100%;max-width:42ch;}
+body.guided-app .dock-output .terminal-output {
+  background:#091920;color:#d5e5e6;padding:9px 12px 15px;line-height:1.48;overscroll-behavior:contain;
+}
+body.guided-app .terminal-output .terminal-command {
+  border:0;border-inline-start:2px solid var(--lane-ink,var(--console-mint));border-radius:0 3px 3px 0;
+  background:#132e35;color:#c8fff1;padding:4px 8px;font-weight:550;
+}
+body.guided-app .terminal-output :is(.exit-ok,.exit-error) {border-radius:3px;font-size:.88em;}
+body.guided-app .terminal-output .exit-ok {color:#a2dec2;background:#153027;}
+body.guided-app .terminal-output .exit-error {color:#ffd1bd;background:#492d29;}
+body[data-page] dialog.target-build-review[open] {
+  --review-inset:clamp(12px,2vw,22px);display:flex;flex-direction:column;
+  width:min(650px,calc(100% - 18px));height:min(530px,calc(100dvh - 20px));max-height:calc(100dvh - 20px);overflow:hidden;
+}
+body[data-page] .target-build-review>.dialog-body {flex:1 1 0%;min-height:0;overflow:auto;overscroll-behavior:contain;max-height:none;padding:14px var(--review-inset);}
+body[data-page] .target-build-review .target-scope {
+  padding:8px 12px;border-inline-start:2px solid var(--console-copper);background:#102a33;
+}
+body[data-page] .target-checks {display:grid;gap:6px;margin:14px 0 6px;}
+body[data-page] .target-checks h3 {margin:0 0 2px;}
+body[data-page] .target-group>.baseline-check-list {margin:0;padding:0 12px 6px;}
+body[data-page] .target-group li {padding-block:4px;}
+body[data-page] .target-footer .review-failure-choice {
+  display:flex;align-items:center;gap:8px;flex:1 1 18em;margin:0;color:var(--console-muted);font:500 .8rem/1.4 var(--console-sans);
+}
+body[data-page] .target-footer input {flex:none;min-height:0;width:16px;height:16px;margin:0;}
+body[data-page] .model-picker[data-lane=comparison] .effort-options input:checked+span {
+  border-color:#be926f;background:#392f29;box-shadow:inset 0 -2px #e2b38a;color:#ffe8d4;
+}
+@media(max-width:750px), (max-height:700px) {
+  body.guided-app:has(#journey-layout) main.app-main {padding-block:5px;}
+  body.guided-app #journey-layout .branch-shell {row-gap:4px;}
+  body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor {display:none;}
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {grid-template-columns:minmax(0,1fr) auto;padding:6px 10px;}
+  body.guided-app #journey-layout.journey-layout-compare .branch-shell>.working-area {margin-top:4px;}
+}
+@media(max-width:600px) {
+  body.guided-app #comparison-controls:not([hidden]) {flex-basis:100%;border-top:1px solid #26363c;padding-block-start:3px;}
+  body.guided-app #comparison-controls .comparison-panes {width:100%;}
+  body.guided-app .mast-actions:has(#comparison-controls:not([hidden])) .model-actions {margin-inline-start:auto;}
+  .lane-provider-mark {width:23px;height:23px;}
+  .lane-provider-mark .provider-mark {width:16px;height:16px;}
+  body.guided-app #journey-layout .branch-shell>.step-workbench {max-height:23dvh;}
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
+    grid-template:"provider" auto "copy" auto "actions" auto / minmax(0,1fr);max-height:23dvh;
+  }
+  body.guided-app #journey-layout .branch-shell .journey-provider {min-height:0;}
+  .journey-layout-compare .lane-name small {grid-column:2;grid-row:2;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-identity {padding:4px 9px;}
+}
+
+.run-surfaces {display:none;}
+/* Ordinary reader panes shrink below their intrinsic log or file length. */
+body.guided-app #journey-layout .working-area {grid-template-rows:auto minmax(0,1fr);}
+body.guided-app #journey-layout .working-area .working-bar {min-height:0;padding-block:3px;row-gap:2px;}
+body.guided-app #journey-layout .working-area .console-face {min-height:0;}
+body.guided-app .console-mast h2 {height:auto;min-height:0;padding:0;margin:0;}
+body.guided-app .terminal-toolbar .output-picker {min-width:8ch;}
+body.guided-app .terminal-toolbar .output-picker label {min-width:0;}
+/* Preserve both controls and transcript in a laptop-height window. */
+@media(max-height:800px) {
+  body.guided-app main.app-main .project-masthead>.mast-identity {padding-block:6px;}
+  body.guided-app .project-masthead .console-core {width:36px;}
+  body.guided-app .project-masthead #journey-name {font-size:clamp(18px,2.05vw,29px);}
+  body.guided-app #journey-layout.journey-layout-compare .lane-identity {padding-block:4px;}
+  body.guided-app #journey-layout.journey-layout-compare .journey-provider {min-height:0;}
+  body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor {max-width:86px;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-name {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 9px;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-name small {font-size:.69rem;}
+  body.guided-app #journey-layout.journey-layout-compare .step-workbench .decision-scroll :is(h2,h2.split-result) {font-size:1.1rem;}
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
+    grid-template:"provider chip" auto "copy chip" auto "actions actions" auto / minmax(0,1fr) auto;padding:6px 10px;gap:3px 8px;
+  }
+}
+@media(max-width:1000px),(max-height:640px) {
+  body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
+    grid-template:"identity hardware" auto "actions actions" auto / minmax(0,1fr) auto;
+  }
+  body.guided-app .project-masthead:not([data-expanded]) :is(#retention-actions,#journey-environments) {display:none;}
+  body.guided-app main.app-main .project-masthead[data-expanded] {
+    grid-template:"identity hardware" auto "route route" auto "actions actions" auto / minmax(0,1fr) auto;
+    max-height:45dvh;overflow:auto;
+  }
+  body.guided-app main.app-main .project-masthead>.mast-identity {padding:6px 8px;gap:6px;}
+  body.guided-app .project-masthead .console-core {width:28px;}
+  body.guided-app .project-masthead .mast-hardware {margin:3px 8px 3px 0;padding-left:8px;}
+  body.guided-app .project-masthead .mast-actions {display:flex;align-items:center;justify-content:space-between;gap:4px 8px;padding:3px 7px;}
+  body.guided-app .project-masthead .model-actions {margin-inline-start:auto;}
+}
+@media(max-width:650px),(max-height:800px) {
+  body.guided-app #journey-layout .branch-shell:not([hidden]),
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-shell,#claude-shell) {
+    grid-template:"lane" auto "track" auto "switch" auto "surface" minmax(0,1fr) / minmax(0,1fr);
+    grid-row:1;align-self:stretch;row-gap:0;
+  }
+  body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:minmax(0,1fr)!important;}
+  body.guided-app #journey-layout .branch-shell>.workflow-track {grid-area:track;}
+  body.guided-app #journey-layout .branch-shell>.lane-identity {grid-area:lane;}
+  body.guided-app #journey-layout .branch-shell>.run-surfaces {
+    grid-area:switch;display:flex;gap:3px;padding:3px;background:#0d252e;border:1px solid var(--console-rule);
+  }
+  body.guided-app .run-surfaces button {
+    flex:1;margin:0;min-height:29px;padding:3px 8px;border:1px solid transparent;border-radius:3px;
+    background:transparent;color:#bfd5da;font:550 .79rem/1.2 var(--console-sans);
+  }
+  body.guided-app .run-surfaces button[aria-pressed=true] {background:#214047;color:#ebfff8;border-color:#527576;}
+  body.guided-app #journey-layout .branch-shell>:is(#codex-workbench,#claude-workbench),
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
+    grid-area:surface;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+    gap:9px;height:auto;max-height:none;min-height:0;overflow:auto;padding:12px;
+  }
+  body.guided-app #journey-layout .branch-shell>.step-workbench>* {flex:none;min-height:0;}
+  body.guided-app #journey-layout .branch-shell>.step-workbench .processor,
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) .processor {display:none;}
+  body.guided-app #journey-layout.journey-layout-compare .step-workbench>:is(.journey-provider,.decision-scroll) {padding-inline-end:0;}
+  body.guided-app #journey-layout .branch-shell>.working-area {grid-area:surface;height:auto;min-height:0;margin:0;}
+  body.guided-app #journey-layout .branch-shell>.run-usage {display:none;}
+  body.guided-app #journey-layout .branch-shell[data-surface=evidence]>.step-workbench,
+  body.guided-app #journey-layout .branch-shell[data-surface=stage]>.working-area {display:none!important;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-surface=stage] {
+    grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-surface=stage]>.run-usage {
+    display:flex;grid-area:5 / 1;min-height:0;max-height:18dvh;overflow:auto;
+  }
+  body.guided-app .journey-provider {align-self:stretch;}
+}
+@media(max-width:600px) {
+  body.guided-app #app-shell .app-rail {display:flex;flex-direction:row;align-items:center;flex-wrap:nowrap;min-height:40px;padding:3px 7px;}
+  body.guided-app #app-shell .app-rail .brand {display:flex;width:auto;padding:0 6px;margin:0;}
+  body.guided-app #app-shell .app-rail .brand span {display:none;}
+  body.guided-app #app-shell .app-rail nav {display:flex;flex:1;align-items:center;justify-content:space-around;gap:2px;}
+  body.guided-app #app-shell .app-rail nav a {font-size:.76rem;white-space:nowrap;padding:3px 6px;min-height:32px;}
+  body.guided-app .mast-title {min-width:0;}
+  body.guided-app .project-masthead .console-core {display:none;}
+  body.guided-app .project-masthead .mast-path {font-size:.63rem;}
+  body.guided-app .project-masthead .mast-actions {flex-flow:row wrap;}
+}
+@container terminal (max-width:500px) {
+  body.guided-app .terminal-pane .console-face {gap:7px;padding:6px 9px;}
+  body.guided-app .console-strip {flex:0 1 110px;min-width:85px;}
+  body.guided-app .console-scale {font:500 9px/1.3 var(--console-mono);}
+  body.guided-app .terminal-pane .terminal-toolbar {display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,21%) auto;align-items:center;}
+  body.guided-app .terminal-toolbar .output-picker, body.guided-app .terminal-toolbar input[type=search] {min-width:0;width:100%;}
+  body.guided-app .terminal-toolbar .helper:not(:empty) {grid-column:1/-1;grid-row:2;}
+}
+@container terminal (max-width:350px) {
+  body.guided-app .console-strip {display:none;}
+}
+@media(max-width:600px) {
+  body.guided-app #journey-layout .working-area .journey-details-nav {display:flex;flex-flow:row nowrap;gap:1px;width:100%;min-width:0;justify-content:space-between;}
+  body.guided-app #journey-layout .working-area .journey-details-nav button {font-size:.76rem;padding:3px 4px;min-height:30px;gap:3px;}
+  body.guided-app .mast-actions .comparison-switch {font:600 .76rem var(--console-sans);padding:4px 7px;}
+  body.guided-app .project-masthead #journey-name {font-size:clamp(16px,4.5vw,24px);}
+}
+@media(max-width:365px) {
+  body.guided-app .project-masthead:not([data-expanded]) .mast-hardware {display:none;}
+  body.guided-app .project-masthead:not([data-expanded]) .mast-identity {grid-column:1/-1;}
+  body.guided-app #journey-layout .working-area .journey-details-nav svg {display:none;}
+}
+/* On very short screens the stage rail is available from Stage details.
+   The project and selected run stay identifiable while reading evidence. */
+@media(max-height:600px) {
+  body.guided-app #journey-layout .branch-shell[data-surface=evidence]>.workflow-track {display:none;}
+}
+@media(max-height:570px) and (min-width:601px) {
+  body.guided-app main.app-main .project-masthead:has(.mast-hardware):not([data-expanded]) {
+    grid-template:"identity actions" auto / minmax(0,1fr) auto;
+  }
+  body.guided-app .project-masthead:not([data-expanded]) .mast-hardware,
+  body.guided-app .project-masthead:not([data-expanded]) .console-core {display:none;}
+  body.guided-app .project-masthead:not([data-expanded]) .mast-actions {border-top:0;}
+  body.guided-app .project-masthead:not([data-expanded]) .mast-title h1 {font-size:20px;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-identity {padding-block:2px;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-clock {display:flex;align-items:baseline;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-name {display:flex;align-items:baseline;}
+}
+@container branch (min-width:535px) {
+  body.guided-app #journey-layout.journey-layout-compare .working-area>.working-bar {
+    display:flex;flex-flow:row wrap;align-items:center;gap:2px 7px;
+  }
+  body.guided-app #journey-layout.journey-layout-compare .working-bar>.journey-details-nav {flex:0 1 auto;width:auto;}
+  body.guided-app #journey-layout.journey-layout-compare .working-bar>.explanation-trigger {margin-inline-start:auto;}
+}
+@media(max-height:465px) and (min-width:651px) {
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-shell,#claude-shell) {
+    grid-template:"lane switch" auto "track track" auto "surface surface" minmax(0,1fr) / minmax(0,1fr) auto;
+  }
+  body.guided-app #journey-layout.journey-layout-compare .run-surfaces {align-items:center;}
+  body.guided-app #journey-layout.journey-layout-compare .run-surfaces button {white-space:nowrap;}
+  body.guided-app #journey-layout.journey-layout-compare .lane-clock {margin-inline-start:auto;}
+  body.guided-app main.app-main .project-masthead:not([data-expanded]) .mast-identity {padding-block:2px;}
+  body.guided-app #comparison-controls .comparison-panes button {min-height:28px;padding:3px 6px;}
+}
+@media(min-width:651px) and (min-height:801px) {
+  body.guided-app #journey-layout:not(.journey-layout-compare) :is(#codex-workbench,#claude-workbench) {
+    max-height:29dvh;overflow:auto;overscroll-behavior:contain;grid-template-rows:max-content max-content max-content;align-content:safe center;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare)
+  .branch-shell:is([data-stage=complete],[data-stage=testing],[data-stage=baseline_running],[data-stage=packaging]):has(.working-area[data-view=Output])>.step-workbench {
+    min-height:clamp(146px,17dvh,182px);padding-block:8px;gap:5px 16px;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare)
+  .branch-shell:has(.working-area[data-view=Output])>.step-workbench .processor {width:min(100%,178px);justify-self:end;}
+}
+
+/* Keep etched detail around the die and leave a clear reading surface. */
+body.guided-app #journey-layout :is(#codex-workbench,#claude-workbench),
+body.guided-app .comparison-verdict {
+  --panel-grid:linear-gradient(#a9ccce06 1px,transparent 1px),linear-gradient(90deg,#a9ccce06 1px,transparent 1px);
+  --board-chrome:radial-gradient(ellipse at 94% 45%,color-mix(in srgb,var(--lane-ink,#83dfbf) 5%,transparent),transparent 45%),linear-gradient(110deg,#0c1114,#080c0f);
+}
+body.guided-app #journey-layout .step-workbench::after {content:none;}
+body.guided-app #journey-layout .step-workbench .processor figcaption {
+  align-self:center;justify-content:center;margin:3px 0 0;padding:0;border:0;background:none;
+  color:#c1d5d7;font:500 .65rem/1.3 var(--console-mono);letter-spacing:0;
+}
+body.guided-app #journey-layout .step-workbench .processor .chip-side {color:#92acb4;}
+@media(min-width:651px) and (min-height:801px) {
+  body.guided-app #journey-layout.journey-layout-compare {
+    grid-template-rows:auto auto auto minmax(0,1fr)!important;
+  }
+  body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
+    min-height:clamp(160px,19dvh,214px);max-height:clamp(194px,27dvh,290px);
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) :is(#codex-workbench,#claude-workbench) {
+    grid-template-areas:"provider chip" "copy chip" "actions actions";
+  }
+  body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor-face {width:min(100%,132px);}
+}
+
+/* Command, output and exit share a quiet ruled row in the transcript. */
+body.guided-app .dock-output .terminal-output {
+  padding:7px 13px 10px;background:#091a21;color:#d1e1e3;
+  font:450 .82rem/1.5 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
+}
+body.guided-app .terminal-output .command-record {
+  display:grid;grid-template:"command result" auto "output output" auto / minmax(0,1fr) auto;
+  gap:2px 10px;align-items:baseline;padding:8px 0;border:0;border-bottom:1px solid #20363c;scroll-margin:4px;
+}
+body.guided-app .terminal-output .command-record:last-child {border-bottom:0;}
+body.guided-app .terminal-output .command-record .terminal-command {
+  grid-area:command;min-width:0;padding:0;margin:0;background:none;border:0;color:#e2eeef;
+  font:inherit;overflow-wrap:anywhere;
+}
+.cmd-prompt {color:var(--lane-ink,var(--console-mint));}
+.cmd-path {color:#9eb6bf;}
+.cmd-program {color:#e4eeed;font-weight:600;}
+.cmd-args,.field-name {color:#c0d3d6;}
+body.guided-app .terminal-output .command-output:not([hidden]) {
+  grid-area:output;display:block;min-width:0;padding-inline-start:2ch;white-space:pre-wrap;overflow-wrap:anywhere;
+}
+.field-value {color:#c6e7df;font-weight:550;}
+body.guided-app .terminal-output .command-record :is(.exit-ok,.exit-error) {
+  grid-area:result;align-self:start;white-space:nowrap;padding:0 3px;border:0;background:none;font:500 .7rem/1.65 var(--console-mono);
+}
+.terminal-output .test-passed {color:#acd9ba;}
+.terminal-output .test-failed {color:#ffb39c;}
+.terminal-output .test-skipped {color:#f7ce90;}
+body.guided-app .dock-output .log-menu {background:#10262e;}
+body.guided-app .log-menu .command-picker {flex:1 1 18ch;width:auto;min-width:0;max-width:32ch;}
+
+/* Evidence uses the same column alignment in the dock and the expanded report. */
+.checks-pane .check-scroll caption code,.report-shared-field code {color:#d9e6e9;font-family:var(--console-mono);}
+.compare-checks svg {width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;}
+
+body.guided-app dialog.check-report[open] {
+  display:flex;flex-direction:column;width:min(720px,calc(100vw - 18px));height:fit-content;
+  max-height:calc(100dvh - 20px);overflow:hidden;background:var(--reader-surface);border:1px solid #42525b;
+}
+body.guided-app .check-report>.dialog-heading {
+  padding:12px clamp(12px,2.5vw,22px);background:#151f25;border-bottom:1px solid var(--reader-rule);
+}
+body.guided-app dialog.check-report>.dialog-heading h2::before {display:none;}
+body.guided-app .check-report>.dialog-body {display:flex;flex-direction:column;min-height:0;max-height:none;overflow:hidden;}
+.check-report .report-overview {padding:11px clamp(12px,2.5vw,22px);gap:10px;background:var(--reader-surface);}
+.check-report .report-overview>div:only-child {
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;width:100%;
+}
+.check-report .report-overview span {color:#aabdc4;font-size:.81rem;}
+.check-report .report-overview strong {font:620 1.06rem/1.35 var(--console-sans);letter-spacing:-.018em;}
+.check-report .report-overview strong:has(svg) {color:#b0ebcd;}
+.check-report .report-tools {padding:8px clamp(12px,2.5vw,22px) 12px;background:var(--reader-surface);border:0;}
+body.guided-app .check-report .report-search {background:var(--reader-inset);border-color:#384a54;}
+.check-report .report-readings {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#44565f var(--reader-inset);}
+.check-report .report-readings:focus-visible {outline:2px solid var(--console-mint);outline-offset:-2px;}
+.check-report .report-table {background:var(--reader-inset);}
+.check-report .report-shared-field {
+  display:table-caption;padding:6px clamp(12px,2.5vw,22px);text-align:start;background:#121e24;
+  color:#aabcc3;font:500 .72rem/1.45 var(--console-sans);border-block:1px solid var(--reader-rule);
+}
+.check-report .report-shared-field code {margin-inline-start:6px;overflow-wrap:anywhere;}
+.check-report .report-table:has(.report-shared-field) th .report-unit {display:none;}
+.check-report .report-table thead th {
+  position:sticky;top:0;z-index:1;background:#17242a;border-color:var(--reader-rule);
+  color:#b3c2c8;font:600 .76rem/1.4 var(--console-sans);padding-block:6px;
+}
+.check-report .report-table tbody :is(td,th) {padding-block:3px;border-color:#233139;}
+.check-report .report-table thead th:not(:first-child),.check-report tr:not(.report-detail)>td {text-align:end;}
+.check-report .report-platform {display:block;color:#9aaeb8;font:450 .68rem/1.3 var(--console-mono);overflow-wrap:anywhere;}
+.check-report .report-table thead th:first-child {width:auto;}
+.check-report .report-table thead th:not(:first-child) {width:24%;}
+@media(min-width:700px) {
+  .check-report .report-table thead th:not(:first-child) {width:134px;}
+}
+.check-report .report-table tr:not(.report-detail)>:last-child {padding-inline-end:clamp(12px,2.5vw,22px);}
+.check-report .report-table .report-case {width:100%;min-height:29px;font-weight:500;}
+.check-report .report-table tr:has(.report-case):is(:hover,:focus-within,:has([aria-expanded=true])) {background:#182a30;}
+.check-report .report-table .report-value {font-size:.85rem;color:#d9e7e9;}
+.check-report .report-table tr[data-outcome=different] .report-value {color:#ffc5a2;}
+.check-report .report-table .report-detail td {padding-block:12px;background:#132228;}
+.check-report .report-downloads {flex:none;padding:7px clamp(12px,2.5vw,22px);border-top:1px solid var(--reader-rule);background:#111b21;}
+.check-report .report-downloads a {color:#b0e6cf;text-decoration:none;}
+.check-report .report-downloads a:hover {text-decoration:underline;}
+@media(min-width:1280px) {
+  body[data-page=workspace] #app-shell .app-rail nav a[data-section=setup]:not(:hover):not(:focus-visible) {
+    background:transparent;border-color:transparent;color:#c3d6d4;
+  }
+  body[data-page=workspace] #app-shell .app-rail nav a[aria-current=location] {
+    background:#142224;border-color:transparent;box-shadow:inset 2px 0 #87cdb4;color:#e3f5ef;
+  }
+}
+@media(max-height:540px) {
+  body.guided-app .check-report>.dialog-body {display:block;overflow:auto;}
+  .check-report .report-readings {overflow:visible;}
+}

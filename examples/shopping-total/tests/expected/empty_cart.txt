@@ -1,0 +1,4 @@
+RECEIPT
+subtotal_cents=0
+discount_cents=0
+total_cents=0

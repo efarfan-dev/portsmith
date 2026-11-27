@@ -1,0 +1,5 @@
+RECEIPT
+OIL x2 = 1200
+subtotal_cents=1200
+discount_cents=60
+total_cents=1140

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Portsmith's look. The script holds the first paint so a page is first shown already dressed. -->
+    <script src="/__up/flag.js"></script>
+    <link rel="stylesheet" href="/__up/wide-workspace.css">
+    <link rel="stylesheet" href="/__up/upgrades.css">
+    <link rel="modulepreload" href="/__up/cpu3d.js">
+    <link rel="modulepreload" href="/__up/matrix.js">
+    <script type="module" src="/__up/upgrades.js" blocking="render"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Source workspace · Portsmith</title>
+    <meta name="application-name" content="Portsmith">
+    <link rel="icon" type="image/png" href="/images/portsmith-mark.png">
+    <link rel="apple-touch-icon" href="/images/portsmith-mark.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles/style.css" />
+    <link rel="stylesheet" href="/styles/porting.css" />
+    <script type="module" src="/source-workspace/workspace-page.js"></script>
+    <link rel="stylesheet" href="/styles/instruments.css" />
+    <link rel="stylesheet" href="/styles/dialogs.css" />
+    <link rel="stylesheet" href="/styles/console-shell.css" />
+    <link rel="stylesheet" href="/styles/smoked-glass.css" />
+    <link rel="stylesheet" href="/styles/titles.css" />
+  </head>
+  <body data-page="workspace" class="source-workspace">
+    <a class="skip-link" href="#main-content">Skip to workspace</a>
+    <div id="app-shell"></div>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <main class="app-main" id="main-content" tabindex="-1">
+      <header class="project-header project-masthead">
+        <div class="mast-identity">
+          <span class="console-core" aria-hidden="true"></span>
+          <div class="mast-title">
+            <nav class="mast-path" aria-label="Breadcrumb"><a href="/projects.html">Projects</a><span aria-hidden="true">/</span><span aria-current="page">Source workspace</span></nav>
+            <p class="project-name" id="selected-project-name">Opening project…</p>
+          </div>
+        </div>
+        <div id="selected-environments" class="platform-route-display"></div>
+        <div class="project-actions mast-actions">
+          <button id="explainer-button" class="quiet" disabled>Ask the Explainer</button>
+          <button id="comparison-control" class="quiet" disabled>Compare providers</button>
+        </div>
+      </header>
+      <section id="comparison-setup" class="comparison-setup" hidden></section>
+      <div id="workspace-columns" class="workspace-columns">
+        <section id="workflow-host" aria-label="Project workflow"></section>
+      </div>
+      <section
+        id="comparison-host"
+        aria-label="Independent provider workflows"
+        hidden
+      >
+        <div class="comparison-heading">
+          <div>
+            <h2>Compare independent workflows</h2>
+            <p id="comparison-description" class="helper"></p>
+          </div>
+          <button id="comparison-details" class="quiet">
+            Shared conditions
+          </button>
+        </div>
+        <div class="comparison-panels" id="comparison-panels"></div>
+        <section
+          id="comparison-results"
+          aria-label="Comparison evidence"
+        ></section>
+      </section>
+    </main>
+    <template id="workflow-template"
+      ><section class="workflow-view">
+        <div class="provider-context">
+          <p id="overall-status" class="provider-name">Codex</p>
+          <p id="project-name-label" class="helper mono"></p>
+          <button
+            disabled
+            id="refresh-workspace"
+            class="icon-button"
+            aria-label="Check saved progress"
+            title="Check saved progress"
+          ></button>
+        </div>
+        <div hidden>
+          <p id="project-title"></p>
+          <p id="environment-summary"></p>
+          <p id="project-identity"></p>
+        </div>
+        <div class="workflow-progress">
+          <div class="compact-progress">
+            <label for="stage-select">Inspect workflow</label
+            ><span id="stage-count" class="helper mono">1 of 7</span
+            ><select
+              id="stage-select"
+              aria-label="Inspect workflow stage"
+            ></select>
+          </div>
+          <ol
+            id="stage-nav"
+            class="stage-nav"
+            aria-label="Seven workflow stages"
+          ></ol>
+        </div>
+        <div class="task-header" id="next-action">
+          <p class="task-status" id="state-label">Reading saved state</p>
+          <h1 id="next-title">Opening your saved project…</h1>
+          <p id="next-detail" class="task-description"></p>
+          <button id="primary-action" class="primary" disabled>Loading…</button>
+        </div>
+        <div id="workflow-notice" role="status" hidden></div>
+        <div id="active-operations" aria-live="polite"></div>
+        <div class="workflow-content">
+          <div id="stage-content">
+            <section class="stage-section" id="inspect">
+              <div class="inspect-evidence">
+                <div id="inspection-summary" class="project-summary"></div>
+                <div id="inspection-details"></div>
+                <details>
+                  <summary>Dependencies</summary>
+                  <div id="dependency-content"></div>
+                  <button id="dependency-context" class="secondary">
+                    View dependency setup</button
+                  ><button id="dependency-documents" class="secondary">
+                    Get official documentation
+                  </button>
+                </details>
+              </div>
+              <div id="environment-configuration">
+                <h3>Choose environments</h3>
+                <p class="helper">
+                  Choose the project’s original environment and the target you
+                  want to check. Neither is assumed from this computer.
+                </p>
+                <form id="configuration-form">
+                  <p id="configuration-status" class="helper" role="status"></p>
+                  <div class="platform-pair">
+                    <fieldset>
+                      <legend>Runs now</legend>
+                      <select
+                        id="original"
+                        hidden
+                        aria-hidden="true"
+                        tabindex="-1"
+                      ></select>
+                      <div class="two-col">
+                        <div>
+                          <label for="original-os">Operating system</label
+                          ><select id="original-os" required>
+                            <option value="">Choose OS</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="original-cpu">CPU</label
+                          ><select id="original-cpu" required>
+                            <option value="">Choose CPU</option>
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+                    <fieldset>
+                      <legend>Target environment</legend>
+                      <select
+                        id="target"
+                        hidden
+                        aria-hidden="true"
+                        tabindex="-1"
+                      ></select>
+                      <div class="two-col">
+                        <div>
+                          <label for="target-os">Operating system</label
+                          ><select id="target-os" required>
+                            <option value="">Choose OS</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label for="target-cpu">CPU</label
+                          ><select id="target-cpu" required>
+                            <option value="">Choose CPU</option>
+                          </select>
+                        </div>
+                      </div>
+                    </fieldset>
+                  </div>
+                  <details>
+                    <summary>Advanced build settings</summary>
+                    <p class="helper">
+                      Leave these settings as they are unless the project needs
+                      different build targets, dependencies or flags. The next
+                      plan shows the commands before anything runs.
+                    </p>
+                    <label for="options"
+                      >Reviewed build/dependency options (JSON)</label
+                    ><textarea
+                      id="options"
+                      rows="7"
+                      spellcheck="false"
+                    ></textarea
+                    ><label for="target-options"
+                      >Target build/dependency overrides (JSON; frozen tests
+                      preserved)</label
+                    ><textarea id="target-options" rows="5" spellcheck="false">
+{}</textarea
+                    ><label for="target-memory"
+                      >Declared target memory budget (GiB)</label
+                    ><input
+                      id="target-memory"
+                      type="number"
+                      min="0.001"
+                      step="any"
+                    />
+                  </details>
+                  <button class="secondary" type="submit">
+                    Save environments
+                  </button>
+                </form>
+                <p class="helper">
+                  Configuration changes require matching plans and reviews.
+                  Frozen original observations cannot be replaced.
+                </p>
+              </div>
+              <details>
+                <summary>Saved source files</summary>
+                <div class="two-col">
+                  <select
+                    id="source-select"
+                    aria-label="Original source file"
+                  ></select
+                  ><button id="load-source" class="secondary">
+                    Open exact saved file
+                  </button>
+                </div>
+                <p id="viewed-source" class="helper mono wrap"></p>
+                <pre id="source-code" class="code"></pre>
+              </details>
+              <details>
+                <summary>Source translation to English</summary>
+                <p class="helper">
+                  Request English comments and private names for review. An accepted
+                  diff becomes a new revision. Runtime strings, public interfaces
+                  and frozen tests keep their original bytes.
+                </p>
+                <label for="translation-paths"
+                  >Translation files · optional (one exact path per line)</label
+                >
+                <textarea
+                  id="translation-paths"
+                  rows="2"
+                  placeholder="src/component.cpp"
+                ></textarea>
+                <button id="translation-prepare" class="secondary">
+                  Review source translation request
+                </button>
+                <p class="helper">
+                  Preparation checks source locally with Clang. You review the exact
+                  files before sharing them with Codex.
+                </p>
+                <div id="translation-results"></div>
+              </details>
+              <details>
+                <summary>Project memory</summary>
+                <p class="helper">
+                  Retrieve previous findings, attempts, repair decisions and
+                  outcomes from this project only. Retrieval is local. Nothing
+                  is sent to a model.
+                </p>
+                <label for="memory-query"
+                  >Search previous evidence · optional</label
+                >
+                <input
+                  id="memory-query"
+                  type="search"
+                  maxlength="1024"
+                  placeholder="For example: clock header or verification"
+                />
+                <button id="retrieve-memory" class="secondary">
+                  Retrieve previous evidence
+                </button>
+                <div id="memory-results" aria-live="polite"></div>
+              </details>
+              <details class="reading-tools">
+                <summary>English reading annotations</summary>
+                <div id="annotations"></div>
+                <label for="annotation-paths"
+                  >Optional reading-view files (one exact path per line; blank
+                  selects all eligible text)</label
+                >
+                <textarea
+                  id="annotation-paths"
+                  rows="2"
+                  placeholder="src/component.cpp"
+                ></textarea>
+                <button id="annotation-button" class="secondary">
+                  Review English annotation request
+                </button>
+                <p class="helper">
+                  Annotations are optional, use your selected provider
+                  connection only when requested, and never change compiler
+                  inputs or exported code.
+                </p>
+              </details>
+              <details>
+                <summary>Actual task activity</summary>
+                <p id="activity" class="helper">No active task</p>
+              </details>
+              <details>
+                <summary>Hardware inventory · optional</summary>
+                <p id="host-memory" class="helper">
+                  This computer: not detected.
+                </p>
+                <button id="detect-memory" class="secondary">
+                  Read this computer’s RAM
+                </button>
+                <p class="helper">
+                  Program memory: Not measured. Host RAM does not describe the
+                  target or prove the program will fit.
+                </p>
+              </details>
+            </section>
+            <section class="stage-section" id="baseline">
+              <div id="baseline-content"></div>
+              <div id="draft-content"></div>
+              <details>
+                <summary>Test-planning provenance</summary>
+                <div id="test-provenance"></div>
+              </details>
+            </section>
+            <section class="stage-section" id="analysis">
+              <div id="analysis-content"></div>
+            </section>
+            <section class="stage-section" id="repair">
+              <div id="repair-content"></div>
+            </section>
+            <section class="stage-section" id="review">
+              <div id="review-content"></div>
+            </section>
+            <section class="stage-section" id="build">
+              <div id="build-content"></div>
+              <details>
+                <summary>Successful-build artifact cache</summary>
+                <label for="cache-scope">Artifact scope</label
+                ><select id="cache-scope">
+                  <option value="target">Target build</option>
+                  <option value="original">
+                    Original-platform successful build
+                  </option>
+                </select>
+                <div id="cache-content"></div>
+                <button id="cache-button" class="secondary">
+                  Check validated build cache
+                </button>
+                <p class="helper">
+                  A cache hit reuses a validated build artifact. It is not a
+                  fresh build or behavior test; verification still needs the
+                  required target-build receipt. Original-platform artifacts
+                  cannot substitute for target binaries.
+                </p>
+              </details>
+            </section>
+            <section class="stage-section" id="verification">
+              <div id="verification-content"></div>
+              <div class="button-row">
+                <button id="export-source" class="secondary">
+                  Download source ZIP</button
+                ><button id="export-report" class="secondary">
+                  Create report PDF
+                </button>
+              </div>
+              <div id="downloads"></div>
+              <p class="helper">
+                Draft/original snapshots remain unverified. Reports include
+                failed, not-run and incomplete stages accurately. Program peak
+                memory remains Not measured.
+              </p>
+            </section>
+          </div>
+          <button id="previous-step" class="quiet previous-step">
+            View previous step
+          </button>
+        </div>
+      </section></template
+    >
+  </body>
+</html>

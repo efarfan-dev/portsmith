@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Portsmith's look. The script holds the first paint so a page is first shown already dressed. -->
+    <script src="/__up/flag.js"></script>
+    <link rel="stylesheet" href="/__up/wide-index.css">
+    <link rel="stylesheet" href="/__up/upgrades.css">
+    <link rel="modulepreload" href="/__up/cpu3d.js">
+    <link rel="modulepreload" href="/__up/matrix.js">
+    <script type="module" src="/__up/upgrades.js" blocking="render"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>New check · Portsmith</title>
+    <meta name="application-name" content="Portsmith">
+    <link rel="icon" type="image/png" href="/images/portsmith-mark.png">
+    <link rel="apple-touch-icon" href="/images/portsmith-mark.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles/style.css" />
+    <link rel="stylesheet" href="/styles/journey.css" />
+    <link rel="stylesheet" href="/styles/porting.css" />
+    <link rel="stylesheet" href="/styles/workbench-design.css" />
+    <script type="module" src="/new-check/setup.js"></script>
+    <link rel="stylesheet" href="/styles/instruments.css" />
+    <link rel="stylesheet" href="/styles/setup.css" />
+    <link rel="stylesheet" href="/styles/dialogs.css" />
+    <link rel="stylesheet" href="/styles/console-shell.css" />
+    <link rel="stylesheet" href="/styles/smoked-glass.css" />
+    <link rel="stylesheet" href="/styles/intake-glass.css" />
+    <link rel="stylesheet" href="/styles/titles.css" />
+  </head>
+  <body data-page="setup" class="guided-setup">
+    <a class="skip-link" href="#main-content">Skip to new check</a>
+    <div id="app-shell"></div>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+    <main class="app-main setup-main" id="main-content" tabindex="-1">
+      <form id="upload-form">
+        <div class="intake-hero">
+          <section id="source-drop" class="source-intake" aria-labelledby="intake-title">
+            <div class="source-summary">
+              <div class="upload-invitation">
+                <h1 id="intake-title"><span id="invitation">Upload your <em>project</em></span></h1>
+                <p id="upload-policy">Drop a <strong>C or C++ source file</strong> or a <strong>project ZIP</strong>.</p>
+              </div>
+              <div class="selected-project" hidden>
+                <div class="source-document" aria-hidden="true">
+                  <svg viewBox="0 0 52 60" fill="none">
+                    <path class="document-back" d="M6 7H3v50h36v-3"/>
+                    <path class="document-face" d="M9 2h24l14 14v35H9z"/>
+                    <path class="document-fold" d="M33 2v14h14"/>
+                    <path class="document-lines" d="M16 21h12m-12 4h7"/>
+                  </svg>
+                  <span id="source-format"></span>
+                </div>
+                <div class="source-identity">
+                  <h1 id="selected-file" dir="auto"></h1>
+                  <p class="source-facts">
+                    <span id="source-filename" dir="auto"></span>
+                    <span id="source-checks" hidden><strong></strong> <span></span></span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="source-actions">
+              <label id="upload-area" class="file-picker">
+                <input type="file" id="source-file" aria-label="Choose project file">
+                <span id="choose-caption" role="status">Choose file</span>
+              </label>
+              <button type="button" id="example-source" class="secondary" aria-haspopup="dialog">Try an example</button>
+            </div>
+            <p id="source-help" role="status"></p>
+          </section>
+          <div id="intake-processor">
+            <template id="intake-signals">
+              <!-- These contacts share the 650 × 433 coordinates of the processor print. -->
+              <svg class="intake-signals" viewBox="0 0 650 433" fill="none" aria-hidden="true" focusable="false">
+                <defs>
+                  <pattern id="intake-memory-cells" width="6" height="6" patternUnits="userSpaceOnUse">
+                    <rect width="4" height="4" rx=".5" fill="currentColor" opacity=".56"/>
+                  </pattern>
+                </defs>
+                <g class="die-floorplan">
+                  <path class="die-bank" d="M248 137h42v23h-42z M360 270h42v18h-42z"/>
+                  <path d="M296 138h32l8 8h63 M296 144h28l8 8h67 M296 150h22l8 8h27
+                    M249 167h27l7 7h16 M249 173h21l7 7h12 M248 259h21l8 8h42l15 15h19
+                    M248 266h17l8 8h42l14 14h24 M380 245h21v16h-36l-6-6h-12"/>
+                  <path class="die-land" d="M248 246v-7h7 M395 167h6v7 M250 284h10"/>
+                  <circle cx="303" cy="174" r="1.6"/><circle cx="342" cy="255" r="1.6"/>
+                </g>
+                <g class="chip-current" stroke-linecap="round" stroke-linejoin="round">
+                  <path class="chip-input" pathLength="100" d="M19 157h26l16 17h41l13 13h28"/>
+                  <path class="chip-input chip-north" pathLength="100" d="M78 44h19l110 110h20"/>
+                  <path class="chip-output" pathLength="100" d="M509 218h45l16-16h80"/>
+                  <path class="chip-output chip-south" pathLength="100" d="M506 246h29l9-9h22l18 18h46"/>
+                </g>
+                <circle class="chip-sweep" cx="324.7" cy="213.4" r="169" pathLength="100"/>
+                <path class="chip-latch" d="M237 157v-31h31 M381 126h30v31 M411 269v30h-30 M268 299h-31v-30"/>
+              </svg>
+            </template>
+          </div>
+        </div>
+        <div class="intake-grid">
+          <section class="route-controls" aria-labelledby="route-title">
+            <h2 id="route-title">Platform route</h2>
+            <div class="platform-pair">
+              <fieldset>
+                <legend>Original platform <small>Optional</small></legend>
+                <select
+                  id="original"
+                  hidden
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></select>
+                <div class="two-col">
+                  <div>
+                    <label for="original-os">Operating system</label
+                    ><select id="original-os">
+                      <option value="">Choose OS</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="original-cpu">CPU</label
+                    ><select id="original-cpu">
+                      <option value="">Choose CPU</option>
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Target platform</legend>
+                <select
+                  id="target"
+                  hidden
+                  aria-hidden="true"
+                  tabindex="-1"
+                ></select>
+                <div class="two-col">
+                  <div>
+                    <label for="target-os">Operating system</label
+                    ><select id="target-os">
+                      <option value="">Choose OS</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="target-cpu">CPU</label
+                    ><select id="target-cpu">
+                      <option value="">Choose CPU</option>
+                    </select>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+            <p id="setup-validation" class="error" role="alert" hidden></p>
+            <div class="inspect-actions">
+            <button aria-describedby="inspect-hint" type="submit" id="import-button" class="primary" disabled>
+              Inspect project
+            </button>
+            <p id="inspect-hint" class="helper" role="status"><span>Choose a project and target platform.</span></p>
+            </div>
+          </section>
+          <aside id="recent-work" aria-label="Resume check" hidden></aside>
+          <section id="latest-result" aria-label="Latest recorded run" hidden></section>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

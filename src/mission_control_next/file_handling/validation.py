@@ -1,0 +1,253 @@
+"""Bounded upload validation only: no extraction, project inspection or storage."""
+
+from dataclasses import dataclass
+import re
+import io
+import os
+from pathlib import Path, PurePosixPath
+import stat
+from types import MappingProxyType
+from typing import Mapping, Tuple
+import unicodedata
+import zipfile
+import zlib
+
+import mission_control_next.file_handling.policy as policy
+from mission_control_next.storage.identities import identity
+from mission_control_next.storage.identities import source_tree
+
+
+class UploadError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class ValidatedUpload:
+    filename: str
+    kind: str
+    original: bytes
+    files: Mapping[str, bytes]
+    directories: Tuple[str, ...]
+
+    @property
+    def tree(self):
+        return source_tree(self.files, self.directories)
+
+    @property
+    def tree_sha256(self):
+        return identity(self.tree)
+
+
+SECRET_FOLDERS = (".git", ".ssh", ".aws", ".codex", ".claude", ".gnupg", ".kube", ".docker", ".azure")
+SECRET_FILES = (
+    ".env",
+    "auth.json",
+    "credentials.json",
+    "credentials",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+    ".netrc",
+    "_netrc",
+    ".npmrc",
+    ".pypirc",
+    ".git-credentials",
+    ".htpasswd",
+    ".dockercfg",
+)
+SECRET_SUFFIXES = (".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx")
+# A private key stored as a file: its opening line followed by the encoded key itself. The same
+# words inside C source (a parser's constant, a quoted test key) do not match.
+PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[ \t]*\r?\n(?:[A-Za-z0-9+/=]{32,}[ \t]*\r?\n)")
+
+
+def member_path(name):
+    if not isinstance(name, str) or not name or len(name.encode("utf-8")) > policy.LIMITS["path_bytes"]:
+        raise UploadError("A file in that upload has no name or a name that is too long. Rename it and upload again.")
+    parts = name.split("/")
+    if (
+        name.startswith("/")
+        or "\\" in name
+        or ":" in name
+        or any(ord(c) < 32 or ord(c) == 127 for c in name)
+        or len(parts) > policy.LIMITS["path_depth"]
+        or any(part in ("", ".", "..") or len(part.encode("utf-8")) > 255 for part in parts)
+    ):
+        raise UploadError(
+            "A file name in that upload points outside the project folder or holds characters that cannot be used. Rename it, or make the ZIP again from inside the project folder, and upload again."
+        )
+    # Everything in a project can later be sent to the chosen model and to the GitHub repository
+    # that runs the checks, so files and folders that normally hold sign-ins or private keys are
+    # refused at the door. Certificates and other public material are not on this list.
+    if (
+        any(part.casefold() in SECRET_FOLDERS for part in parts)
+        or parts[-1].casefold() in SECRET_FILES
+        or parts[-1].casefold().startswith(".env.")
+        or parts[-1].casefold().endswith(SECRET_SUFFIXES)
+    ):
+        raise UploadError(
+            "That upload holds saved passwords, keys or version-control folders ("
+            + parts[-1]
+            + "). Nothing was added. Remove them and upload again."
+        )
+    return name
+
+
+def collision_key(name):
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _validate_contents(files):
+    if not files or not any(policy.project_material(name) for name in files):
+        raise UploadError(
+            "Portsmith found no C or C++ code in that upload. Choose a C or C++ file, or a ZIP of the project."
+        )
+    for name, raw in files.items():
+        if PRIVATE_KEY.search(raw):
+            raise UploadError(
+                "That upload holds a private key ("
+                + name.rsplit("/", 1)[-1]
+                + "). Nothing was added. Remove it and upload again."
+            )
+        if policy.classify(name)["kind"] in ("source", "header", "module", "included_implementation"):
+            try:
+                raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raise UploadError(
+                    "Portsmith cannot read the text in "
+                    + name
+                    + ". Save a copy as plain text (UTF-8) and upload that. Your file was not changed."
+                ) from None
+            if b"\0" in raw:
+                raise UploadError(
+                    "Portsmith cannot read "
+                    + name
+                    + ": it does not look like plain text. Save a copy as plain text (UTF-8) and upload that. Your file was not changed."
+                )
+
+
+def validate_upload(filename, raw):
+    if not isinstance(filename, str) or PurePosixPath(filename).name != filename:
+        raise UploadError("That file name could not be used. Rename the file with a simple name and upload it again.")
+    member_path(filename)
+    if not isinstance(raw, bytes) or len(raw) > policy.LIMITS["upload_bytes"]:
+        raise UploadError("That upload is larger than 16 MB. Choose a smaller part of the project.")
+    directories = []
+    if Path(filename).suffix.lower() != ".zip":
+        kind = policy.classify(filename)["kind"]
+        if kind not in ("source", "header", "module", "included_implementation", "unsupported_source"):
+            raise UploadError("That is not a C or C++ file. Choose a C or C++ file, or put the whole project in a ZIP.")
+        if len(raw) > policy.LIMITS["file_bytes"]:
+            raise UploadError("That file is larger than 8 MB. Choose a smaller file, or put the project in a ZIP.")
+        if not raw.strip():
+            # An empty file used to be accepted and became a project with nothing in it to check.
+            raise UploadError("That file is empty: " + filename + ". Choose a C or C++ file that has code in it.")
+        files = {filename: raw}
+        upload_kind = "file"
+    else:
+        files, names, path_spellings, expanded = {}, {}, {}, 0
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                entries = archive.infolist()
+                if not entries or len(entries) > policy.LIMITS["archive_entries"]:
+                    raise UploadError(
+                        "That ZIP is empty or holds more than 4096 items. Choose a smaller part of the project."
+                    )
+                for entry in entries:
+                    if entry.orig_filename != entry.filename:
+                        raise UploadError("A file name inside that ZIP is damaged. Make the ZIP again and upload it.")
+                    name = member_path(entry.filename[:-1] if entry.is_dir() else entry.filename)
+                    key = collision_key(name)
+                    if key in names:
+                        raise UploadError(
+                            "Two files inside that ZIP have the same name, or names that differ only by capital letters. Rename one, make the ZIP again and upload it."
+                        )
+                    mode = stat.S_IFMT(entry.external_attr >> 16)
+                    if (
+                        mode not in (0, stat.S_IFREG, stat.S_IFDIR)
+                        or mode == stat.S_IFDIR
+                        and not entry.is_dir()
+                        or mode == stat.S_IFREG
+                        and entry.is_dir()
+                    ):
+                        raise UploadError(
+                            "That ZIP holds shortcuts or links instead of real files. Make the ZIP again with the real files and upload it."
+                        )
+                    if entry.flag_bits & 1 or entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                        raise UploadError(
+                            "That ZIP is password-protected or packed in a way Portsmith cannot open. Save it again as a normal ZIP with no password."
+                        )
+                    names[key] = "directory" if entry.is_dir() else "file"
+                    # Reject case-clashing parents, such as A/x.c and a/y.h.
+                    for path in (PurePosixPath(name), *PurePosixPath(name).parents):
+                        spelling = str(path)
+                        if spelling == ".":
+                            continue
+                        normalized = collision_key(spelling)
+                        if normalized in path_spellings and path_spellings[normalized] != spelling:
+                            raise UploadError(
+                                "Two folders inside that ZIP have names that differ only by capital letters. Rename one, make the ZIP again and upload it."
+                            )
+                        path_spellings[normalized] = spelling
+                    if entry.is_dir():
+                        if entry.file_size:
+                            raise UploadError("A folder inside that ZIP is damaged. Make the ZIP again and upload it.")
+                        directories.append(name)
+                        continue
+                    expanded += entry.file_size
+                    if entry.file_size > policy.LIMITS["file_bytes"] or expanded > policy.LIMITS["expanded_bytes"]:
+                        raise UploadError(
+                            "That ZIP unpacks to more than 64 MB, or holds a file larger than 8 MB. Nothing was added. Choose a smaller part of the project."
+                        )
+                    if len(files) >= policy.LIMITS["files"]:
+                        raise UploadError("That ZIP holds more than 2048 files. Choose a smaller part of the project.")
+                    with archive.open(entry) as stream:
+                        data = stream.read(policy.LIMITS["file_bytes"] + 1)
+                    if len(data) != entry.file_size or len(data) > policy.LIMITS["file_bytes"]:
+                        raise UploadError(
+                            "That ZIP is damaged: a file inside is not the size it claims. Make the ZIP again and upload it."
+                        )
+                    files[name] = data
+                for name in [*files, *directories]:
+                    for parent in PurePosixPath(name).parents:
+                        if str(parent) != "." and names.get(collision_key(str(parent))) == "file":
+                            raise UploadError(
+                                "Inside that ZIP a file and a folder share the same name. Rename one, make the ZIP again and upload it."
+                            )
+        except UploadError:
+            raise
+        except (
+            zipfile.BadZipFile,
+            zipfile.LargeZipFile,
+            zlib.error,
+            RuntimeError,
+            NotImplementedError,
+            OSError,
+            EOFError,
+            ValueError,
+            UnicodeError,
+        ):
+            raise UploadError(
+                "That ZIP is damaged or could not be read. Nothing was added. Make the ZIP again and try once more."
+            ) from None
+        upload_kind = "zip"
+    _validate_contents(files)
+    return ValidatedUpload(filename, upload_kind, raw, MappingProxyType(dict(files)), tuple(sorted(directories)))
+
+
+def read_upload(path):
+    path = Path(path)
+    if not stat.S_ISREG(path.lstat().st_mode):
+        raise UploadError("Choose a real file, not a folder or a shortcut. To upload a folder, put it in a ZIP first.")
+    descriptor = os.open(str(path), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            raise UploadError(
+                "Choose a C or C++ file or a project ZIP, not a folder. To upload a folder, put it in a ZIP first."
+            )
+        if info.st_size > policy.LIMITS["upload_bytes"]:
+            raise UploadError("That upload is larger than 16 MB. Choose a smaller part of the project.")
+        raw = stream.read(policy.LIMITS["upload_bytes"] + 1)
+    return validate_upload(path.name, raw)

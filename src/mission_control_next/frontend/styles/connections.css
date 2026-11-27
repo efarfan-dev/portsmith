@@ -1,0 +1,173 @@
+body[data-page=settings] main.settings-main {
+  padding-top: clamp(20px, 4vh, 42px);
+}
+.settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 0 0 15px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid rgb(177 210 197 / 23%);
+}
+body[data-page=settings] .app-main.settings-main .settings-heading h1 {
+  font: 600 clamp(1.65rem, 3vw, 2.15rem)/1.15 "Onest", system-ui, sans-serif;
+  letter-spacing: -.035em;
+  color: #ebf3ee;
+}
+.settings-main #notice:not([hidden]) {margin: 0 0 12px; padding: 9px 12px;}
+body[data-page=settings] main.settings-main :is(.connection-row .connection-title, #repository-settings .section-heading) h2 {
+  font: 650 1.23rem/1.2 "Onest", system-ui, sans-serif;
+  letter-spacing: -.025em; text-transform: none; color: #e1efe8;
+}
+.settings-main .connection-steps {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 9px; padding: 12px 0 0; border-top: 1px solid rgb(175 211 194 / 24%);
+}
+.settings-main .signin-actions {display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;}
+.settings-main .signin-device {display: flex; align-items: center; flex-wrap: wrap; gap: 10px;}
+.settings-main .signin-device code {letter-spacing: .1em; font-size: 1rem; user-select: all;}
+.settings-main .connection-steps :is(button, a) {min-height: 32px;}
+.settings-main .connection-steps [role=alert] {color: #f4c49e;}
+.settings-main .connection-steps p:focus {outline: none;}
+@media (max-width: 560px) {
+  .settings-heading {align-items: flex-start; flex-direction: column; gap: 3px;}
+}
+.settings-main .check-feedback:empty {display: none;}
+.settings-main .connection-actions {gap: 4px 7px;}
+.settings-main .connection-actions .disconnect {margin-inline-start: auto;}
+.settings-main .check-connection[aria-disabled=true] {cursor: progress; opacity: .72;}
+.settings-main .repository-form .repository-feedback {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: .87rem;
+}
+.settings-main .repository-form :is(input, select) {min-width: 0; max-width: 100%;}
+@media (max-width: 540px) {
+  .settings-main .connection-actions :is(button, a) {min-height: 42px;}
+  .settings-main .connection-actions .disconnect {margin-inline-start: 0;}
+}
+
+/* Page identity and actions use the same edge, spacing and type as Projects. */
+body[data-page=settings] .settings-heading {
+  display: flex; flex-direction: row; align-items: center; gap: 8px 20px;
+  padding: 10px clamp(16px,2vw,26px); margin: 0 0 14px; min-height: 84px; box-sizing: border-box;
+}
+.settings-heading .section-identity {display: flex; gap: 16px; align-items: center;}
+.settings-heading .console-core {width: 36px;}
+body[data-page=settings] .settings-main .settings-heading .section-identity h1 {
+  margin: 0; font: 780 clamp(1.5rem,2.65vw,2.5rem)/1.1 "Zalando Sans Expanded",var(--console-sans);
+  letter-spacing: -.045em;
+}
+.settings-main .connections-layout {grid-auto-rows: auto; gap: 14px;}
+.settings-main .connection-row .connection-title {flex-wrap: wrap; row-gap: 7px;}
+.settings-main .connection-title .connection-status {
+  max-width: 100%; border: 1px solid #46594d; background: #18241c; border-radius: 20px;
+  padding: 3px 9px; color: var(--glass-secondary); font: 550 .73rem/1.4 var(--console-sans);
+}
+.settings-main .connection-title .connection-status.success {background: #173026; border-color: #385d49; color: #b6edcf;}
+.settings-main .connection-title .connection-status.error {background: #372720; color: #ffd3b0; border-color: #715441;}
+.settings-main .connections-layout .connection-copy .connection-title {margin-bottom: 12px;}
+.settings-main .connections-layout .connection-actions {
+  padding-top: 12px; border-top: 1px solid var(--glass-rule); gap: 5px 8px;
+}
+.settings-main .connection-steps:not([hidden]), .settings-main .repository-form:not([hidden]) {
+  padding: 13px; border: 1px solid var(--glass-rule); border-radius: 8px; background: #0f1a14;
+}
+.settings-main .connection-copy .account-identity {overflow-wrap: anywhere;}
+@media (max-width: 580px) {
+  body[data-page=settings] .settings-heading {min-height: 70px;}
+  .settings-heading .console-core {width: 28px;}
+}
+
+body[data-page=settings] .settings-main .account-inspector {
+  display:grid;grid-template-columns:clamp(190px,23%,288px) minmax(0,1fr);align-items:stretch;gap:0;
+  border:1px solid #385347;border-top-color:#688c7c;border-radius:12px;overflow:hidden;
+  background:linear-gradient(110deg,#182a22,#0a1510 70%);box-shadow:inset 0 1px #d7ffec15;
+}
+.account-inspector .connection-directory {padding:18px 10px;background:#0e1d17;border-right:1px solid #355044;}
+.account-inspector .connection-directory h2 {margin:0 10px 12px;font:600 .74rem var(--console-mono);letter-spacing:.08em;color:#b8d0c4;}
+.account-inspector .connection-signals {display:grid;gap:4px;}
+.account-inspector .connection-signals a {display:grid;grid-template-columns:30px minmax(0,1fr) 7px;align-items:center;gap:11px;padding:10px;border:1px solid transparent;border-radius:7px;text-decoration:none;}
+.account-inspector .connection-signals a::before {display:none;}
+.account-inspector .connection-signals a[aria-current] {border-color:#426957;background:linear-gradient(100deg,#284737,#14271f);box-shadow:inset 2px 0 #8cdec0;}
+.account-inspector .connection-signals a>span {display:grid;gap:2px;}
+.account-inspector .connection-signals :is(strong,small) {grid-column:auto;}
+.account-inspector .connection-signals small {font-size:.72rem;color:var(--glass-secondary);}
+.account-inspector .connection-signals .provider-mark {box-sizing:border-box;width:29px;height:29px;padding:4px;}
+.account-inspector .connection-signals i {justify-self:center;width:6px;height:6px;border:1px solid #82998d;border-radius:50%;}
+.account-inspector .connection-signals :is([data-state=connected],[data-state=Configured]) i {background:#8de3bb;border-color:#8de3bb;box-shadow:0 0 7px #64d99b55;}
+.account-inspector .account-detail {min-width:0;padding:clamp(15px,2.3vw,30px);display:flex;flex-direction:column;align-items:stretch;}
+.account-inspector .inspector-switch {display:flex;align-self:flex-start;margin-bottom:16px;border-bottom:1px solid #355547;}
+.account-inspector .inspector-switch button {min-height:32px;padding:5px 13px;border-radius:0;border:0;border-bottom:2px solid transparent;background:none;color:var(--glass-secondary);}
+.account-inspector .inspector-switch button[aria-pressed=true] {color:#adf2d0;border-bottom-color:#81dab0;}
+body[data-page=settings] .account-inspector #connection-settings {display:contents;}
+body[data-page=settings] .account-inspector :is(.connection-row,#repository-settings,.inspector-access) {
+  position:relative;grid-area:auto;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;min-height:190px;padding:0;border:0;border-radius:0;box-shadow:none;background:none;
+}
+body[data-page=settings] .account-inspector [hidden] {display:none!important;}
+.account-inspector :is(.connection-row,#repository-settings)::before,.account-inspector :is(.connection-row,#repository-settings)::after {display:none;}
+.account-inspector .inspector-facts {
+  display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 16px 0;
+  padding: 12px 0; border-block: 1px solid #334b3f;
+}
+.account-inspector .inspector-facts div {min-width: 0;}
+.account-inspector .inspector-facts dt {color: var(--glass-secondary); font: 520 .76rem/1.5 var(--console-sans);}
+.account-inspector .inspector-facts dd {margin: 3px 0 0; color: #e1f1e7; font: 560 .9rem/1.5 var(--console-mono); overflow-wrap: anywhere;}
+.account-inspector .inspector-access dl {display:grid;gap:0;margin:8px 0;}
+.account-inspector .inspector-access dl div {display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid #31473c;}
+.account-inspector .inspector-access dd {margin:0;}
+.account-inspector .inspector-access dt {font:550 .74rem/1.5 var(--console-mono);color:var(--glass-secondary);}
+@media(max-width:620px){
+  body[data-page=settings] .settings-main .account-inspector {grid-template-columns:minmax(0,1fr);}
+  .account-inspector .connection-directory {padding:10px;border-right:0;border-bottom:1px solid #355044;}
+  .account-inspector .connection-directory h2 {margin-bottom:6px;}
+  .account-inspector .connection-signals {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .account-inspector .connection-signals a {grid-template-columns:20px minmax(0,1fr) 6px;gap:5px;padding:8px 5px;}
+  .account-inspector .connection-signals .provider-mark {width:20px;height:20px;padding:1px;}
+  .account-inspector .connection-signals small {display:none;}
+}
+
+@media (min-width: 761px) {
+  body[data-page=settings] main#main-content.settings-main {
+    display:flex;
+    flex-direction:column;
+    box-sizing:border-box;
+    min-height:100dvh;
+    padding:clamp(14px,2vh,24px) clamp(16px,2vw,32px);
+  }
+  body[data-page=settings] main.settings-main .account-inspector {
+    flex:1 0 auto;
+    grid-template-columns:clamp(210px,23%,330px) minmax(0,1fr);
+  }
+  #main-content .account-inspector .connection-directory {
+    padding:clamp(16px,3vh,30px) clamp(12px,1.3vw,22px);
+  }
+  #main-content .account-inspector .connection-signals {gap:clamp(6px,1.3vh,16px);}
+  #main-content .account-inspector .connection-signals a {
+    min-height:clamp(56px,8vh,88px);
+    padding:8px 12px;
+  }
+  #main-content .account-inspector .account-detail {padding:clamp(20px,3vw,48px);}
+  #main-content .account-inspector :is(.connection-row,#repository-settings,.inspector-access) {
+    flex:1 0 auto;
+    padding:clamp(16px,2.4vw,38px);
+    box-sizing:border-box;
+  }
+  #main-content .account-inspector .connection-row .connection-actions {margin-top:auto;}
+  #main-content .account-inspector .inspector-facts {
+    gap:20px clamp(25px,4vw,68px);
+    margin:clamp(16px,3vh,32px) 0;
+    padding:clamp(16px,3vh,32px) 0;
+  }
+  #main-content .account-inspector .inspector-facts dt {font-size:.86rem;}
+  #main-content .account-inspector .inspector-facts dd {font-size:1.03rem;}
+  #main-content .account-inspector .inspector-access dl div {padding-block:clamp(13px,2.5vh,25px);}
+}
+#main-content .account-inspector :is(.connection-role,.helper,.inspector-facts dt,.inspector-access dt,.connection-signals small) {
+  color:var(--glass-secondary);
+}
+@media(max-width:760px) {
+  #main-content .account-inspector :is(.connection-row,#repository-settings,.inspector-access) {padding:14px;box-sizing:border-box;}
+}

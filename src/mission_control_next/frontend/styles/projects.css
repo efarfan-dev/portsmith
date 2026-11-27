@@ -1,0 +1,163 @@
+/* Keep the collection controls close to the records they affect. */
+body[data-page=projects] main.library-main .archive-header {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+  min-height: 0;
+  padding-block: 8px;
+}
+.library-main .archive-header h1 {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+body[data-page=projects] .library-main .archive-header img {
+  width: 100%;
+  height: 88px;
+}
+.library-main .library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px 14px;
+  margin: 0 0 12px;
+}
+.library-main [hidden] {display: none;}
+.library-search {
+  display: grid;
+  gap: 5px;
+  width: min(100%, 25rem);
+  color: var(--text);
+  font: 600 .86rem/1.4 var(--interface-type);
+}
+.library-search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  font: 400 .94rem/1.4 var(--interface-type);
+}
+.library-main #library-matches {
+  align-self: end;
+  line-height: 42px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.library-main #library-matches:empty {display: none;}
+.library-main .record-list {padding: 0;}
+.library-main .no-matches, .library-main .library-empty {
+  margin: 0;
+  padding: 17px 18px;
+  border-block: 1px solid var(--station-edge);
+  background: var(--station-surface);
+}
+.library-empty p {margin: 0 0 8px;}
+.library-main .record-list .outcome-track {grid-template-columns: max-content minmax(0, 1fr) minmax(0, .8fr);}
+.library-main .record-list .track-label {min-width: 7ch; white-space: nowrap;}
+.library-main .run-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.library-main .run-detail > a {align-self: flex-start;}
+.library-main .run-detail > .run-usage {margin: 0;}
+.library-main .result-summary {
+  border: 0;
+  padding: 0;
+}
+.result-summary .result-workbench-link {
+  display: inline-block;
+  margin-top: 5px;
+  padding-block: 5px;
+}
+.library-main .result-evidence {min-width: 0;}
+.result-evidence > h2 {
+  margin: 6px 0;
+  font: 600 1.25rem/1.25 var(--heading);
+  color: var(--text);
+}
+.result-evidence > .fingerprint {margin: 0 0 12px;}
+.library-main .run-detail > .record-outcomes .outcome-track {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 821px) {
+  .library-main .saved-list :is(.record-columns, .project-record) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .7fr) 4.5rem;
+  }
+  .library-main .drafts-list :is(.record-columns, .draft-record) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .85fr) minmax(0, 1fr) minmax(0, .75fr) 4.5rem;
+  }
+  .library-main .history-list :is(.record-columns, .history-record) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .5fr) minmax(0, 2fr) minmax(0, .8fr) 4.5rem;
+  }
+}
+@media (max-width: 820px) {
+  .library-main .record-columns {display: none;}
+  .library-main .record-list article {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 12px;
+    align-items: baseline;
+    padding: 12px 14px;
+  }
+  .library-main .record-list .record-time {grid-column: 1; align-self: center;}
+  .library-main .record-list .delete-project {grid-column: 2; grid-row: auto; align-self: center;}
+  .library-main .record-list :is(.record-route, .record-outcomes) {grid-column: 1 / -1;}
+}
+@media (max-width: 540px) {
+  body[data-page=projects] .library-main .archive-header img {height: 58px;}
+  .library-main #library-matches {line-height: 36px;}
+  .library-main .library-search {width: 100%;}
+  .library-main .record-list .delete-project {min-height: 42px;}
+}
+
+body[data-page=projects] main.library-main .archive-header {margin-bottom: 14px;}
+body[data-page=projects] .library-main .library-nav {
+  box-sizing: border-box; gap: 4px; padding: 4px; border: 1px solid var(--glass-rule); border-radius: 10px;
+  background: #0d1712;
+}
+body[data-page=projects] .library-nav a {
+  flex-direction: row; align-items:center; justify-content: space-between;
+  min-height: 43px; padding: 6px clamp(7px,1.1vw,16px); box-sizing: border-box;
+  background: transparent; border: 1px solid transparent; border-radius: 6px;
+  color: var(--glass-secondary); font: 560 .89rem/1.3 var(--console-sans);
+}
+body[data-page=projects] .library-nav a:is(:hover,:focus-visible) {background: #1b2b22; color: var(--glass-ink);}
+body[data-page=projects] .library-nav a[aria-current=page] {
+  background: #1a3228; color: #dcfbea; border-color: #3b5748; box-shadow: inset 0 -2px #79d6b1;
+}
+body[data-page=projects] .library-nav .collection-count {
+  min-width: 2ch; padding: 2px 4px; text-align: center; border: 1px solid var(--glass-rule);
+  border-radius: 4px; color: inherit; font: 550 .76rem/1.3 var(--console-mono);
+}
+.library-main .library-empty {
+  display: grid; grid-template-columns: 37px minmax(0,1fr) auto; align-items: center;
+  gap: 16px; padding: clamp(18px,2.4vw,32px);
+}
+.library-main .library-empty h2 {margin: 0 0 3px; color: var(--glass-ink); font: 620 1.08rem/1.4 var(--console-sans);}
+.library-main .library-empty p {margin: 0; color: var(--glass-secondary); font: .9rem/1.5 var(--console-sans);}
+.library-main .library-empty > svg {
+  box-sizing: border-box; width: 37px; height: 37px; padding: 8px; color: #a9dcc3;
+  border: 1px solid #40594b; border-radius: 9px; background: #16261c;
+}
+.library-main .library-empty .secondary {display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 6px 12px; text-decoration: none;}
+.library-main .library-empty .secondary svg {width: 15px; height: 15px;}
+.library-main .record-list .record-columns {color: var(--glass-secondary); font: 550 .76rem/1.4 var(--console-sans);}
+.library-main .record-list :is(.record-identity > a, .history-record > a) {color: var(--glass-ink); font: 630 .98rem/1.4 var(--console-sans);}
+.library-main .record-list :is(.record-stage, .delete-project) {font: 540 .8rem/1.45 var(--console-sans);}
+.library-main .record-list .record-time {font-variant-numeric: tabular-nums;}
+.library-main .record-list .delete-project {
+  display:inline-grid;place-items:center;box-sizing:border-box;width:42px;min-height:42px;padding:0;border-radius:7px;
+}
+.library-main .delete-project svg {
+  width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+@media (max-width: 560px) {
+  body[data-page=projects] .library-nav a {flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 5px; font-size: .78rem;}
+  .library-main .library-empty {grid-template-columns: 33px minmax(0,1fr); gap: 10px;}
+  .library-main .library-empty .secondary {grid-column: 2; justify-self: start;}
+}
+
+
+/* Shown when the Projects page cannot load its list at all. */
+body[data-page="projects"] .open-failure {margin:24px auto;max-width:560px;padding:22px 24px;border:1px solid #3c4b3e;border-radius:8px;background:#151d18;}
+body[data-page="projects"] .open-failure h2 {margin:0 0 8px;font-size:1.25rem;}
+body[data-page="projects"] .open-failure p {margin:0 0 16px;color:#cfdcd3;max-width:60ch;}
+body[data-page="projects"] .open-failure-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}

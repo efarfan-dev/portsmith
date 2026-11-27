@@ -1,0 +1,6 @@
+RECEIPT
+TEA x1 = 250
+RICE x1 = 125
+subtotal_cents=375
+discount_cents=0
+total_cents=375

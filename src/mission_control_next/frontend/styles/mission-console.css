@@ -1,0 +1,108 @@
+/* The run workbench uses the shared instrument shell, panel surfaces and lane colors. */
+body.guided-app {
+  --heading:var(--console-sans); --hair:var(--console-rule); --raised:var(--console-base);
+}
+body.guided-app #comparison-overview[data-view=split]:not([data-both-complete]):has(.pair-baseline:not([hidden])) {display:block;flex:none;margin:0 0 8px;}
+#comparison-overview .pair-baseline {display:none;}
+#comparison-overview[data-view=split] .pair-baseline:not([hidden]) {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;padding:7px 12px;color:#b1c9bb;background:var(--console-base);border:1px solid var(--console-rule);border-radius:5px;font:490 .8rem/1.4 var(--heading);}
+#comparison-overview .pair-baseline strong {color:#d8eadf;}
+@media(min-width:760px) and (min-height:590px) {
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] {
+    grid-template:"track" auto "decision" auto "usage" auto "dock" minmax(0,1fr) / minmax(0,1fr);
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.run-surfaces {display:none;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>:is(#codex-workbench,#claude-workbench) {
+    grid-area:decision;display:grid!important;grid-template:"provider chip" auto "copy chip" auto "actions chip" auto / minmax(0,1fr) clamp(100px,10vw,152px);
+    gap:6px 15px;align-items:center;align-content:start;min-height:0;height:auto;max-height:28dvh;padding:12px 18px;overflow:auto;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] .decision-scroll {height:auto;max-height:none;overflow:visible;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] .decision-scroll h2 {margin:0 0 4px;font:610 clamp(19px,2vw,30px)/1.18 var(--heading);color:var(--text);}
+  body.guided-app #journey-layout .branch-shell[data-stage=changes] .keep-reason {margin:0;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.working-area {grid-area:dock;display:grid!important;min-height:0;margin:0;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.run-usage {display:flex;grid-area:usage;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] .processor {display:flex;width:100%;grid-area:chip;}
+}
+@media(max-width:1100px) {
+  body.guided-app #comparison-controls .comparison-panes {display:flex;flex-flow:row wrap;width:auto;}
+  body.guided-app #comparison-controls .comparison-panes button {white-space:nowrap;flex:1 0 auto;padding-inline:6px;}
+  body.guided-app:has(#journey-layout[data-active-run=split]) .board-wires {display:none;}
+}
+
+
+/* Keep approval controls accessible while the command list scrolls. */
+body.guided-app dialog.target-build-review[open] {display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 16px);}
+body.guided-app dialog.target-build-review .dialog-body {flex:1 1 auto;min-height:0;overflow:auto;}
+body.guided-app dialog.target-build-review .target-footer {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(14px,2vw,24px);background:var(--console-base);border-color:var(--console-rule);}
+body.guided-app dialog.target-build-review .target-footer .review-failure-choice {display:grid;grid-template-columns:19px minmax(0,1fr);align-items:start;gap:10px;max-width:42ch;margin:0;padding:4px 0;font:480 .9rem/1.4 var(--heading);color:var(--text);cursor:pointer;}
+body.guided-app dialog.target-build-review .review-failure-choice input[type=checkbox] {appearance:auto;position:static;width:19px;min-width:19px;max-width:19px;height:19px;min-height:19px;padding:0;margin:1px 0 0;accent-color:var(--signal);}
+@media(max-width:540px) {
+  body.guided-app dialog.target-build-review .target-footer {flex-direction:column;align-items:stretch;gap:6px;}
+}
+
+@media(prefers-reduced-motion:reduce) {
+  body[data-page] .processor-trace,body[data-page] .lane-trace::after {animation:none!important;}
+}
+body.guided-app dialog.target-build-review .target-footer .review-failure-choice {flex:0 1 auto;}
+body.guided-app #journey-layout .branch-shell[data-stage=changes] .review-target {margin:0 0 4px;color:var(--muted);font-size:.84rem;}
+@media(max-width:759px) {
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] {
+    display:flex;flex-flow:column;gap:6px;overflow-y:auto;overscroll-behavior-y:contain;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.run-surfaces {display:none;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>:is(#codex-workbench,#claude-workbench) {
+    display:flex!important;flex:none;height:auto;max-height:none;min-height:0;gap:6px;padding:10px 12px;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes] :is(#codex-workbench,#claude-workbench) .processor {display:none;}
+  body.guided-app:has(#journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]) .board-wires {display:none;}
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.working-area {
+    display:grid!important;flex:0 0 auto;height:clamp(300px,50dvh,480px);order:1;
+  }
+  body.guided-app #journey-layout:not(.journey-layout-compare) .branch-shell[data-stage=changes]>.run-usage {order:2;flex:none;}
+  body[data-page=workspace] .project-masthead #journey-name {font-size:1.2rem;}
+}
+
+body.guided-app .check-scroll :is(.check-field,caption code) {white-space:nowrap;overflow-wrap:normal;}
+.comparison-verdict .overview-decision {min-width:0;}
+.comparison-verdict .overview-file {
+  display:block;margin-top:8px;color:var(--console-mint);overflow-wrap:anywhere;font:500 .91rem/1.4 var(--console-mono);
+}
+.comparison-verdict .overview-owner {font:500 .8rem/1.4 var(--console-mono);color:var(--console-muted);}
+.comparison-verdict .overview-decision button {display:inline-flex;align-items:center;gap:8px;margin-top:10px;}
+.comparison-verdict [hidden] {display:none!important;}
+
+body.guided-app #main-content .working-area:has(.patch-lines) .patch-lines {font-weight:400;}
+#comparison-overview .pending-inventory {
+  list-style:none;margin:12px 0 0;padding:0;color:#c8d9ce;
+  font:450 .83rem/1.45 var(--console-mono);
+}
+.pending-inventory li {display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #24372d;}
+.pending-inventory li::before {content:"";width:6px;height:6px;flex:none;border:1px solid #83a396;border-radius:50%;}
+#comparison-overview[data-view=overview] .pair-baseline:not([hidden]) {
+  display:grid;gap:3px;margin-top:auto;padding-top:12px;border-top:1px solid var(--hair);color:#a1b6a8;font:450 .75rem/1.4 var(--console-mono);
+}
+#comparison-overview[data-view=overview] .pair-baseline strong {font:500 .81rem/1.4 var(--heading);}
+@media(max-width:640px) {
+  body.guided-app #main-content #journey-layout .patch-source {gap:3px 8px;padding:5px 10px;}
+  body.guided-app #main-content #journey-layout .patch-source strong {font:500 .76rem/1.4 var(--console-mono);overflow-wrap:anywhere;}
+  body.guided-app #main-content #journey-layout .patch-source .helper {font-size:.7rem;}
+}
+/* How many repair attempts are left, shown on the button that spends one. */
+body.guided-app button .attempts-left {display:inline-block;margin-inline-start:2px;padding:1px 7px;border-radius:999px;background:rgba(127,127,127,.25);background:color-mix(in srgb,currentColor 16%,transparent);font:600 .7rem/1.5 var(--console-mono,ui-monospace,monospace);letter-spacing:.03em;white-space:nowrap;vertical-align:middle;}
+/* Why a run stopped: one line under the stage heading. */
+body.guided-app #journey-layout .step-workbench .stage-reason {flex:1 1 100%;min-width:0;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3c5a4;font:500 .8rem/1.35 var(--console-sans,system-ui,sans-serif);}
+body.guided-app #journey-layout .step-workbench .stage-reason[data-tone=note] {color:#b9d3c6;}
+/* A short yes-or-no pop-up before a step that cannot be taken back cheaply. */
+body.guided-app dialog.confirm-step {width:min(520px,calc(100vw - 32px));}
+body.guided-app dialog.confirm-step .dialog-body {padding:16px 20px 6px;}
+body.guided-app dialog.confirm-step .dialog-body p {margin:0 0 10px;max-width:60ch;}
+body.guided-app dialog.confirm-step .baseline-footer {display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;}
+/* Shown in place of the run when it cannot be opened at all. */
+body.guided-app .open-failure {margin:24px auto;max-width:560px;padding:22px 24px;border:1px solid #3c4b3e;border-radius:8px;background:#151d18;}
+body.guided-app .open-failure h2 {margin:0 0 8px;font-size:1.25rem;}
+body.guided-app .open-failure p {margin:0 0 16px;color:#cfdcd3;max-width:60ch;}
+body.guided-app .open-failure-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+/* The instructions box inside the "Request a new proposal" pop-up. */
+body.guided-app dialog.proposal-request .proposal-request-field {display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px 10px;margin:4px 0 14px;}
+body.guided-app dialog.proposal-request .proposal-request-field span {font-weight:600;}
+body.guided-app dialog.proposal-request .proposal-request-field small {color:#9fb3a6;}
+body.guided-app dialog.proposal-request .proposal-request-field textarea {grid-column:1 / -1;width:100%;min-height:96px;margin:0;resize:vertical;box-sizing:border-box;}

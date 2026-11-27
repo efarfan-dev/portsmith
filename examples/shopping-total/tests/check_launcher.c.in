@@ -1,0 +1,40 @@
+// Run the existing golden-output check without exposing host installation
+// paths in the CTest inventory. Forward each argument without a shell.
+#ifdef _WIN32
+#include <process.h>
+#include <stdlib.h>
+#include <string.h>
+#else
+#include <unistd.h>
+#endif
+
+int main(int argc, char **argv) {
+    char cmake[] = CHECK_CMAKE;
+    char application[] = CHECK_APPLICATION;
+    char *arguments[16] = {cmake, application};
+    if (argc > 14) return 2;
+    for (int i = 1; i < argc; ++i) arguments[i + 1] = argv[i];
+    arguments[argc + 1] = 0;
+#ifdef _WIN32
+    // The Windows C runtime joins argv into a command line. These CMake
+    // arguments use forward-slash paths; quote each so spaces survive.
+    arguments[0] = argv[0];
+    for (int i = 0; arguments[i]; ++i) {
+        size_t n = strlen(arguments[i]);
+        if (strchr(arguments[i], '"')) return 2;
+        char *quoted = (char *)malloc(n + 3);
+        if (!quoted) return 2;
+        quoted[0] = '"';
+        memcpy(quoted + 1, arguments[i], n);
+        quoted[n + 1] = '"';
+        quoted[n + 2] = 0;
+        arguments[i] = quoted;
+    }
+    int result = (int)_spawnv(_P_WAIT, cmake, arguments);
+    for (int i = 0; arguments[i]; ++i) free(arguments[i]);
+    return result;
+#else
+    execv(cmake, arguments);
+    return 1;
+#endif
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <!-- Portsmith's look. The script holds the first paint so a page is first shown already dressed. -->
+    <script src="/__up/flag.js"></script>
+    <link rel="stylesheet" href="/__up/wide-settings.css">
+    <link rel="stylesheet" href="/__up/upgrades.css">
+    <link rel="modulepreload" href="/__up/cpu3d.js">
+    <link rel="modulepreload" href="/__up/matrix.js">
+    <script type="module" src="/__up/upgrades.js" blocking="render"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Settings · Portsmith</title>
+    <meta name="application-name" content="Portsmith">
+    <link rel="icon" type="image/png" href="/images/portsmith-mark.png">
+    <link rel="apple-touch-icon" href="/images/portsmith-mark.png">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <link rel="stylesheet" href="/styles/style.css" />
+    <link rel="stylesheet" href="/styles/porting.css" />
+    <link rel="stylesheet" href="/styles/workbench-design.css" />
+    <script type="module" src="/settings/settings-page.js"></script>
+    <link rel="stylesheet" href="/styles/instruments.css" />
+    <link rel="stylesheet" href="/styles/dialogs.css" />
+    <link rel="stylesheet" href="/styles/console-shell.css" />
+    <link rel="stylesheet" href="/styles/connections.css" />
+    <link rel="stylesheet" href="/styles/smoked-glass.css" />
+    <link rel="stylesheet" href="/styles/panel-header.css" />
+    <link rel="stylesheet" href="/styles/titles.css" />
+  </head>
+  <body data-page="settings">
+    <a class="skip-link" href="#main-content">Skip to settings</a>
+    <div id="app-shell"></div>
+    <main class="app-main settings-main" id="main-content" tabindex="-1">
+      <header id="connections-header" class="settings-heading">
+        <div class="section-identity"><span class="console-core" aria-hidden="true"></span><h1>Connections</h1></div>
+
+
+      </header>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <div class="connections-layout account-inspector">
+        <nav class="connection-directory" aria-label="Connection directory">
+          <h2>Accounts</h2>
+          <div class="connection-signals" aria-label="Provider connection status" hidden></div>
+        </nav>
+        <section class="account-detail" aria-label="Selected connection">
+          <div class="inspector-switch" aria-label="Account information" role="group" hidden>
+            <button type="button" data-inspect="connection" aria-pressed="true">Connection</button>
+            <button type="button" data-inspect="access" aria-pressed="false">Access</button>
+          </div>
+        <div id="connection-settings" aria-label="Provider connections">
+          <p>Loading connections…</p>
+        </div>
+        <section id="repository-settings"></section>
+        <section class="inspector-access" hidden></section>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

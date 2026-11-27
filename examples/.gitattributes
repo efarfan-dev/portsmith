@@ -1,0 +1,3 @@
+* text eol=lf
+# The logger format test requires literal CRLF bytes even on Unix.
+windows-export.pkt -text
