@@ -96,7 +96,7 @@
     .journey-decision,.journey-outcome {display:block;min-width:0;padding:0;margin:0;}
     .workflow-readout {margin:0;}
     .workflow-detail {color:var(--board-metal);}
-    .workflow-readout {font:600 clamp(10.5px,1.3cqw,12px)/1.3 var(--board-mono);gap:8px;align-items:center;min-height:18px;}
+    .workflow-readout {font:600 clamp(11px,1.3cqw,12px)/1.3 var(--board-mono);gap:8px;align-items:center;min-height:18px;}
     .workflow-readout[data-live] .workflow-detail {color:var(--board-metal);}
     .build-board {
       display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1fr) clamp(82px,18cqw,219px);
@@ -178,7 +178,7 @@
       .board-input {gap:4px;}
       .board-input strong,.board-artifact strong {font-size:clamp(12px,3.25cqw,16px);}
       .board-artifact > svg {display:none;}
-      .board-input small,.board-artifact small {font-size:10.5px;}
+      .board-input small,.board-artifact small {font-size:11px;}
       .build-board:is([data-review],:has(.board-input h2)):not([data-split]) {
         --die-size:clamp(55px,17cqw,76px);
         grid-template:"inputs die" auto "artifact die" auto / minmax(0,1fr) clamp(75px,21cqw,110px);
@@ -294,7 +294,7 @@
   & .proposal-label {
     position:absolute;bottom:calc(100% - 4px);left:12px;display:flex;align-items:center;gap:5px;
     width:fit-content;padding:0 7px;border:1px solid var(--board-rim);border-radius:9px;
-    background:#203529;color:#effff5;font:600 .63rem/1.25 var(--board-mono);white-space:nowrap;
+    background:#203529;color:#effff5;font:600 11px/12.6px var(--board-mono);white-space:nowrap;
   }
   & .proposal-label::before {content:"";width:5px;height:5px;border:1px solid #bcebd3;border-radius:50%;}
   &[popover] .choice-strip {display:grid;padding:7px 3px 3px;gap:3px;margin-top:9px;}

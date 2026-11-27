@@ -80,7 +80,7 @@ body[data-page] main.app-main .instrument-header h1,.source-workspace .project-n
 }
 .platform-endpoint {min-width:0;display:grid;gap:3px;}
 .platform-endpoint small,.record-outcomes .track-label {
-  color:#a7c8b3;font:500 10px/1.25 var(--heading);text-transform:uppercase;letter-spacing:.1em;
+  color:#a7c8b3;font:500 11px/12.5px var(--heading);text-transform:uppercase;letter-spacing:.1em;
 }
 .platform-endpoint strong {color:#e1f2e4;font:500 clamp(11px,.88vw,14px)/1.35 var(--heading);overflow-wrap:anywhere;}
 .route-bus {display:block;position:relative;height:5px;border-block:1px solid var(--trace-line);}
@@ -154,7 +154,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
 #latest-result .record-provider {grid-area:metadata;color:var(--phosphor);font-size:11px;}
 #latest-result time {grid-area:time;color:var(--muted);font:400 11px/1.5 var(--heading);}
 @media(min-width:696px) {
-  .guided-setup .intake-hero {min-height:clamp(292px,36vh,370px);margin-bottom:24px;}
+  .guided-setup .intake-hero {min-height:clamp(280px,34vh,350px);margin-bottom:24px;}
   .guided-setup .intake-hero .source-intake {padding-block:clamp(22px,2.5vw,36px);}
   #intake-processor .processor-face {width:min(98%,52vh,555px);}
 }
@@ -314,7 +314,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
   body[data-page=workspace] .project-header {grid-template-columns:minmax(0,1fr);}
   body[data-page=workspace] .project-header :is(.project-choices,.project-actions,.platform-route-display) {grid-column:1;grid-row:auto;justify-content:start;}
   .platform-route-display {gap:8px;grid-template-columns:minmax(0,auto) minmax(18px,32px) minmax(0,auto);}
-  .platform-endpoint small {font-size:9px;}
+  .platform-endpoint small {font-size:11px;}
   .library-main .library-nav {gap:3px;}
   .library-main .library-nav a {padding:10px 8px;flex-direction:column;align-items:flex-start;font-size:11px;}
   .receipt-grid .library-receipt,.settings-main .connections-layout #repository-settings {padding:14px;}
@@ -610,7 +610,7 @@ body:is([data-page=settings],[data-page=projects]) .instrument-header h1 {width:
   font:700 clamp(20px,3.1cqw,30px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.035em;
 }
 .console-lamp {display:block;width:7px;height:7px;flex:none;background:var(--console-ink);}
-.console-channel,.console-scale {display:block;font:500 10px/1.4 var(--interface-type);color:#b9dce4;}
+.console-channel,.console-scale {display:block;font:500 11px/14px var(--interface-type);color:#b9dce4;}
 .console-channel {margin-top:5px;}
 .console-strip {flex:0 1 32%;min-width:50px;margin-left:auto;text-align:right;}
 .console-distribution {height:23px;display:flex;gap:2px;align-items:end;justify-content:end;border-bottom:1px solid #53856b;}
@@ -649,7 +649,7 @@ body:is([data-page=settings],[data-page=projects]) .instrument-header h1 {width:
     gap:4px 8px;padding:10px;
   }
   .guided-app #journey-layout :is(#codex-workbench,#claude-workbench) .processor {display:flex;}
-  .guided-app #journey-layout .step-workbench .processor figcaption {align-self:center;text-align:center;font-size:9px;}
+  .guided-app #journey-layout .step-workbench .processor figcaption {align-self:center;text-align:center;font-size:11px;}
 }
 @media(max-width:700px) {
   .settings-main .connections-layout {grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;}
@@ -798,7 +798,7 @@ body[data-page] .check-manager-tools strong {font:600 1.4rem/1.1 "Barlow Condens
 .run-readouts>div+div::before {content:"";position:absolute;left:0;top:22%;bottom:22%;border-left:1px solid #35555e;}
 .run-readouts dt {color:#b5dbe3;font:500 .72rem/1.3 "Onest",sans-serif;}
 .run-readouts dd {margin:2px 5px 0 0;display:inline-block;font:600 1.45rem/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;}
-.run-readouts small {font:500 .68rem/1.3 "Onest",sans-serif;color:#b5dbe3;}
+.run-readouts small {font:500 11px/14.14px "Onest",sans-serif;color:#b5dbe3;}
 .run-detail>.run-usage {margin:14px 0;}
 @container branch (max-width:690px) {
   .run-usage .usage-open {padding:7px;gap:3px;}

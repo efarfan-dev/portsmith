@@ -41,7 +41,7 @@ body.guided-app {background:#0a0c0b;height:100dvh;overflow:hidden;display:flex;f
 .guided-app #journey-layout .branch-shell {container:branch / inline-size;display:grid;height:auto;min-width:0;min-height:0;align-self:stretch;gap:10px;padding:0;background:none;border:0;
   grid-template:"decision" clamp(208px,27dvh,305px) "dock" minmax(175px,1fr) / minmax(0,1fr);}
 .guided-app #journey-layout .branch-shell[hidden] {display:none;}
-.step-state {display:block;white-space:normal;font:9px/1.15 var(--mono);color:var(--muted);}
+.step-state {display:block;white-space:normal;font:11px/10.35px var(--mono);color:var(--muted);}
 [data-status=Failed] .step-state {color:var(--red);}
 .guided-app #journey-layout .step-workbench {grid-area:decision;position:relative;display:grid;grid-template:"provider chip" auto "copy chip" minmax(0,1fr) "actions chip" auto/minmax(0,1fr) minmax(120px,35%);align-items:stretch;
   background:radial-gradient(ellipse at 72% 108%,#222c20 0%,#181e18 42%,#121613 75%);border:1px solid var(--line);border-radius:10px;padding:clamp(12px,2vh,21px) clamp(15px,2.5vw,40px);gap:8px 16px;min-width:0;min-height:0;overflow:hidden;}
@@ -111,7 +111,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
   .guided-app #journey-layout .branch-shell {height:clamp(480px,78dvh,640px)!important;grid-template-rows:minmax(180px,.8fr) minmax(210px,1.2fr);}
   .guided-app #journey-layout .step-workbench {min-height:185px;grid-template:"provider provider" auto "copy chip" auto "actions actions" auto / minmax(0,1fr) minmax(60px,20%);}
   .guided-app .decision-scroll {max-height:52dvh;} #app-shell .app-rail {gap:3px;}
-  .step-state {font-size:8px;}
+  .step-state {font-size:11px;}
 }
 @media(max-width:520px){
   :root,body {--gutter:10px;}
@@ -159,7 +159,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 .guided-app .decision-scroll p {font:400 clamp(14px,1.12vw,17px)/1.45 var(--heading);color:#bfc9bc;margin:4px 0;}
 .guided-app .decision-scroll .helper,.guided-app .decision-scroll .journey-scope,.guided-app .decision-scroll .comparison-note {font-size:12px;}
 .guided-app .working-bar {min-height:41px;background:#171b17;}
-.guided-app .working-bar .terminal-provider {padding-left:8px;color:var(--muted);font:10px var(--mono);border-left:1px solid var(--line);}
+.guided-app .working-bar .terminal-provider {padding-left:8px;color:var(--muted);font:11px var(--mono);border-left:1px solid var(--line);}
 .guided-app .dock-output,.guided-app .terminal-output {background:#0c0f0d;}
 .guided-app .terminal-output {font:12px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain;scrollbar-gutter:stable;}
 .guided-app .terminal-output :is(div,span) {max-width:100%;white-space:inherit;overflow-wrap:inherit;}
@@ -181,7 +181,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 }
 @media(max-width:650px) {
   .guided-app .project-header {flex-wrap:wrap;}
-  .guided-app #journey-environments {font-size:10px;}
+  .guided-app #journey-environments {font-size:11px;}
   .guided-app #journey-name {font-size:26px;}
   .guided-app .project-choices {justify-content:flex-start;flex-wrap:wrap;}
   .guided-app #comparison-setup {flex-basis:auto;justify-content:flex-start;}
@@ -373,13 +373,13 @@ body .app-main:is(.library-main,.settings-main,.setup-main) h1 { margin:0; font:
 .saved-list { --columns:minmax(17ch,1fr) minmax(21ch,1.05fr) minmax(15ch,.58fr); }
 .drafts-list { --columns:minmax(16ch,.9fr) minmax(14ch,.7fr) minmax(18ch,1fr) minmax(16ch,.7fr); }
 .history-list { --columns:minmax(14ch,.86fr) minmax(9ch,.32fr) minmax(27ch,1.55fr) minmax(15ch,.62fr); }
-.record-columns { white-space:nowrap; padding:10px 18px; color:#aeb9ab; background:#181e19; font:500 10px/1.4 var(--mono); text-transform:uppercase; letter-spacing:.06em; }
+.record-columns { white-space:nowrap; padding:10px 18px; color:#aeb9ab; background:#181e19; font:500 11px/14px var(--mono); text-transform:uppercase; letter-spacing:.06em; }
 .project-record, .history-record { padding:12px 18px; border-top:1px solid var(--hair); min-width:0; }
 .record-identity { min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 8px; }
 .record-identity a, .history-record>a { color:var(--text); font:590 15px/1.4 var(--heading); text-underline-offset:3px; text-decoration:underline; text-decoration-color:#5c685b; overflow-wrap:anywhere; }
 .record-identity a:is(:hover,:focus-visible), .history-record>a:is(:hover,:focus-visible) { color:var(--green); text-decoration-color:currentColor; }
 .record-ref,.record-time,.record-route,.record-provider,.record-outcomes { color:var(--muted); font:400 11px/1.6 var(--mono); overflow-wrap:anywhere; }
-.record-ref { font-size:10px; }
+.record-ref { font-size:11px; }
 .record-time { font-variant-numeric:tabular-nums; }
 .record-stage { font-size:13px; font-weight:550; }
 .record-outcomes { display:grid; gap:3px; }
@@ -492,7 +492,7 @@ body #app-shell,body #app-shell .app-rail {background:#0c1714;}
   #app-shell .app-rail .brand svg {width:32px;height:32px;}
   #app-shell .app-rail nav {display:flex;flex:1;align-items:stretch;flex-flow:column nowrap;gap:4px;margin:0;}
   #app-shell .app-rail nav a,#app-shell .app-rail nav a:is([data-section=drafts],[data-section=history]) {display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:39px;padding:9px 10px;gap:11px;}
-  #app-shell .app-rail .rail-bottom {position:static;display:flex;align-items:center;gap:8px;padding:16px 3px 0;margin:12px 0 0;border-top:1px solid var(--hair);color:var(--muted);font:400 10px/1.4 var(--heading);}
+  #app-shell .app-rail .rail-bottom {position:static;display:flex;align-items:center;gap:8px;padding:16px 3px 0;margin:12px 0 0;border-top:1px solid var(--hair);color:var(--muted);font:400 11px/14px var(--heading);}
   #app-shell .rail-bottom svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;}
 }
 @media(max-width:1279px) {

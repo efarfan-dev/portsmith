@@ -189,7 +189,7 @@
     .comparison-panel thead th,.comparison-panel .comparison-usage {font-size:.71rem;}
     .comparison-checks-table tbody th,.comparison-measures tbody th {font-size:.76rem;}
     .comparison-checks-table td>span,.comparison-measures tbody td {font-size:.84rem;}
-    .comparison-checks-table td[data-outcome=different]>small {font-size:.63rem;}
+    .comparison-checks-table td[data-outcome=different]>small {font-size:11px;}
   }
   #main-content.workbench-workspace #journey-layout[data-reader-layout] {
     .branch-shell[data-compact-stage]:has(.result-reading) > :is(#codex-workbench,#claude-workbench) {
@@ -490,7 +490,7 @@ body.guided-app .history-reader .history-stage-list {
 @media(max-width:480px) {
   #main-content.workbench-workspace #journey-layout[data-reader-layout] .lane-identity {grid-template:"icon name clock" auto / auto minmax(0,1fr) auto;}
   #main-content.workbench-workspace #journey-layout[data-reader-layout] .lane-identity:has(>.history-trigger) {grid-template-areas:"icon name clock" "icon history clock";}
-  #main-content.workbench-workspace .workflow-readout {gap:3px 6px;font-size:.66rem;}
+  #main-content.workbench-workspace .workflow-readout {gap:3px 6px;font-size:11px;}
 }
 
 /* Reserve the same space on both sides of the reading. The arrow has its own

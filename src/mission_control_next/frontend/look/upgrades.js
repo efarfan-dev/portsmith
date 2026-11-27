@@ -121,12 +121,17 @@ if (on) {
     const panel = document.querySelector("body[data-page=setup] #recent-work");
     if (!panel) return;
     const rows = [...panel.querySelectorAll(":scope > .project-record")];
-    /* Beside Set route, the pair of panels may grow about a tenth taller than Set route needs on
-       its own, no more: extra drafts must not stretch the page. Measured with every draft put away. */
+    /* Beside Set route, the pair of panels may grow a little taller than Set route needs on its
+       own (15%), no more: extra drafts must not stretch the page. Measured with every draft put
+       away and with the "Resume" title showing, whatever the last answer was. (It used to be
+       measured with the title as the last answer left it: with the title hidden the row fitted,
+       so the title came back, so the row no longer fitted, and the panel below jumped 40px each
+       time this ran.) */
+    panel.classList.remove("up-no-last");
     for (const row of rows) row.classList.add("up-over");
     const mate = document.querySelector("body[data-page=setup] .route-controls");
     const beside = mate && Math.abs(mate.getBoundingClientRect().top - panel.getBoundingClientRect().top) < 4;
-    const cap = beside ? mate.getBoundingClientRect().height * 1.1 : Infinity;
+    const cap = beside ? mate.getBoundingClientRect().height * 1.15 : Infinity;
     const start = Boolean(panel.querySelector(":scope > .up-first")), most = Math.min(rows.length, start ? 1 : rows.length);
     for (let i = 0; i < most; i++) {
       rows[i].classList.remove("up-over");

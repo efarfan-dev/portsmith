@@ -56,7 +56,7 @@
   }
   .shelf-list,.history-stages {padding:11px 8px;}
   .shelf-list>small,.explorer-header h3,.history-section-head h3 {
-    display:block;margin:0 6px 9px;font:600 .66rem/1.35 var(--board-mono);letter-spacing:.09em;color:var(--board-muted);text-transform:uppercase;
+    display:block;margin:0 6px 9px;font:600 11px/14.26px var(--board-mono);letter-spacing:.09em;color:var(--board-muted);text-transform:uppercase;
   }
   .shelf-items {display:grid;gap:2px;}
   .shelf-items button,.file-tree .reader-file {
@@ -155,7 +155,7 @@
     .console-controls .console-mast h2 {white-space:nowrap;}
     .history-stages {min-width:0;}
     .history-stage-list .step-link {min-height:32px;}
-    .shelf-footer {font-size:.66rem;padding-inline:8px;}
+    .shelf-footer {font-size:11px;padding-inline:8px;}
   }
 }
 @container shelf (max-width:375px) {

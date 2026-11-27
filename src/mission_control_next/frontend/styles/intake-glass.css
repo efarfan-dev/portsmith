@@ -62,7 +62,7 @@ body.guided-setup #main-content #upload-policy strong {color:#e9f4ed;font-weight
 .document-lines {stroke:#74ad9c;}
 #source-format {
   position:absolute; inset:52% 10% auto 17%; text-align:center;
-  font:600 clamp(.66rem,1vw,.9rem)/1 var(--console-mono); letter-spacing:.02em;
+  font:600 clamp(11px,1vw,.9rem)/1 var(--console-mono); letter-spacing:.02em;
 }
 .source-identity {min-width:0;}
 body.guided-setup .source-identity #selected-file {
@@ -89,7 +89,7 @@ body.guided-setup #source-drop.source-ready #example-source:is(:hover,:focus-vis
 @media(max-width:695px) {
   .selected-project:not([hidden]) {position:relative; grid-template-columns:minmax(0,1fr); gap:0; margin-bottom:16px;}
   .source-document {position:absolute; inset:auto auto calc(100% + 8px) 0; width:34px;}
-  #source-format {font-size:.56rem;}
+  #source-format {font-size:11px;}
   body.guided-setup .source-identity #selected-file {width:68%;}
   .source-identity .source-facts {gap:8px; margin-top:6px;}
   #source-checks:not([hidden]) {padding-inline-start:8px;}

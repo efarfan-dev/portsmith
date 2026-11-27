@@ -49,7 +49,9 @@ body[data-page=projects] .library-main .archive-header img {
   background: var(--station-surface);
 }
 .library-empty p {margin: 0 0 8px;}
-.library-main .record-list .outcome-track {grid-template-columns: max-content minmax(0, 1fr) minmax(0, .8fr);}
+/* The label column is one fixed width, so the two lines of a run line up; the result gets the
+   larger share, so "Skipped · changes accepted, tests not run" takes two lines, not three. */
+.library-main .record-list .outcome-track {grid-template-columns: 8ch minmax(0, .7fr) minmax(0, 1.3fr);}
 .library-main .record-list .track-label {min-width: 7ch; white-space: nowrap;}
 .library-main .run-detail {
   display: flex;

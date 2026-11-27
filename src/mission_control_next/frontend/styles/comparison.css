@@ -71,7 +71,7 @@ body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#cla
 body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) .processor {
   display:flex;grid-area:chip;align-self:center;justify-self:center;width:100%;max-width:190px;inset:auto;margin:0;}
 body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor-face {width:100%;height:auto;aspect-ratio:3/2;}
-body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor figcaption {align-self:center;white-space:normal;text-align:center;font-size:.66rem;}
+body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor figcaption {align-self:center;white-space:normal;text-align:center;font-size:11px;}
 body.guided-app #journey-layout.journey-layout-compare .working-bar .terminal-provider {display:none;}
 body.guided-app #journey-layout.journey-layout-compare .step-workbench .decision-scroll {flex:none;min-width:0;height:auto;max-height:none;overflow:visible;}
 body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) .decision-scroll :is(h2,h2.split-result) {font:650 clamp(1.1rem,1.6vw,1.5rem)/1.2 "Onest",sans-serif;letter-spacing:-.025em;}
@@ -127,7 +127,7 @@ body.guided-app #journey-layout.journey-layout-compare .journey-provider {min-wi
 }
 .lane-name {display:grid;min-width:0;gap:2px;}
 .lane-name>span,.lane-clock small {
-  font:600 .68rem/1.4 "IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase;
+  font:600 11px/15.23px "IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase;
 }
 .lane-name>span {color:var(--lane-ink);}
 .lane-name strong {color:#edfffa;font:600 clamp(1.08rem,1.5vw,1.44rem)/1.24 "IBM Plex Mono",monospace;overflow-wrap:anywhere;letter-spacing:-.035em;}
@@ -155,7 +155,7 @@ body.guided-app .lane-clock:is(:hover,:focus-visible) {border-color:var(--lane-e
 .comparison-verdict:not(:has(.processor:not([hidden]))) {grid-template-columns:auto minmax(0,1fr);}
 .comparison-verdict .processor {position:relative;inset:auto;transform:none;align-self:center;justify-self:end;pointer-events:none;width:100%;height:auto;max-width:200px;max-height:none;padding:0;border:0;background:none;display:grid;justify-items:center;align-content:center;gap:0;margin:0;mix-blend-mode:screen;}
 .comparison-verdict .processor-face {width:min(100%,175px);height:auto;aspect-ratio:3/2;}
-.comparison-verdict .processor figcaption {position:static;inset:auto;transform:none;margin:0;font:500 .68rem/1.3 "IBM Plex Mono",monospace;color:#badecf;}
+.comparison-verdict .processor figcaption {position:static;inset:auto;transform:none;margin:0;font:500 11px/14.14px "IBM Plex Mono",monospace;color:#badecf;}
 .comparison-verdict h2 {color:#c3ffe4;font-family:"Barlow Condensed",sans-serif;font-size:clamp(2rem,3.3vw,3.65rem);line-height:1;letter-spacing:-.02em;font-weight:700;}
 .comparison-verdict[data-tone=different] h2 {color:#ffdbab;}
 .comparison-sheet {padding:16px 0 24px;}

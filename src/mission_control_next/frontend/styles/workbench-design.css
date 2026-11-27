@@ -127,7 +127,7 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
   .processor-face .processor-trace {width:34%;height:48%;}
 }
 .processor figcaption {
-  max-width:100%;font:500 10px/1.5 var(--heading);text-align:center;letter-spacing:.035em;color:var(--muted);
+  max-width:100%;font:500 11px/15px var(--heading);text-align:center;letter-spacing:.035em;color:var(--muted);
 }
 .processor[data-assigned=true] figcaption::before {
   content:"";display:inline-block;width:5px;height:5px;background:var(--signal);margin:0 7px 1px 0;
@@ -146,7 +146,7 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
   .guided-app #journey-layout .branch-shell:is([data-stage=testing],[data-stage=baseline_running]) .processor {
     display:flex;width:98px;inset:8px 12px 8px auto;height:calc(100% - 16px);gap:0;
   }
-  .guided-app .branch-shell:is([data-stage=testing],[data-stage=baseline_running]) .processor figcaption {font-size:9px;line-height:1.2;}
+  .guided-app .branch-shell:is([data-stage=testing],[data-stage=baseline_running]) .processor figcaption {font-size:11px;line-height:10.8px;}
 }
 @media(prefers-reduced-motion:no-preference) {
   #example-source svg {transition:transform 140ms var(--ease-console);}
@@ -216,7 +216,7 @@ body.guided-setup .app-main .source-intake h1 {
 #intake-processor {display:block;position:relative;align-self:stretch;justify-self:stretch;min-height:0;}
 #intake-processor .processor {position:absolute;inset:0;max-width:none;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;margin:0;width:100%;height:100%;}
 #intake-processor .processor-face {width:min(98%,575px);max-height:none;}
-#intake-processor figcaption {position:absolute;right:22px;bottom:12px;color:#a8d7bd;background:#0b1915;border:0;border-left:2px solid #72a48c;padding:3px 9px;font:500 10px/1.4 var(--heading);}
+#intake-processor figcaption {position:absolute;right:22px;bottom:12px;color:#a8d7bd;background:#0b1915;border:0;border-left:2px solid #72a48c;padding:3px 9px;font:500 11px/14px var(--heading);}
 .intake-grid {grid-template-columns:minmax(0,1.52fr) minmax(250px,1fr);gap:clamp(14px,1.65vw,24px);}
 .intake-grid:has(#recent-work[hidden]) {grid-template-columns:minmax(0,1fr);}
 .route-controls,.guided-setup .intake-grid #recent-work {background:var(--panel);border:1px solid var(--hair);border-radius:6px;margin:0;padding:clamp(16px,1.6vw,25px);}
@@ -270,7 +270,7 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
 .guided-app .step-workbench .processor-face {width:min(100%,30vh);height:auto;max-height:none;}
 .guided-app .processor-face img {height:auto;max-height:none;}
 
-.guided-app .step-workbench .processor figcaption {font:500 10px/1.35 var(--heading);}
+.guided-app .step-workbench .processor figcaption {font:500 11px/13.5px var(--heading);}
 .guided-app #journey-layout .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) > .step-workbench {
   background:#13221c;border-left:3px solid #87c49e;
 }

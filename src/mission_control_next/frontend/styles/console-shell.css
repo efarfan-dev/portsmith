@@ -98,7 +98,7 @@ body[data-page=workspace] .project-masthead :is(#journey-environments,#selected-
   background: #0a2029; border: 1px solid #345862; border-radius: 3px 9px 3px 3px;
 }
 body[data-page=workspace] .project-masthead .platform-endpoint {gap: 2px;}
-body[data-page=workspace] .project-masthead .platform-endpoint small {font: 500 .62rem/1.25 var(--console-mono); letter-spacing: .11em; color: var(--console-muted);}
+body[data-page=workspace] .project-masthead .platform-endpoint small {font: 500 11px/12.4px var(--console-mono); letter-spacing: .11em; color: var(--console-muted);}
 body[data-page=workspace] .project-masthead .platform-endpoint:last-child small {color: var(--console-mint);}
 body[data-page=workspace] .project-masthead .platform-endpoint strong {font: 600 .9rem/1.3 var(--console-sans); color: var(--console-ink);}
 .project-masthead .route-bus {width: 100%; height: 1px; border: 0; background: #76aaa9;}
@@ -152,7 +152,7 @@ body[data-page] .baseline-review .baseline-run-scope {
   background: radial-gradient(ellipse at top left,#1c4147,transparent 76%), #102932;
 }
 .baseline-platform small, .baseline-destination dt, .baseline-limits dt {
-  color: var(--console-muted); font: 500 .66rem/1.5 var(--console-mono); letter-spacing: .025em;
+  color: var(--console-muted); font: 500 11px/15.84px var(--console-mono); letter-spacing: .025em;
 }
 .baseline-platform small {text-transform: uppercase; color: var(--console-mint); letter-spacing: .09em;}
 body[data-page] .baseline-review .baseline-platform h3 {
@@ -208,7 +208,7 @@ body[data-page] .command-inspector > ol {margin: 0; padding: 0 12px 5px; list-st
 body[data-page] .command-inspector > ol > li {margin: 0; padding: 0;}
 body[data-page] .command-inspector .command-step {border: 0; border-top: 1px solid #29434c; margin: 0; padding: 0; border-radius: 0; background: transparent;}
 body[data-page] .command-step > summary {padding: 7px 1px; font: 500 .8rem/1.4 var(--console-mono); overflow-wrap: anywhere;}
-.command-index {color: var(--console-copper); font-size: .68rem;}
+.command-index {color: var(--console-copper); font-size: 11px;}
 body[data-page] .command-inspector .command-code {
   margin: 0 0 8px; padding: 10px 12px; min-width: 0; max-width: 100%; border: 0; border-inline-start: 2px solid #53807d;
   color: #cde6e8; background: #102932; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -280,7 +280,7 @@ body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
 .mast-hardware dt svg {color: var(--console-mint); width: 15px;}
 .mast-hardware dd {margin: 0;}
 .ram-sample {display: inline-grid; justify-items: start; min-width: 0; gap: 1px;}
-.ram-qualifier {white-space: nowrap; color: #aac9cf; font: 450 .63rem/1.2 var(--console-sans);}
+.ram-qualifier {white-space: nowrap; color: #aac9cf; font: 450 11px/12.1px var(--console-sans);}
 .mast-hardware .ram-value {font: 650 1.02rem/1.25 var(--console-mono); letter-spacing: -.035em;}
 body.guided-app .run-readouts.run-metrics-only {grid-template-columns: repeat(3,minmax(0,1fr));}
 body.guided-app .run-metrics-only>div:nth-child(3) {border-top: 0;}
@@ -376,7 +376,7 @@ body[data-page] .workflow-view .provider-context, body[data-page] .workflow-view
   body.guided-app .project-masthead #journey-environments {margin: 0 10px 7px; width: calc(100% - 20px); justify-content: space-between;}
   .project-masthead .mast-hardware {align-self: start; margin: 9px 7px 5px 0; padding: 0 0 0 8px;}
   .mast-hardware .local-ram {width: 131px;}
-  .mast-hardware dt {gap: 3px; font-size: .65rem;}
+  .mast-hardware dt {gap: 3px; font-size: 11px;}
   .mast-hardware .ram-value {font-size: .86rem;}
   body[data-page] dialog.model-picker[open] {height: min(495px,calc(100dvh - 18px));}
 }

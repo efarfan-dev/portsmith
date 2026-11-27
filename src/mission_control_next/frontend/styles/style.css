@@ -410,7 +410,7 @@ code {
   font-weight: 600;
 }
 .provider-context .helper {
-  font-size: 0.65rem;
+  font-size: 11px;
   color: #a7b4a8;
 }
 .provider-context button {
@@ -813,7 +813,7 @@ dialog::backdrop {
 }
 .compact-progress span {
   margin-left: auto;
-  font-size: 0.65rem;
+  font-size: 11px;
 }
 .comparison-panels .task-header h1 {
   font-size: 1.7rem;

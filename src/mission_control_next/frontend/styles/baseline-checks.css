@@ -17,7 +17,7 @@
   .baseline-copy h2 {margin:0;color:#ecf8f1;font:640 clamp(1.16rem,1.75vw,1.55rem)/1.17 var(--console-sans);letter-spacing:-.035em;}
   .baseline-copy p {margin:5px 0 0;color:#b9cfc4;font:470 .82rem/1.4 var(--console-sans);}
   .platform-endpoint {gap:2px;}
-  .platform-endpoint small {display:block;color:#c9b99e;font:560 .61rem/1.25 var(--console-mono);letter-spacing:.09em;}
+  .platform-endpoint small {display:block;color:#c9b99e;font:560 11px/12.2px var(--console-mono);letter-spacing:.09em;}
   .platform-endpoint:last-child small {color:#97d9c2;}
   .platform-endpoint strong {color:#e0f1e7;font:560 .83rem/1.3 var(--console-mono);letter-spacing:-.02em;}
   .route-bus {width:100%;height:1px;background:linear-gradient(90deg,#bd9774,#78c6ac);border:0;}

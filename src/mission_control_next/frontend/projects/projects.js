@@ -75,12 +75,16 @@ function applySearch() {
   pager.hidden=!matches.length;
   pages=[];
   if (matches.length) {
+    // A page holds as many rows as fit down to the foot of the side rail, so the list ends level
+    // with the rail's last button instead of stopping at six rows with the page half empty.
     const first=matches[0].getBoundingClientRect();
-    const budget=document.documentElement.clientHeight - first.top - window.scrollY - 20;
+    const rail=document.querySelector(".app-rail");
+    const floor=rail ? rail.getBoundingClientRect().bottom : document.documentElement.clientHeight - 12;
+    const budget=floor - first.top - 2;
     let used=0, page;
     for (const entry of matches) {
       const height=entry.getBoundingClientRect().height;
-      if (!page || page.length===6 || used+height>budget) {
+      if (!page || (page.length && used+height>budget)) {
         page=[]; pages.push(page); used=0;
       }
       page.push(entry); used+=height;
