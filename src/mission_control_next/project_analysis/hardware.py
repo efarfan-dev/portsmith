@@ -5,7 +5,7 @@ import os
 import platform
 
 
-def local_memory(detect=False):
+def local_memory(detect: bool = False) -> dict:
     result = {
         "scope": "Computer running the local application backend",
         "detected": False,

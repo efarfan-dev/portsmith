@@ -1,5 +1,6 @@
 """Read model lists from the selected account/client without starting a turn."""
 
+from typing import Any
 import json
 import re
 import tempfile
@@ -8,7 +9,7 @@ from mission_control_next.storage import settings
 from mission_control_next.workflow.process_io import capture
 
 
-def preferred_effort(levels, fallback=None):
+def preferred_effort(levels: Any, fallback: Any = None) -> Any:
     """The reasoning effort a model starts on: high wherever the model offers it, so its answers
     are as careful as it can make them; otherwise the provider's own default, then medium."""
     for choice in ("high", fallback, "medium"):
@@ -17,7 +18,7 @@ def preferred_effort(levels, fallback=None):
     return None
 
 
-def read(workspace, provider):
+def read(workspace: Path, provider: Any) -> Any:
     if provider not in ("codex", "claude"):
         raise ValueError("Choose Codex or Claude.")
     selected = settings.load(workspace).get(provider) or {}
@@ -92,7 +93,7 @@ def read(workspace, provider):
     return list(choices.values())
 
 
-def choose(workspace, provider, model, effort=None):
+def choose(workspace: Path, provider: Any, model: Any, effort: Any = None) -> Any:
     option = next((item for item in read(workspace, provider) if item["id"] == model), None)
     if not option:
         raise ValueError("Choose a model listed by the connected provider.")

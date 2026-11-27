@@ -4,6 +4,7 @@ No parallel engine/database and no global provider switch. Namespace keys retain
 branch ownership without changing legacy record documents or execution contracts.
 """
 
+from typing import Any, Iterator, Optional
 from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
@@ -16,12 +17,12 @@ from mission_control_next.storage.identities import identity, encoded
 _current = ContextVar("mission_control_workflow_scope", default=None)
 
 
-def active():
+def active() -> Any:
     return _current.get()
 
 
 @contextmanager
-def use(value):
+def use(value: Any) -> Iterator[Any]:
     token = _current.set(deepcopy(value))
     try:
         yield _current.get()
@@ -30,7 +31,7 @@ def use(value):
 
 
 @contextmanager
-def suspend():
+def suspend() -> Iterator[Any]:
     token = _current.set(None)
     try:
         yield
@@ -38,7 +39,7 @@ def suspend():
         _current.reset(token)
 
 
-def branch_of(key):
+def branch_of(key: Optional[str]) -> Any:
     if key and key.startswith("comparison:"):
         parts = key.split(":", 3)
         if len(parts) == 4 and len(parts[1]) == 32 and parts[2] in ("codex", "claude"):
@@ -46,16 +47,16 @@ def branch_of(key):
     return None
 
 
-def prefix():
+def prefix() -> Any:
     scope = active()
     return "comparison:" + scope["session_id"] + ":" + scope["provider"] + ":" if scope else ""
 
 
-def record_key(key=None):
+def record_key(key: Any = None) -> Any:
     return prefix() + (key or "record:" + uuid4().hex)
 
 
-def own(record):
+def own(record: Any) -> Any:
     scope = active()
     branch = record.get("workflow_branch")
     return bool(
@@ -63,24 +64,24 @@ def own(record):
     )
 
 
-def visible(record):
+def visible(record: Any) -> Any:
     scope = active()
     if not scope:
         return not record.get("workflow_branch")
     return own(record) or record["id"] in scope["shared_records"]
 
 
-def readable(record):
+def readable(record: Any) -> Any:
     scope = active()
     return visible(record) or bool(scope and record["id"] in scope["historical_records"])
 
 
-def assert_read(record):
+def assert_read(record: dict) -> None:
     if not readable(record):
         raise ValueError("This record belongs to another provider branch. Open its comparison history explicitly.")
 
 
-def current_revision(connection, project):
+def current_revision(connection: Any, project: Any) -> Any:
     scope = active()
     if not scope:
         return None
@@ -93,7 +94,7 @@ def current_revision(connection, project):
     return json.loads(row[0])["revision_id"] if row else scope["original_revision"]
 
 
-def assert_revision(connection, project, revision, writing=False):
+def assert_revision(connection: Any, project: Any, revision: Any, writing: Any = False) -> Any:
     scope = active()
     if not scope:
         return
@@ -111,7 +112,7 @@ def assert_revision(connection, project, revision, writing=False):
         raise ValueError("This revision belongs to another source/provider branch.")
 
 
-def advance(connection, project, base, revision):
+def advance(connection: Any, project: Any, base: Any, revision: Any) -> Any:
     scope = active()
     if not scope:
         return
@@ -141,7 +142,7 @@ def advance(connection, project, base, revision):
     )
 
 
-def decorate_context(context):
+def decorate_context(context: Any) -> Any:
     scope = active()
     if not scope:
         return context
@@ -161,7 +162,7 @@ def decorate_context(context):
 
 
 @contextmanager
-def historical_reads():
+def historical_reads() -> Iterator[Any]:
     scope = active()
     if not scope:
         yield

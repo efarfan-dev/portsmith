@@ -1,5 +1,7 @@
 """Automatic outcome-first artifacts; completion and verification are independent."""
 
+from typing import Any, Optional
+from pathlib import Path
 from html import escape
 import io
 import shlex
@@ -10,7 +12,7 @@ GENERATOR_VERSION = "journey-report-v10-model-attribution"
 _artifact_lock = RLock()
 
 
-def generator(root, value=None):
+def generator(root: dict, value: Optional[dict] = None) -> str:
     version = (
         "journey-report-v9-translation-output" if root["document"].get("translation_review") else GENERATOR_VERSION
     )
@@ -25,7 +27,7 @@ from mission_control_next.workflow import journal
 from mission_control_next.public_data import external
 
 
-def outcome(value):
+def outcome(value: dict) -> str:
     if value["state"].get("stage") == "complete" and value["state"].get("outcome"):
         return value["state"]["outcome"]
     tested = value["state"].get("test_result")
@@ -52,7 +54,7 @@ def outcome(value):
     )
 
 
-def logs(value):
+def logs(value: dict) -> str:
     output = []
     stages = [
         ("Local syntax inspection · not target execution", row["analysis"].get("stages", []))
@@ -75,12 +77,12 @@ def logs(value):
     return "\n".join(output)
 
 
-def generate(workspace, root, value):
+def generate(workspace: Path, root: dict, value: dict) -> dict:
     with _artifact_lock:
         return _generate(workspace, root, value)
 
 
-def _generate(workspace, root, value, *, download_kind=None):
+def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = None) -> Any:
     from mission_control_next.reports.pdf import _embedded_fonts
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import SimpleDocTemplate, Paragraph
@@ -145,7 +147,7 @@ def _generate(workspace, root, value, *, download_kind=None):
     )
     story = []
 
-    def p(text, style=body):
+    def p(text: str, style: Any = body) -> None:
         text = "".join(
             c if c in "\n\r\t" or ord(c) in coverage else "[U+" + format(ord(c), "04X") + "]" for c in str(text)
         )
@@ -154,7 +156,7 @@ def _generate(workspace, root, value, *, download_kind=None):
     p("Portsmith · " + view["project"]["name"], heading)
     _write_attempts_and_route(value, p, title, heading, display, root)
 
-    def explanation(text):
+    def explanation(text: str) -> str:
         findings = {
             f["id"]: f.get("path", "recorded finding") + (":" + str(f["line"]) if f.get("line") else "")
             for f in (value.get("analysis") or {}).get("findings", [])
@@ -170,7 +172,7 @@ def _generate(workspace, root, value, *, download_kind=None):
     _write_accepted_changes(p, heading, translation, proposal, value, explanation)
     _write_baseline_and_limits(value, p, tested, heading, matched, proposal)
 
-    def footer(canvas, document):
+    def footer(canvas: Any, document: Any) -> None:
         canvas.saveState()
         canvas.setFont("MCNoto", 8)
         canvas.drawString(42, 25, "Exact source and full identities: ZIP assessment. Complete commands: log download.")
@@ -238,7 +240,7 @@ def _generate(workspace, root, value, *, download_kind=None):
     return artifacts
 
 
-def _write_attempts_and_route(value, p, title, heading, display, root):
+def _write_attempts_and_route(value: dict, p: Any, title: str, heading: Any, display: dict, root: dict) -> None:
     for attempt in value.get("attempts", []):
         p(
             "Repair attempt "
@@ -280,7 +282,9 @@ def _write_attempts_and_route(value, p, title, heading, display, root):
     )
 
 
-def _write_accepted_changes(p, heading, translation, proposal, value, explanation):
+def _write_accepted_changes(
+    p: Any, heading: Any, translation: Any, proposal: Any, value: Any, explanation: Any
+) -> None:
     p("Accepted changes", heading)
     if translation:
         p(
@@ -309,7 +313,7 @@ def _write_accepted_changes(p, heading, translation, proposal, value, explanatio
             p(str(doc["test_count"]) + " tests/checks observed in the selected scope.")
 
 
-def _write_baseline_and_limits(value, p, tested, heading, matched, proposal):
+def _write_baseline_and_limits(value: Any, p: Any, tested: Any, heading: Any, matched: Any, proposal: Any) -> None:
     if value.get("imported_baseline"):
         ref = value["imported_baseline"]
         p(
@@ -370,7 +374,7 @@ def _write_baseline_and_limits(value, p, tested, heading, matched, proposal):
             p(limitation)
 
 
-def read(workspace, identifier, *, current_assessment=False):
+def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) -> Any:
     record = journal.get(workspace, identifier, "journey-artifact")
     doc = record["document"]
     root = journal.get(workspace, doc["journey_id"], "journey")
@@ -394,7 +398,7 @@ def read(workspace, identifier, *, current_assessment=False):
     return doc, raw
 
 
-def refresh_downloads(workspace, root, value):
+def refresh_downloads(workspace: Path, root: dict, value: dict) -> dict:
     """Append a current local assessment version; retain every older artifact."""
     from copy import deepcopy
     from mission_control_next.workflow.journey import _event, status
@@ -408,7 +412,9 @@ def refresh_downloads(workspace, root, value):
         ):
             return value
         current = deepcopy(value)
-        previous = next((e["document"] for e in reversed(value["events"]) if e["document"]["stage"] == "packaging"), {})
+        previous: Any = next(
+            (e["document"] for e in reversed(value["events"]) if e["document"]["stage"] == "packaging"), {}
+        )
         for key in ("proposal_unavailable", "verification_unavailable", "failure_message", "collection_only"):
             if key in previous:
                 current["state"].setdefault(key, previous[key])

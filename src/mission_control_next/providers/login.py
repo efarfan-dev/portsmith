@@ -1,5 +1,6 @@
 """User-initiated browser login. Only the official client handles its credentials."""
 
+from typing import Any
 import os
 from pathlib import Path
 import re
@@ -17,17 +18,17 @@ from mission_control_next.storage import settings
 from mission_control_next.workflow.process_io import provider_environment
 
 _lock = threading.RLock()
-_flows = {}
+_flows: dict[Any, Any] = {}
 
 
-def _public(flow):
+def _public(flow: Any) -> Any:
     result = {k: flow[k] for k in ("id", "provider", "state", "message")}
     if flow["state"] == "connecting":
         result.update({k: flow[k] for k in ("device_code", "verification_url") if k in flow})
     return result
 
 
-def _private_directory(provider, workspace):
+def _private_directory(provider: Any, workspace: Path) -> Any:
     path = Path.home() / ".mission-control-next-accounts" / provider / uuid4().hex
     path = settings.credential_home(path, workspace)
     path.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -37,7 +38,7 @@ def _private_directory(provider, workspace):
     return str(path)
 
 
-def _finish(workspace, flow, directory):
+def _finish(workspace: Path, flow: Any, directory: Any) -> None:
     p = flow["provider"]
     # A later connection action wins over an older, delayed browser callback.
     if settings.load(workspace).get(p) != flow["previous"]:
@@ -61,7 +62,7 @@ _AUTH_PAGES = {
 }
 
 
-def _local_directory(workspace, provider):
+def _local_directory(workspace: Path, provider: Any) -> Any:
     if provider not in _CLIENTS:
         raise ValueError("Choose a supported provider.")
     saved = settings.load(workspace).get(provider) or {}
@@ -108,7 +109,7 @@ def use_local(workspace, provider: str, expected_identity: str):
     return {"selected": True}
 
 
-def _read_prompt(stream, flow):
+def _read_prompt(stream: Any, flow: Any) -> None:
     """Expose only the provider's authorization page or its short device code."""
     provider = flow["provider"]
     for raw in iter(lambda: stream.readline(16384), b""):
@@ -134,7 +135,7 @@ def _read_prompt(stream, flow):
             flow.update(prompt)
 
 
-def _launch(workspace, flow, change):
+def _launch(workspace: Path, flow: Any, change: Any) -> Any:
     provider = flow["provider"]
     directory = None
     if provider == "codex":
@@ -166,7 +167,7 @@ def _launch(workspace, flow, change):
     return process, directory
 
 
-def _stop_client(process):
+def _stop_client(process: Any) -> None:
     # CLI launchers can spawn a child that owns the browser callback listener.
     if process.poll() is None:
         if os.name == "nt":
@@ -186,7 +187,7 @@ def _stop_client(process):
     process.wait()
 
 
-def _run(workspace, flow, change):
+def _run(workspace: Path, flow: Any, change: Any) -> None:
     process = None
     try:
         with _lock:

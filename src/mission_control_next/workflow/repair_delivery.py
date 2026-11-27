@@ -1,5 +1,6 @@
 """Collect a single reviewed request across workbench restarts."""
 
+from typing import Any
 import os
 from pathlib import Path
 import subprocess
@@ -10,13 +11,13 @@ import time
 from mission_control_next.workflow import journal
 
 
-def marker(workspace, request):
+def marker(workspace: Path, request: Any) -> Any:
     folder = Path(workspace) / ".local" / "delivery"
     folder.mkdir(mode=0o700, exist_ok=True)  # owner-only, like the rest of the workspace's private files
     return folder / (request["id"] + ".json")
 
 
-def launch(workspace, request):
+def launch(workspace: Path, request: Any) -> None:
     path = marker(workspace, request)
     path.touch(mode=0o600, exist_ok=False)
     process = subprocess.Popen(
@@ -29,7 +30,7 @@ def launch(workspace, request):
     threading.Thread(target=process.wait, daemon=True).start()
 
 
-def collect(workspace, request, token):
+def collect(workspace: Path, request: Any, token: Any) -> Any:
     from .journey import finish_proposal
 
     path = marker(workspace, request)
@@ -49,7 +50,7 @@ def collect(workspace, request, token):
         time.sleep(1)
 
 
-def run(workspace, identifier):
+def run(workspace: Path, identifier: Any) -> Any:
     from .journey import deliver_proposal
     from .repair import RepairEngineer
 
@@ -58,7 +59,7 @@ def run(workspace, identifier):
     token = threading.Event()
     done = threading.Event()
 
-    def monitor():
+    def monitor() -> None:
         while not done.wait(2):
             path.touch()
             if journal.child(workspace, request, "provider-cancellation"):

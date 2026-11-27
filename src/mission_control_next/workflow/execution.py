@@ -1,5 +1,7 @@
 """Review, one-use dispatch, reconciliation, evidence import and frozen reopening."""
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 from mission_control_next.storage import workflow_scope
 from mission_control_next.storage.project_store import current_read_snapshot
@@ -12,7 +14,7 @@ from mission_control_next.storage.project_store import IntegrityError
 from mission_control_next.baseline_creation.observations import summarize as original_observations
 
 
-def _plan(workspace, identifier):
+def _plan(workspace: Path, identifier: str) -> Any:
     plan = store.get(workspace, identifier)
     if plan["kind"] not in ("plan", "analysis-plan", "build-plan", "verification-plan"):
         raise ValueError("Choose a saved baseline, analysis, target build or verification plan.")
@@ -85,14 +87,16 @@ def _plan(workspace, identifier):
     return plan
 
 
-def kinds(plan):
+def kinds(plan: Any) -> Any:
     prefix = {"analysis-plan": "analysis-", "build-plan": "build-", "verification-plan": "verification-"}.get(
         plan["kind"], ""
     )
     return {name: prefix + name for name in ("decision", "claim", "run", "result", "error", "recovery")}
 
 
-def summarize(plan, report, files, run, *, projection_version=2, workspace=None):
+def summarize(
+    plan: Any, report: Any, files: Any, run: Any, *, projection_version: int = 2, workspace: Any = None
+) -> Any:
     if plan["kind"] in ("build-plan", "verification-plan"):
         if plan["kind"] == "build-plan":
             from mission_control_next.workflow.target import summarize_build
@@ -134,7 +138,7 @@ def summarize(plan, report, files, run, *, projection_version=2, workspace=None)
     return result
 
 
-def reopen(workspace, plan_id):
+def reopen(workspace: Any, plan_id: Any) -> Any:
     snapshot = current_read_snapshot(workspace) if workflow_scope.active() is None else None
     if snapshot is not None and plan_id in snapshot.completed_plans:
         return deepcopy(snapshot.completed_plans[plan_id])
@@ -277,7 +281,7 @@ def reopen(workspace, plan_id):
     return value
 
 
-def execute(workspace, plan_id, approved_hash, *, actor, github=None):
+def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, github: Any = None) -> Any:
     plan = _plan(workspace, plan_id)
     names = kinds(plan)
     value = plan["document"]
@@ -328,7 +332,7 @@ def execute(workspace, plan_id, approved_hash, *, actor, github=None):
     return reconcile(workspace, plan_id, github=github, run_id=existing["id"] if existing else None)
 
 
-def review(workspace, plan_id, approved_hash, *, actor):
+def review(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any) -> Any:
     """Record a real exact-scope decision without dispatching or using providers."""
     plan = _plan(workspace, plan_id)
     names = kinds(plan)
@@ -345,7 +349,7 @@ def review(workspace, plan_id, approved_hash, *, actor):
     )[0]
 
 
-def reconcile(workspace, plan_id, *, github=None, run_id=None):
+def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any = None) -> Any:
     saved = reopen(workspace, plan_id)
     if saved["result"]:
         return saved
@@ -450,12 +454,12 @@ def reconcile(workspace, plan_id, *, github=None, run_id=None):
     return reopen(workspace, plan_id)
 
 
-def project_baselines(workspace, revision):
+def project_baselines(workspace: Path, revision: str) -> Any:
     plans = [r for r in store.records(workspace, revision) if r["kind"] == "plan"]
     return [reopen(workspace, p["id"]) for p in plans]
 
 
-def _save_error(workspace, saved, error):
+def _save_error(workspace: Path, saved: Any, error: Any) -> None:
     names = kinds(saved["plan"])
     from mission_control_next.public_data import safe_message
 
@@ -476,7 +480,9 @@ def _save_error(workspace, saved, error):
     )
 
 
-def start(workspace, plan_id, approved_hash, *, actor, wait=True, timeout_seconds=4500):
+def start(
+    workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, wait: bool = True, timeout_seconds: int = 4500
+) -> Any:
     """Normal CLI/API operation: execute once, then automatically import evidence."""
     if not 0 <= timeout_seconds <= 4500:
         raise ValueError("Monitor timeout must be 0–4500 seconds.")
@@ -498,7 +504,9 @@ def start(workspace, plan_id, approved_hash, *, actor, wait=True, timeout_second
     )
 
 
-def monitor(workspace, plan_id, *, timeout_seconds=4500, poll_seconds=10, github=None):
+def monitor(
+    workspace: Path, plan_id: Any, *, timeout_seconds: int = 4500, poll_seconds: int = 10, github: Any = None
+) -> Any:
     """Only observe an existing claim. Never dispatch or manufacture approval."""
     import time
 
@@ -519,7 +527,7 @@ def monitor(workspace, plan_id, *, timeout_seconds=4500, poll_seconds=10, github
         time.sleep(min(poll_seconds, max(0, deadline - time.monotonic())))
 
 
-def evidence_files(workspace, plan_id):
+def evidence_files(workspace: Path, plan_id: Any) -> Any:
     saved = reopen(workspace, plan_id)
     if saved["result"] is None:
         raise ValueError("No imported execution evidence yet; approve or resume the saved plan.")
@@ -534,7 +542,7 @@ def evidence_files(workspace, plan_id):
     return {"github.log": store.blob(workspace, document["logs_sha256"])}
 
 
-def read_evidence(workspace, plan_id, path):
+def read_evidence(workspace: Path, plan_id: Any, path: Any) -> Any:
     files = evidence_files(workspace, plan_id)
     if path not in files:
         raise ValueError("Evidence member is absent from this exact saved result.")

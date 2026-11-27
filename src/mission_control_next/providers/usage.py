@@ -1,18 +1,19 @@
 """Project only provider-reported accounting fields into the local workbench."""
 
+from typing import Any, Optional
 import math
 from decimal import Decimal, InvalidOperation
 
 
-def count(value):
+def count(value: Optional[int]) -> Any:
     return value if type(value) is int and value >= 0 else None
 
 
-def amount(value):
+def amount(value: Any) -> Any:
     return value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
 
 
-def claude_metering(usage):
+def claude_metering(usage: Any) -> Any:
     """Keep numeric usage and the longer-lived portion of an Anthropic cache write."""
     if not isinstance(usage, dict):
         return {}
@@ -25,14 +26,14 @@ def claude_metering(usage):
     return fields
 
 
-def thread_credits(response, thread_id):
+def thread_credits(response: Any, thread_id: Any) -> Any:
     row = response.get("threadUsage") if isinstance(response, dict) else None
     if thread_id and isinstance(row, dict) and row.get("threadId") == thread_id:
         return count(row.get("estimatedUsageCreditsMicros"))
     return None
 
 
-def allowance(response):
+def allowance(response: Any) -> Any:
     limits = (response.get("rateLimitsByLimitId") or {}).get("codex") or response.get("rateLimits") or {}
     credits = limits.get("credits") or {}
     balance = None
@@ -62,7 +63,7 @@ def allowance(response):
     )
 
 
-def token_counts(usage, provider):
+def token_counts(usage: Any, provider: str) -> Any:
     """Input and output are additive. A provider may report just the total."""
     usage = usage if isinstance(usage, dict) else {}
     incoming = count(usage.get("input_tokens", usage.get("inputTokens")))
@@ -78,5 +79,5 @@ def token_counts(usage, provider):
     return dict(input_tokens=incoming, output_tokens=outgoing, tokens=total)
 
 
-def tokens(usage, provider):
+def tokens(usage: Any, provider: Any) -> Any:
     return token_counts(usage, provider)["tokens"]

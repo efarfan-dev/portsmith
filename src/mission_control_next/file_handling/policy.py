@@ -4,6 +4,7 @@ Filename roles are hints, never proof of language validity or build inputs.
 Inspection may add evidence-based roles, e.g. a .c included by another file.
 """
 
+from typing import Any
 from pathlib import PurePosixPath
 import re
 
@@ -47,7 +48,7 @@ LIMITS = {
 }
 
 
-def classify(path):
+def classify(path: str) -> Any:
     p = PurePosixPath(path)
     suffix = p.suffix.lower()
     language = None
@@ -85,7 +86,7 @@ def classify(path):
     return {"kind": kind, "roles": roles, "language": language, "system": system}
 
 
-def project_material(path):
+def project_material(path: str) -> bool:
     return classify(path)["kind"] in {
         "source",
         "header",
@@ -96,7 +97,7 @@ def project_material(path):
     }
 
 
-def describe():
+def describe() -> dict:
     return {
         "version": VERSION,
         "source_suffixes": SOURCE_SUFFIXES,

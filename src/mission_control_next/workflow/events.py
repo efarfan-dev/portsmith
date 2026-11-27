@@ -1,5 +1,6 @@
 """In-process actual provider activity; never a provider or execution trigger."""
 
+from typing import Any
 from functools import wraps
 from pathlib import Path
 from threading import Lock
@@ -10,9 +11,9 @@ _active = {}
 _lock = Lock()
 
 
-def model_request(function):
+def model_request(function: Any) -> Any:
     @wraps(function)
-    def wrapped(self, context, **kwargs):
+    def wrapped(self: Any, context: Any, **kwargs: Any) -> Any:
         identifier = uuid4().hex
         version = kwargs.get("prompt_version", "")
         role = (
@@ -51,7 +52,7 @@ def model_request(function):
     return wrapped
 
 
-def active(workspace, project=None):
+def active(workspace: Any, project: Any = None) -> Any:
     name = str(Path(workspace).resolve())
     from mission_control_next.storage import workflow_scope
 
@@ -69,7 +70,7 @@ def active(workspace, project=None):
         ]
 
 
-def bind_request(request_id, provider, session_id):
+def bind_request(request_id: Any, provider: Any, session_id: Any) -> Any:
 
     with _lock:
         # Each invocation owns its current thread/context, never the peer event.
@@ -80,7 +81,7 @@ def bind_request(request_id, provider, session_id):
                 value.update(request_id=request_id, provider=provider, comparison_session=session_id)
 
 
-def progress(request_id, state):
+def progress(request_id: Any, state: Any) -> Any:
     with _lock:
         for value in _active.values():
             if value.get("request_id") == request_id:

@@ -1,5 +1,6 @@
 """Private workspace selections; credentials stay with official clients."""
 
+from typing import Any
 import json
 import os
 from pathlib import Path
@@ -8,11 +9,11 @@ from mission_control_next.storage.identities import encoded
 from mission_control_next.storage.host_files import is_private, protect
 
 
-def path(workspace):
+def path(workspace: Path) -> Any:
     return Path(workspace).resolve() / ".local" / "connections.json"
 
 
-def load(workspace):
+def load(workspace: Path) -> Any:
     file = path(workspace)
     if file.is_symlink() or file.parent.is_symlink():
         raise ValueError("Connection configuration must not be linked.")
@@ -26,7 +27,7 @@ def load(workspace):
     return value
 
 
-def save(workspace, value):
+def save(workspace: Path, value: dict) -> dict:
     file = path(workspace)
     load(workspace)  # validate existing path/permissions before replacing
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -40,7 +41,7 @@ def save(workspace, value):
     return value
 
 
-def credential_home(value, workspace):
+def credential_home(value: Any, workspace: Path) -> Any:
     home = Path(value).expanduser()
     if not home.is_absolute() or any(p.is_symlink() for p in (home, *home.parents)):
         raise ValueError("Choose an absolute, unlinked credential directory outside source/projects.")
@@ -57,7 +58,7 @@ def credential_home(value, workspace):
     return home
 
 
-def disconnect(workspace, provider):
+def disconnect(workspace: Path, provider: Any) -> Any:
     value = load(workspace)
     if value.get(provider):
         value[provider]["active"] = False

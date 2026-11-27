@@ -1,5 +1,6 @@
 """Shared supported user-owned Codex structured connection; no project tools."""
 
+from typing import Any
 import json
 from pathlib import Path
 import shutil
@@ -21,11 +22,13 @@ CLI_VERSION = "codex-cli 0.167.1"
 
 
 class CodexConnection:
-    def __init__(self, workspace):
+    def __init__(self, workspace: Any) -> None:
         self.workspace = workspace
 
     @model_request
-    def request(self, context, *, instructions, response_schema, prompt_version, retain_events=False):
+    def request(
+        self, context: Any, *, instructions: Any, response_schema: Any, prompt_version: Any, retain_events: Any = False
+    ) -> Any:
         from mission_control_next.storage import workflow_scope
         from mission_control_next.workflow import model_operations
 
@@ -76,8 +79,16 @@ class CodexConnection:
             )
 
     def _codex_request(
-        self, context, *, instructions, response_schema, prompt_version, retain_events=False, cancel=None, progress=None
-    ):
+        self,
+        context: Any,
+        *,
+        instructions: Any,
+        response_schema: Any,
+        prompt_version: Any,
+        retain_events: bool = False,
+        cancel: Any = None,
+        progress: Any = None,
+    ) -> Any:
         payload = request_bytes(context)
         from mission_control_next.codex.connection import require_codex, runtime_configuration
 

@@ -1,5 +1,6 @@
 """Serve the browser screens and their assets from the installed application."""
 
+from typing import Optional
 import json
 import re
 import mimetypes
@@ -34,7 +35,7 @@ _WIDE_BLOCK = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 _STYLE_LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
 
 
-def wide_rules(page):
+def wide_rules(page: str) -> Optional[str]:
     """The generated wide-screen stylesheet for one page ("journey", "index", ...), or None."""
     if page + ".html" not in PAGES:
         return None
@@ -61,7 +62,7 @@ def wide_rules(page):
     return 'html[data-upgrades="on"] {\n%s\n}\n' % "\n".join(blocks)
 
 
-def read_asset(path):
+def read_asset(path: str) -> Optional[tuple]:
     """Return public file bytes and their media type, or None for an unknown URL."""
     name = path.lstrip("/") or "index.html"
     if name.startswith(LOOK_PREFIX):

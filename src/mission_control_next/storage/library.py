@@ -1,5 +1,7 @@
 """Private drafts, explicit saved projects and durable, source-free run summaries."""
 
+from typing import Any, Iterator
+from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
@@ -14,7 +16,7 @@ DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 
 
 @contextmanager
-def _write(workspace):
+def _write(workspace: Path) -> Iterator[Any]:
     with database_connection(database_path(workspace)) as con:
         con.execute("PRAGMA foreign_keys=ON")
         with con:
@@ -22,7 +24,7 @@ def _write(workspace):
             yield con
 
 
-def _present(con, summary, source_available):
+def _present(con: Any, summary: dict, source_available: bool) -> dict:
     """Project historical summaries from retained evidence without scheduling work."""
     if "matched" in summary.get("recorded_outcome", {}) or not source_available:
         return summary
@@ -66,7 +68,7 @@ def _present(con, summary, source_available):
     return summary
 
 
-def retain_result(con, journey_id, state_id, *, rebuild=False):
+def retain_result(con: Any, journey_id: str, state_id: str, *, rebuild: bool = False) -> Any:
     """Part of the completion transaction. No raw source, patch or archive enters history."""
     if not rebuild and con.execute("SELECT 1 FROM run_history WHERE journey_id=?", (journey_id,)).fetchone():
         return
@@ -161,7 +163,7 @@ def retain_result(con, journey_id, state_id, *, rebuild=False):
     )
 
 
-def footprint(workspace, project):
+def footprint(workspace: Path, project: str) -> str:
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT coalesce(t.state,'saved') FROM projects p LEFT JOIN project_retention t "
@@ -173,7 +175,7 @@ def footprint(workspace, project):
     return row[0]
 
 
-def _skipped_original(con, journey):
+def _skipped_original(con: Any, journey: Any) -> Any:
     row = con.execute(
         """SELECT json_extract(document_json,'$.decision') FROM baseline_records
         WHERE parent_id=? AND kind='journey-decision' AND json_extract(document_json,'$.decision')
@@ -183,7 +185,7 @@ def _skipped_original(con, journey):
     return bool(row and row[0] == "baseline_skip")
 
 
-def inventory(workspace):
+def inventory(workspace: Path) -> dict:
     if not database_path(workspace).exists():
         return dict(projects=[], drafts=[], history=[])
     with _read_connection(workspace) as con:
@@ -244,7 +246,7 @@ def inventory(workspace):
         )
 
 
-def result(workspace, identifier):
+def result(workspace: Path, identifier: Any) -> Any:
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT h.summary_json,p.id FROM run_history h LEFT JOIN projects p ON p.id=h.project_id "
@@ -308,7 +310,7 @@ def delete_history(workspace, identifiers):
     return dict(deleted=True)
 
 
-def _remove_project(workspace, project, *, saved, discard=False):
+def _remove_project(workspace: Path, project: str, *, saved: Any, discard: bool = False) -> Any:
     """Purge only this workspace's chosen project, preserving history and shared bytes."""
     result = dict(project=project, state="deleted" if saved or discard else "released")
     with _write(workspace) as con:

@@ -1,11 +1,12 @@
 """Deterministic source downloads; no extraction or submitted-code execution."""
 
+from typing import Any, Union
 import io
 import stat
 import zipfile
 
 
-def pack(files, directories=()):
+def pack(files: dict, directories: Union[list, tuple] = ()) -> Any:
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(directories):

@@ -1,5 +1,6 @@
 """Independent foundation database. No old-store imports or migrations."""
 
+from typing import Any, Iterator
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -13,18 +14,18 @@ APPLICATION_ID = 1296256561
 SCHEMA_VERSION = 5
 
 
-def database_path(workspace):
+def database_path(workspace: Path) -> Any:
     return Path(workspace).resolve() / ".local" / "development.sqlite3"
 
 
 @lru_cache(maxsize=None)
-def _connection_lock(path):
+def _connection_lock(path: Path) -> Any:
     # Do not evict a lock while another connection may still be using it.
     return RLock()
 
 
 @contextmanager
-def database_connection(path, *, readonly=False):
+def database_connection(path: Path, *, readonly: bool = False) -> Iterator[Any]:
     """Keep connection lifetimes disjoint within this process and database.
 
     Overlapping RO/RW descriptors on the shipped macOS SQLite can fail a write
@@ -38,7 +39,7 @@ def database_connection(path, *, readonly=False):
             yield connection
 
 
-def inspect_database(workspace):
+def inspect_database(workspace: Path) -> dict:
     """Status is read-only, including when no database exists."""
     path = database_path(workspace)
     if path.is_symlink():
@@ -67,7 +68,7 @@ def inspect_database(workspace):
     }
 
 
-def _apply_sql(connection, name):
+def _apply_sql(connection: Any, name: str) -> None:
     # Only checked-in migrations, never submitted SQL/build files.
     script = (Path(__file__).parent / "migrations" / name).read_text()
     statement = ""
@@ -80,7 +81,7 @@ def _apply_sql(connection, name):
         raise ValueError("Incomplete application migration; transaction rolled back.")
 
 
-def _intake_schema(connection):
+def _intake_schema(connection: Any) -> None:
     _apply_sql(connection, "002_intake.sql")
     for table in ("source_revisions", "blobs", "revision_files", "revision_directories", "uploads", "inspections"):
         for operation in ("UPDATE", "DELETE"):
@@ -97,7 +98,7 @@ def _intake_schema(connection):
             )
 
 
-def _library_schema(connection):
+def _library_schema(connection: Any) -> None:
     _apply_sql(connection, "004_project_library.sql")
     # Discard is confined to one expressly released draft in the writer transaction.
     # All updates, and deletes outside that scope, retain the original immutability.
@@ -127,7 +128,7 @@ def _library_schema(connection):
         )
 
 
-def _history_evidence(connection):
+def _history_evidence(connection: Any) -> None:
     from mission_control_next.storage.library import retain_result
 
     for state_id, journey_id in connection.execute(
@@ -138,7 +139,7 @@ def _history_evidence(connection):
     connection.execute("PRAGMA user_version=5")
 
 
-def initialize_database(workspace):
+def initialize_database(workspace: Path) -> Any:
     """Create this workspace's empty store once; never overwrite another store."""
     path = database_path(workspace)
     if path.exists() or path.is_symlink():

@@ -1,5 +1,7 @@
 """Saved review presentation and expiry-only target approval renewal."""
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 import time
 
@@ -8,7 +10,7 @@ import mission_control_next.workflow.journal as store
 from mission_control_next.storage.identities import identity
 
 
-def pending_review(model):
+def pending_review(model: Any) -> Any:
     """One currently actionable saved review; never prepare or approve work."""
     view = model["project"]
     primary = model.get("primary") or {}
@@ -81,7 +83,7 @@ def pending_review(model):
     )
 
 
-def scope(request):
+def scope(request: Any) -> Any:
     """Remove only request identity and lifetime."""
     value = deepcopy(request)
     for name in ("review_sha256", "capture_plan_sha256", "created_at", "expires_at"):
@@ -91,7 +93,7 @@ def scope(request):
     return value
 
 
-def renew_approved_review(workspace, plan_id):
+def renew_approved_review(workspace: Path, plan_id: Any) -> Any:
     """Refresh only identity/lifetime after a real recorded exact-scope approval."""
     saved = execution.reopen(workspace, plan_id)
     plan = saved["plan"]

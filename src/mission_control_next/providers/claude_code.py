@@ -1,5 +1,7 @@
 """Run the official Claude Code program. Its own login owns all credentials."""
 
+from typing import Any
+from pathlib import Path
 import json
 import re
 import shutil
@@ -28,7 +30,7 @@ FLAGS = (
 SETTINGS = '{"disableAllHooks":true,"autoMemoryEnabled":false,"disableAutomaticUpdates":true}'
 
 
-def environment(directory=None):
+def environment(directory: Any = None) -> Any:
     env = provider_environment()
     env.update(
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
@@ -41,19 +43,19 @@ def environment(directory=None):
     return env
 
 
-def executable():
+def executable() -> Any:
     binary = shutil.which("claude")
     if not binary:
         raise ValueError("Install Claude Code from Anthropic, then check again.")
     return binary
 
 
-def discover(directory=None, binary=None):
+def discover(directory: Any = None, binary: Any = None) -> Any:
     binary = binary or executable()
     env = environment(directory)
     with tempfile.TemporaryDirectory(prefix="mc-claude-status-") as empty:
 
-        def local(args, limit):
+        def local(args: Any, limit: Any) -> Any:
             code, raw, _ = capture([binary, *args], env=env, cwd=empty, seconds=12, limit=limit)
             return code, raw
 
@@ -86,7 +88,7 @@ def discover(directory=None, binary=None):
     )
 
 
-def preview(workspace, directory=None):
+def preview(workspace: Path, directory: Any = None) -> Any:
     result = discover(directory)
     return {
         k: result[k]
@@ -95,7 +97,9 @@ def preview(workspace, directory=None):
     }
 
 
-def connect(workspace, expected_identity, actor, directory=None, expected_version=None):
+def connect(
+    workspace: Path, expected_identity: Any, actor: Any, directory: Any = None, expected_version: Any = None
+) -> Any:
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this connection.")
     binary = executable()
@@ -128,7 +132,7 @@ def connect(workspace, expected_identity, actor, directory=None, expected_versio
     return dict(provider="claude", connected=True, ready=True, model=MODEL, inference_verified=False)
 
 
-def check(selected):
+def check(selected: Any) -> Any:
     try:
         current = discover(selected.get("config_dir"), selected.get("executable_path"))
         if not current["authenticated"]:
@@ -167,11 +171,11 @@ def check(selected):
         return dict(connected=False, ready=False, state="unavailable", message=str(error))
 
 
-def parse_result(raw, model, *, allow_substitution=False):
+def parse_result(raw: Any, model: Any, *, allow_substitution: Any = False) -> tuple:
     messages = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if not messages or not all(isinstance(event, dict) for event in messages):
         raise ValueError("Claude Code returned an invalid event stream.")
-    init = next((e for e in messages if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    init: Any = next((e for e in messages if e.get("type") == "system" and e.get("subtype") == "init"), {})
     if init.get("model") != model or init.get("tools") != [] or init.get("mcp_servers"):
         raise ValueError("Claude Code reported a different model or enabled tools. Review the connection.")
     for event in messages:
@@ -190,7 +194,7 @@ def parse_result(raw, model, *, allow_substitution=False):
     return reply, raw_reply, claude_metering(end.get("usage"))
 
 
-def _the_one_answer(text):
+def _the_one_answer(text: str) -> tuple:
     """The JSON answer in Claude's final text, and the exact characters it was read from.
 
     Claude is asked for JSON only, and usually sends just that. Asked to revise after a person's
@@ -219,22 +223,22 @@ def _the_one_answer(text):
 class StreamMeter:
     """Read only metering from complete JSONL records, independently of output validation."""
 
-    def __init__(self, progress):
+    def __init__(self, progress: Any) -> None:
         self.progress = progress
         self.pending = bytearray()
-        self.messages = {}
-        self.models = set()
+        self.messages: dict[Any, Any] = {}
+        self.models: set[Any] = set()
         self.final = False
-        self.usage = {}
+        self.usage: dict[Any, Any] = {}
 
-    def feed(self, chunk):
+    def feed(self, chunk: bytes) -> None:
         self.pending.extend(chunk)
         lines = self.pending.split(b"\n")
         self.pending = lines.pop()
         for line in lines:
             self.record(line)
 
-    def record(self, raw):
+    def record(self, raw: Any) -> Any:
         try:
             event = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
@@ -255,7 +259,7 @@ class StreamMeter:
             if previous and all(previous.get(k) == v for k, v in usage.items()):
                 return
             previous.update(usage)
-            counts = {}
+            counts: dict[Any, Any] = {}
             for message in self.messages.values():
                 for key, value in message.items():
                     counts[key] = counts.get(key, 0) + value
@@ -285,13 +289,22 @@ class StreamMeter:
                 self.progress("Claude Code reported request billing", **fields)
 
     @property
-    def model(self):
+    def model(self) -> Any:
         if len(self.models) == 1:
             return next(iter(self.models))
         return "Multiple models" if self.models else None
 
 
-def complete(workspace, document, *, instructions, response_schema, prompt_version, cancel=None, progress=None):
+def complete(
+    workspace: Path,
+    document: dict,
+    *,
+    instructions: str,
+    response_schema: dict,
+    prompt_version: str,
+    cancel: Any = None,
+    progress: Any = None,
+) -> tuple:
     from mission_control_next.providers.claude import binding
 
     selected = settings.load(workspace)["claude"]
@@ -365,7 +378,7 @@ def complete(workspace, document, *, instructions, response_schema, prompt_versi
     supplied = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if not all(isinstance(event, dict) for event in supplied):
         raise ValueError("Claude Code returned an invalid event stream.")
-    result = next((e for e in reversed(supplied) if e.get("type") == "result"), {})
+    result: Any = next((e for e in reversed(supplied) if e.get("type") == "result"), {})
     cost = amount(result.get("total_cost_usd"))
     identities = {e.get("message", {}).get("model") for e in supplied if e.get("type") == "assistant"} - {None}
     actual = next(iter(identities)) if len(identities) == 1 else ("Multiple models" if identities else meter.model)
@@ -435,7 +448,7 @@ def complete(workspace, document, *, instructions, response_schema, prompt_versi
     )
 
 
-def account_allowance(selected):
+def account_allowance(selected: Any) -> Any:
     """Read Claude Code's quota windows without starting a model turn."""
     from datetime import datetime
     from mission_control_next.providers.usage import amount

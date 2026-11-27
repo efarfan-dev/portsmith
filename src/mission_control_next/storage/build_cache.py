@@ -6,6 +6,8 @@ or a fresh behavior result. Current verification still requires a real target-
 build receipt from the checked worker and same project/revision association.
 """
 
+from typing import Any
+from pathlib import Path
 import re
 
 import mission_control_next.workflow.execution as execution
@@ -20,7 +22,7 @@ from mission_control_next.file_handling.archives import pack
 VERSION = "successful-build-cache-v2"
 
 
-def _inputs(workspace, saved, version=VERSION):
+def _inputs(workspace: Path, saved: Any, version: Any = VERSION) -> Any:
     plan = saved["plan"]
     doc = plan["document"]
     result = saved["result"]
@@ -89,7 +91,7 @@ def _inputs(workspace, saved, version=VERSION):
     return inputs, {n: raw for n, raw in files.items() if n.startswith("retained/")}
 
 
-def store_build(workspace, plan_id):
+def store_build(workspace: Path, plan_id: Any) -> Any:
     saved = execution.reopen(workspace, plan_id)
     inputs, payload = _inputs(workspace, saved)
     key = identity(inputs)
@@ -134,7 +136,7 @@ def store_build(workspace, plan_id):
     )[0]
 
 
-def read(workspace, identifier):
+def read(workspace: Path, identifier: str) -> Any:
     record = store.get(workspace, identifier, "build-cache-entry")
     doc = record["document"]
     saved = execution.reopen(workspace, doc["provenance"]["origin_plan_id"])
@@ -162,7 +164,7 @@ def read(workspace, identifier):
     return raw
 
 
-def lookup(workspace, identifier, *, expected_key):
+def lookup(workspace: Path, identifier: str, *, expected_key: str) -> Any:
     entry = store.get(workspace, identifier, "build-cache-entry")
     if expected_key != entry["document"]["cache_key"]:
         return dict(
@@ -186,7 +188,7 @@ def lookup(workspace, identifier, *, expected_key):
     )
 
 
-def check(workspace, model, scope="target"):
+def check(workspace: Path, model: dict, scope: str = "target") -> Any:
     if scope not in ("original", "target"):
         raise ValueError("Select original or target build cache explicitly.")
     saved = model["baseline"] if scope == "original" else model["build"]
@@ -221,7 +223,7 @@ def check(workspace, model, scope="target"):
     return dict(value, scope=scope)
 
 
-def expected_inputs(workspace, plan):
+def expected_inputs(workspace: Path, plan: Any) -> Any:
     """Use actual completed analysis tool/dependency/context evidence, not major-only guesses."""
     doc = plan["document"]
     analysis = execution.reopen(workspace, doc["analysis_plan_id"])
@@ -257,7 +259,7 @@ def expected_inputs(workspace, plan):
     )
 
 
-def find(workspace, plan_id):
+def find(workspace: Path, plan_id: str) -> Any:
     plan = execution._plan(workspace, plan_id)
     if plan["kind"] != "build-plan":
         raise ValueError("Choose a prepared target-build plan for cache lookup.")
@@ -290,7 +292,7 @@ def find(workspace, plan_id):
     )
 
 
-def adopt(workspace, plan_id, identifier, *, actor):
+def adopt(workspace: Path, plan_id: Any, identifier: Any, *, actor: Any) -> Any:
     plan = execution._plan(workspace, plan_id)
     saved = execution.reopen(workspace, plan_id)
     if plan["kind"] != "build-plan" or saved["claim"]:
@@ -343,7 +345,7 @@ def adopt(workspace, plan_id, identifier, *, actor):
     )[0]
 
 
-def association(workspace, identifier):
+def association(workspace: Path, identifier: Any) -> Any:
     record = store.get(workspace, identifier, "cached-build-association")
     doc = record["document"]
     plan = execution._plan(workspace, doc["prepared_plan_id"])

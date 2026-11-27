@@ -1,5 +1,6 @@
 """Bounded upload validation only: no extraction, project inspection or storage."""
 
+from typing import Any
 from dataclasses import dataclass
 import re
 import io
@@ -30,11 +31,11 @@ class ValidatedUpload:
     directories: Tuple[str, ...]
 
     @property
-    def tree(self):
+    def tree(self) -> dict:
         return source_tree(self.files, self.directories)
 
     @property
-    def tree_sha256(self):
+    def tree_sha256(self) -> str:
         return identity(self.tree)
 
 
@@ -62,7 +63,7 @@ SECRET_SUFFIXES = (".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx")
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[ \t]*\r?\n(?:[A-Za-z0-9+/=]{32,}[ \t]*\r?\n)")
 
 
-def member_path(name):
+def member_path(name: str) -> Any:
     if not isinstance(name, str) or not name or len(name.encode("utf-8")) > policy.LIMITS["path_bytes"]:
         raise UploadError("A file in that upload has no name or a name that is too long. Rename it and upload again.")
     parts = name.split("/")
@@ -94,11 +95,11 @@ def member_path(name):
     return name
 
 
-def collision_key(name):
+def collision_key(name: str) -> Any:
     return unicodedata.normalize("NFC", name).casefold()
 
 
-def _validate_contents(files):
+def _validate_contents(files: dict) -> Any:
     if not files or not any(policy.project_material(name) for name in files):
         raise UploadError(
             "Portsmith found no C or C++ code in that upload. Choose a C or C++ file, or a ZIP of the project."
@@ -127,7 +128,7 @@ def _validate_contents(files):
                 )
 
 
-def validate_upload(filename, raw):
+def validate_upload(filename: Any, raw: Any) -> Any:
     if not isinstance(filename, str) or PurePosixPath(filename).name != filename:
         raise UploadError("That file name could not be used. Rename the file with a simple name and upload it again.")
     member_path(filename)
@@ -146,6 +147,7 @@ def validate_upload(filename, raw):
         files = {filename: raw}
         upload_kind = "file"
     else:
+        path_spellings: dict[Any, Any]
         files, names, path_spellings, expanded = {}, {}, {}, 0
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
@@ -236,7 +238,7 @@ def validate_upload(filename, raw):
     return ValidatedUpload(filename, upload_kind, raw, MappingProxyType(dict(files)), tuple(sorted(directories)))
 
 
-def read_upload(path):
+def read_upload(path: Any) -> Any:
     path = Path(path)
     if not stat.S_ISREG(path.lstat().st_mode):
         raise UploadError("Choose a real file, not a folder or a shortcut. To upload a folder, put it in a ZIP first.")

@@ -4,6 +4,7 @@ No compiler, build instruction or submitted source executes in this module.
 Every finding keeps its raw stream/line reference; IR never asserts portability.
 """
 
+from typing import Any
 from pathlib import PurePosixPath
 import posixpath
 import re
@@ -15,7 +16,7 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def summarize(plan, report, files, *, projection_version=2):
+def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2) -> Any:
     if projection_version not in (1, 2):
         raise IntegrityError("Unsupported analysis projection version.")
     request = plan["request"]
@@ -25,7 +26,7 @@ def summarize(plan, report, files, *, projection_version=2):
     expected = wire.approved_steps(request)
     mapping = plan["source_mapping"]
 
-    def relative(path, cwd=None):
+    def relative(path: Any, cwd: Any = None) -> Any:
         path = path.strip('"')
         if cwd and not path.startswith("/"):
             path = posixpath.normpath(cwd + "/" + path)
@@ -36,7 +37,7 @@ def summarize(plan, report, files, *, projection_version=2):
             return path
         return None
 
-    def reference(path, line=None, column=None, cwd=None):
+    def reference(path: Any, line: Any = None, column: Any = None, cwd: Any = None) -> Any:
         member = relative(path, cwd)
         return {
             "raw_path": path,
@@ -51,7 +52,7 @@ def summarize(plan, report, files, *, projection_version=2):
     location = re.compile(r"^(.*?):(\d+)(?::(\d+))?:\s*(fatal error|error|warning|note):\s*(.*)$")
     cmake = re.compile(r"^CMake (Error|Warning)(?: \([^)]*\))? at (.*?):(\d+)(?: \([^)]*\))?:\s*(.*)$")
 
-    def diagnostics(text, stage_index, stream, scope="process", cwd=None):
+    def diagnostics(text: str, stage_index: Any, stream: Any, scope: str = "process", cwd: Any = None) -> None:
         for number, line in enumerate(text.splitlines(), 1):
             match = location.match(line)
             cm = cmake.match(line)
@@ -121,9 +122,9 @@ def summarize(plan, report, files, *, projection_version=2):
                 continue
             diagnostics(stage[stream], i, stream)
 
-    contexts = []
+    contexts: list[Any] = []
     database_state = "Not produced"
-    database_issues = []
+    database_issues: list[Any] = []
     databases = [
         (n, raw) for n, raw in files.items() if n.startswith("retained/build/") and n.endswith("compile_commands.json")
     ]
@@ -131,8 +132,8 @@ def summarize(plan, report, files, *, projection_version=2):
         databases, contexts, relative, reference, capture, database_issues, stages, root, database_state
     )
 
-    ir = []
-    ir_records = []
+    ir: list[Any] = []
+    ir_records: list[Any] = []
     _llvm_ir_units(files, ir_records, stages, root, relative, capture, ir, reference, diagnostics)
     build_ok = bool(build and build["exit_code"] == 0 and not build.get("reason") and build["child_reaped"])
     failed = next((s for s in stages if s["exit_code"] or s.get("reason") or not s["child_reaped"]), None)
@@ -211,7 +212,17 @@ def summarize(plan, report, files, *, projection_version=2):
     return result
 
 
-def _compile_contexts(databases, contexts, relative, reference, capture, database_issues, stages, root, database_state):
+def _compile_contexts(
+    databases: Any,
+    contexts: Any,
+    relative: Any,
+    reference: Any,
+    capture: Any,
+    database_issues: Any,
+    stages: Any,
+    root: Any,
+    database_state: Any,
+) -> Any:
     """Read the compile databases a build left behind: which file was compiled with which options."""
     for member, raw in databases:
         try:
@@ -284,7 +295,17 @@ def _compile_contexts(databases, contexts, relative, reference, capture, databas
     return build, database_state, completed_targets
 
 
-def _llvm_ir_units(files, ir_records, stages, root, relative, capture, ir, reference, diagnostics):
+def _llvm_ir_units(
+    files: Any,
+    ir_records: Any,
+    stages: Any,
+    root: Any,
+    relative: Any,
+    capture: Any,
+    ir: Any,
+    reference: Any,
+    diagnostics: Any,
+) -> None:
     """Match each LLVM intermediate file the run kept to the source file and command that produced it."""
     for name, raw in files.items():
         if name.startswith("retained/ir/") and name.endswith("commands.json"):
@@ -342,7 +363,17 @@ def _llvm_ir_units(files, ir_records, stages, root, relative, capture, ir, refer
                 break
 
 
-def _outcome_of(failed, findings, capture, ir, plan, contexts, database_state, build_ok, completed):
+def _outcome_of(
+    failed: Any,
+    findings: Any,
+    capture: Any,
+    ir: Any,
+    plan: Any,
+    contexts: Any,
+    database_state: Any,
+    build_ok: Any,
+    completed: Any,
+) -> Any:
     """Name how the analysis ended, and say why no intermediate files exist when there are none."""
     if failed and (failed.get("reason") or not failed["child_reaped"]):
         outcome = "execution_resource_or_cleanup_failure"

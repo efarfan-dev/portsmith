@@ -1,5 +1,6 @@
 """Bounded IO for trusted provider CLIs only; never receives project commands."""
 
+from typing import Any, Optional, Union
 from pathlib import Path
 import os
 import subprocess
@@ -7,7 +8,7 @@ import tempfile
 import time
 
 
-def provider_environment():
+def provider_environment() -> Any:
     return {
         k: os.environ[k]
         for k in (
@@ -40,8 +41,17 @@ MODEL_REQUEST_SECONDS = 900
 
 
 def capture(
-    argv, *, stdin=None, seconds=60, limit=8 * 1048576, env=None, cwd=None, cancel=None, on_output=None, on_stdout=None
-):
+    argv: list,
+    *,
+    stdin: Optional[bytes] = None,
+    seconds: Optional[int] = 60,
+    limit: int = 8 * 1048576,
+    env: Optional[dict] = None,
+    cwd: Optional[Union[Path, str]] = None,
+    cancel: Any = None,
+    on_output: Any = None,
+    on_stdout: Any = None,
+) -> Any:
     with (
         tempfile.TemporaryDirectory(prefix="mc-provider-io-") as scratch,
         (Path(scratch) / "stdout").open("w+b") as out,
@@ -50,7 +60,7 @@ def capture(
         tempfile.TemporaryFile() as inp,
     ):
 
-        def read_metering():
+        def read_metering() -> None:
             if on_stdout and reader.tell() < limit:
                 chunk = reader.read(max(0, min(os.fstat(out.fileno()).st_size, limit) - reader.tell()))
                 if chunk:

@@ -1,5 +1,6 @@
 """Build and curate the bounded input plan shown in the guided workbench."""
 
+from typing import Any, Iterator
 from copy import deepcopy
 import re
 
@@ -9,8 +10,8 @@ MINIMUM = 5
 MAXIMUM = 10
 
 
-def declarations(plan):
-    result = {}
+def declarations(plan: dict) -> dict:
+    result: dict[Any, Any] = {}
     for entry in plan["inspection"]["tests"]["declarations"]:
         if entry["system"] != "ctest":
             continue
@@ -22,7 +23,7 @@ def declarations(plan):
     return result
 
 
-def cases(plan):
+def cases(plan: dict) -> list:
     declared = declarations(plan)
     rows = []
     for check in plan["checks"]:
@@ -44,7 +45,7 @@ def cases(plan):
     return rows
 
 
-def candidates(plan, files):
+def candidates(plan: dict, files: dict) -> Iterator[Any]:
     """Prefer variations of declared executable arguments over generic stream probes."""
     target = (plan.get("configuration") or {}).get("build", {}).get("target")
     seeds = []
@@ -106,7 +107,7 @@ def candidates(plan, files):
         yield [], data, "Observe program output and exit status with " + name + " on standard input."
 
 
-def add_case(plan, files):
+def add_case(plan: dict, files: dict) -> None:
     used = {(tuple(c["command"]), c["inputs"]["stdin"]) for c in plan["checks"]}
     names = {c["name"] for c in plan["checks"]} | set(declarations(plan))
     for i, (args, stdin, purpose) in enumerate(candidates(plan, files), 1):
@@ -118,7 +119,7 @@ def add_case(plan, files):
     raise ValueError("No additional distinct input is available for this plan.")
 
 
-def select(plan, ids):
+def select(plan: dict, ids: list) -> None:
     keep = set(ids)
     retained = []
     declared = declarations(plan)
@@ -141,7 +142,7 @@ def select(plan, ids):
     plan["checks"] = retained
 
 
-def prepare(original, files, operation=None, identifier=None):
+def prepare(original: dict, files: dict, operation: Any = None, identifier: Any = None) -> Any:
     plan = deepcopy(original)
     rows = cases(plan)
     if not plan.get("check_policy"):

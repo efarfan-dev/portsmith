@@ -1,5 +1,7 @@
 """One bounded original capture or combined target build/test/collection scope."""
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 import time
 from uuid import uuid4
@@ -12,7 +14,7 @@ from mission_control_next.workflow import journal
 from mission_control_next.baseline_creation.observations import summarize
 
 
-def prepare(workspace, root, value):
+def prepare(workspace: Path, root: dict, value: dict) -> Any:
 
     baseline = value["state"]["stage"] == "baseline_running"
     label = "Original baseline" if baseline else "Target tests"
@@ -29,7 +31,7 @@ def prepare(workspace, root, value):
     revision = root["revision_id"] if baseline else value["candidate_revision"]
     platform = wire.PLATFORMS[value["plan"]["original"] if baseline else root["document"]["target"]]
 
-    def scope(b, revision, config, checks, platform):
+    def scope(b: dict, revision: str, config: dict, checks: list, platform: dict) -> str:
         return identity(
             dict(
                 connection_id=b["id"],
@@ -49,7 +51,7 @@ def prepare(workspace, root, value):
     if imported:
         scope_key = identity(dict(execution=scope_key, baseline=imported["sha256"]))
 
-    def matches(record):
+    def matches(record: dict) -> bool:
         if record["kind"] != "journey-execution-plan":
             return False
         saved = record["document"]
@@ -174,7 +176,7 @@ def prepare(workspace, root, value):
     )[0]
 
 
-def run(workspace, root, value, *, token, github=None):
+def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None) -> Any:
     from mission_control_next.github.jobs import GitHub
     from mission_control_next.workflow.journey import _event, status
     from mission_control_next.workflow.run_progress import published_run
@@ -295,7 +297,7 @@ def run(workspace, root, value, *, token, github=None):
     )
 
 
-def _record_missing_results(client, remote, root, workspace, plan, value):
+def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Path, plan: dict, value: dict) -> Any:
     """A finished run that left no results package: keep its logs as evidence and stop. It never counts as a result."""
     from mission_control_next.workflow.journey import _event
 
@@ -339,7 +341,17 @@ def _record_missing_results(client, remote, root, workspace, plan, value):
     )
 
 
-def _verify_and_record(evidence, protocol, request, value, workspace, doc, root, remote, plan):
+def _verify_and_record(
+    evidence: dict,
+    protocol: Any,
+    request: dict,
+    value: dict,
+    workspace: Path,
+    doc: dict,
+    root: dict,
+    remote: dict,
+    plan: dict,
+) -> Any:
     """Verify a finished run's results package, compare it with the baseline, and save the result. Nothing is saved unless every check on the package holds."""
     files = read_archive(evidence["archive"])
     report = evidence["report"]
@@ -469,7 +481,9 @@ def _verify_and_record(evidence, protocol, request, value, workspace, doc, root,
     )[0]["document"]
 
 
-def _claim_and_send(client, protocol, request, workspace, root, plan, value):
+def _claim_and_send(
+    client: Any, protocol: Any, request: dict, workspace: Path, root: dict, plan: dict, value: dict
+) -> Any:
     """Reserve this exact run, then send it to GitHub once. A run that already exists there is never sent again."""
     from mission_control_next.workflow.journey import _event
 
@@ -506,7 +520,7 @@ def _claim_and_send(client, protocol, request, workspace, root, plan, value):
     return claim
 
 
-def evidence(workspace, identifier):
+def evidence(workspace: Path, identifier: Any) -> Any:
     """Validate and download the retained source/binary/receipt archive offline."""
     record = journal.get(workspace, identifier)
     doc = record["document"]

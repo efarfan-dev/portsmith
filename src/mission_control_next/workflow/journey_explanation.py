@@ -1,5 +1,7 @@
 """Read-only, branch-scoped context for a question about a retained artifact."""
 
+from typing import Any
+from pathlib import Path
 import re
 
 from mission_control_next.codex import explanation
@@ -9,7 +11,7 @@ from mission_control_next.storage.identities import identity
 from mission_control_next.workflow import journal, journey
 
 
-def hunks(diff):
+def hunks(diff: str) -> list:
     """Split only at unified diff boundaries; preserve exact hunk bytes."""
     lines = diff.splitlines(keepends=True)
     entries = []
@@ -42,7 +44,7 @@ def hunks(diff):
     return entries
 
 
-def branch_revisions(root, events):
+def branch_revisions(root: Any, events: Any) -> Any:
     return {
         root["revision_id"],
         root["document"].get("initial_candidate", root["revision_id"]),
@@ -50,7 +52,7 @@ def branch_revisions(root, events):
     }
 
 
-def saved_questions(workspace, project, revision, identifier):
+def saved_questions(workspace: Path, project: str, revision: Any, identifier: Any) -> Any:
     root = journal.get(workspace, identifier, "journey")
     events = (r for r in journey.history(workspace, root) if r["kind"] == "journey-state")
     revisions = branch_revisions(root, events)
@@ -60,7 +62,16 @@ def saved_questions(workspace, project, revision, identifier):
     return [explanation.reopen(workspace, request["id"]) for request in requests]
 
 
-def prepare(workspace, project, revision, identifier, question, selection, previous=None, greeting=None):
+def prepare(
+    workspace: Any,
+    project: Any,
+    revision: Any,
+    identifier: Any,
+    question: Any,
+    selection: Any,
+    previous: Any = None,
+    greeting: Any = None,
+) -> Any:
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2048:
         raise ValueError("Ask a question of at most 2048 characters.")
     value = journey.status(workspace, identifier)
@@ -75,7 +86,7 @@ def prepare(workspace, project, revision, identifier, question, selection, previ
     records.update({r["id"]: r for r in value["executions"]})
     refs = []
 
-    def cite(record):
+    def cite(record: Any) -> None:
         refs.append(
             dict(
                 id=record["id"],

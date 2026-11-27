@@ -1,5 +1,6 @@
 """Static project inspection as data. No compiler, script, import or shell runs."""
 
+from typing import Any, Iterator, Union
 import json
 from pathlib import PurePosixPath
 import posixpath
@@ -12,7 +13,7 @@ VERSION = "static-project-inspection-v1"
 TEXT_LIMIT = 1024 * 1024
 
 
-def mask_non_code(text, cmake=False):
+def mask_non_code(text: str, cmake: bool = False) -> str:
     """Preserve offsets/newlines while hiding comments and literal contents."""
     result = list(text)
     i = 0
@@ -67,11 +68,11 @@ def mask_non_code(text, cmake=False):
     return "".join(result)
 
 
-def line_at(text, offset):
+def line_at(text: str, offset: int) -> int:
     return text.count("\n", 0, offset) + 1
 
 
-def cmake_commands(text):
+def cmake_commands(text: str) -> Iterator[Any]:
     masked = mask_non_code(text, cmake=True)
     pattern = (
         r"\b(project|add_executable|add_library|add_test|find_package|set|target_compile_features|enable_testing)\s*\("
@@ -87,7 +88,7 @@ def cmake_commands(text):
         yield match[1].lower(), cmake_tokens(body), line_at(text, match.start())
 
 
-def cmake_tokens(body):
+def cmake_tokens(body: str) -> list:
     result, i = [], 0
     while i < len(body):
         if body[i].isspace() or body[i] == ";":
@@ -112,8 +113,8 @@ def cmake_tokens(body):
     return result
 
 
-def strict_json(text):
-    def unique(pairs):
+def strict_json(text: str) -> dict:
+    def unique(pairs: list) -> dict:
         result = {}
         for key, value in pairs:
             if key in result:
@@ -121,7 +122,7 @@ def strict_json(text):
             result[key] = value
         return result
 
-    def invalid_constant(value):
+    def invalid_constant(value: Any) -> None:
         raise ValueError("Non-JSON numeric constant: " + value)
 
     value = json.loads(text, object_pairs_hook=unique, parse_constant=invalid_constant)
@@ -129,8 +130,9 @@ def strict_json(text):
     return value
 
 
-def conan_sections(text):
+def conan_sections(text: Any) -> Any:
     """Retain INI-like section lines; '=' inside version ranges is not a delimiter."""
+    result: dict[Any, Any]
     result, section = {}, None
     for raw in text.splitlines():
         line = raw.strip()
@@ -149,11 +151,12 @@ def conan_sections(text):
     return result
 
 
-def inspect_project(upload):
+def inspect_project(upload: Any) -> Any:
     files = {row["path"]: dict(row, **policy.classify(row["path"])) for row in source_manifest(upload.files)}
+    texts: dict[Any, Any]
     issues, texts = [], {}
 
-    def issue(code, message, paths=(), severity="review"):
+    def issue(code: str, message: str, paths: Union[list, tuple] = (), severity: str = "review") -> None:
         value = {"code": code, "severity": severity, "message": message, "paths": list(paths)}
         if value not in issues:
             issues.append(value)
@@ -188,7 +191,7 @@ def inspect_project(upload):
         package_requests,
         test_declarations,
     )
-    counts = {}
+    counts: dict[Any, Any] = {}
     for row in files.values():
         for role in row["roles"]:
             counts[role] = counts.get(role, 0) + 1
@@ -231,7 +234,7 @@ def inspect_project(upload):
     }
 
 
-def _note_what_each_file_is(upload, files, texts, issue):
+def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -> Any:
     """Record each file's encoding, keep the text of the readable ones, and flag what cannot be built."""
     for name, raw in upload.files.items():
         row = files[name]
@@ -269,7 +272,7 @@ def _note_what_each_file_is(upload, files, texts, issue):
             )
 
 
-def _code_facts(files, texts, issue):
+def _code_facts(files: dict, texts: dict, issue: Any) -> Any:
     """What the source itself says: where programs start, what each file includes, and any modules."""
     entry_points, includes, modules = [], [], []
     for name, row in files.items():
@@ -366,7 +369,7 @@ def _code_facts(files, texts, issue):
     return modules, entry_points, includes
 
 
-def _build_descriptions(files, texts, issue):
+def _build_descriptions(files: dict, texts: dict, issue: Any) -> Any:
     """What the build files say: targets, settings, declared tests and the libraries they ask for.
 
     Build files are only read. Nothing in them is ever run.
@@ -504,7 +507,7 @@ def _build_descriptions(files, texts, issue):
     return build_files, targets, package_requests, test_declarations, settings
 
 
-def _dependency_manifests(files, texts, issue):
+def _dependency_manifests(files: dict, texts: dict, issue: Any) -> Any:
     """The vcpkg and Conan files in the project, and what each one declares."""
     manifests = []
     for name, row in files.items():
@@ -571,21 +574,21 @@ def _dependency_manifests(files, texts, issue):
 
 
 def _project_level_findings(
-    cmake_projects,
-    make_projects,
-    issue,
-    modules,
-    files,
-    headers,
-    sources,
-    fragments,
-    entry_points,
-    build_files,
-    targets,
-    manifests,
-    package_requests,
-    test_declarations,
-):
+    cmake_projects: list,
+    make_projects: list,
+    issue: Any,
+    modules: list,
+    files: dict,
+    headers: list,
+    sources: list,
+    fragments: list,
+    entry_points: list,
+    build_files: list,
+    targets: list,
+    manifests: list,
+    package_requests: list,
+    test_declarations: list,
+) -> Any:
     """Findings about the project as a whole: what kind of project it is and what needs a person's decision."""
     if cmake_projects and make_projects:
         project_type = "mixed_build_project"

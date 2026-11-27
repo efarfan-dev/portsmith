@@ -1,5 +1,7 @@
 """Private execution repository selection and saved worker binding."""
 
+from typing import Any
+from pathlib import Path
 import re
 from mission_control_next.storage.settings import load
 from mission_control_next.storage.settings import save
@@ -7,7 +9,7 @@ from mission_control_next.github.account import github_binding
 from mission_control_next.github.account import USAGE_NOTICE
 
 
-def repository_access(client, name):
+def repository_access(client: Any, name: Any) -> Any:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
         raise ValueError("Select an explicit owner/private-repository name.")
     repo = client.api("repos/" + name)
@@ -36,7 +38,7 @@ def repository_access(client, name):
     }
 
 
-def select_repository(workspace, name, *, client=None):
+def select_repository(workspace: Path, name: Any, *, client: Any = None) -> Any:
     selected, client = github_binding(workspace, client=client)
     repo = repository_access(client, name)
     value = load(workspace)
@@ -51,7 +53,7 @@ def select_repository(workspace, name, *, client=None):
     }
 
 
-def execution_binding(workspace, required=True):
+def execution_binding(workspace: Path, required: bool = True) -> Any:
     # Use saved bindings for planning; recheck accounts before remote work.
     selected = load(workspace)["github"]
     if selected and selected["active"] and selected.get("repository") and selected.get("worker"):
@@ -63,7 +65,7 @@ def execution_binding(workspace, required=True):
     return None
 
 
-def eligible_repositories(workspace, page=1, *, client=None):
+def eligible_repositories(workspace: Path, page: int = 1, *, client: Any = None) -> Any:
     if type(page) is not int or not 1 <= page <= 1000:
         raise ValueError("Choose a valid repository page.")
     _, client = github_binding(workspace, client=client)
@@ -85,7 +87,7 @@ def eligible_repositories(workspace, page=1, *, client=None):
     )
 
 
-def create_private_repository(workspace, name, expected_owner, *, client=None):
+def create_private_repository(workspace: Path, name: Any, expected_owner: Any, *, client: Any = None) -> Any:
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", name):
         raise ValueError("Use a repository name with letters, numbers, dots, underscores or hyphens.")
     selected, client = github_binding(workspace, client=client)

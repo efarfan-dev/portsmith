@@ -1,5 +1,7 @@
 """Original-platform evidence for the exact accepted repair and frozen contract."""
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 
 from mission_control_next.baseline_creation import planner
@@ -8,7 +10,7 @@ from mission_control_next.storage import project_store
 from mission_control_next.workflow import execution, journal
 
 
-def matching_plan(workspace, value):
+def matching_plan(workspace: Path, value: dict) -> Any:
     frozen = value["plan"]
     child = value["candidate_revision"]
     for record in reversed(journal.records(workspace, child)):
@@ -27,7 +29,7 @@ def matching_plan(workspace, value):
     return None
 
 
-def inspect(workspace, value):
+def inspect(workspace: Path, value: dict) -> Any:
     plan = matching_plan(workspace, value)
     if not plan:
         return None
@@ -44,14 +46,14 @@ def inspect(workspace, value):
     )
 
 
-def prepare(workspace, identifier):
+def prepare(workspace: Path, identifier: Any) -> Any:
     from .journey import _baseline_lock, status
 
     with _baseline_lock:
         return _prepare(workspace, status(workspace, identifier))
 
 
-def _prepare(workspace, value):
+def _prepare(workspace: Any, value: Any) -> Any:
     child = value["candidate_revision"]
     if (
         not value["proposal"]

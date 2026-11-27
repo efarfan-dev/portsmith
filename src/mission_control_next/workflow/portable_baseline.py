@@ -1,5 +1,6 @@
 """Exchange an original capture without granting execution or provider access."""
 
+from typing import Any
 import json
 from pathlib import Path
 import re
@@ -13,7 +14,7 @@ from mission_control_next.storage.identities import encoded, identity, sha256
 from mission_control_next.workflow import journal
 
 
-def binding(value):
+def binding(value: Any) -> Any:
     p = value["plan"]
     if p["original"] not in wire.PLATFORMS:
         raise ValueError("Choose the original OS and CPU before capturing a baseline.")
@@ -26,7 +27,7 @@ def binding(value):
     )
 
 
-def capture_name(value):
+def capture_name(value: dict) -> str:
     # ASCII names keep the single command safe to paste into any supported shell.
     name = (
         Path(value["plan"].get("build_root") or "").name
@@ -36,7 +37,7 @@ def capture_name(value):
     return (re.sub("[^a-zA-Z0-9_-]+", "-", name).strip("-")[:48] or "project") + "-baseline"
 
 
-def kit(workspace, value, *, source_archive=False):
+def kit(workspace: Path, value: Any, *, source_archive: bool = False) -> Any:
     p = value["plan"]
     envelope = binding(value)
     if p["missing_configuration"] or not p["configuration"] or not p["commands"]:
@@ -87,7 +88,7 @@ def kit(workspace, value, *, source_archive=False):
     return name + ".pyz", pack(members)
 
 
-def observed(report):
+def observed(report: Any) -> Any:
     p = report["request"]["capture_plan"]
     runner = p["runner"]
     return fmt.observations(
@@ -99,14 +100,14 @@ def observed(report):
     )
 
 
-def receipt(workspace, record):
+def receipt(workspace: Path, record: Any) -> Any:
     from mission_control_next.workflow.journey_execution import evidence
 
     _, raw = evidence(workspace, record["id"])
     return wire.decode(read_archive(raw)["comparison.json"])
 
 
-def download(workspace, value):
+def download(workspace: Path, value: Any) -> Any:
     original = next(
         (r for r in value["executions"] if r["document"]["label"] == "Original baseline" and r["document"]["passed"]),
         None,
@@ -131,11 +132,11 @@ def download(workspace, value):
     return capture_name(value) + ".json", raw
 
 
-def validate(value, raw):
+def validate(value: Any, raw: Any) -> Any:
     if not isinstance(raw, str) or len(raw.encode()) > fmt.MAX_BYTES:
         raise ValueError("Choose a Portsmith baseline JSON file smaller than 2 MiB.")
 
-    def pairs(items):
+    def pairs(items: Any) -> Any:
         result = dict(items)
         if len(result) != len(items):
             raise ValueError("Duplicate keys in baseline file. Download a fresh file.")
@@ -270,7 +271,7 @@ def import_file(identifier: str, decision_hash: str, content, workspace):
     return dict(data, record=entry["id"], cases=cases, outputs=outputs, case_names=[row["name"] for row in cases])
 
 
-def selected(workspace, value, entry_id):
+def selected(workspace: Path, value: Any, entry_id: Any) -> Any:
     if not isinstance(entry_id, str):
         raise ValueError("Choose and validate a baseline file first.")
     entry = journal.get(workspace, entry_id, "journey-baseline-file")
@@ -282,7 +283,7 @@ def selected(workspace, value, entry_id):
     return dict(entry["document"], record=entry["id"], cases=case_results(document["observations"])), document
 
 
-def case_results(rows):
+def case_results(rows: Any) -> Any:
     cases = []
     for row in rows:
         if "suite" in row:
@@ -304,7 +305,7 @@ def case_results(rows):
     return cases
 
 
-def compare_target(original, report, summary):
+def compare_target(original: Any, report: Any, summary: Any) -> Any:
     try:
         comparison = fmt.compare_rows(original, observed(report))
     except ValueError as error:

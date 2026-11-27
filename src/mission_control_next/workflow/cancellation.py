@@ -1,11 +1,13 @@
 """Exactly reviewed cancellation of one existing run; never dispatch or force-cancel."""
 
+from typing import Any
+from pathlib import Path
 import time
 from mission_control_next.workflow import execution, journal
 from mission_control_next.storage.identities import identity
 
 
-def prepare(workspace, plan_id):
+def prepare(workspace: Path, plan_id: Any) -> Any:
     saved = execution.reopen(workspace, plan_id)
     if saved["result"]:
         return dict(ready=False, state="Already terminal; saved result retained")
@@ -51,7 +53,7 @@ def prepare(workspace, plan_id):
     return dict(ready=True, review=record, scope=scope, review_sha256=record["document"]["review_sha256"])
 
 
-def cancel(workspace, identifier, approved_hash, actor, github=None):
+def cancel(workspace: Path, identifier: Any, approved_hash: Any, actor: Any, github: Any = None) -> Any:
     review = journal.get(workspace, identifier, "execution-cancel-review")
     scope = review["document"]["scope"]
     if (

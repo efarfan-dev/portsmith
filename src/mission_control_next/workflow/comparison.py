@@ -4,6 +4,8 @@ The common original/frozen references are explicitly attributed as reused tool
 work. Models, proposals, reviews, private revisions and target receipts stay apart.
 """
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 from uuid import uuid4
 
@@ -63,7 +65,7 @@ OPERATIONS = READ_OPERATIONS | {
 }
 
 
-def availability(workspace, refresh=False):
+def availability(workspace: Path, refresh: bool = False) -> Any:
     config = settings.load(workspace)
     selected = config.get("claude")
     if refresh:
@@ -95,7 +97,7 @@ def availability(workspace, refresh=False):
     )
 
 
-def set_mode(workspace, enabled):
+def set_mode(workspace: Path, enabled: Any) -> Any:
     if type(enabled) is not bool:
         raise ValueError("Choose comparison mode on or off explicitly.")
     if enabled:
@@ -106,7 +108,7 @@ def set_mode(workspace, enabled):
     return dict(enabled=enabled, started_work=False, preserved_branches=True)
 
 
-def _all_records(workspace, project):
+def _all_records(workspace: Path, project: str) -> Any:
     from mission_control_next.storage.project_store import _read_connection
 
     with _read_connection(workspace) as connection:
@@ -119,7 +121,7 @@ def _all_records(workspace, project):
         ]
 
 
-def sessions(workspace, project):
+def sessions(workspace: Path, project: str) -> Any:
     with scopes.suspend():
         project_store.open_project(workspace, project)
         return [
@@ -129,7 +131,7 @@ def sessions(workspace, project):
         ]
 
 
-def _descendants(records, roots):
+def _descendants(records: Any, roots: Any) -> Any:
     found = set(roots)
     for _ in range(12):
         more = {r["id"] for r in records if r["parent_id"] in found}
@@ -139,7 +141,7 @@ def _descendants(records, roots):
     raise ValueError("Evidence ancestry exceeds the bounded comparison scope.")
 
 
-def prepare(workspace, project, revision=None, attempt=None):
+def prepare(workspace: Path, project: str, revision: Any = None, attempt: Any = None) -> Any:
     if attempt is not None and (
         not isinstance(attempt, str) or len(attempt) != 32 or any(c not in "0123456789abcdef" for c in attempt)
     ):
@@ -258,7 +260,9 @@ def prepare(workspace, project, revision=None, attempt=None):
         )
 
 
-def create(workspace, project, approved_hash, actor, revision=None, attempt=None):
+def create(
+    workspace: Path, project: str, approved_hash: Any, actor: Any, revision: Any = None, attempt: Any = None
+) -> Any:
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who prepared the independent workflow branches.")
     prepared = prepare(workspace, project, revision, attempt)
@@ -336,7 +340,7 @@ def create(workspace, project, approved_hash, actor, revision=None, attempt=None
         return open_session(workspace, record["id"])
 
 
-def scope(workspace, session, provider):
+def scope(workspace: Path, session: Any, provider: Any) -> Any:
     if provider not in ("codex", "claude"):
         raise ValueError("Choose the Codex or Claude branch.")
     with scopes.suspend():
@@ -352,7 +356,7 @@ def scope(workspace, session, provider):
     )
 
 
-def open_branch(workspace, session, provider):
+def open_branch(workspace: Path, session: Any, provider: Any) -> Any:
     from mission_control_next import application as app
 
     with scopes.use(scope(workspace, session, provider)) as current:
@@ -373,7 +377,7 @@ def open_branch(workspace, session, provider):
         return model
 
 
-def dependency_comparison(workspace, project, original, model):
+def dependency_comparison(workspace: Path, project: str, original: Any, model: Any) -> Any:
     """Reuse bounded static inspection; header hints never imply installation."""
     from mission_control_next.file_handling.archives import pack
     from mission_control_next.file_handling.validation import validate_upload
@@ -390,7 +394,7 @@ def dependency_comparison(workspace, project, original, model):
             raise project_store.IntegrityError("Dependency inspection differs from the exact candidate source.")
         report = inspect_project(candidate)
 
-    def headers(value):
+    def headers(value: Any) -> Any:
         return {(row["form"], row["requested"]) for row in value.get("includes", [])}
 
     before = original_view["inspection"]
@@ -418,7 +422,7 @@ def dependency_comparison(workspace, project, original, model):
     )
 
 
-def open_session(workspace, session):
+def open_session(workspace: Path, session: Any) -> Any:
     with scopes.suspend():
         record = journal.get(workspace, session, "comparison-session")
     branches = {p: open_branch(workspace, session, p) for p in ("codex", "claude")}
@@ -480,7 +484,7 @@ def open_session(workspace, session):
     )
 
 
-def perform(workspace, session, provider, operation, arguments):
+def perform(workspace: Path, session: Any, provider: Any, operation: Any, arguments: Any) -> Any:
     from mission_control_next import api
 
     if operation not in OPERATIONS:
@@ -542,11 +546,11 @@ def perform(workspace, session, provider, operation, arguments):
         return api.call(workspace, operation, args)
 
 
-def material(context):
+def material(context: Any) -> Any:
     return {k: v for k, v in context.items() if k not in ("model", "client", "comparison_scope")}
 
 
-def check_initial_context(workspace, document):
+def check_initial_context(workspace: Any, document: Any) -> Any:
     current = scopes.active()
     context = document.get("context", document)
     if (

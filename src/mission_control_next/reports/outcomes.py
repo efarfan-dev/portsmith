@@ -1,5 +1,6 @@
 """Read a branch outcome from the selected revision and its observed checks."""
 
+from typing import Any
 from xml.etree import ElementTree
 
 PLATFORMS = {
@@ -13,11 +14,11 @@ PLATFORMS = {
 }
 
 
-def platform_name(key):
+def platform_name(key: Any) -> str:
     return PLATFORMS.get(key, "the selected platform")
 
 
-def check_statuses(doc):
+def check_statuses(doc: dict) -> list:
     checks = []
     for step in doc.get("stages", []):
         if step.get("phase") != "check":
@@ -56,7 +57,7 @@ def check_statuses(doc):
     return checks
 
 
-def case_outputs(stages):
+def case_outputs(stages: list) -> dict:
     """An observed empty output is comparable. Missing or truncated output is unknown."""
     values = {}
     for stage in stages:
@@ -86,13 +87,15 @@ def case_outputs(stages):
     return values
 
 
-def compare_outputs(left, right, names):
+def compare_outputs(left: dict, right: dict, names: list) -> dict:
     missing = [name for name in names if name not in left or name not in right]
     different = [name for name in names if name in left and name in right and left[name] != right[name]]
     return dict(complete=bool(names) and not missing, different=different, missing=missing)
 
 
-def describe(root, original_key, revision, runs, imported, target_decision, changed):
+def describe(
+    root: Any, original_key: Any, revision: Any, runs: Any, imported: Any, target_decision: Any, changed: Any
+) -> dict:
     original_name = platform_name(original_key)
     target_name = platform_name(root.get("target"))
     provider = "Claude" if root.get("provider") == "claude" else "Codex"

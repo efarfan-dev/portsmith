@@ -1,5 +1,7 @@
 """English reading copies of revision-bound text, shared by Files and ZIP downloads."""
 
+from typing import Any, Iterator
+from pathlib import Path
 from typing import Optional
 import io
 import re
@@ -44,14 +46,14 @@ SCHEMA = {
 }
 
 
-def _lines(raw, start=0):
+def _lines(raw: bytes, start: int = 0) -> Iterator[Any]:
     for line in raw.splitlines(keepends=True):
         body = line.rstrip(b"\r\n")
         yield start, body
         start += len(line)
 
 
-def _passages(name, raw):
+def _passages(name: str, raw: bytes) -> Iterator[Any]:
     path = PurePosixPath(name)
     logical_name = name[:-3] if name.endswith(".in") else name
     info = classify(logical_name)
@@ -132,7 +134,7 @@ def _passages(name, raw):
                     yield pos + len(line) - len(stripped) + 1, stripped[1:], "build comment"
 
 
-def _translated_files(files, translate):
+def _translated_files(files: Any, translate: Any) -> Any:
     entries = []
     for name, raw in files.items():
         for pos, line, kind in _passages(name, raw):
@@ -148,12 +150,12 @@ def _translated_files(files, translate):
         first = symbol["occurrences"][0]
         symbols[len(entries)] = symbol
         entries.append((first["path"], first["start"], first["end"], symbol["name"], "code identifier"))
-    edits = {}
+    edits: dict[Any, Any] = {}
     renames = []
-    batch = []
+    batch: list[Any] = []
     size = 0
 
-    def flush():
+    def flush() -> Any:
         if not batch:
             return
         reply = translate(batch)
@@ -199,6 +201,7 @@ def _translated_files(files, translate):
     changed = {}
     for name, spans in edits.items():
         raw = files[name]
+        parts: list[Any]
         parts, cursor = [], 0
         for start, end, english in sorted(spans):
             parts.extend((raw[cursor:start], english))
@@ -221,7 +224,7 @@ def prepare(workspace, project: str, revision: Optional[str]):
             if record["kind"] == VERSION and record["document"]["project"] == project:
                 return {"translation": record["id"]}
 
-        def translate(batch):
+        def translate(batch: list) -> Any:
             context = {"project_id": project, "revision_id": revision, "passages": batch}
             document = {"context": context, "codex_connection": codex_binding(workspace)}
             result, _ = CodexConnection(workspace).request(
@@ -242,7 +245,7 @@ def prepare(workspace, project: str, revision: Optional[str]):
         return {"translation": record["id"]}
 
 
-def _index(workspace, identifier, revision):
+def _index(workspace: Path, identifier: str, revision: str) -> dict:
     record = journal.get(workspace, identifier)
     if record["kind"] not in {VERSION, "english-text-v1"}:
         raise ValueError("Select an English source copy.")
@@ -251,7 +254,7 @@ def _index(workspace, identifier, revision):
     return record["document"]
 
 
-def read(workspace, identifier, project, revision, path):
+def read(workspace: Path, identifier: str, project: str, revision: str, path: str) -> Any:
     index = _index(workspace, identifier, revision)
     if index["project"] != project:
         raise ValueError("This translation belongs to another project.")
@@ -260,7 +263,7 @@ def read(workspace, identifier, project, revision, path):
     return project_store.read_file(workspace, project, path, revision)
 
 
-def archive(workspace, raw, identifier, revision):
+def archive(workspace: Path, raw: bytes, identifier: str, revision: str) -> bytes:
     index = _index(workspace, identifier, revision)
     with zipfile.ZipFile(io.BytesIO(raw)) as source:
         files = {i.filename: source.read(i) for i in source.infolist() if not i.is_dir()}

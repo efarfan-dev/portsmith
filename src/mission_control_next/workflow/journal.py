@@ -1,5 +1,7 @@
 """Append-only baseline journal and atomic one-use claims, in the intake DB."""
 
+from typing import Any
+from pathlib import Path
 from copy import deepcopy
 from datetime import datetime, timezone
 from mission_control_next.storage import workflow_scope as scope
@@ -26,7 +28,7 @@ from mission_control_next.storage.database import SCHEMA_VERSION
 # A record never changes once written, so a text that has passed the check is remembered by a
 # fingerprint of that exact text; the same text is not re-checked, and any other text (an
 # altered row included) still gets the full check.
-_VERIFIED = set()
+_VERIFIED: set[Any] = set()
 # While one answer is being built, the same project's records are wanted many times over. This
 # holds them for the length of that one answer only (never between answers), and is emptied the
 # moment anything is written, so a read can never miss a record saved during the same answer.
@@ -36,7 +38,7 @@ _read_memo = ContextVar("journal_read_memo", default=None)
 _VERIFIED_LIMIT = 200000
 
 
-def _record(row):
+def _record(row: Any) -> Any:
     text = row["document_json"]
     value = json.loads(text)
     seen = (row["document_sha256"], hashlib.blake2b(text.encode("utf-8", "surrogatepass"), digest_size=16).digest())
@@ -62,7 +64,7 @@ def _record(row):
     return record
 
 
-def records(workspace, revision):
+def records(workspace: Any, revision: Any) -> Any:
     # Within one answer (see _read_memo) the same revision's records are asked for again and
     # again; they are read once. Only when no branch scope is active, so visibility is the same
     # for every caller.
@@ -81,7 +83,7 @@ def records(workspace, revision):
     return list(found)
 
 
-def journey_questions(workspace, identifier, revisions):
+def journey_questions(workspace: Path, identifier: Any, revisions: Any) -> Any:
     """Keep insertion order across child revisions, including a return to the original."""
     slots = ",".join("?" for _ in revisions)
     with _read_connection(workspace) as connection:
@@ -93,7 +95,7 @@ def journey_questions(workspace, identifier, revisions):
         return [record for record in map(_record, rows) if scope.visible(record)]
 
 
-def observed_model(workspace, selection, model):
+def observed_model(workspace: Path, selection: Any, model: Any) -> Any:
     """Confirm only a validated local response for this exact account and model."""
     if not selection or not model or inspect_database(workspace).get("schema_version") != SCHEMA_VERSION:
         return False
@@ -108,7 +110,7 @@ def observed_model(workspace, selection, model):
         return any(_record(row)["document"]["metadata"]["model"] == model for row in rows)
 
 
-def get(workspace, identifier, kind=None):
+def get(workspace: Any, identifier: Any, kind: Any = None) -> Any:
     with _read_connection(workspace) as connection:
         row = connection.execute("SELECT * FROM baseline_records WHERE id=?", (identifier,)).fetchone()
         if row is None or kind and row["kind"] != kind:
@@ -118,7 +120,17 @@ def get(workspace, identifier, kind=None):
         return value
 
 
-def append(workspace, revision, kind, document, *, parent=None, key=None, identifier=None, blobs=None):
+def append(
+    workspace: Any,
+    revision: Any,
+    kind: Any,
+    document: Any,
+    *,
+    parent: Any = None,
+    key: Any = None,
+    identifier: Any = None,
+    blobs: Any = None,
+) -> Any:
     memo = _read_memo.get()
     if memo is not None:
         memo.clear()
@@ -254,12 +266,12 @@ def append(workspace, revision, kind, document, *, parent=None, key=None, identi
     return get(workspace, identifier), True
 
 
-def blob(workspace, digest):
+def blob(workspace: Path, digest: str) -> Any:
     with _read_connection(workspace) as connection:
         return _blob(connection, digest)
 
 
-def child(workspace, record, kind):
+def child(workspace: Any, record: Any, kind: Any) -> Any:
     snapshot = current_read_snapshot(workspace)
     if snapshot is None or scope.active() is not None:
         matches = [
@@ -268,7 +280,7 @@ def child(workspace, record, kind):
     else:
         revision = record["revision_id"]
         if revision not in snapshot.journal_children:
-            children = {}
+            children: dict[Any, Any] = {}
             for child_record in records(workspace, revision):
                 pair = (child_record["parent_id"], child_record["kind"])
                 children.setdefault(pair, []).append(child_record)

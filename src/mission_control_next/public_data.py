@@ -4,6 +4,8 @@ Account fingerprints identify a saved selection. They are not credentials, and
 neither they nor credential locations belong in browser/provider/export payloads.
 """
 
+from typing import Any, Iterator
+from pathlib import Path
 from typing import List, Optional, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -42,7 +44,7 @@ class PublicSettings(PublicModel):
     comparison_enabled: bool = False
 
 
-def repository(selected):
+def repository(selected: Any) -> Any:
     repo = (selected or {}).get("repository")
     if not repo:
         return None
@@ -55,7 +57,7 @@ def repository(selected):
     ).model_dump()
 
 
-def connection(provider, value=None, selected=None, *, checked=True):
+def connection(provider: Any, value: Any = None, selected: Any = None, *, checked: Any = True) -> Any:
     value = value or {}
     selected = selected if selected is not None else value.get("selection")
     active = bool(selected and selected.get("active"))
@@ -137,7 +139,7 @@ def connection(provider, value=None, selected=None, *, checked=True):
     ).model_dump()
 
 
-def settings(value):
+def settings(value: Any) -> Any:
     return PublicSettings(
         **{p: connection(p, selected=value.get(p), checked=False) for p in ("codex", "github", "claude")},
         repository=repository(value.get("github")),
@@ -193,7 +195,7 @@ SOURCE_DATA = frozenset(
 )
 
 
-def binding(value):
+def binding(value: Any) -> Any:
     """Only attribution needed by source/execution reviews; never a raw account."""
     if not isinstance(value, dict):
         return None
@@ -216,7 +218,7 @@ def binding(value):
     return result
 
 
-def external(value):
+def external(value: Any) -> Any:
     """Defense across nested journal projections, diagnostics and reports."""
     if isinstance(value, (list, tuple)):
         return [external(item) for item in value]
@@ -257,10 +259,10 @@ def external(value):
     return result
 
 
-def provider_payload(value):
+def provider_payload(value: dict) -> dict:
     """Provider context needs evidence, never account identity or bindings."""
 
-    def private(data):
+    def private(data: Any) -> Iterator[Any]:
         if isinstance(data, dict):
             for k, v in data.items():
                 if k in SOURCE_DATA:
@@ -275,7 +277,7 @@ def provider_payload(value):
 
     secrets = sorted(set(private(value)), key=len, reverse=True)
 
-    def project(data):
+    def project(data: Any) -> Any:
         if isinstance(data, list):
             return [project(v) for v in data]
         if isinstance(data, dict):
@@ -292,7 +294,7 @@ def provider_payload(value):
     return project(value)
 
 
-def safe_message(message, workspace=None):
+def safe_message(message: Any, workspace: Optional[Path] = None) -> Any:
     """Never expose selected private paths/fingerprints through exception text."""
     import re
 
@@ -302,7 +304,7 @@ def safe_message(message, workspace=None):
 
         try:
 
-            def values(value):
+            def values(value: Any) -> Iterator[Any]:
                 if isinstance(value, dict):
                     for k, v in value.items():
                         if k in PRIVATE and isinstance(v, str) and v:
@@ -322,10 +324,10 @@ def safe_message(message, workspace=None):
     )[:4096]
 
 
-def response(value, workspace):
+def response(value: Any, workspace: Any) -> Any:
     """Redact known private connection values in legacy diagnostics as well."""
 
-    def private_values(data):
+    def private_values(data: Any) -> Iterator[Any]:
         if isinstance(data, dict):
             for k, v in data.items():
                 if k in SOURCE_DATA:
@@ -347,7 +349,7 @@ def response(value, workspace):
     secrets.update(private_values(value))
     ordered = sorted(secrets, key=len, reverse=True)
 
-    def scrub(data):
+    def scrub(data: Any) -> Any:
         if isinstance(data, str):
             for secret in ordered:
                 data = data.replace(secret, "[private connection data]")

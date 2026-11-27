@@ -1,5 +1,7 @@
 """Source ZIPs bound to exact saved revisions and optional real verification."""
 
+from typing import Any
+from pathlib import Path
 import io
 import zipfile
 
@@ -12,7 +14,7 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.file_handling.archives import pack
 
 
-def _package(workspace, project, revision, verification_plan, branch=None):
+def _package(workspace: Any, project: Any, revision: Any, verification_plan: Any, branch: Any = None) -> tuple:
     view, files, _ = project_store._load(workspace, project, revision)
     metadata = dict(
         format="mission-control-source-export-v1",
@@ -95,7 +97,7 @@ def _package(workspace, project, revision, verification_plan, branch=None):
     return metadata, raw
 
 
-def prepare(workspace, project, *, revision=None, verification_plan=None):
+def prepare(workspace: Any, project: Any, *, revision: Any = None, verification_plan: Any = None) -> Any:
     from mission_control_next.storage.workflow_scope import active
 
     scope = active()
@@ -113,7 +115,7 @@ def prepare(workspace, project, *, revision=None, verification_plan=None):
     return dict(export_id=record["id"], **document)
 
 
-def read(workspace, identifier):
+def read(workspace: Path, identifier: str) -> Any:
     record = store.get(workspace, identifier, "source-export")
     doc = record["document"]
     metadata = doc["metadata"]
@@ -133,7 +135,7 @@ def read(workspace, identifier):
     return raw
 
 
-def _candidate_package(workspace, identifier, branch=None):
+def _candidate_package(workspace: Path, identifier: Any, branch: Any = None) -> Any:
     from mission_control_next.workflow import repair
 
     saved = repair.reopen(workspace, identifier)
@@ -173,7 +175,7 @@ def _candidate_package(workspace, identifier, branch=None):
     return metadata, pack(members, ["source/" + n for n in view["manifest"]["directories"]])
 
 
-def prepare_candidate(workspace, identifier):
+def prepare_candidate(workspace: Any, identifier: Any) -> Any:
     from mission_control_next.storage.workflow_scope import active
 
     scope = active()

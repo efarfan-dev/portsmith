@@ -1,5 +1,6 @@
 """Conservative C/C++ token spans for translation-only edits (UTF-8 byte offsets)."""
 
+from typing import Any
 from bisect import bisect_right
 import re
 import posixpath
@@ -15,7 +16,7 @@ CONTROL = re.compile(
 )
 
 
-def tokens(raw):
+def tokens(raw: Any) -> Any:
     text = raw.decode("utf-8")
     offsets = [0]
     for char in text:
@@ -24,7 +25,7 @@ def tokens(raw):
     out = []
     i = 0
 
-    def emit(kind, a, b):
+    def emit(kind: str, a: int, b: int) -> Any:
         out.append(
             dict(kind=kind, start=offsets[a], end=offsets[b], text=text[a:b], line=bisect_right(newline_ends, a) + 1)
         )
@@ -76,7 +77,7 @@ def tokens(raw):
             emit("number", a, i)
             continue
 
-        def identifier_char(position, first=False):
+        def identifier_char(position: int, first: bool = False) -> Any:
             escaped = re.match(r"\\(?:u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})", text[position:])
             if escaped:
                 return escaped.end()
@@ -104,7 +105,7 @@ def tokens(raw):
     return out
 
 
-def comment_editable(token):
+def comment_editable(token: dict) -> bool:
     return (
         not token["text"].rstrip().endswith("\\")
         and not CONTROL.search(token["text"])
@@ -113,7 +114,7 @@ def comment_editable(token):
     )
 
 
-def includes_safe(files):
+def includes_safe(files: dict) -> Any:
     """Never let submitted preprocessing read outside project/SDK include roots."""
     for name, raw in files.items():
         text = raw.decode()

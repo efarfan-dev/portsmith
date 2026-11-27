@@ -1,16 +1,17 @@
 """Project the already approved GitHub run's job steps into local UI events."""
 
+from typing import Any, Optional
 import re
 
 STATES = {"queued", "in_progress", "completed"}
 TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T[\d:.+\-Z]{6,30}$")
 
 
-def _timestamp(value):
+def _timestamp(value: Any) -> Any:
     return value if isinstance(value, str) and TIMESTAMP.fullmatch(value) else None
 
 
-def published_run(client, run, previous=None):
+def published_run(client: Any, run: dict, previous: Optional[dict] = None) -> Any:
     run_id = run.get("id")
     if (
         type(run_id) is not int

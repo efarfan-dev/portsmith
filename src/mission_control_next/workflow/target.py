@@ -1,5 +1,7 @@
 """Accepted/unchanged target builds and frozen verification via the shared worker."""
 
+from typing import Any
+from pathlib import Path
 import mission_control_next.github.repository as repository
 
 import base64
@@ -16,7 +18,7 @@ from mission_control_next.storage.identities import identity
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def _reference(saved):
+def _reference(saved: Any) -> Any:
     result = saved["result"]
     evidence = result["document"]["evidence"]
     return dict(
@@ -30,7 +32,7 @@ def _reference(saved):
     )
 
 
-def validate_binding(workspace, plan):
+def validate_binding(workspace: Path, plan: Any) -> Any:
     doc = plan["document"]
     capture = doc["request"]["capture_plan"]
     baseline = execution.reopen(workspace, doc["baseline_plan_id"])
@@ -124,7 +126,9 @@ def validate_binding(workspace, plan):
     return baseline, None
 
 
-def prepare_build(workspace, project, *, analysis_plan, revision=None, renew=False):
+def prepare_build(
+    workspace: Any, project: str, *, analysis_plan: Any, revision: Any = None, renew: bool = False
+) -> Any:
     view, files, _ = project_store._load(workspace, project, revision)
     analysis = execution.reopen(workspace, analysis_plan)
     if analysis["plan"]["kind"] != "analysis-plan" or analysis["plan"]["document"]["project_id"] != project:
@@ -159,7 +163,7 @@ def prepare_build(workspace, project, *, analysis_plan, revision=None, renew=Fal
     return _prepare(workspace, doc, execution_files, baseline, "build-plan", renew=renew)
 
 
-def prepare_verification(workspace, build_plan, *, renew=False):
+def prepare_verification(workspace: Path, build_plan: Any, *, renew: bool = False) -> Any:
     identifier = store.get(workspace, build_plan)
     cached = None
     if identifier["kind"] == "cached-build-association":
@@ -204,7 +208,9 @@ def prepare_verification(workspace, build_plan, *, renew=False):
     )
 
 
-def _prepare(workspace, doc, files, baseline, kind, *, renew, build_reference=None):
+def _prepare(
+    workspace: Path, doc: Any, files: Any, baseline: Any, kind: Any, *, renew: Any, build_reference: Any = None
+) -> Any:
     for field in ("request", "commands", "review_sha256", "authorization", "planning_sha256", "build_plan_id"):
         if field != "build_plan_id" or kind != "verification-plan":
             doc.pop(field, None)
@@ -287,7 +293,7 @@ def _prepare(workspace, doc, files, baseline, kind, *, renew, build_reference=No
     return store.append(workspace, doc["revision_id"], kind, doc, identifier=identifier)[0]
 
 
-def summarize_build(plan, report, files):
+def summarize_build(plan: Any, report: Any, files: Any) -> Any:
     from mission_control_next.llvm_clang.diagnostics import summarize
 
     result = summarize(plan, report, files)
@@ -320,7 +326,7 @@ def summarize_build(plan, report, files):
     return result
 
 
-def project_targets(workspace, revision):
+def project_targets(workspace: Path, revision: str) -> Any:
     return [
         execution.reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

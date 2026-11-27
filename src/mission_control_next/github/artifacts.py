@@ -1,5 +1,6 @@
 """Read authenticated CI artifacts as bounded data before writing any member."""
 
+from typing import Any
 import io
 from pathlib import PurePosixPath
 import stat
@@ -13,7 +14,7 @@ MEMBER_BYTES = 32 * 1048576
 ENTRIES = 2048
 
 
-def read_archive(raw):
+def read_archive(raw: bytes) -> Any:
     if len(raw) > ZIP_BYTES:
         raise Refused("GitHub artifact ZIP exceeds its download bound.")
     files, names, expanded = {}, set(), 0

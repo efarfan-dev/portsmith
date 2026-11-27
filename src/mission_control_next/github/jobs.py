@@ -1,5 +1,6 @@
 """Unchanged published worker, existing gh authentication, exact run receipts."""
 
+from typing import Any
 import mission_control_next.github.account as github_account
 
 import base64
@@ -12,7 +13,7 @@ from mission_control_next.github.artifacts import read_archive
 from mission_control_next.storage.identities import sha256
 
 
-def log_archive_text(raw):
+def log_archive_text(raw: bytes) -> bytes:
     """Bounded readable projection; original authenticated ZIP is retained too."""
     files = read_archive(raw)
     if sum(len(v) + len(k.encode()) + 12 for k, v in files.items()) > 8 * 1048576:
@@ -21,7 +22,7 @@ def log_archive_text(raw):
 
 
 class GitHub:
-    def __init__(self, workspace, binding):
+    def __init__(self, workspace: Any, binding: Any) -> None:
         if binding is None:
             raise ValueError(
                 "Historical attempt has no account binding. Its saved evidence opens offline; no connection is inferred for remote resume."
@@ -31,13 +32,13 @@ class GitHub:
         self.repository = binding["repository"]["full_name"]
         self.commit = binding["worker"]["commit"]
 
-    def command(self, arguments, *, stdin=None, limit=8 * 1048576):
+    def command(self, arguments: Any, *, stdin: Any = None, limit: Any = 8 * 1048576) -> Any:
         return self.client.command(arguments, data=wire.decode(stdin) if stdin else None, limit=limit)
 
-    def api(self, route, *, data=None, raw=False, limit=8 * 1048576):
+    def api(self, route: Any, *, data: Any = None, raw: bool = False, limit: Any = 8 * 1048576) -> Any:
         return self.client.api("repos/" + self.repository + "/" + route, data, raw=raw, limit=limit)
 
-    def published(self):
+    def published(self) -> Any:
         result = worker_setup.check(self.workspace, self.commit, client=self.client, persist=False)
         if result["connection"] != self.binding:
             raise ValueError("Repository/account/worker binding changed since plan review.")
@@ -49,7 +50,7 @@ class GitHub:
             files=self.binding["worker"]["files"],
         )
 
-    def logs(self, run_id):
+    def logs(self, run_id: int) -> bytes:
         wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid saved run ID for log retrieval.")
         # Same pinned account/repository and first attempt; no gh filesystem cache.
         raw = self.api("actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576)
@@ -57,7 +58,7 @@ class GitHub:
         self.log_archive = raw
         return text
 
-    def dispatch(self, request):
+    def dispatch(self, request: dict) -> None:
         github_account.github_binding(self.workspace, self.binding)
         if request["repository"] != self.repository or request["source_revision"] != self.commit:
             raise ValueError("Request differs from selected connection/repository/worker.")
@@ -76,7 +77,7 @@ class GitHub:
         )
 
     @staticmethod
-    def check_run(request, run):
+    def check_run(request: dict, run: dict) -> dict:
         wire.require(
             type(run.get("id")) is int
             and run["id"] > 0
@@ -91,7 +92,7 @@ class GitHub:
         )
         return run
 
-    def observe(self, request, run_id=None):
+    def observe(self, request: dict, run_id: Any = None) -> Any:
         if run_id:
             wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid run ID.")
             return self.check_run(request, self.api("actions/runs/" + str(run_id)))
@@ -120,7 +121,7 @@ class GitHub:
         )
         return self.check_run(request, found[0]) if found else None
 
-    def cancel(self, request, run_id):
+    def cancel(self, request: Any, run_id: Any) -> Any:
         wire.require(
             request["repository"] == self.repository and request["source_revision"] == self.commit,
             "Cancellation differs from the reviewed repository/worker.",
@@ -134,7 +135,7 @@ class GitHub:
         )
         return dict(cancellation_requested=True, run_id=run_id, terminal_state="Not assumed")
 
-    def collect(self, request, run):
+    def collect(self, request: dict, run: dict) -> Any:
         self.check_run(request, run)
         wire.require(run["status"] == "completed", "Run is not complete.")
         metadata = self.api("actions/runs/" + str(run["id"]) + "/artifacts?per_page=100")

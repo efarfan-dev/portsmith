@@ -4,6 +4,7 @@ https://developers.openai.com/api/docs/models/gpt-6.1-sol
 https://platform.claude.com/docs/en/about-claude/pricing
 """
 
+from typing import Any
 from typing import NamedTuple
 
 from .usage import amount, count
@@ -27,13 +28,13 @@ RATES = {
 }
 
 
-def claude_quote(model, usage, provider_usd, complete):
+def claude_quote(model: Any, usage: Any, provider_usd: Any, complete: Any) -> Any:
     counts = usage if isinstance(usage, dict) else {}
     partial = not complete or any(count(counts.get(k)) is None for k in ("input_tokens", "output_tokens"))
     return token_cost("claude", model, usage, provider_usd, partial=partial)
 
 
-def token_cost(provider, model, usage, provider_usd, *, partial=False):
+def token_cost(provider: Any, model: Any, usage: Any, provider_usd: Any, *, partial: Any = False) -> Any:
     """Keep a provider quote intact. Otherwise price disjoint input and output counts."""
     reported = amount(provider_usd)
     if reported is not None:

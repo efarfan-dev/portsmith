@@ -1,12 +1,13 @@
 """Recompute the published worker comparison from authenticated frozen evidence."""
 
+from typing import Any
 import xml.etree.ElementTree as ET
 
 import mission_control_next.github.wire as wire
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def _suite(report, name, portable_paths=False):
+def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
     stages = {s["name"]: s for s in report["response"]["stages"]}
     check, listing = stages.get(name), stages.get(name + "-inventory")
     if not check or not listing or listing.get("reason") or listing["exit_code"] or not check.get("ctest_junit"):
@@ -44,7 +45,7 @@ def _suite(report, name, portable_paths=False):
     )
     workspace = report["request"]["capture_plan"]["runner"]["workspace"]
 
-    def relative(value):
+    def relative(value: Any) -> Any:
         if isinstance(value, str):
             if portable_paths:
                 prefix = workspace.replace("/", "\\")
@@ -72,7 +73,7 @@ def _suite(report, name, portable_paths=False):
     )
 
 
-def compare(request, report, original):
+def compare(request: dict, report: dict, original: dict) -> dict:
     wire.require(
         request["phase"] in ("target-verify", "target-check"),
         "Behavior comparison belongs to target verification only.",
@@ -136,7 +137,7 @@ def compare(request, report, original):
     )
 
 
-def summarize(plan, report, baseline, build, files, build_files):
+def summarize(plan: Any, report: Any, baseline: Any, build: Any, files: Any, build_files: Any) -> Any:
     from mission_control_next.baseline_creation.observations import summarize as original_observations
 
     result = original_observations(plan["request"], report)

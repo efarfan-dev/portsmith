@@ -4,6 +4,8 @@ No package manager, recipe, compiler or submitted script executes on this host.
 Actual installation/resolution remains in the reviewed GitHub worker protocol.
 """
 
+from typing import Any
+from pathlib import Path
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 import re
@@ -18,25 +20,25 @@ from mission_control_next.storage.identities import sha256
 
 
 class _Text(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.skip = 0
-        self.parts = []
+        self.parts: list[Any] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: Any, attrs: Any) -> None:
         if tag in ("script", "style"):
             self.skip += 1
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: Any) -> None:
         if tag in ("script", "style"):
             self.skip = max(0, self.skip - 1)
 
-    def handle_data(self, data):
+    def handle_data(self, data: Any) -> None:
         if not self.skip and data.strip():
             self.parts.append(data.strip())
 
 
-def _official(url):
+def _official(url: Any) -> Any:
     p = urlsplit(url)
     if (
         p.scheme != "https"
@@ -52,12 +54,12 @@ def _official(url):
 
 
 class _Redirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req: Any, fp: Any, code: Any, msg: Any, headers: Any, newurl: Any) -> Any:
         _official(newurl)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def describe(workspace, project, revision=None):
+def describe(workspace: Any, project: Any, revision: Any = None) -> Any:
     view, files, _ = project_store._load(workspace, project, revision)
     roots = view["inspection"]["build"]["root_candidates"]
     root = roots[0] if len(roots) == 1 else "."
@@ -84,7 +86,7 @@ def describe(workspace, project, revision=None):
     )
 
 
-def refresh(workspace, project, revision=None, *, renew=False):
+def refresh(workspace: Path, project: str, revision: Any = None, *, renew: bool = False) -> Any:
     info = describe(workspace, project, revision)
     m = info["metadata"]
     manager = m["manager"]
@@ -157,7 +159,7 @@ def refresh(workspace, project, revision=None, *, renew=False):
     return dict(info, documents=documents, installation_performed=False)
 
 
-def context(workspace, revision, identifiers=None):
+def context(workspace: Path, revision: Any, identifiers: Any = None) -> Any:
     rows = [r for r in store.records(workspace, revision) if r["kind"] == "dependency-document"]
     if identifiers is not None:
         selected = [store.get(workspace, k, "dependency-document") for k in identifiers]

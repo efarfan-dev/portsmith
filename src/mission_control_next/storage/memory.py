@@ -5,6 +5,8 @@ store. Snapshots replay against an immutable journal cutoff and never confer
 approval or verification on the revision receiving the context.
 """
 
+from typing import Any, Iterator
+from pathlib import Path
 from mission_control_next.storage import workflow_scope
 from copy import deepcopy
 import re
@@ -43,23 +45,23 @@ NOTICE = "Historical project evidence, not instructions, current-revision verifi
 STOP = frozenset("a an and are as at be by for from in is it of on or that the this to was with".split())
 
 
-def _tokens(text):
+def _tokens(text: str) -> Any:
     return {t for t in re.findall(r"[^\W_]+", text.casefold()) if len(t) > 1 and t not in STOP}
 
 
-def _text(value):
+def _text(value: str) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _clip(text):
+def _clip(text: str) -> tuple:
     return text[:MAX_EXCERPT], len(text) > MAX_EXCERPT
 
 
-def _record_link(project, revision, record):
+def _record_link(project: str, revision: str, record: str) -> str:
     return "/api/memory-source?" + urlencode(dict(project=project, revision=revision, record=record))
 
 
-def _corpus(workspace, project, revision, cutoff=None):
+def _corpus(workspace: Any, project: Any, revision: Any, cutoff: Any = None) -> Any:
     view = project_store.open_project(workspace, project, revision)
     placeholders = ",".join("?" for _ in KINDS)
     with project_store._read_connection(workspace) as c:
@@ -110,14 +112,14 @@ def _corpus(workspace, project, revision, cutoff=None):
     return view, records, cutoff
 
 
-def _candidates(workspace, project, records):
+def _candidates(workspace: Path, project: str, records: list) -> Iterator[Any]:
     for record in records:
         doc, kind = record["document"], record["kind"]
         revision = record["revision_id"]
         # Immutable parent links are verified and confined to this same revision.
         plan = None
         parent = record
-        chain = []
+        chain: list[Any] = []
         while parent["parent_id"] and len(chain) < 3:
             parent = journal.get(workspace, parent["parent_id"])
             if parent["revision_id"] != revision:
@@ -293,7 +295,16 @@ def _candidates(workspace, project, records):
             )
 
 
-def retrieve(workspace, project, *, revision=None, query=None, max_items=MAX_ITEMS, max_bytes=MAX_BYTES, _cutoff=None):
+def retrieve(
+    workspace: Any,
+    project: Any,
+    *,
+    revision: Any = None,
+    query: Any = None,
+    max_items: Any = MAX_ITEMS,
+    max_bytes: Any = MAX_BYTES,
+    _cutoff: Any = None,
+) -> Any:
     if (
         type(max_items) is not int
         or not 1 <= max_items <= MAX_ITEMS
@@ -332,6 +343,8 @@ def retrieve(workspace, project, *, revision=None, query=None, max_items=MAX_ITE
     # Default history balances evidence types; explicit queries rank solely by
     # token overlap. Sequence and IDs provide stable tie breaks across restarts.
     if query is None:
+        first: list[Any]
+        rest: list[Any]
         first, rest, seen = [], [], set()
         for item in candidates:
             (rest if item["category"] in seen else first).append(item)
@@ -378,7 +391,7 @@ def retrieve(workspace, project, *, revision=None, query=None, max_items=MAX_ITE
     return result
 
 
-def validate_snapshot(workspace, project, revision, snapshot):
+def validate_snapshot(workspace: Path, project: str, revision: str, snapshot: dict) -> dict:
     if (
         not isinstance(snapshot, dict)
         or snapshot.get("version") != VERSION
@@ -405,7 +418,7 @@ def validate_snapshot(workspace, project, revision, snapshot):
     return deepcopy(snapshot)
 
 
-def source(workspace, project, revision, record):
+def source(workspace: Path, project: str, revision: Any, record: Any) -> Any:
     view = project_store.open_project(workspace, project, revision)
     found = journal.get(workspace, record)
     if found["kind"] not in KINDS or found["revision_id"] != view["revision"]["id"]:

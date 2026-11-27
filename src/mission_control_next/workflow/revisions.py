@@ -1,5 +1,7 @@
 """Promote an explicitly accepted Codex candidate to a new immutable revision."""
 
+from typing import Any
+from pathlib import Path
 from datetime import datetime, timezone
 from mission_control_next.storage import workflow_scope
 import sqlite3
@@ -25,14 +27,14 @@ TRANSLATE_FIRST_RETIRED = (
 )
 
 
-def promotion(workspace, revision):
+def promotion(workspace: Any, revision: Any) -> Any:
     values = [r for r in store.records(workspace, revision) if r["kind"] == "source-promotion"]
     if len(values) > 1:
         raise project_store.IntegrityError("Multiple source promotions identify this revision.")
     return values[0] if values else None
 
 
-def promote(workspace, identifier, approved_hash):
+def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
     saved = repair_service.reopen(workspace, identifier)
     proposal, review = saved["proposal"], saved["review"]
     if (
@@ -173,7 +175,7 @@ def promote(workspace, identifier, approved_hash):
     return reopen(workspace, project, revision)
 
 
-def reopen(workspace, project, revision):
+def reopen(workspace: Any, project: str, revision: Any) -> Any:
     view, files, _ = project_store._load(workspace, project, revision)
     record = promotion(workspace, revision)
     if not record:
@@ -205,7 +207,7 @@ def reopen(workspace, project, revision):
     }
 
 
-def journey_translation(workspace, root):
+def journey_translation(workspace: Path, root: Any) -> Any:
     """Return the reviewed source diff and links for the bound English child."""
     doc = root["document"]
     if not doc.get("translation_review"):
@@ -219,7 +221,7 @@ def journey_translation(workspace, root):
     return dict(result, diff=proposal["diff"], paths=[edit["path"] for edit in proposal["response"]["edits"]])
 
 
-def comparison_revision(workspace, project, revision):
+def comparison_revision(workspace: Any, project: str, revision: Any) -> Any:
     """Original reference for a translation chain; never freeze translated output as an oracle."""
     for _ in range(16):
         view = project_store.open_project(workspace, project, revision)
@@ -234,7 +236,7 @@ def comparison_revision(workspace, project, revision):
     raise ValueError("Source translation ancestry exceeds 16 revisions; review the retained lineage explicitly.")
 
 
-def accepted_ancestor(workspace, project, revision, ancestor):
+def accepted_ancestor(workspace: Path, project: str, revision: Any, ancestor: Any) -> Any:
     for _ in range(16):
         if revision == ancestor:
             return True
@@ -245,7 +247,7 @@ def accepted_ancestor(workspace, project, revision, ancestor):
     raise ValueError("Accepted source ancestry exceeds its verification bound.")
 
 
-def save_candidate(workspace, root, proposal, decision):
+def save_candidate(workspace: Path, root: dict, proposal: dict, decision: dict) -> dict:
     """Atomic exact accepted child for the optional-testing controller.
 
     Runtime evidence is deliberately absent. Provider branches retain their own

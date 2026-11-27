@@ -1,5 +1,7 @@
 """Reviewed unchanged-target analysis, using the same execution/evidence engine."""
 
+from typing import Any
+from pathlib import Path
 import mission_control_next.github.repository as repository
 
 import base64
@@ -15,7 +17,7 @@ from mission_control_next.storage.identities import identity
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def validate_baseline_binding(workspace, plan):
+def validate_baseline_binding(workspace: Path, plan: Any) -> Any:
     value = plan["document"]
     baseline = execution.reopen(workspace, value["baseline_plan_id"])
     if baseline["plan"]["kind"] != "plan" or not baseline["result"] or not baseline["result"]["document"]["frozen"]:
@@ -47,7 +49,16 @@ def validate_baseline_binding(workspace, plan):
     return baseline
 
 
-def prepare(workspace, project, *, target, revision=None, baseline_plan=None, options=None, renew=False):
+def prepare(
+    workspace: Path,
+    project: str,
+    *,
+    target: Any,
+    revision: Any = None,
+    baseline_plan: Any = None,
+    options: Any = None,
+    renew: bool = False,
+) -> Any:
     if target not in wire.PLATFORMS:
         raise ValueError("Select a supported target operating system and CPU.")
     options = deepcopy({} if options is None else options)
@@ -160,7 +171,7 @@ def prepare(workspace, project, *, target, revision=None, baseline_plan=None, op
     return store.append(workspace, value["revision_id"], "analysis-plan", value, identifier=identifier)[0]
 
 
-def _analysis_capture(connection, original, target, config, baseline, view):
+def _analysis_capture(connection: Any, original: Any, target: Any, config: dict, baseline: Any, view: Any) -> Any:
     if connection["repository"]["full_name"] != original["request"]["repository"]:
         raise ValueError(
             "The selected repository differs from the frozen baseline repository; no automatic redirection is allowed."
@@ -216,7 +227,7 @@ def _analysis_capture(connection, original, target, config, baseline, view):
     return value
 
 
-def _analysis_request(baseline, capture, connection, workspace, config):
+def _analysis_request(baseline: Any, capture: Any, connection: Any, workspace: Path, config: dict) -> Any:
     evidence = baseline["result"]["document"]["evidence"]
     capture["baseline_reference"] = {
         "record": baseline["result"]["id"],
@@ -247,7 +258,7 @@ def _analysis_request(baseline, capture, connection, workspace, config):
     return request
 
 
-def project_analyses(workspace, revision):
+def project_analyses(workspace: Path, revision: str) -> Any:
     return [
         execution.reopen(workspace, r["id"]) for r in store.records(workspace, revision) if r["kind"] == "analysis-plan"
     ]
