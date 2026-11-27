@@ -1,0 +1,331 @@
+"""A stand-in for GitHub, for checks that need a whole remote build without a real one.
+
+Portsmith never builds a project on this computer: it sends reviewed commands to GitHub, a runner
+there carries them out, and Portsmith downloads and verifies the results. This module plays
+GitHub's side of that conversation from memory.
+
+Two things keep it honest:
+
+* Portsmith's own GitHub code (github/jobs.py) is used unchanged. Only the lowest layer, the
+  call that would reach api.github.com, is answered here.
+* The results package is written by the real worker (github/worker_template), the same code a
+  GitHub runner executes. Only the single function that would start a program is replaced, by a
+  script that says what each command "printed" and how it ended. No compiler, build tool or
+  project code is ever started.
+"""
+
+import base64
+import contextlib
+import importlib
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from mission_control_next.github import wire, worker
+from mission_control_next.github.jobs import GitHub
+from mission_control_next.storage import settings
+from mission_control_next.storage.identities import sha256
+
+REPOSITORY = {
+    "full_name": "example-owner/portsmith-builds",
+    "id": 1001,
+    "private": True,
+    "owner": {"id": 2002, "login": "example-owner"},
+}
+WORKER_COMMIT = "c" * 40
+MACHINES = {"x86_64": "x86_64", "arm64": "arm64"}
+SYSTEMS = {"linux": "Linux", "macos": "Darwin", "windows": "Windows"}
+
+
+def connect(workspace):
+    """Save a GitHub connection that names the stand-in repository and the current worker."""
+    files = worker.bundle(REPOSITORY["full_name"])
+    binding = {
+        "provider": "github",
+        "active": True,
+        "id": "stand-in-connection",
+        "account": {"id": 2002, "login": "example-owner"},
+        "repository": dict(REPOSITORY),
+        "worker": {"commit": WORKER_COMMIT, "files": {name: sha256(raw) for name, raw in files.items()}},
+    }
+    settings.save(workspace, dict(settings.load(workspace), github=binding))
+    return binding
+
+
+def tests(names, failing=(), build_fails=False):
+    """A script for one remote run: the build works (or not) and CTest reports these tests.
+
+    `names` are the project's test names, `failing` the ones that fail. CTest's two answers are
+    written the way the real tool writes them: the inventory as JSON, the results as JUnit XML.
+    """
+    failing = [name for name in names if name in failing]
+
+    def script(argv, step, plan):
+        if build_fails and step["phase"] == "build" and step["name"].endswith("build"):
+            return Outcome(exit_code=2, stderr=b"delta.cpp:6:5: error: stand-in build failure\n")
+        if step["phase"] == "inventory":
+            return Outcome(
+                stdout=json.dumps({"kind": "ctestInfo", "tests": [{"name": name} for name in names]}).encode()
+            )
+        if "--output-junit" in argv:
+            cases = "".join(
+                '<testcase name="%s" classname="%s" status="run">%s</testcase>'
+                % (name, name, '<failure message="Failed"/>' if name in failing else "")
+                for name in names
+            )
+            passed = len(names) - len(failing)
+            outcome = Outcome(
+                exit_code=8 if failing else 0,
+                stdout=(
+                    "%d%% tests passed, %d tests failed out of %d\n"
+                    % (round(100 * passed / len(names)), len(failing), len(names))
+                ).encode(),
+            )
+            outcome.junit = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="stand-in" tests="%d" failures="%d" errors="0" disabled="0" skipped="0">%s</testsuite>\n'
+                % (
+                    len(names),
+                    len(failing),
+                    cases,
+                )
+            )
+            return outcome
+        return Outcome()
+
+    return script
+
+
+class Outcome(SimpleNamespace):
+    def __init__(self, exit_code=0, stdout=b"", stderr=b"", reason=None):
+        super().__init__(exit_code=exit_code, stdout=stdout, stderr=stderr, reason=reason)
+
+
+@contextlib.contextmanager
+def _worker(repository):
+    """The worker exactly as it would be checked out on a runner, imported from a scratch folder."""
+    with tempfile.TemporaryDirectory(prefix="standin-runner-") as folder:
+        checkout = Path(folder) / "checkout"
+        for name, raw in worker.bundle(repository).items():
+            target = checkout / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+        before = set(sys.modules)
+        sys.path.insert(0, str(checkout))
+        try:
+            yield importlib.import_module("tools.ci.project_execution"), Path(folder)
+        finally:
+            sys.path.remove(str(checkout))
+            for name in set(sys.modules) - before:
+                del sys.modules[name]
+
+
+def produce(request, run_id, script, artifacts):
+    """Have the real worker write a results package for `request`. Returns (zip bytes, log text)."""
+    plan = request["capture_plan"]
+    target = plan["platform"]
+    root = plan["runner"]["workspace"]
+    with _worker(request["repository"]) as (module, folder):
+        real_path = module.Path
+
+        def mapped(*parts):
+            """The runner's fixed work folder and its results folder live inside the scratch folder."""
+            text = str(real_path(*parts)) if parts else "."
+            if text == root or text.startswith(root + "/"):
+                return folder / "work" / text[len(root) :].lstrip("/")
+            if text == "project-evidence" or text.startswith("project-evidence/"):
+                return folder / text
+            return real_path(text)
+
+        def invoke(argv, env, stdin="", seconds=180):
+            step = next((s for s in module.ci.approved_steps(request) if s["argv"] == argv), None)
+            outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)
+            return dict(
+                exit_code=outcome.exit_code,
+                reason=outcome.reason,
+                stdout=outcome.stdout,
+                stderr=outcome.stderr,
+                child_reaped=True,
+                elapsed_seconds=0.01,
+            )
+
+        def directory_of(run):
+            """An earlier run's results, unpacked, as the workflow would download them."""
+            if not run:
+                return None
+            target_folder = folder / ("earlier-" + str(run))
+            with zipfile.ZipFile(io.BytesIO(artifacts[int(run)])) as archive:
+                archive.extractall(target_folder)
+            return target_folder
+
+        module.Path = mapped
+        module.invoke = invoke
+        module.platform = SimpleNamespace(
+            system=lambda: SYSTEMS[target["os"]],
+            machine=lambda: MACHINES[target["cpu"]],
+            platform=lambda: "stand-in runner",
+        )
+        (folder / "work").parent.mkdir(exist_ok=True)
+        baseline = plan.get("baseline_reference") if request["phase"] in ("target-verify", "target-check") else None
+        environment = dict(
+            GITHUB_ACTIONS="true",
+            GITHUB_REPOSITORY=request["repository"],
+            GITHUB_RUN_ID=str(run_id),
+            GITHUB_RUN_ATTEMPT="1",
+            GITHUB_SHA=request["source_revision"],
+            RUNNER_NAME="stand-in",
+        )
+        printed = io.StringIO()
+        no_programs = patch("subprocess.Popen", side_effect=AssertionError("the stand-in must never start a program"))
+        with patch.dict(os.environ, environment), contextlib.redirect_stdout(printed), no_programs:
+            module.run(
+                request,
+                directory_of(request["build"]["run_id"] if request.get("build") else None) or folder / "none",
+                directory_of(baseline["run_id"] if baseline else None),
+            )
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted((folder / "project-evidence").rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(folder / "project-evidence").as_posix())
+        return buffer.getvalue(), printed.getvalue()
+
+
+def _tool_answer(argv, plan):
+    """What the runner's own tools print when asked for their version."""
+    major = plan["runner"]["toolchain"]["clang_major"]
+    names = {
+        "clang": "clang version %d.1.0" % major,
+        "clang++": "clang version %d.1.0" % major,
+        "cmake": "cmake version 3.31.0",
+        "ctest": "ctest version 3.31.0",
+    }
+    return Outcome(stdout=(names.get(argv[0], argv[0] + " 1.0") + "\n").encode())
+
+
+def _play(argv, step, plan, mapped, script):
+    """Carry out one approved step the way the script says, leaving behind the files a real one would."""
+    outcome = script(argv, step, plan) or Outcome()
+    config = plan["runner"]["config"]
+    if step["phase"] == "build" and step["name"].endswith("build") and outcome.exit_code == 0:
+        names = [config["build"]["executable"], *["harness-" + h["name"] for h in config.get("test_harnesses", [])]]
+        for name in names:
+            binary = mapped(plan["runner"]["workspace"]) / "build" / wire.executable_name(name, plan["platform"])
+            binary.parent.mkdir(parents=True, exist_ok=True)
+            binary.write_bytes(b"stand-in executable: never run\n")
+    if "--output-junit" in argv and getattr(outcome, "junit", None) is not None:
+        receipt = mapped(argv[-1])
+        receipt.parent.mkdir(parents=True, exist_ok=True)
+        receipt.write_text(outcome.junit)
+    return outcome
+
+
+class StandInGitHub(GitHub):
+    """Portsmith's own GitHub class with only the network call replaced."""
+
+    def __init__(self, workspace, binding, script):
+        self.workspace, self.binding = workspace, binding
+        self.repository = binding["repository"]["full_name"]
+        self.commit = binding["worker"]["commit"]
+        self.script = script
+        self.runs, self.artifacts, self.logs_by_run, self.requests = {}, {}, {}, {}
+        self.dispatches = 0
+        # For checks of what Portsmith refuses: a function that alters the finished results
+        # package (return None for "the run left no package at all"), and whether GitHub's own
+        # checksum is recomputed afterwards (a careful forger would do that; a corrupted
+        # download would not).
+        self.spoil, self.spoiled_checksum_matches = None, True
+        self.checksums = {}
+
+    def published(self):
+        return dict(
+            repository=self.repository,
+            workflow=wire.WORKFLOW,
+            commit=self.commit,
+            tag=wire.tag(self.commit),
+            files=self.binding["worker"]["files"],
+        )
+
+    def api(self, route, *, data=None, raw=False, limit=8 * 1048576):
+        workflow = Path(wire.WORKFLOW).name
+        if route == "actions/workflows/" + workflow + "/dispatches":
+            return self._dispatched(data)
+        if route.startswith("actions/workflows/" + workflow + "/runs?"):
+            return {"workflow_runs": list(self.runs.values())}
+        found = re.fullmatch(r"actions/runs/(\d+)", route)
+        if found:
+            return self.runs[int(found[1])]
+        found = re.fullmatch(r"actions/runs/(\d+)/artifacts\?per_page=100", route)
+        if found:
+            run = int(found[1])
+            archive = self.artifacts.get(run)
+            listed = (
+                []
+                if archive is None
+                else [
+                    {
+                        "id": run + 500000,
+                        "name": wire.artifact(self.requests[run], run),
+                        "expired": False,
+                        "size_in_bytes": len(archive),
+                        "digest": "sha256:" + self.checksums[run],
+                    }
+                ]
+            )
+            return {"total_count": len(listed), "artifacts": listed}
+        found = re.fullmatch(r"actions/artifacts/(\d+)/zip", route)
+        if found:
+            return self.artifacts[int(found[1]) - 500000]
+        found = re.fullmatch(r"actions/runs/(\d+)/attempts/1/logs", route)
+        if found:
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.writestr("0_run.txt", self.logs_by_run[int(found[1])])
+            return buffer.getvalue()
+        found = re.fullmatch(r"actions/runs/(\d+)/attempts/1/jobs\?per_page=100", route)
+        if found:
+            return {"jobs": []}
+        raise AssertionError("The stand-in GitHub was asked for something it does not play: " + route)
+
+    def _dispatched(self, data):
+        self.dispatches += 1
+        request = wire.decode(base64.b64decode(data["inputs"]["request_base64"]))
+        run = 46000000000 + self.dispatches
+        archive, printed = produce(request, run, self.script, self.artifacts)
+        self.checksums[run] = sha256(archive)
+        if self.spoil:
+            archive = self.spoil(archive)
+            if archive is not None and self.spoiled_checksum_matches:
+                self.checksums[run] = sha256(archive)
+        self.requests[run], self.artifacts[run], self.logs_by_run[run] = request, archive, printed
+        self.runs[run] = dict(
+            id=run,
+            head_sha=request["source_revision"],
+            path=wire.WORKFLOW,
+            event="workflow_dispatch",
+            run_attempt=1,
+            display_title=wire.PREFIX + request["review_sha256"],
+            html_url="https://github.com/" + request["repository"] + "/actions/runs/" + str(run),
+            status="completed",
+            conclusion="success",
+            created_at="2026-01-01T00:00:00Z",
+        )
+        return b""
+
+
+def rewrite(archive, change):
+    """A results package with its files altered by `change(files)`: a dict of name -> bytes."""
+    with zipfile.ZipFile(io.BytesIO(archive)) as source:
+        files = {name: source.read(name) for name in source.namelist()}
+    change(files)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
+        for name, raw in files.items():
+            target.writestr(name, raw)
+    return buffer.getvalue()

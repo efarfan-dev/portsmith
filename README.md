@@ -58,9 +58,9 @@ Both are on the New check page, under "Start here". Their source is in `examples
 
 ## The checks run by themselves
 
-Every time code is sent to GitHub, 100 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
+Every time code is sent to GitHub, more than 100 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
 
-They cover the things that protect people: what uploads get turned away, that reading your code can't be tricked into reading other files, what a suggested fix is allowed to change, what the server refuses, and a brand-new user's first launch.
+They cover the things that protect people: what uploads get turned away, that reading your code can't be tricked into reading other files, what a suggested fix is allowed to change, what the server refuses, and a brand-new user's first launch. They also play a whole check from upload to finished download, with a stand-in for the AI model and a stand-in for GitHub, so every step is tested without contacting anyone.
 
 Want to run them on your own computer before you send anything? That's optional, and it takes about a minute:
 
@@ -72,7 +72,7 @@ python3 mission_control.py test
 
 Portsmith works, but it's still a prototype.
 
-- **Tested:** 100 checks run by themselves every time the code changes. More on that just above.
+- **Tested:** more than 100 checks run by themselves every time the code changes. More on that just above.
 - **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux gets built but not run.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
 - **Not a download yet:** for now you start it from the project folder. The steps are in [For developers](#for-developers), below.

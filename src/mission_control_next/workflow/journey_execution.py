@@ -442,7 +442,10 @@ def run(workspace, root, value, *, token, github=None):
             comparison=comparison,
             output_comparison=output_proof,
             stages=summary["stages"],
-            test_count=len(summary["observations"]) + sum(s["count"] - 1 for s in summary["suites"].values()),
+            # Each test inside a CTest suite counts once; the suite's own line does not. A suite that
+            # never ran (the build failed first) contributes nothing, not minus one.
+            test_count=sum(1 for seen in summary["observations"] if seen["name"] not in summary["suites"])
+            + sum(suite["count"] for suite in summary["suites"].values()),
             suites=summary["suites"],
             environment=summary["environment"],
             sanitizers=summary["sanitizers"],
