@@ -45,7 +45,7 @@ class Browser:
         self._buffer, self._next, self._session = b"", 0, None
 
     def __enter__(self):
-        self._profile = tempfile.TemporaryDirectory(prefix="portsmith-chrome-")
+        self._profile = tempfile.mkdtemp(prefix="portsmith-chrome-")
         to_chrome_read, self._to_chrome = os.pipe()
         self._from_chrome, from_chrome_write = os.pipe()
 
@@ -61,7 +61,7 @@ class Browser:
             find_chrome(),
             "--headless=new",
             "--remote-debugging-pipe",
-            "--user-data-dir=" + self._profile.name,
+            "--user-data-dir=" + self._profile,
             "--no-first-run",
             "--no-default-browser-check",
             "--disable-gpu",
@@ -98,12 +98,20 @@ class Browser:
             self._chrome.wait(timeout=5)
         except (OSError, subprocess.TimeoutExpired):
             self._chrome.kill()
+            self._chrome.wait(timeout=5)
         for pipe in (self._to_chrome, self._from_chrome):
             try:
                 os.close(pipe)
             except OSError:
                 pass
-        self._profile.cleanup()
+        # Chrome's helper processes can still be writing to the profile for a moment after the main
+        # one has gone, and removing the folder then fails with "Directory not empty" (seen once on
+        # GitHub). Try again briefly; a leftover temporary folder is never a failed check.
+        for _ in range(20):
+            shutil.rmtree(self._profile, ignore_errors=True)
+            if not os.path.exists(self._profile):
+                break
+            time.sleep(0.25)
 
     # ----- the pipe -----
 
