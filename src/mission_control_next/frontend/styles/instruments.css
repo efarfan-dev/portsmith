@@ -276,7 +276,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
   min-width:0;padding:16px;border:1px solid var(--station-edge);border-top-color:var(--station-rim);border-radius:var(--station-radius);background:var(--station-surface);
 }
 .source-workspace .inspect-evidence .project-summary {padding:0;background:none;border:0;}
-.source-workspace:not(.translation-page) .stage-section[data-key=inspect]:not([hidden]) {
+.source-workspace .stage-section[data-key=inspect]:not([hidden]) {
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 15px;align-items:start;
 }
 .source-workspace .stage-section[data-key=inspect]>details {min-width:0;margin:0;padding:10px 13px;border:1px solid #2c4735;}
@@ -303,7 +303,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
 }
 @media(max-width:900px) {
   .connections-layout {grid-template-columns:minmax(0,1.35fr) minmax(235px,1fr);gap:12px;}
-  .source-workspace:not(.translation-page) .stage-section[data-key=inspect]:not([hidden]) {grid-template-columns:minmax(0,1fr);}
+  .source-workspace .stage-section[data-key=inspect]:not([hidden]) {grid-template-columns:minmax(0,1fr);}
   .library-main .record-outcomes .outcome-track {grid-template-columns:7ch minmax(0,1fr) minmax(8ch,auto);}
   .library-main .run-detail>.record-outcomes .outcome-track {grid-template-columns:1fr;}
 }

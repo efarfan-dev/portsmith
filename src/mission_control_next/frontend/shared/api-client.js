@@ -1,4 +1,3 @@
-import { exportLanguage } from "./source-language.js";
 let session;
 async function read(path, format, signal) {
   try {
@@ -110,14 +109,10 @@ export function sourceURL(project, path, revision) {
 export function evidenceURL(plan, member) {
   return "/api/evidence?" + new URLSearchParams({ plan, member });
 }
+// A download from the older source screen is always the project in its original language. An
+// English copy is offered where a check finishes: "Download ZIP" in the Workbench asks which one.
 export function downloadURL(id, kind = "export") {
-  const query = new URLSearchParams({id});
-  const choice = kind === "export" && exportLanguage();
-  if (choice) {
-    query.set("translation", choice.translation);
-    query.set("english_revision", choice.revision);
-  }
-  return "/api/" + kind + "?" + query;
+  return "/api/" + kind + "?" + new URLSearchParams({id});
 }
 
 export const scopeURL = (path) => path;

@@ -122,25 +122,35 @@ def _side_by_side(work, names):
 
 
 def char_signedness(compiler, root, units, target, *, cancel=None):
-    """Functions in the uploaded files that compile differently when plain char changes sign."""
+    """Functions in the uploaded files whose behaviour depends on whether plain char is signed.
+
+    Each file is compiled twice, once each way, and the two results compared function by function.
+    Many functions differ only on paper: `c == '#'` reads a char as a number, but gives the same
+    answer either way. So a function that differs is compiled twice more with the optimiser on. The
+    optimiser removes differences that cannot affect the result; a function that then comes out
+    the same both ways is dropped. What remains depends on the sign for real.
+    """
     report = dict(
         method="Each file was compiled twice without being run, once with plain char signed and once unsigned. "
-        "The functions listed produced different code.",
+        "The functions listed produced different code even after the compiler's optimiser had removed "
+        "differences that cannot change a result.",
         target_plain_char="unsigned" if (target.get("os"), target.get("cpu")) in UNSIGNED_CHAR_TARGETS else "signed",
         checked_files=[],
         skipped_files=[],
         functions=[],
+        same_after_optimising=0,
     )
     roots = _system_include_roots(compiler)
 
-    def compile_twice(name):
+    def both_ways(name, *level):
+        """The file's code with plain char signed, then unsigned. An empty list when it cannot be compiled."""
         versions = []
         for flag in ("-fsigned-char", "-funsigned-char"):
             argv = [
                 compiler,
                 "-S",
                 "-emit-llvm",
-                "-O0",
+                *level,
                 "-g",
                 "-o",
                 "-",
@@ -167,26 +177,47 @@ def char_signedness(compiler, root, units, target, *, cancel=None):
             except (ValueError, OSError):
                 code, out = 1, b""
             if code:
-                break
+                return []
             versions.append(out.decode("utf-8", "replace"))
-        return name, versions
+        return versions
+
+    def differing(versions):
+        """{function: (signed body, unsigned body)} for functions whose two bodies are not the same."""
+        signed, unsigned = _functions(versions[0]), _functions(versions[1])
+        found = {}
+        for function, body in signed.items():
+            other = unsigned.get(function)
+            if other is not None and [_NOISE.sub("", l) for l in body] != [_NOISE.sub("", l) for l in other]:
+                found[function] = (body, other)
+        return found
+
+    def compile_twice(name):
+        return name, both_ways(name, "-O0")
 
     for name, versions in _side_by_side(compile_twice, units):
         if len(versions) != 2:
             report["skipped_files"].append(name)  # needs headers this computer does not have
             continue
         report["checked_files"].append(name)
-        signed, unsigned = _functions(versions[0]), _functions(versions[1])
         line_of, programs = _debug_records(versions[0])
-        for function, body in signed.items():
-            other = unsigned.get(function)
+        candidates = {}
+        for function, (body, other) in differing(versions).items():
             display, file, declared = programs.get(function, (function, "", 0))
             inside = Path(file).resolve() if file else None
-            if other is None or not inside or root not in inside.parents:
-                continue  # only functions written in the uploaded files
-            plain, plain_other = [_NOISE.sub("", l) for l in body], [_NOISE.sub("", l) for l in other]
-            if plain == plain_other:
+            if inside and root in inside.parents:  # only functions written in the uploaded files
+                candidates[function] = (body, other, display, inside, declared)
+        if not candidates:
+            continue
+        # Functions are kept apart (no inlining) so each one can be judged on its own. If the
+        # optimised compile fails, nothing is dropped: an unconfirmed finding stays a finding.
+        optimised = both_ways(name, "-O1", "-fno-inline")
+        still = differing(optimised) if len(optimised) == 2 else candidates
+        present = _functions(optimised[0]) if len(optimised) == 2 else candidates
+        for function, (body, other, display, inside, declared) in candidates.items():
+            if function in present and function not in still:
+                report["same_after_optimising"] += 1
                 continue
+            plain, plain_other = [_NOISE.sub("", l) for l in body], [_NOISE.sub("", l) for l in other]
             where = (
                 sorted(
                     {

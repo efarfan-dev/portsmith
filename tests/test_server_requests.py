@@ -209,6 +209,10 @@ class ServerRequests(unittest.TestCase):
         reader = (pages / "workbench/source-reader.js").read_text()
         self.assertIn("Read in English", reader)
         self.assertNotIn("Files and ZIP", reader)
+        older_download = (pages / "shared/api-client.js").read_text()
+        self.assertNotIn(
+            "exportLanguage", older_download, "the older screen's download no longer follows a switch elsewhere"
+        )
 
     # ----- how it answers -----
 

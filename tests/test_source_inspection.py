@@ -184,6 +184,22 @@ class CharSignedness(unittest.TestCase):
         found = self.flagged(self.inspect(self.example("shopping-total.zip")))
         self.assertIn(("receipt.c", "comparar_lineas"), found)
 
+    def test_reads_that_give_the_same_answer_either_way_are_not_flagged(self):
+        """`c == '#'` and `c >= '0' && c <= '9'` read a char as a number, yet the sign cannot change the answer."""
+        files = {
+            "main.c": b"int is_comment(const char *line) { return line[0] == '#'; }\n"
+            b"int is_digit(char c) { return c >= '0' && c <= '9'; }\n"
+            b"int as_number(char c) { return c; }\n"
+            b"int main(void) { return is_comment(\"#\") + is_digit('7') + as_number('a'); }\n"
+        }
+        result = self.inspect(files)
+        self.assertEqual([f["function"] for f in result["char_signedness"]["functions"]], ["as_number"])
+        self.assertEqual(result["char_signedness"]["same_after_optimising"], 2)
+
+    def test_only_the_planted_defect_is_flagged_in_shopping_total(self):
+        found = self.flagged(self.inspect(self.example("shopping-total.zip")))
+        self.assertEqual(list(found), [("receipt.c", "comparar_lineas")])
+
     def test_each_finding_reaches_the_person_as_a_plain_warning(self):
         result = self.inspect(self.example("thermal-drift-cpp.zip"))
         warnings = [f for f in result["findings"] if f["id"].startswith("signedness-")]
