@@ -1,6 +1,6 @@
 """Shared application entry points; transports do not implement workflow rules."""
 
-from typing import Optional
+from typing import Any, Optional
 import mission_control_next.codex.connection as codex_connection
 import mission_control_next.github.account as github_account
 
@@ -16,9 +16,10 @@ import mission_control_next.file_handling.validation as upload_validation
 
 # Keep startup empty in every workspace.
 WORKSPACE = Path.home() / ".mission-control-next"
+Json = Any  # plain data (dicts, lists, text, numbers) as it is saved or sent to the page
 
 
-def status(workspace=WORKSPACE):
+def status(workspace: Path = WORKSPACE) -> Json:
     return {
         "application": "mission-control-next",
         "version": __version__,
@@ -38,38 +39,40 @@ def status(workspace=WORKSPACE):
     }
 
 
-def initialize(workspace=WORKSPACE):
+def initialize(workspace: Path = WORKSPACE) -> Json:
     initialize_database(workspace)
     return status(workspace)
 
 
-def upload_policy():
+def upload_policy() -> Json:
     return file_policy.describe()
 
 
-def inspect_path(path):
+def inspect_path(path: Json) -> Json:
     return project_inspection.inspect_project(upload_validation.read_upload(path))
 
 
-def inspect_submission(filename, raw):
+def inspect_submission(filename: str, raw: bytes) -> Json:
     return project_inspection.inspect_project(upload_validation.validate_upload(filename, raw))
 
 
-def _import(upload, name, workspace, **retention):
+def _import(upload: Json, name: Json, workspace: Path, **retention: Json) -> Json:
     report = project_inspection.inspect_project(upload)
     return project_store.save_project(workspace, upload, report, name, **retention)
 
 
-def import_path(path, name=None, workspace=WORKSPACE):
+def import_path(path: Json, name: Json = None, workspace: Path = WORKSPACE) -> Json:
     return _import(upload_validation.read_upload(path), name, workspace)
 
 
-def import_submission(filename, raw, name=None, workspace=WORKSPACE, **retention):
+def import_submission(
+    filename: str, raw: bytes, name: Optional[str] = None, workspace: Path = WORKSPACE, **retention: Json
+) -> Json:
     """Future upload transport entry point; same validation/policy as the CLI."""
     return _import(upload_validation.validate_upload(filename, raw), name, workspace, **retention)
 
 
-def open_project(project_id, revision_id=None, workspace=WORKSPACE):
+def open_project(project_id: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     view = project_store.open_project(workspace, project_id, revision_id)
     from mission_control_next.workflow.execution import project_baselines
     from mission_control_next.workflow.journal import records
@@ -77,7 +80,7 @@ def open_project(project_id, revision_id=None, workspace=WORKSPACE):
     baselines = project_baselines(workspace, view["revision"]["id"])
     if baselines:
         view["baselines"] = baselines
-        frozen = [b for b in baselines if b["result"] and b["result"]["document"]["frozen"]]
+        frozen: Json = [b for b in baselines if b["result"] and b["result"]["document"]["frozen"]]
         view["workflow"].update(
             stage="baseline",
             baseline="Frozen" if frozen else baselines[-1]["state"],
@@ -194,11 +197,11 @@ def open_project(project_id, revision_id=None, workspace=WORKSPACE):
     return view
 
 
-def projects(workspace=WORKSPACE):
+def projects(workspace: Path = WORKSPACE) -> Json:
     return project_store.list_projects(workspace)
 
 
-def project_summaries(workspace=WORKSPACE):
+def project_summaries(workspace: Path = WORKSPACE) -> Json:
     rows = []
     for project in projects(workspace):
         with project_store.read_project_snapshot(workspace):
@@ -206,7 +209,7 @@ def project_summaries(workspace=WORKSPACE):
     return rows
 
 
-def _project_summary(workspace, project):
+def _project_summary(workspace: Path, project: Json) -> Json:
     from mission_control_next.workflow import journey
 
     guided = journey.latest(workspace, project["id"])
@@ -246,11 +249,11 @@ def _project_summary(workspace, project):
     )
 
 
-def project_history(project, workspace=WORKSPACE):
+def project_history(project: str, workspace: Path = WORKSPACE) -> Json:
     """Canonical revision ancestry and retained artifacts, offline and read-only."""
     current = project_store.open_project(workspace, project)
     revision = current["revision"]["id"]
-    rows = []
+    rows: list[Json] = []
     seen = set()
     while revision:
         if revision in seen or len(rows) >= 64:
@@ -283,7 +286,7 @@ def project_history(project, workspace=WORKSPACE):
     return rows
 
 
-def new_attempt(project: str, revision: Optional[str] = None, workspace=WORKSPACE):
+def new_attempt(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     """Explicit separate submission; no inherited approval/result or dispatch."""
     from mission_control_next.file_handling.archives import pack
 
@@ -299,14 +302,14 @@ def new_attempt(project: str, revision: Optional[str] = None, workspace=WORKSPAC
 
 def start_journey(
     project: str,
-    original,
-    target,
+    original: Json,
+    target: Json,
     task: str = "",
     provider: str = "codex",
     revision: Optional[str] = None,
-    options=None,
-    workspace=WORKSPACE,
-):
+    options: Json = None,
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.workflow.journey import start
 
     return start(workspace, project, original, target, task, provider, revision, options)
@@ -318,21 +321,21 @@ def decide_journey(
     decision: str,
     actor: str,
     feedback: str = "",
-    options=None,
-    workspace=WORKSPACE,
-):
+    options: Json = None,
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.workflow.journey import decide
 
     return decide(workspace, identifier, decision_hash, decision, actor, feedback, options)
 
 
-def control_journey(identifier: str, action: str, actor: str, workspace=WORKSPACE):
+def control_journey(identifier: str, action: str, actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.journey import control
 
     return control(workspace, identifier, action, actor)
 
 
-def prepare_original_recheck(identifier: str, workspace=WORKSPACE):
+def prepare_original_recheck(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow import original_recheck
 
     return original_recheck.prepare(workspace, identifier)
@@ -343,9 +346,9 @@ def select_journey_model(
     decision_hash: str,
     provider: str,
     model: Optional[str],
-    workspace=WORKSPACE,
+    workspace: Path = WORKSPACE,
     effort: Optional[str] = None,
-):
+) -> Json:
     from mission_control_next.workflow.journey import select_model
 
     return select_model(workspace, identifier, decision_hash, provider, model, effort)
@@ -353,27 +356,34 @@ def select_journey_model(
 
 def compare_journey(
     identifier: str,
-    workspace=WORKSPACE,
+    workspace: Path = WORKSPACE,
     provider: str = "claude",
     model: Optional[str] = None,
     effort: Optional[str] = None,
-):
+) -> Json:
     from mission_control_next.workflow.journey import comparison
 
     return comparison(workspace, identifier, provider, model, effort)
 
 
-def decide_journeys(identifiers, decision_hashes, decision: str, actor: str, workspace=WORKSPACE, options=None):
+def decide_journeys(
+    identifiers: Json,
+    decision_hashes: Json,
+    decision: str,
+    actor: str,
+    workspace: Path = WORKSPACE,
+    options: Json = None,
+) -> Json:
     from mission_control_next.workflow.journey import decide_both
 
     return decide_both(workspace, identifiers, decision_hashes, decision, actor, options=options)
 
 
-def rename_project(project: str, name: str, workspace=WORKSPACE):
+def rename_project(project: str, name: str, workspace: Path = WORKSPACE) -> Json:
     return project_store.rename(workspace, project, name)
 
 
-def project_workspace(project, revision=None, workspace=WORKSPACE):
+def project_workspace(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.state import present
 
     model = present(workspace, open_project(project, revision, workspace))
@@ -395,7 +405,7 @@ def project_workspace(project, revision=None, workspace=WORKSPACE):
     return model
 
 
-def pending_reviews(workspace=WORKSPACE):
+def pending_reviews(workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.reviews import pending_review
 
     saved = projects(workspace)
@@ -430,15 +440,15 @@ def pending_reviews(workspace=WORKSPACE):
 
 def configure_project(
     project: str,
-    original,
-    target,
+    original: Json,
+    target: Json,
     revision: Optional[str] = None,
-    options=None,
-    target_memory_gib=None,
-    workspace=WORKSPACE,
+    options: Json = None,
+    target_memory_gib: Json = None,
+    workspace: Path = WORKSPACE,
     *,
-    target_options=None,
-):
+    target_options: Json = None,
+) -> Json:
     from mission_control_next.workflow.state import configure
 
     return configure(
@@ -453,7 +463,7 @@ def configure_project(
     )
 
 
-def disconnect_connection(provider: str, workspace=WORKSPACE):
+def disconnect_connection(provider: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.settings import disconnect as disconnect
 
     if provider not in ("codex", "github", "claude"):
@@ -461,43 +471,60 @@ def disconnect_connection(provider: str, workspace=WORKSPACE):
     return disconnect(workspace, provider)
 
 
-def check_worker(producer: Optional[str] = None, workspace=WORKSPACE):
+def check_worker(producer: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.worker import check
 
     return check(workspace, producer)
 
 
-def read_file(project_id, path, revision_id=None, workspace=WORKSPACE):
+def read_file(project_id: str, path: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     return project_store.read_file(workspace, project_id, path, revision_id)
 
 
 def plan_baseline(
-    project: str, platform, revision: Optional[str] = None, options=None, workspace=WORKSPACE, *, renew: bool = False
-):
+    project: str,
+    platform: Json,
+    revision: Optional[str] = None,
+    options: Json = None,
+    workspace: Path = WORKSPACE,
+    *,
+    renew: bool = False,
+) -> Json:
     from mission_control_next.baseline_creation.planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options, renew=renew)
 
 
-def prepare_test_advice(project: str, platform, revision: Optional[str] = None, options=None, workspace=WORKSPACE):
+def prepare_test_advice(
+    project: str, platform: Json, revision: Optional[str] = None, options: Json = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.codex.test_planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options)
 
 
-def retrieve_memory(project, revision=None, query=None, max_items=6, max_bytes=12288, workspace=WORKSPACE):
+def retrieve_memory(
+    project: str,
+    revision: Optional[str] = None,
+    query: Json = None,
+    max_items: Json = 6,
+    max_bytes: Json = 12288,
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.storage.memory import retrieve
 
     return retrieve(workspace, project, revision=revision, query=query, max_items=max_items, max_bytes=max_bytes)
 
 
-def memory_source(project, revision, record, workspace=WORKSPACE):
+def memory_source(project: str, revision: Optional[str], record: Json, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.memory import source
 
     return source(workspace, project, revision, record)
 
 
-def codex_request_context(project, identifier, revision=None, workspace=WORKSPACE):
+def codex_request_context(
+    project: str, identifier: str, revision: Optional[str] = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.codex.context_memory import saved_request
 
     return saved_request(workspace, project, identifier, revision)
@@ -505,14 +532,14 @@ def codex_request_context(project, identifier, revision=None, workspace=WORKSPAC
 
 def suggest_tests(
     project: str,
-    platform,
+    platform: Json,
     approved_source_hash: str,
     revision: Optional[str] = None,
-    options=None,
-    workspace=WORKSPACE,
+    options: Json = None,
+    workspace: Path = WORKSPACE,
     *,
-    answers=None,
-):
+    answers: Json = None,
+) -> Json:
     from mission_control_next.codex.test_planner import suggest
 
     return suggest(
@@ -527,8 +554,14 @@ def suggest_tests(
 
 
 def execute_baseline(
-    plan_id: str, approved_hash: str, actor: str, workspace=WORKSPACE, *, wait: bool = True, timeout_seconds: int = 4500
-):
+    plan_id: str,
+    approved_hash: str,
+    actor: str,
+    workspace: Path = WORKSPACE,
+    *,
+    wait: bool = True,
+    timeout_seconds: int = 4500,
+) -> Json:
     from mission_control_next.workflow.execution import start
     from mission_control_next.workflow.journal import get
 
@@ -536,13 +569,13 @@ def execute_baseline(
     return start(workspace, plan_id, approved_hash, actor=actor, wait=wait, timeout_seconds=timeout_seconds)
 
 
-def reconcile_baseline(plan_id, run_id=None, workspace=WORKSPACE):
+def reconcile_baseline(plan_id: str, run_id: Json = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.execution import reconcile
 
     return reconcile(workspace, plan_id, run_id=run_id)
 
 
-def open_baseline(plan_id: str, workspace=WORKSPACE):
+def open_baseline(plan_id: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.execution import reopen
 
     return reopen(workspace, plan_id)
@@ -550,14 +583,14 @@ def open_baseline(plan_id: str, workspace=WORKSPACE):
 
 def plan_analysis(
     project: str,
-    target,
+    target: Json,
     revision: Optional[str] = None,
     baseline_plan: Optional[str] = None,
-    options=None,
-    workspace=WORKSPACE,
+    options: Json = None,
+    workspace: Path = WORKSPACE,
     *,
     renew: bool = False,
-):
+) -> Json:
     from mission_control_next.llvm_clang.analysis import prepare
 
     return prepare(
@@ -566,8 +599,14 @@ def plan_analysis(
 
 
 def execute_analysis(
-    plan_id: str, approved_hash: str, actor: str, workspace=WORKSPACE, *, wait: bool = True, timeout_seconds: int = 4500
-):
+    plan_id: str,
+    approved_hash: str,
+    actor: str,
+    workspace: Path = WORKSPACE,
+    *,
+    wait: bool = True,
+    timeout_seconds: int = 4500,
+) -> Json:
     from mission_control_next.workflow.execution import start
     from mission_control_next.workflow.journal import get
 
@@ -575,20 +614,22 @@ def execute_analysis(
     return start(workspace, plan_id, approved_hash, actor=actor, wait=wait, timeout_seconds=timeout_seconds)
 
 
-def open_analysis(plan_id, workspace=WORKSPACE):
+def open_analysis(plan_id: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.journal import get
 
     get(workspace, plan_id, "analysis-plan")
     return open_baseline(plan_id, workspace)
 
 
-def resume_execution(plan_id: str, workspace=WORKSPACE, *, timeout_seconds: int = 4500, poll_seconds: int = 10):
+def resume_execution(
+    plan_id: str, workspace: Path = WORKSPACE, *, timeout_seconds: int = 4500, poll_seconds: int = 10
+) -> Json:
     from mission_control_next.workflow.execution import monitor
 
     return monitor(workspace, plan_id, timeout_seconds=timeout_seconds, poll_seconds=poll_seconds)
 
 
-def execution_evidence(plan_id: str, workspace=WORKSPACE):
+def execution_evidence(plan_id: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.execution import evidence_files
     from mission_control_next.storage.identities import sha256
 
@@ -598,7 +639,7 @@ def execution_evidence(plan_id: str, workspace=WORKSPACE):
     ]
 
 
-def read_execution_evidence(plan_id, path, workspace=WORKSPACE):
+def read_execution_evidence(plan_id: str, path: Json, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.execution import read_evidence
 
     return read_evidence(workspace, plan_id, path)
@@ -608,10 +649,10 @@ def prepare_repair(
     project: str,
     analysis_plan: str,
     revision: Optional[str] = None,
-    requirements=None,
+    requirements: Json = None,
     editable_paths: Optional[list[str]] = None,
-    workspace=WORKSPACE,
-):
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.workflow.repair import prepare
 
     return prepare(
@@ -630,12 +671,12 @@ def request_repair(
     approved_source_hash: str,
     actor: str,
     revision: Optional[str] = None,
-    requirements=None,
+    requirements: Json = None,
     editable_paths: Optional[list[str]] = None,
-    workspace=WORKSPACE,
+    workspace: Path = WORKSPACE,
     *,
-    answers=None,
-):
+    answers: Json = None,
+) -> Json:
     from mission_control_next.workflow.repair import request
 
     return request(
@@ -651,62 +692,75 @@ def request_repair(
     )
 
 
-def open_repair(identifier: str, workspace=WORKSPACE):
+def open_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.repair import reopen
 
     return reopen(workspace, identifier)
 
 
-def validate_repair(identifier: str, workspace=WORKSPACE):
+def validate_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.repair import validate_saved_response
 
     return validate_saved_response(workspace, identifier)
 
 
 def review_repair(
-    identifier: str, approved_hash: str, decision: str, actor: str, feedback: str = "", workspace=WORKSPACE
-):
+    identifier: str, approved_hash: str, decision: str, actor: str, feedback: str = "", workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.workflow.repair import review
 
     return review(workspace, identifier, approved_hash, decision, actor=actor, feedback=feedback)
 
 
-def request_repair_revision(identifier: str, approved_source_hash: str, actor: str, workspace=WORKSPACE):
+def request_repair_revision(
+    identifier: str, approved_source_hash: str, actor: str, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.workflow.repair import revise
 
     return revise(workspace, identifier, approved_source_hash, actor=actor)
 
 
-def repair_diff(identifier, workspace=WORKSPACE):
+def repair_diff(identifier: str, workspace: Path = WORKSPACE) -> Json:
     saved = open_repair(identifier, workspace)
     if not saved["proposal"] or saved["proposal"]["document"]["response"]["decision"] != "patch":
         raise ValueError("No source patch exists; inspect the saved questions/no-change assessment or failure first.")
     return saved["proposal"]["document"]["diff"].encode()
 
 
-def promote_repair(identifier: str, approved_hash: str, workspace=WORKSPACE):
+def promote_repair(identifier: str, approved_hash: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.revisions import promote
 
     return promote(workspace, identifier, approved_hash)
 
 
 def plan_target_build(
-    project: str, analysis_plan: str, revision: Optional[str] = None, workspace=WORKSPACE, *, renew: bool = False
-):
+    project: str,
+    analysis_plan: str,
+    revision: Optional[str] = None,
+    workspace: Path = WORKSPACE,
+    *,
+    renew: bool = False,
+) -> Json:
     from mission_control_next.workflow.target import prepare_build
 
     return prepare_build(workspace, project, analysis_plan=analysis_plan, revision=revision, renew=renew)
 
 
-def plan_verification(build_plan: str, workspace=WORKSPACE, *, renew: bool = False):
+def plan_verification(build_plan: str, workspace: Path = WORKSPACE, *, renew: bool = False) -> Json:
     from mission_control_next.workflow.target import prepare_verification
 
     return prepare_verification(workspace, build_plan, renew=renew)
 
 
 def execute_target(
-    plan: str, approved_hash: str, actor: str, workspace=WORKSPACE, *, wait: bool = True, timeout_seconds: int = 4500
-):
+    plan: str,
+    approved_hash: str,
+    actor: str,
+    workspace: Path = WORKSPACE,
+    *,
+    wait: bool = True,
+    timeout_seconds: int = 4500,
+) -> Json:
     from mission_control_next.workflow.journal import get
     from mission_control_next.workflow.execution import start
 
@@ -715,53 +769,53 @@ def execute_target(
     return start(workspace, plan, approved_hash, actor=actor, wait=wait, timeout_seconds=timeout_seconds)
 
 
-def review_execution(plan: str, approved_hash: str, actor: str, workspace=WORKSPACE):
+def review_execution(plan: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.execution import review
 
     return review(workspace, plan, approved_hash, actor=actor)
 
 
-def renew_target_review(plan: str, workspace=WORKSPACE):
+def renew_target_review(plan: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.reviews import renew_approved_review
 
     return renew_approved_review(workspace, plan)
 
 
 def export_source(
-    project: str, revision: Optional[str] = None, verification_plan: Optional[str] = None, workspace=WORKSPACE
-):
+    project: str, revision: Optional[str] = None, verification_plan: Optional[str] = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.file_handling.source_export import prepare
 
     return prepare(workspace, project, revision=revision, verification_plan=verification_plan)
 
 
-def read_export(identifier, workspace=WORKSPACE):
+def read_export(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.file_handling.source_export import read
 
     return read(workspace, identifier)
 
 
-def generate_report(project: str, revision: Optional[str] = None, workspace=WORKSPACE):
+def generate_report(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.reports.pdf import generate
 
     return generate(workspace, project_workspace(project, revision, workspace))
 
 
-def read_report(identifier, workspace=WORKSPACE):
+def read_report(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.reports.pdf import read
 
     return read(workspace, identifier)
 
 
-def open_translation(identifier: str, workspace=WORKSPACE):
+def open_translation(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.codex.translation import reopen
 
     return reopen(workspace, identifier)
 
 
 def prepare_annotations(
-    project: str, revision: Optional[str] = None, paths: Optional[list[str]] = None, workspace=WORKSPACE
-):
+    project: str, revision: Optional[str] = None, paths: Optional[list[str]] = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.codex.reading_view import prepare
 
     return prepare(workspace, project, revision=revision, paths=paths)
@@ -773,72 +827,76 @@ def request_annotations(
     actor: str,
     revision: Optional[str] = None,
     paths: Optional[list[str]] = None,
-    workspace=WORKSPACE,
-):
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.codex.reading_view import request
 
     return request(workspace, project, approved_source_hash, actor=actor, revision=revision, paths=paths)
 
 
-def open_annotations(identifier: str, workspace=WORKSPACE):
+def open_annotations(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.codex.reading_view import reopen
 
     return reopen(workspace, identifier)
 
 
-def check_build_cache(project: str, revision: Optional[str] = None, scope: str = "target", workspace=WORKSPACE):
+def check_build_cache(
+    project: str, revision: Optional[str] = None, scope: str = "target", workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.storage.build_cache import check
 
     return check(workspace, project_workspace(project, revision, workspace), scope)
 
 
-def store_build_cache(plan: str, workspace=WORKSPACE):
+def store_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.build_cache import store_build
 
     return store_build(workspace, plan)
 
 
-def lookup_build_cache(identifier: str, expected_key: str, workspace=WORKSPACE):
+def lookup_build_cache(identifier: str, expected_key: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.build_cache import lookup
 
     return lookup(workspace, identifier, expected_key=expected_key)
 
 
-def read_build_cache(identifier, workspace=WORKSPACE):
+def read_build_cache(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.build_cache import read
 
     return read(workspace, identifier)
 
 
-def find_build_cache(plan: str, workspace=WORKSPACE):
+def find_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.build_cache import find
 
     return find(workspace, plan)
 
 
-def reuse_build_cache(plan: str, identifier: str, actor: str, workspace=WORKSPACE):
+def reuse_build_cache(plan: str, identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.build_cache import adopt
 
     return adopt(workspace, plan, identifier, actor=actor)
 
 
-def dependency_context(project: str, revision: Optional[str] = None, workspace=WORKSPACE):
+def dependency_context(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.baseline_creation.dependencies import describe
 
     return describe(workspace, project, revision)
 
 
-def dependency_documents(project: str, revision: Optional[str] = None, renew: bool = False, workspace=WORKSPACE):
+def dependency_documents(
+    project: str, revision: Optional[str] = None, renew: bool = False, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.baseline_creation.dependencies import refresh
 
     return refresh(workspace, project, revision, renew=renew)
 
 
-def connection_status(workspace=WORKSPACE):
+def connection_status(workspace: Path = WORKSPACE) -> Json:
     return {p: connection_check(p, workspace) for p in ("codex", "github", "claude")}
 
 
-def connection_check(provider: str, workspace=WORKSPACE):
+def connection_check(provider: str, workspace: Path = WORKSPACE) -> Json:
     if provider == "codex":
         value = codex_connection.codex_status(workspace)
     elif provider == "github":
@@ -871,15 +929,15 @@ def connection_check(provider: str, workspace=WORKSPACE):
     return value
 
 
-def prepare_codex_signin(change=False, workspace=WORKSPACE):
+def prepare_codex_signin(change: Json = False, workspace: Path = WORKSPACE) -> Json:
     return codex_connection.prepare_signin(workspace, change=change)
 
 
-def finish_codex_signin(identifier: str, workspace=WORKSPACE):
+def finish_codex_signin(identifier: str, workspace: Path = WORKSPACE) -> Json:
     return codex_connection.finish_signin(workspace, identifier)
 
 
-def discover_github_account(workspace=WORKSPACE):
+def discover_github_account(workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.storage.settings import load
 
     selected = load(workspace)["github"]
@@ -887,135 +945,148 @@ def discover_github_account(workspace=WORKSPACE):
     return dict(account=client.identity(), selected=False)
 
 
-def github_signin_instructions(workspace=WORKSPACE):
+def github_signin_instructions(workspace: Path = WORKSPACE) -> Json:
     return github_account.signin_instructions(workspace)
 
 
-def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace=WORKSPACE):
+def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace: Path = WORKSPACE) -> Json:
     from uuid import uuid4
 
-    home = home or Path.home() / ".mission-control-next-accounts" / "codex" / uuid4().hex
-    return codex_connection.connect_codex(workspace, home, label)
+    chosen = home or Path.home() / ".mission-control-next-accounts" / "codex" / uuid4().hex
+    return codex_connection.connect_codex(workspace, chosen, label)
 
 
-def connect_github(user: str, config_dir: Optional[str] = None, workspace=WORKSPACE):
+def connect_github(user: str, config_dir: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.account import connect_github as connect
 
     return connect(workspace, user, config_dir)
 
 
-def eligible_repositories(page: int = 1, workspace=WORKSPACE):
+def eligible_repositories(page: int = 1, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.repository import eligible_repositories as eligible
 
     return eligible(workspace, page)
 
 
-def create_private_repository(name: str, expected_owner: str, workspace=WORKSPACE):
+def create_private_repository(name: str, expected_owner: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.repository import create_private_repository as create
 
     return create(workspace, name, expected_owner)
 
 
-def select_claude_api_key(api_key: str, model: Optional[str], actor: str, workspace=WORKSPACE):
+def select_claude_api_key(api_key: str, model: Optional[str], actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.providers.claude import select_api_key
 
     return select_api_key(workspace, api_key, model, actor)
 
 
-def select_execution_repository(repository: str, workspace=WORKSPACE):
+def select_execution_repository(repository: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.repository import select_repository as select_repository
 
     return select_repository(workspace, repository)
 
 
-def execution_preflight(workspace=WORKSPACE):
+def execution_preflight(workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.worker import preflight
 
     return preflight(workspace)
 
 
-def prepare_worker(workspace=WORKSPACE):
+def prepare_worker(workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.worker import prepare
 
     return prepare(workspace)
 
 
-def publish_worker(review_sha256: str, workspace=WORKSPACE):
+def publish_worker(review_sha256: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.github.worker import publish
 
     return publish(workspace, review_sha256)
 
 
 # Provider/comparison operations use the same services and immutable source store.
-def claude_status(credential_file: Optional[str] = None, model: Optional[str] = None, workspace=WORKSPACE):
+def claude_status(
+    credential_file: Optional[str] = None, model: Optional[str] = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.providers.claude import check
 
     return check(workspace, credential_file, model)
 
 
-def connect_claude(credential_file: Optional[str], model: Optional[str], actor: str, workspace=WORKSPACE):
+def connect_claude(
+    credential_file: Optional[str], model: Optional[str], actor: str, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.providers.claude import connect
 
     return connect(workspace, credential_file, model, actor)
 
 
-def claude_code_account(workspace=WORKSPACE):
+def claude_code_account(workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.providers import claude_code
 
     return claude_code.preview(workspace)
 
 
-def select_claude_code(expected_identity: str, actor: str, workspace=WORKSPACE, expected_version: Optional[str] = None):
+def select_claude_code(
+    expected_identity: str, actor: str, workspace: Path = WORKSPACE, expected_version: Optional[str] = None
+) -> Json:
     from mission_control_next.providers import claude_code
 
     return claude_code.connect(workspace, expected_identity, actor, expected_version=expected_version)
 
 
-def comparison_availability(refresh=False, workspace=WORKSPACE):
+def comparison_availability(refresh: Json = False, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.comparison import availability
 
     return availability(workspace, refresh)
 
 
-def comparison_mode(enabled: bool, workspace=WORKSPACE):
+def comparison_mode(enabled: bool, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.comparison import set_mode
 
     return set_mode(workspace, enabled)
 
 
-def prepare_comparison(project: str, revision: Optional[str] = None, attempt=None, workspace=WORKSPACE):
+def prepare_comparison(
+    project: str, revision: Optional[str] = None, attempt: Json = None, workspace: Path = WORKSPACE
+) -> Json:
     from mission_control_next.workflow.comparison import prepare
 
     return prepare(workspace, project, revision, attempt)
 
 
 def create_comparison(
-    project: str, approved_hash: str, actor: str, revision: Optional[str] = None, attempt=None, workspace=WORKSPACE
-):
+    project: str,
+    approved_hash: str,
+    actor: str,
+    revision: Optional[str] = None,
+    attempt: Json = None,
+    workspace: Path = WORKSPACE,
+) -> Json:
     from mission_control_next.workflow.comparison import create
 
     return create(workspace, project, approved_hash, actor, revision, attempt)
 
 
-def open_comparison(identifier: str, workspace=WORKSPACE):
+def open_comparison(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.comparison import open_session
 
     return open_session(workspace, identifier)
 
 
-def cancel_model_request(identifier: str, workspace=WORKSPACE):
+def cancel_model_request(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.providers.runtime import cancel
 
     return cancel(workspace, identifier)
 
 
-def cancel_model_operation(identifier: str, actor: str, workspace=WORKSPACE):
+def cancel_model_operation(identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.model_operations import cancel
 
     return cancel(workspace, identifier, actor)
 
 
-def model_operation(identifier: str, workspace=WORKSPACE):
+def model_operation(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.model_operations import status
 
     return status(workspace, identifier)
@@ -1026,14 +1097,14 @@ def prepare_explanation(
     question: str,
     revision: Optional[str] = None,
     path: Optional[str] = None,
-    line=None,
-    workspace=WORKSPACE,
+    line: Json = None,
+    workspace: Path = WORKSPACE,
     *,
     journey_id: Optional[str] = None,
-    selection=None,
-    followup=None,
-    greeting=None,
-):
+    selection: Json = None,
+    followup: Json = None,
+    greeting: Json = None,
+) -> Json:
     from mission_control_next.codex.explanation import prepare
 
     return prepare(
@@ -1057,14 +1128,14 @@ def request_explanation(
     actor: str,
     revision: Optional[str] = None,
     path: Optional[str] = None,
-    line=None,
-    workspace=WORKSPACE,
+    line: Json = None,
+    workspace: Path = WORKSPACE,
     *,
     journey_id: Optional[str] = None,
-    selection=None,
-    followup=None,
-    greeting=None,
-):
+    selection: Json = None,
+    followup: Json = None,
+    greeting: Json = None,
+) -> Json:
     from mission_control_next.codex.explanation import request
 
     return request(
@@ -1083,25 +1154,25 @@ def request_explanation(
     )
 
 
-def open_explanation(identifier: str, workspace=WORKSPACE):
+def open_explanation(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.codex.explanation import reopen
 
     return reopen(workspace, identifier)
 
 
-def export_candidate(identifier: str, workspace=WORKSPACE):
+def export_candidate(identifier: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.file_handling.source_export import prepare_candidate
 
     return prepare_candidate(workspace, identifier)
 
 
-def prepare_execution_cancellation(plan_id: str, workspace=WORKSPACE):
+def prepare_execution_cancellation(plan_id: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.cancellation import prepare
 
     return prepare(workspace, plan_id)
 
 
-def cancel_execution(identifier: str, approved_hash: str, actor: str, workspace=WORKSPACE):
+def cancel_execution(identifier: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
     from mission_control_next.workflow.cancellation import cancel
 
     return cancel(workspace, identifier, approved_hash, actor)

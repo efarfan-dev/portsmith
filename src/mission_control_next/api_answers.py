@@ -10,7 +10,9 @@ import logging
 import socket
 import sqlite3
 
-from fastapi import Response
+from typing import Any, Optional
+
+from fastapi import Request, Response
 
 from mission_control_next import public_data
 from mission_control_next.file_handling.validation import UploadError
@@ -29,7 +31,9 @@ UNKNOWN_PAGE = {
 }
 
 
-def answer(status, value, content_type="application/json; charset=utf-8", filename=None):
+def answer(
+    status: int, value: Any, content_type: str = "application/json; charset=utf-8", filename: Optional[str] = None
+) -> Response:
     """Keep the existing bytes, JSON encoding and download headers."""
     raw = value if isinstance(value, bytes) else json.dumps(public_data.external(value), sort_keys=True).encode()
     # Starlette otherwise adds a charset to static text assets. Keep the exact
@@ -40,7 +44,7 @@ def answer(status, value, content_type="application/json; charset=utf-8", filena
     return Response(raw, status_code=status, media_type=content_type, headers=headers)
 
 
-def error_answer(request, error):
+def error_answer(request: Request, error: BaseException) -> Response:
     # Errors raised by the operating system or the network carry text meant for programmers
     # ("[Errno 28] No space left on device: '/private/...'"), often with a private path in it.
     # Those are logged in full and answered in plain words. Errors Portsmith raises itself have

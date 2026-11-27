@@ -11,9 +11,10 @@ Three kinds of request reach Portsmith:
 
 from functools import lru_cache
 import inspect
-from typing import Any, Optional, get_type_hints
+from typing import Any, Awaitable, Callable, Optional, get_type_hints
 from urllib.parse import parse_qs
 
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -28,7 +29,7 @@ class Asked(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _a_blank_value_counts_as_not_given(cls, values):
+    def _a_blank_value_counts_as_not_given(cls, values: Any) -> Any:
         return {name: value for name, value in values.items() if value != ""} if isinstance(values, dict) else values
 
 
@@ -154,7 +155,7 @@ class Action(BaseModel):
     arguments: Any
 
 
-def one_value_each(model):
+def one_value_each(model: type[BaseModel]) -> Callable[[Request], Awaitable[None]]:
     """A check to run before FastAPI fills `model`: no name given twice, no half-written pair.
 
     FastAPI on its own would quietly take the last of two values. A link that says two things is
@@ -163,7 +164,7 @@ def one_value_each(model):
     """
     names = tuple(model.model_fields)
 
-    async def check(request: Request):
+    async def check(request: Request) -> None:
         text = request.url.query
         given = parse_qs(text, strict_parsing=True) if text else {}
         for name in names:
@@ -183,7 +184,7 @@ def one_value_each(model):
     return check
 
 
-def explain(error):
+def explain(error: RequestValidationError) -> str:
     """One plain sentence for a request FastAPI refused, in the words the older checks used."""
     first = error.errors()[0]
     name = str(first["loc"][-1]) if first.get("loc") else "value"
@@ -193,10 +194,10 @@ def explain(error):
 
 
 @lru_cache(maxsize=None)
-def _arguments_model(function):
+def _arguments_model(function: Callable[..., Any]) -> type[BaseModel]:
     """A model of the arguments `function` accepts, built from its own signature and type hints."""
     hints = get_type_hints(function)
-    fields = {}
+    fields: dict[str, Any] = {}
     for name, parameter in inspect.signature(function).parameters.items():
         if name == "workspace":  # chosen when the server starts; a request can never name it
             continue
@@ -209,7 +210,7 @@ def _arguments_model(function):
     )
 
 
-def check_arguments(operation, function, arguments):
+def check_arguments(operation: str, function: Callable[..., Any], arguments: Any) -> None:
     """Refuse an action whose arguments do not fit, before the operation starts any work.
 
     Raises TypeError naming only the arguments at fault. Their values are left out on purpose: one

@@ -11,6 +11,7 @@ Nothing here changes saved data. Actions that do are in api_actions.
 import hashlib
 import json
 from pathlib import Path
+from typing import Any, Callable
 
 from fastapi import Request, Response
 
@@ -48,13 +49,15 @@ from mission_control_next.storage.settings import load as load_settings
 from mission_control_next.workflow import portable_baseline
 import mission_control_next.workflow.events as task_events
 
-PAGES = []  # (address, function), in the order they are listed below
+Json = Any  # plain data (dicts, lists, text, numbers) that is sent to the page as JSON
+PageFunction = Callable[..., Any]
+PAGES: list[tuple[str, PageFunction]] = []  # (address, function), in the order they are listed below
 
 
-def page(address):
+def page(address: str) -> Callable[[PageFunction], PageFunction]:
     """List the function below as the answer to GET `address`."""
 
-    def listed(function):
+    def listed(function: PageFunction) -> PageFunction:
         PAGES.append((address, function))
         return function
 
@@ -65,7 +68,7 @@ def page(address):
 
 
 @page("/api/state")
-def state(workspace: Path, asked: Asked, request: Request):
+def state(workspace: Path, asked: Asked, request: Request) -> Json:
     return {
         "status": app.status(workspace),
         "session_token": request.app.state.session_token,
@@ -78,22 +81,22 @@ def state(workspace: Path, asked: Asked, request: Request):
 
 
 @page("/api/events")
-def events(workspace: Path, asked: Events):
+def events(workspace: Path, asked: Events) -> Json:
     return task_events.active(workspace, asked.project)
 
 
 @page("/api/settings")
-def settings(workspace: Path, asked: Asked):
+def settings(workspace: Path, asked: Asked) -> Json:
     return {"selections": public_data.settings(load_settings(workspace))}
 
 
 @page("/api/system-info")
-def system_information(asked: SystemInfo):
+def system_information(asked: SystemInfo) -> Json:
     return system_info.local_memory(asked.detect == "true")
 
 
 @page("/api/reviews")
-def reviews(workspace: Path, asked: Asked):
+def reviews(workspace: Path, asked: Asked) -> Json:
     return app.pending_reviews(workspace)
 
 
@@ -101,7 +104,7 @@ def reviews(workspace: Path, asked: Asked):
 
 
 @page("/api/connections")
-def connections(workspace: Path, asked: Connections):
+def connections(workspace: Path, asked: Connections) -> Json:
     selected = load_settings(workspace)
     if asked.provider:
         found = app.connection_check(asked.provider, workspace)
@@ -113,21 +116,21 @@ def connections(workspace: Path, asked: Connections):
 
 
 @page("/api/comparison-status")
-def comparison_status(workspace: Path, asked: ComparisonStatus):
+def comparison_status(workspace: Path, asked: ComparisonStatus) -> Json:
     value = app.comparison_availability(asked.refresh == "true", workspace)
     value["claude"] = public_data.connection("claude", value["claude"], load_settings(workspace).get("claude"))
     return value
 
 
 @page("/api/model-options")
-def model_options(workspace: Path, asked: ByProvider):
+def model_options(workspace: Path, asked: ByProvider) -> Json:
     from mission_control_next.providers import catalog
 
     return {"models": catalog.read(workspace, asked.provider)}
 
 
 @page("/api/provider-usage")
-def provider_usage(workspace: Path, asked: ProviderUsage):
+def provider_usage(workspace: Path, asked: ProviderUsage) -> Json:
     from mission_control_next.workflow import run_usage
 
     return run_usage.read_provider(workspace, asked.provider, asked.journey)
@@ -137,28 +140,28 @@ def provider_usage(workspace: Path, asked: ProviderUsage):
 
 
 @page("/api/library")
-def project_library(workspace: Path, asked: Asked):
+def project_library(workspace: Path, asked: Asked) -> Json:
     return library.inventory(workspace)
 
 
 @page("/api/projects")
-def projects(workspace: Path, asked: Asked):
+def projects(workspace: Path, asked: Asked) -> Json:
     drafts = {draft["id"] for draft in library.inventory(workspace)["drafts"]}
     return [project for project in app.project_summaries(workspace) if project["id"] not in drafts]
 
 
 @page("/api/run-history")
-def run_history(workspace: Path, asked: ById):
+def run_history(workspace: Path, asked: ById) -> Json:
     return library.result(workspace, asked.id)
 
 
 @page("/api/project-retention")
-def project_retention(workspace: Path, asked: ById):
+def project_retention(workspace: Path, asked: ById) -> Json:
     return {"state": library.footprint(workspace, asked.id)}
 
 
 @page("/api/project-history")
-def project_history(workspace: Path, asked: ByProject):
+def project_history(workspace: Path, asked: ByProject) -> Json:
     return app.project_history(asked.project, workspace)
 
 
@@ -166,17 +169,17 @@ def project_history(workspace: Path, asked: ByProject):
 
 
 @page("/api/project")
-def project(workspace: Path, asked: OpenProject):
+def project(workspace: Path, asked: OpenProject) -> Json:
     return app.open_project(asked.id, asked.revision, workspace)
 
 
 @page("/api/workspace")
-def project_workspace(workspace: Path, asked: ByProjectRevision):
+def project_workspace(workspace: Path, asked: ByProjectRevision) -> Json:
     return app.project_workspace(asked.project, asked.revision, workspace)
 
 
 @page("/api/source")
-def source_file(workspace: Path, asked: SourceFile):
+def source_file(workspace: Path, asked: SourceFile) -> Response:
     if asked.translation:
         from mission_control_next.codex import english_source
 
@@ -189,7 +192,7 @@ def source_file(workspace: Path, asked: SourceFile):
 
 
 @page("/api/export")
-def export(workspace: Path, asked: Export):
+def export(workspace: Path, asked: Export) -> Response:
     raw = app.read_export(asked.id, workspace)
     if asked.translation:
         from mission_control_next.codex import english_source
@@ -205,22 +208,22 @@ def export(workspace: Path, asked: Export):
 
 
 @page("/api/report")
-def report(workspace: Path, asked: ById):
+def report(workspace: Path, asked: ById) -> Response:
     return answer(200, app.read_report(asked.id, workspace), "application/pdf", "portsmith-assessment.pdf")
 
 
 @page("/api/cache")
-def cached_build(workspace: Path, asked: ById):
+def cached_build(workspace: Path, asked: ById) -> Response:
     return answer(200, app.read_build_cache(asked.id, workspace), "application/zip", "portsmith-cached-build.zip")
 
 
 @page("/api/repair-diff")
-def repair_diff(workspace: Path, asked: ById):
+def repair_diff(workspace: Path, asked: ById) -> Response:
     return answer(200, app.repair_diff(asked.id, workspace), "text/plain; charset=utf-8", "proposed.diff")
 
 
 @page("/api/evidence")
-def evidence(workspace: Path, asked: Evidence):
+def evidence(workspace: Path, asked: Evidence) -> Response:
     raw = app.read_execution_evidence(asked.plan, asked.member, workspace)
     return answer(200, raw, "application/octet-stream", "execution-evidence.bin")
 
@@ -229,22 +232,22 @@ def evidence(workspace: Path, asked: Evidence):
 
 
 @page("/api/memory")
-def memory(workspace: Path, asked: Memory):
+def memory(workspace: Path, asked: Memory) -> Json:
     return app.retrieve_memory(asked.project, asked.revision, asked.query, asked.max_items, asked.max_bytes, workspace)
 
 
 @page("/api/memory-source")
-def memory_source(workspace: Path, asked: MemorySource):
+def memory_source(workspace: Path, asked: MemorySource) -> Json:
     return app.memory_source(asked.project, asked.revision, asked.record, workspace)
 
 
 @page("/api/codex-context")
-def model_request_context(workspace: Path, asked: ModelRequestContext):
+def model_request_context(workspace: Path, asked: ModelRequestContext) -> Json:
     return app.codex_request_context(asked.project, asked.request, asked.revision, workspace)
 
 
 @page("/api/explanations")
-def explanations(workspace: Path, asked: Explanations):
+def explanations(workspace: Path, asked: Explanations) -> Json:
     view = app.open_project(asked.project, asked.revision, workspace)
     if asked.journey:
         from mission_control_next.workflow import journey_explanation
@@ -262,7 +265,7 @@ def explanations(workspace: Path, asked: Explanations):
 
 
 @page("/api/model-operations")
-def model_operations(workspace: Path, asked: ByProjectRevision):
+def model_operations(workspace: Path, asked: ByProjectRevision) -> Json:
     from mission_control_next.workflow.model_operations import inventory
 
     return inventory(workspace, asked.project, asked.revision)
@@ -272,14 +275,14 @@ def model_operations(workspace: Path, asked: ByProjectRevision):
 
 
 @page("/api/journeys")
-def runs(workspace: Path, asked: ByProject):
+def runs(workspace: Path, asked: ByProject) -> Json:
     from mission_control_next.workflow import journey
 
     return [journey.status(workspace, root["id"]) for root in journey.roots(workspace, asked.project)]
 
 
 @page("/api/journey")
-def run(workspace: Path, asked: ById, request: Request):
+def run(workspace: Path, asked: ById, request: Request) -> Response:
     """The whole state of one run. The page asks for this every few seconds.
 
     The answer is about half a megabyte, so each one carries a mark made from its exact bytes.
@@ -299,14 +302,14 @@ def run(workspace: Path, asked: ById, request: Request):
 
 
 @page("/api/journey-translation")
-def run_translation(workspace: Path, asked: ById):
+def run_translation(workspace: Path, asked: ById) -> Json:
     from mission_control_next.workflow import journal, revisions
 
     return revisions.journey_translation(workspace, journal.get(workspace, asked.id, "journey"))
 
 
 @page("/api/baseline-file")
-def baseline_file(workspace: Path, asked: ById):
+def baseline_file(workspace: Path, asked: ById) -> Response:
     from mission_control_next.workflow import journey
 
     filename, raw = portable_baseline.download(workspace, journey.status(workspace, asked.id))
@@ -314,7 +317,7 @@ def baseline_file(workspace: Path, asked: ById):
 
 
 @page("/api/baseline-kit")
-def baseline_kit(workspace: Path, asked: BaselineKit):
+def baseline_kit(workspace: Path, asked: BaselineKit) -> Response:
     from mission_control_next.workflow import journey
 
     value = journey.status(workspace, asked.id)
@@ -325,7 +328,7 @@ def baseline_kit(workspace: Path, asked: BaselineKit):
 
 
 @page("/api/journey-artifact")
-def run_download(workspace: Path, asked: RunDownload):
+def run_download(workspace: Path, asked: RunDownload) -> Response:
     from mission_control_next.reports import journey_report
 
     document, raw = journey_report.read(workspace, asked.id, current_assessment=asked.assessment == "current")
@@ -339,7 +342,7 @@ def run_download(workspace: Path, asked: RunDownload):
 
 
 @page("/api/journey-object")
-def compiled_object(workspace: Path, asked: CompiledObject):
+def compiled_object(workspace: Path, asked: CompiledObject) -> Response:
     from mission_control_next.workflow import journal
 
     record = journal.get(workspace, asked.id, "journey-analysis")
@@ -351,7 +354,7 @@ def compiled_object(workspace: Path, asked: CompiledObject):
 
 
 @page("/api/journey-evidence")
-def run_evidence(workspace: Path, asked: ById):
+def run_evidence(workspace: Path, asked: ById) -> Response:
     from mission_control_next.workflow import journey_execution
 
     document, raw = journey_execution.evidence(workspace, asked.id)
@@ -362,21 +365,21 @@ def run_evidence(workspace: Path, asked: ById):
 
 
 @page("/api/comparisons")
-def comparisons(workspace: Path, asked: ByProject):
+def comparisons(workspace: Path, asked: ByProject) -> Json:
     from mission_control_next.workflow.comparison import sessions
 
     return sessions(workspace, asked.project)
 
 
 @page("/api/comparison")
-def comparison(workspace: Path, asked: ById):
+def comparison(workspace: Path, asked: ById) -> Json:
     return app.open_comparison(asked.id, workspace)
 
 
 # ----- the app's own pages, scripts, styles and images -----
 
 
-def page_file(asked: Asked, request: Request):
+def page_file(asked: Asked, request: Request) -> Json:
     """Any other address: a file from frontend/, or "not found". Listed last by api.create_app."""
     found = read_asset(request.url.path)
     return answer(404, UNKNOWN_PAGE) if found is None else answer(200, *found)

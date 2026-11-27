@@ -12,6 +12,7 @@ services the command line uses.
 """
 
 import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from email.message import Message
 import inspect
@@ -19,11 +20,11 @@ import json
 from pathlib import Path
 import secrets
 import socket
-from typing import Annotated, get_type_hints
+from typing import Annotated, Any, Union, get_type_hints
 
 from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 import uvicorn
@@ -47,7 +48,7 @@ SAFETY_HEADERS = {
 }
 
 
-def _trusted(request):
+def _trusted(request: Request) -> None:
     """Refuse anything that is not this computer's own browser page talking to this server."""
     state = request.app.state
     host = request.headers.get("host", "")
@@ -62,7 +63,7 @@ def _trusted(request):
             raise PermissionError("Refresh the local application before submitting an action.")
 
 
-async def _body(request):
+async def _body(request: Request) -> bytes:
     """Read a request body of exactly its declared length, never more than MAX_BODY.
 
     FastAPI's own body reading has no size limit, so uploads and actions are read here instead.
@@ -89,21 +90,21 @@ async def _body(request):
     return b"".join(chunks)
 
 
-async def _body_in_time(request):
+async def _body_in_time(request: Request) -> bytes:
     try:
         return await asyncio.wait_for(_body(request), timeout=30)
     except asyncio.TimeoutError:
         raise ValueError("Incomplete request body.") from None
 
 
-def _content_type(request):
+def _content_type(request: Request) -> str:
     header = Message()
     header["Content-Type"] = request.headers.get("content-type", "")
     return header.get_content_type()
 
 
 @contextmanager
-def _comparison_branch(request):
+def _comparison_branch(request: Request) -> Iterator[None]:
     """While answering, read from the half of a side-by-side comparison the request named, if any."""
     found = request.state.comparison_branch
     if found is None:
@@ -115,7 +116,7 @@ def _comparison_branch(request):
         yield
 
 
-def _page_endpoint(function):
+def _page_endpoint(function: Callable[..., Any]) -> tuple[Callable[..., Response], type[BaseModel]]:
     """Wrap a function from api_reads as a FastAPI endpoint.
 
     The function names what it needs (`workspace`, `asked`, `request`) and returns data or a
@@ -125,7 +126,7 @@ def _page_endpoint(function):
     model = get_type_hints(function)["asked"]
     wanted = tuple(inspect.signature(function).parameters)
 
-    def endpoint(request: Request, asked):
+    def endpoint(request: Request, asked: Any) -> Response:
         workspace = request.app.state.workspace
         available = {"workspace": workspace, "asked": asked, "request": request}
         with _comparison_branch(request):
@@ -140,7 +141,7 @@ def _page_endpoint(function):
     return endpoint, model
 
 
-async def upload(request: Request, asked: Annotated[Upload, Query()]):
+async def upload(request: Request, asked: Annotated[Upload, Query()]) -> Response:
     """POST /api/import: add a project. The body is the file's own bytes."""
     raw = await _body_in_time(request)
     if _content_type(request) != "application/octet-stream":
@@ -160,7 +161,7 @@ async def upload(request: Request, asked: Annotated[Upload, Query()]):
     return answer(200, value)
 
 
-def _act(workspace, raw):
+def _act(workspace: Path, raw: bytes) -> Response:
     """Carry out one action. The body must be JSON with exactly `operation` and `arguments`."""
     try:
         action = Action.model_validate(strict_json(raw.decode()))
@@ -170,7 +171,7 @@ def _act(workspace, raw):
     return answer(200, public_result(workspace, action.operation, result, action.arguments))
 
 
-async def act(request: Request):
+async def act(request: Request) -> Response:
     """POST /api/actions: carry out one named operation."""
     raw = await _body_in_time(request)
     if _content_type(request) != "application/json" or len(raw) > MAX_ACTION:
@@ -178,15 +179,15 @@ async def act(request: Request):
     return await run_in_threadpool(_act, request.app.state.workspace, raw)
 
 
-async def unknown_action(request: Request):
+async def unknown_action(request: Request) -> Response:
     await _body_in_time(request)
     return answer(404, {"error": "Unknown endpoint"})
 
 
-def _list_addresses(api):
+def _list_addresses(api: FastAPI) -> None:
     """Tell FastAPI every address Portsmith answers. The catch-all for page files goes last."""
 
-    def listed(address, function, **options):
+    def listed(address: str, function: Callable[..., Any], **options: Any) -> None:
         endpoint, model = _page_endpoint(function)
         api.add_api_route(
             address,
@@ -212,11 +213,11 @@ def _list_addresses(api):
     api.add_api_route("/{unknown_path:path}", unknown_action, methods=["POST"], include_in_schema=False)
 
 
-def create_app(workspace, port=8765, *, initialize=False):
+def create_app(workspace: Union[str, Path], port: int = 8765, *, initialize: bool = False) -> FastAPI:
     """Create the real ASGI application without initializing or changing storage."""
 
     @asynccontextmanager
-    async def lifespan(application):
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         from mission_control_next.storage.database import inspect_database
         from mission_control_next.storage.host_files import workspace_owner
         from mission_control_next.workflow import journey
@@ -245,7 +246,7 @@ def create_app(workspace, port=8765, *, initialize=False):
     api.state.allowed_hosts = {"127.0.0.1:" + str(port), "localhost:" + str(port)}
 
     @api.middleware("http")
-    async def local_contract(request, call_next):
+    async def local_contract(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         try:
             _trusted(request)
             response = await call_next(request)
@@ -260,7 +261,7 @@ def create_app(workspace, port=8765, *, initialize=False):
         return response
 
     @api.exception_handler(RequestValidationError)
-    async def refused_by_fastapi(request, error):
+    async def refused_by_fastapi(request: Request, error: RequestValidationError) -> Response:
         # FastAPI's own refusal would be a 422 in its own shape. Say it the way every other
         # refusal is said, so the page has one kind of error to show.
         return error_answer(request, ValueError(explain(error)))
@@ -272,7 +273,7 @@ def create_app(workspace, port=8765, *, initialize=False):
 class Server:
     """Loopback-only Uvicorn owner; retains the launcher's lifecycle contract."""
 
-    def __init__(self, address, workspace, *, initialize=False):
+    def __init__(self, address: tuple[str, int], workspace: Union[str, Path], *, initialize: bool = False) -> None:
         if address[0] != "127.0.0.1":
             raise ValueError("The local prototype binds only to 127.0.0.1.")
         self.workspace = Path(workspace).resolve()
@@ -303,7 +304,7 @@ class Server:
             self.socket.close()
             raise
 
-    def serve_forever(self):
+    def serve_forever(self) -> None:
         self._serving = True
         try:
             self.engine.run(sockets=[self.socket])
@@ -313,24 +314,24 @@ class Server:
             self._serving = False
             self.socket.close()
 
-    def shutdown(self):
+    def shutdown(self) -> None:
         self.engine.should_exit = True
 
-    def server_close(self):
+    def server_close(self) -> None:
         if self._serving:
             # Uvicorn must unregister its listening socket before it is closed.
             self.shutdown()
         else:
             self.socket.close()
 
-    def __enter__(self):
+    def __enter__(self) -> "Server":
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: Any) -> None:
         self.server_close()
 
 
-def serve(workspace, port=8765):
+def serve(workspace: Union[str, Path], port: int = 8765) -> None:
     with Server(("127.0.0.1", port), workspace) as server:
         print(
             json.dumps(

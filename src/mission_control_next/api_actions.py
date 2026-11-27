@@ -5,6 +5,9 @@ function. Before an operation runs, its arguments are checked against that funct
 signature and type hints (see api_requests.check_arguments).
 """
 
+from pathlib import Path
+from typing import Any, Callable
+
 from mission_control_next import application as app
 from mission_control_next import public_data
 from mission_control_next.api_requests import check_arguments
@@ -12,7 +15,7 @@ from mission_control_next.storage import library
 from mission_control_next.workflow import portable_baseline
 
 
-def operations():
+def operations() -> dict[str, Callable[..., Any]]:
     """Explicit callable surface; request data cannot select arbitrary methods."""
     from mission_control_next.providers import login
     from mission_control_next.codex import english_source
@@ -112,7 +115,7 @@ def operations():
     }
 
 
-def call(workspace, operation, arguments):
+def call(workspace: Path, operation: str, arguments: Any) -> Any:
     function = operations().get(operation)
     if function is None:
         raise ValueError("Unknown operation; use the documented application services.")
@@ -143,7 +146,7 @@ def call(workspace, operation, arguments):
     return function(workspace=workspace, **arguments)
 
 
-def public_result(workspace, operation, value, arguments=None):
+def public_result(workspace: Path, operation: str, value: Any, arguments: Any = None) -> Any:
     """What the page is shown of an operation's result. Sign-in results are reduced to public facts."""
     from mission_control_next.storage.settings import load
 

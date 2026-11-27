@@ -73,3 +73,24 @@ extend-exclude = [
 
 [tool.ruff.lint]
 select = ["F", "E9", "B"]
+
+# Type check for the server and service files:  mypy   (mypy 1.17 or newer)
+# Every function in the files listed states what it takes and what it returns, and the checker
+# confirms the statements agree with each other. The rest of the code is being brought in file
+# by file; add a file to the list once all of its functions have type hints.
+[tool.mypy]
+mypy_path = "src"
+explicit_package_bases = true
+ignore_missing_imports = true
+follow_imports = "silent"
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+files = [
+    "src/mission_control_next/api.py",
+    "src/mission_control_next/api_reads.py",
+    "src/mission_control_next/api_actions.py",
+    "src/mission_control_next/api_answers.py",
+    "src/mission_control_next/api_requests.py",
+    "src/mission_control_next/application.py",
+    "src/mission_control_next/codex/repair_session.py",
+]

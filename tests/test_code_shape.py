@@ -16,8 +16,8 @@ SOURCE = ROOT / "src" / "mission_control_next"
 FROZEN = ("worker_template", "capture_kit.py", "portable_format.py")
 
 # Long functions are being split up. These two numbers may only go down.
-LONGEST_ALLOWED = 236
-OVER_200_LINES_ALLOWED = 1
+LONGEST_ALLOWED = 196
+OVER_200_LINES_ALLOWED = 0
 
 
 def functions():
@@ -51,6 +51,11 @@ def always_sets(statements, name):
                 return True
         elif isinstance(statement, ast.With):
             if always_sets(statement.body, name):
+                return True
+        elif isinstance(statement, ast.Try):
+            # set in the try, and every except leaves the function instead of carrying on
+            leaves = all(isinstance(handler.body[-1], (ast.Raise, ast.Return)) for handler in statement.handlers)
+            if always_sets(statement.finalbody, name) or (always_sets(statement.body, name) and leaves):
                 return True
     return False
 
@@ -100,6 +105,15 @@ class CodeShape(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ruff"), "needs ruff:  pip install ruff")
     def test_the_mistake_finder_is_clean(self):
         found = subprocess.run(["ruff", "check", "--quiet", "."], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(found.returncode, 0, found.stdout[-2000:])
+
+    @unittest.skipUnless(shutil.which("mypy"), "needs mypy:  pip install mypy")
+    def test_the_typed_files_agree_with_their_own_type_hints(self):
+        """The server, service and Codex session files state what every function takes and returns.
+
+        The list of files is in pyproject.toml. It only grows.
+        """
+        found = subprocess.run(["mypy"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(found.returncode, 0, found.stdout[-2000:])
 
     @unittest.skipUnless(shutil.which("black"), "needs black:  pip install black")
