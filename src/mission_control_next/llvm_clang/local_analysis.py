@@ -93,6 +93,12 @@ def _functions(ir):
     return found
 
 
+def _one_integer_parameter(ir, function):
+    """True when the function takes exactly one argument and it is a whole number (char, int and the like)."""
+    found = re.search(r'^define [^@]*@"?' + re.escape(function) + r'"?\(([^)]*)\)', ir, re.M)
+    return bool(found) and re.fullmatch(r"i(8|16|32|64)\b[^,]*", found[1].strip()) is not None
+
+
 def _debug_records(ir):
     lines = {m[1]: int(m[2]) for m in re.finditer(r"^!(\d+) = !DILocation\(line: (\d+)", ir, re.M)}
     # A file inside the folder the compiler ran in is recorded by its relative name plus that folder.
@@ -133,53 +139,59 @@ def char_signedness(compiler, root, units, target, *, cancel=None):
     report = dict(
         method="Each file was compiled twice without being run, once with plain char signed and once unsigned. "
         "The functions listed produced different code even after the compiler's optimiser had removed "
-        "differences that cannot change a result.",
+        "differences that cannot change a result, and, where a function takes a single number, after trying "
+        "every value above 127.",
         target_plain_char="unsigned" if (target.get("os"), target.get("cpu")) in UNSIGNED_CHAR_TARGETS else "signed",
         checked_files=[],
         skipped_files=[],
         functions=[],
         same_after_optimising=0,
+        same_for_every_value=0,
     )
     roots = _system_include_roots(compiler)
 
+    def one_way(name, flag, level):
+        """The file's code compiled with this meaning of plain char, or None when it cannot be compiled."""
+        argv = [
+            compiler,
+            "-S",
+            "-emit-llvm",
+            *level,
+            "-g",
+            "-o",
+            "-",
+            flag,
+            "-H",
+            "-w",
+            "-fno-crash-diagnostics",
+            "-fno-modules",
+            "-fno-implicit-modules",
+            "-ferror-limit=1",
+            "-fno-color-diagnostics",
+            "-x",
+            "c" if name.endswith(".c") else "c++",
+            "-std=c17" if name.endswith(".c") else "-std=c++17",
+            "-I",
+            str(root),
+            str(root / name),
+        ]
+        try:
+            code, out, err = capture(
+                argv, seconds=20, limit=6 * 1048576, env=provider_environment(), cwd=root, cancel=cancel
+            )
+            _opened_only_project_files(err, root, roots)
+        except (ValueError, OSError):
+            return None
+        return None if code else out.decode("utf-8", "replace")
+
     def both_ways(name, *level):
-        """The file's code with plain char signed, then unsigned. An empty list when it cannot be compiled."""
-        versions = []
-        for flag in ("-fsigned-char", "-funsigned-char"):
-            argv = [
-                compiler,
-                "-S",
-                "-emit-llvm",
-                *level,
-                "-g",
-                "-o",
-                "-",
-                flag,
-                "-H",
-                "-w",
-                "-fno-crash-diagnostics",
-                "-fno-modules",
-                "-fno-implicit-modules",
-                "-ferror-limit=1",
-                "-fno-color-diagnostics",
-                "-x",
-                "c" if name.endswith(".c") else "c++",
-                "-std=c17" if name.endswith(".c") else "-std=c++17",
-                "-I",
-                str(root),
-                str(root / name),
-            ]
-            try:
-                code, out, err = capture(
-                    argv, seconds=20, limit=6 * 1048576, env=provider_environment(), cwd=root, cancel=cancel
-                )
-                _opened_only_project_files(err, root, roots)
-            except (ValueError, OSError):
-                code, out = 1, b""
-            if code:
-                return []
-            versions.append(out.decode("utf-8", "replace"))
-        return versions
+        """The file's code with plain char signed, then unsigned. An empty list when it cannot be compiled.
+
+        The two compiles do not depend on each other, so they run at the same time.
+        """
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            versions = list(pool.map(lambda flag: one_way(name, flag, level), ("-fsigned-char", "-funsigned-char")))
+        return [] if None in versions else versions
 
     def differing(versions):
         """{function: (signed body, unsigned body)} for functions whose two bodies are not the same."""
@@ -190,6 +202,45 @@ def char_signedness(compiler, root, units, target, *, cancel=None):
             if other is not None and [_NOISE.sub("", l) for l in body] != [_NOISE.sub("", l) for l in other]:
                 found[function] = (body, other)
         return found
+
+    def same_for_every_high_value(name, functions):
+        """Of these one-number functions, the ones that do the same thing for every value above 127.
+
+        Signed and unsigned char only disagree about values above 127. For each function a tiny
+        caller is written per value, `f(128)` to `f(255)`, and compiled both ways with the function
+        folded into it. If all 128 callers come out identical both ways, the sign changes nothing.
+        The callers are compiled, never run.
+        """
+        if not functions:
+            return []
+        probe = root / (name + ".probe" + Path(name).suffix)
+        text = ['#include "%s"' % Path(name).name]
+        for index, display in enumerate(functions.values()):
+            for value in range(128, 256):
+                call = "%s(%d)" % (display, value)
+                text.append("__typeof__(%s) portsmith_probe_%d_%d(void) { return %s; }" % (call, index, value, call))
+        try:
+            probe.write_text("\n".join(text) + "\n")
+            compiled = both_ways(probe.relative_to(root).as_posix(), "-O2", "-mllvm", "-inline-threshold=100000")
+        finally:
+            probe.unlink(missing_ok=True)
+        if len(compiled) != 2:
+            return []  # the callers did not compile (an overloaded or namespaced function): nothing is cleared
+        signed, unsigned = _functions(compiled[0]), _functions(compiled[1])
+        same = []
+        for index, function in enumerate(functions):
+            mark = "portsmith_probe_%d_" % index
+            callers = [n for n in signed if mark in n]
+            folded_in = not any(
+                "@" + function in line or '@"' + function in line for n in callers for line in signed[n]
+            )
+            identical = all(
+                n in unsigned and [_NOISE.sub("", l) for l in signed[n]] == [_NOISE.sub("", l) for l in unsigned[n]]
+                for n in callers
+            )
+            if len(callers) == 128 and folded_in and identical:
+                same.append(function)
+        return same
 
     def compile_twice(name):
         return name, both_ways(name, "-O0")
@@ -213,10 +264,19 @@ def char_signedness(compiler, root, units, target, *, cancel=None):
         optimised = both_ways(name, "-O1", "-fno-inline")
         still = differing(optimised) if len(optimised) == 2 else candidates
         present = _functions(optimised[0]) if len(optimised) == 2 else candidates
-        for function, (body, other, display, inside, declared) in candidates.items():
+        unsettled = {}
+        for function, found in candidates.items():
             if function in present and function not in still:
                 report["same_after_optimising"] += 1
-                continue
+            else:
+                unsettled[function] = found
+        takes_one_number = {
+            function: found[2] for function, found in unsettled.items() if _one_integer_parameter(versions[0], function)
+        }
+        for function in same_for_every_high_value(name, takes_one_number):
+            report["same_for_every_value"] += 1
+            del unsettled[function]
+        for body, other, display, inside, declared in unsettled.values():
             plain, plain_other = [_NOISE.sub("", l) for l in body], [_NOISE.sub("", l) for l in other]
             where = (
                 sorted(

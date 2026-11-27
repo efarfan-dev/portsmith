@@ -196,6 +196,29 @@ class CharSignedness(unittest.TestCase):
         self.assertEqual([f["function"] for f in result["char_signedness"]["functions"]], ["as_number"])
         self.assertEqual(result["char_signedness"]["same_after_optimising"], 2)
 
+    def test_a_helper_that_checks_its_range_first_is_not_flagged(self):
+        """A hex-digit helper compares and subtracts a char, but only after checking it is a digit or a letter.
+
+        The optimiser alone cannot see that. Trying every value above 127 does: all of them end the same way.
+        """
+        files = {
+            "main.c": b"int hex(char c) {\n"
+            b"    if (c >= '0' && c <= '9') return c - '0';\n"
+            b"    if (c >= 'a' && c <= 'f') return 10 + c - 'a';\n"
+            b"    return -1;\n"
+            b"}\n"
+            b"int as_number(char c) { return c; }\n"
+            b"int main(void) { return hex('7') + as_number('a'); }\n"
+        }
+        result = self.inspect(files)
+        self.assertEqual([f["function"] for f in result["char_signedness"]["functions"]], ["as_number"])
+        self.assertEqual(result["char_signedness"]["same_for_every_value"], 1)
+        self.assertFalse(result["code_executed"])
+
+    def test_only_the_planted_defect_is_flagged_in_thermal_drift(self):
+        found = self.flagged(self.inspect(self.example("thermal-drift-cpp.zip")))
+        self.assertEqual(list(found), [("delta.cpp", "decode_delta")])
+
     def test_only_the_planted_defect_is_flagged_in_shopping_total(self):
         found = self.flagged(self.inspect(self.example("shopping-total.zip")))
         self.assertEqual(list(found), [("receipt.c", "comparar_lineas")])
