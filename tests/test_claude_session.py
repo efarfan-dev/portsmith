@@ -86,6 +86,13 @@ class ClaudeSession(unittest.TestCase):
         reply, _ = self.ask("fenced")
         self.assertEqual(reply["decision"], "patch")
 
+    def test_an_answer_with_a_sentence_around_it_is_still_read(self):
+        # A real revise request came back unreadable: Claude answers the reviewer first.
+        for scenario in ("talks_first", "talks_first_no_fence"):
+            reply, used = self.ask(scenario)
+            self.assertEqual(reply, {"decision": "patch", "explanation": "Stand-in answer.", "edits": []})
+            self.assertEqual(json.loads(used["raw_reply"]), reply, "only the answer itself is kept, not the chat")
+
     def test_progress_is_reported_while_a_check_is_running(self):
         notes = []
         self.ask("answers", notes=notes, journey="a" * 32)
@@ -117,6 +124,15 @@ class ClaudeSession(unittest.TestCase):
 
     def test_an_answer_cut_off_part_way_is_not_an_answer(self):
         self.refused("cut_off", "returned invalid JSON", kind=ProviderError)
+
+    def test_two_answers_in_one_reply_are_not_an_answer(self):
+        self.refused("two_answers", "returned invalid JSON", kind=ProviderError)
+
+    def test_a_reply_with_no_answer_in_it_is_not_an_answer(self):
+        self.refused("only_talks", "returned invalid JSON at character 0 of 29", kind=ProviderError)
+
+    def test_an_empty_reply_is_named_as_empty(self):
+        self.refused("says_nothing", "returned an empty answer", kind=ProviderError)
 
     def test_output_that_is_not_a_stream_of_events_is_refused(self):
         with self.assertRaises(ValueError):

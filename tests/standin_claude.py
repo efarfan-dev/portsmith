@@ -59,6 +59,20 @@ def main():
     text = json.dumps(ANSWER)
     if scenario == "fenced":
         text = "```json\n" + text + "\n```"
+    if scenario == "talks_first":
+        text = (
+            "Understood. Here is the narrower change you asked for:\n\n```json\n"
+            + text
+            + "\n```\n\nOnly one file is edited."
+        )
+    if scenario == "talks_first_no_fence":
+        text = "Understood, only that file:\n" + text
+    if scenario == "two_answers":
+        text = "```json\n" + text + "\n```\nor\n```json\n" + text + "\n```"
+    if scenario == "only_talks":
+        text = "I cannot produce that change."
+    if scenario == "says_nothing":
+        text = ""
     if scenario == "cut_off":
         text = text[:25]
     say(

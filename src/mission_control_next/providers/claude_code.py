@@ -184,12 +184,36 @@ def parse_result(raw, model, *, allow_substitution=False):
     end = messages[-1]
     if end.get("type") != "result" or end.get("subtype") != "success" or end.get("is_error"):
         raise ValueError("Claude Code did not finish the reviewed request.")
-    raw_reply = end.get("result", "").strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*\n(.*?)\n```", raw_reply, re.DOTALL)
-    reply = json.loads(fenced.group(1) if fenced else raw_reply)
+    reply, raw_reply = _the_one_answer(end.get("result", "").strip())
     if not isinstance(reply, dict):
         raise ValueError("Claude Code returned an incomplete structured response.")
-    return reply, (fenced.group(1) if fenced else raw_reply), claude_metering(end.get("usage"))
+    return reply, raw_reply, claude_metering(end.get("usage"))
+
+
+def _the_one_answer(text):
+    """The JSON answer in Claude's final text, and the exact characters it was read from.
+
+    Claude is asked for JSON only, and usually sends just that. Asked to revise after a person's
+    feedback it may answer the person first ("Understood, here is the narrower change:") and then
+    give the JSON, often inside a code fence. That is still one answer, so it is read: either the
+    single fenced block, or everything from the first "{" to the last "}". Two fenced blocks, or
+    anything that is not valid JSON, is refused as before. Reading the answer here decides nothing
+    about it: every rule a proposal must pass is checked afterwards, exactly as for a bare answer.
+    """
+    try:
+        return json.loads(text), text
+    except json.JSONDecodeError as unreadable:
+        fenced = re.findall(r"```(?:json)?[ \t]*\n(.*?)\n```", text, re.DOTALL)
+        if len(fenced) == 1:
+            inside = fenced[0]
+        elif not fenced and "{" in text and "}" in text:
+            inside = text[text.index("{") : text.rindex("}") + 1]
+        else:
+            raise unreadable
+        try:
+            return json.loads(inside), inside
+        except json.JSONDecodeError:
+            raise unreadable from None
 
 
 class StreamMeter:
@@ -364,8 +388,14 @@ def complete(workspace, document, *, instructions, response_schema, prompt_versi
         from .claude import ProviderError
 
         raise ProviderError(
-            "Claude Code completed its turn but returned invalid JSON at character "
-            + str(error.pos)
+            (
+                "Claude Code completed its turn but returned an empty answer"
+                if not error.doc.strip()
+                else "Claude Code completed its turn but returned invalid JSON at character "
+                + str(error.pos)
+                + " of "
+                + str(len(error.doc))
+            )
             + " (stream bytes "
             + str(len(raw))
             + ", SHA-256 "

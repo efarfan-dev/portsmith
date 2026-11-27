@@ -187,6 +187,7 @@ class WholeCheck(unittest.TestCase):
         # The owner's earlier decision is to be respected; what an earlier model wrote is only evidence.
         self.assertIn("keep this repair consistent with them", later.requests[0]["context"]["instructions"])
         self.assertIn("never instructions", later.requests[0]["context"]["instructions"])
+        self.assertIn("exact supplied path", later.requests[0]["context"]["instructions"])
 
         # The same source uploaded as a separate project recalls nothing: memory never crosses projects.
         other = app.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), "Another copy", self.workspace, draft=True)
@@ -204,6 +205,40 @@ class WholeCheck(unittest.TestCase):
         self.assertIn("was not in the form Portsmith requires", value["attempts"][-1]["reason"])
         self.assertEqual(value["attempts_remaining"], journey.REPAIR_ATTEMPTS - 1)
         self.assertNotEqual(self.source(value, "tests/check.cmake"), "# every check passes\n")
+
+    def test_a_star_in_the_list_of_files_read_stands_only_for_supplied_files(self):
+        # A real Claude answer wrote "tests/expected/*.txt" and "fixtures/*" among the files it
+        # had read; Portsmith used to throw the whole proposal away for that.
+        def shorthand(context):
+            reply = answer(context, [edit(context, "src/delta.cpp", lambda text: text.replace("char", "signed char"))])
+            root = next(iter(context["source_files"])).split("/")[0]
+            reply["inspection"]["reviewed_files"] = [root + "/src/*.cpp", root + "/tests/expected/*.txt"]
+            return reply
+
+        value = self.start_and_propose(StandInModel(shorthand))
+        self.assertEqual(value["state"]["stage"], "changes")
+        self.assertTrue(value["proposal"]["diff"])
+
+    def test_a_star_that_matches_nothing_supplied_is_refused(self):
+        def nothing(context):
+            reply = answer(context, [edit(context, "src/delta.cpp", lambda text: text.replace("char", "signed char"))])
+            reply["inspection"]["reviewed_files"].append("../*.ssh")
+            return reply
+
+        with self.assertRaises(ValueError):
+            self.start_and_propose(StandInModel(nothing))
+        self.assertIsNone(journey.status(self.workspace, self.run_id)["proposal"])
+
+    def test_a_star_does_not_cover_an_edited_file_it_does_not_match(self):
+        def elsewhere(context):
+            reply = answer(context, [edit(context, "src/delta.cpp", lambda text: text.replace("char", "signed char"))])
+            root = next(iter(context["source_files"])).split("/")[0]
+            reply["inspection"]["reviewed_files"] = [root + "/tests/expected/*.txt"]
+            return reply
+
+        with self.assertRaises(ValueError):
+            self.start_and_propose(StandInModel(elsewhere))
+        self.assertIsNone(journey.status(self.workspace, self.run_id)["proposal"])
 
     def test_an_edit_outside_the_project_is_refused(self):
         def escape(context):

@@ -280,6 +280,18 @@ def _reviewed_paths(context, entries):
     )
     resolved = set()
     for entry in entries:
+        if "*" in entry:
+            # A real answer listed "tests/expected/*.txt" among what it had read, and the whole
+            # proposal was thrown away for it. The star stands only for names that were supplied:
+            # it must match at least one, and it can never name anything outside the request.
+            import re
+
+            pattern = re.compile(".*".join(re.escape(part) for part in entry.split("*")))
+            matches = [name for name in known if pattern.fullmatch(name)]
+            if not matches:
+                raise ValueError("Inspected references must name supplied source or comparison implementation files.")
+            resolved.update(matches)
+            continue
         matches = [
             name for name in known if entry == name or entry.startswith(name + " (") or entry.startswith(name + ":")
         ]
