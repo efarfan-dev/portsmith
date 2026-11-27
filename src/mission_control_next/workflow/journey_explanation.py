@@ -11,6 +11,22 @@ from mission_control_next.storage.identities import identity
 from mission_control_next.workflow import journal, journey
 
 
+# Who the Workbench chat is talking to, and the shape of a useful answer. Added to new questions
+# only: a saved conversation keeps the wording it was asked with.
+FOR_DEVELOPERS = (
+    " The reader is a software developer who may not know this project or Portsmith."
+    " For a question about the project, start with the answer in one sentence."
+    " Then give the cause and the evidence for it by name: the file and line, the function, the compiler flag,"
+    " the check and the values that were observed."
+    " When two platforms differ, state the concrete difference with both values side by side, for example the size"
+    " of a type, whether plain char is signed, byte order, line endings, or a path or API that exists on one only."
+    " Say what was actually built or run and what was not."
+    " End with the next step in the Workbench when there is one."
+    " Use short paragraphs or a short list, no filler and no hedging beyond what the evidence requires,"
+    " and explain a Portsmith term the first time you use it."
+)
+
+
 def hunks(diff: str) -> list:
     """Split only at unified diff boundaries; preserve exact hunk bytes."""
     lines = diff.splitlines(keepends=True)
@@ -160,9 +176,10 @@ def prepare(
         references=refs,
         status=value["state"]["message"],
         tested=[],
-        prompt_version="guided-explanation-v4",
+        prompt_version="guided-explanation-v5",
         instructions=explanation.INSTRUCTIONS
-        + " When discussing a change, use the selected file and proposal rationale. Distinguish expected behavior from tests actually recorded.",
+        + " When discussing a change, use the selected file and proposal rationale. Distinguish expected behavior from tests actually recorded."
+        + FOR_DEVELOPERS,
         response_schema=explanation.schema(),
     )
     if greeting:

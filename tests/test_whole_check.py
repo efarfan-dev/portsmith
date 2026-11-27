@@ -240,6 +240,25 @@ class WholeCheck(unittest.TestCase):
             self.start_and_propose(StandInModel(elsewhere))
         self.assertIsNone(journey.status(self.workspace, self.run_id)["proposal"])
 
+    def test_a_workbench_question_is_asked_for_a_developer_and_stays_read_only(self):
+        value = self.start_and_propose(StandInModel(the_real_fix))
+        account = {"codex": {"id": "stand-in", "active": True}}
+        with patch("mission_control_next.workflow.journey_explanation.settings.load", return_value=account):
+            prepared = app.prepare_explanation(
+                self.project,
+                "Why does minus_one fail on ARM?",
+                value["candidate_revision"],
+                workspace=self.workspace,
+                journey_id=self.run_id,
+                selection={"kind": "proposal", "record": value["proposal"]["record_id"], "index": 0},
+            )
+        said = prepared["context"]["instructions"]
+        self.assertIn("The reader is a software developer", said)
+        self.assertIn("start with the answer in one sentence", said)
+        # The limits that keep the chat from acting are still there.
+        self.assertIn("This is a read-only conversation", said)
+        self.assertIn("Never provide an executable command", said)
+
     def test_an_edit_outside_the_project_is_refused(self):
         def escape(context):
             return answer(
