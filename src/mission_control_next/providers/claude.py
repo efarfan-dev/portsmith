@@ -62,8 +62,10 @@ def _open(path, key, body=None, timeout=10):
             return None
 
     opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
+    # An API key goes in x-api-key. "Authorization: Bearer" is for sign-in tokens, and a key sent
+    # that way is refused, which Portsmith would then report as an expired connection.
     headers = {
-        "Authorization": "Bearer " + key,
+        "x-api-key": key,
         "anthropic-version": VERSION,
         "Content-Type": "application/json",
         "Accept": "text/event-stream" if body else "application/json",
