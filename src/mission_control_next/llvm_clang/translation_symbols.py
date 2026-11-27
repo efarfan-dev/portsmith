@@ -78,10 +78,12 @@ def _toolchain():
         code, raw, _ = capture([compiler, "-print-resource-dir"], seconds=5, limit=16384)
         if code:
             raise ValueError("Clang resource discovery failed.")
-        library = _linux_libclang(Path(raw.decode().strip()).resolve())
+        resource = Path(raw.decode().strip()).resolve()
+        library = _linux_libclang(resource)
         if library is None:
             raise ValueError(
-                "A matching system libclang is required for identifier checks. On Debian or Ubuntu: apt install libclang1"
+                "A matching system libclang is required for identifier checks. On Debian or Ubuntu: "
+                "apt install libclang1-" + resource.name.split(".")[0]
             )
         # Query only the trusted compiler's system paths. Never ingest project build flags.
         code, _, diagnostic = capture(
