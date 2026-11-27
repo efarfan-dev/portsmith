@@ -207,3 +207,66 @@ class RemoteBuild(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteBuildWithNoModel(unittest.TestCase):
+    """A check run with no model at all: built on the original machine, then on the target."""
+
+    def setUp(self):
+        self.patches = [
+            patch(
+                "mission_control_next.github.jobs.github_account.github_binding",
+                side_effect=lambda workspace, binding: (binding, None),
+            ),
+        ]
+        for one in self.patches:
+            one.start()
+            self.addCleanup(one.stop)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        app.initialize(self.workspace)
+        self.binding = github.connect(self.workspace)
+        project = app.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), "Thermal Drift", self.workspace, draft=True)
+        started = app.start_journey(
+            project["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
+        )
+        self.run_id = started["root"]["id"]
+        self.decide("baseline_capture", options={"inspect_only": True})
+
+    def decide(self, decision, options=None):
+        value = journey.status(self.workspace, self.run_id)
+        return journey.decide(
+            self.workspace, self.run_id, value["decision_hash"], decision, PERSON, options=options, defer=True
+        )
+
+    def advance(self, client):
+        def remote(workspace, root, value, token):
+            return journey_execution.run(workspace, root, value, token=token, github=client)
+
+        def no_model(*a, **k):
+            raise AssertionError("no model may be asked in a check that has none")
+
+        model = StandInModel(no_model)
+        value = journey.advance(self.workspace, self.run_id, provider=model, token=Event(), remote=remote)
+        self.assertEqual(model.requests, [])
+        return value
+
+    def test_a_target_failure_is_said_plainly_when_no_model_is_connected(self):
+        passing = github.StandInGitHub(self.workspace, self.binding, github.tests(TEST_NAMES))
+        value = self.advance(passing)
+        self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
+        self.assertIn("Local inspection finished", value["state"]["message"])
+        self.decide("keep_after_analysis")
+        self.decide("test")
+        failing = github.StandInGitHub(self.workspace, self.binding, github.tests(TEST_NAMES, failing=["minus_one"]))
+        for kept in ("runs", "artifacts", "logs_by_run", "requests", "checksums"):
+            setattr(failing, kept, copy.deepcopy(getattr(passing, kept)))
+        failing.dispatches = passing.dispatches
+        value = self.advance(failing)
+        self.assertEqual(
+            results(value), [("Original baseline", True, len(TEST_NAMES)), ("Target tests", False, len(TEST_NAMES))]
+        )
+        self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
+        self.assertIn("The target failed", value["state"]["message"])
+        self.assertTrue(value["state"]["previous_downloads"], "the failed run's report stays available")

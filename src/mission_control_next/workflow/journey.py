@@ -1418,6 +1418,29 @@ def finish_proposal(workspace, request, response):
     )[0]
 
 
+def _pause_for_a_model_choice(workspace, root, value):
+    """Stop a check that has no model chosen, and say why it stopped.
+
+    Such a run comes back here after its target build fails. A real build showed the page then
+    saying only "Local inspection finished", with the failure and the failed run's downloads
+    dropped. Say what happened and keep them.
+    """
+    failed_run = value["state"].get("previous_downloads")
+    _event(
+        workspace,
+        root,
+        "attention",
+        (
+            "The target failed. Connect a provider for a repair proposal or keep this source."
+            if failed_run
+            else "Local inspection finished. Connect a provider for a repair proposal or continue with this source."
+        ),
+        resume_stage="provider_selection",
+        candidate_revision=value["candidate_revision"],
+        **(dict(previous_downloads=failed_run, changed=value["state"].get("changed", False)) if failed_run else {}),
+    )
+
+
 def advance(workspace, identifier, *, provider=None, remote=None, token=None):
     token = token or Event()
     root = journal.get(workspace, identifier, "journey")
@@ -1548,14 +1571,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
             if any(r["document"].get("local_analysis_only") for r in choices) and not any(
                 r["document"]["decision"] == "authorize_provider" for r in choices
             ):
-                _event(
-                    workspace,
-                    root,
-                    "attention",
-                    "Local inspection finished. Connect a provider for a repair proposal or continue with this source.",
-                    resume_stage="provider_selection",
-                    candidate_revision=value["candidate_revision"],
-                )
+                _pause_for_a_model_choice(workspace, root, value)
                 continue
             _event(
                 workspace,
