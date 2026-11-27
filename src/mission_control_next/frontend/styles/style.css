@@ -1467,10 +1467,3 @@ footer {
 .platform-pair legend { margin-bottom: 8px; }
 @media (forced-colors: active) { .platform-pair select:not([hidden]) { appearance: auto; } }
 
-.translation-page .workflow-view > :not(.translation-only):not([data-key="workflow-notice"]),
-.translation-page .project-actions, .translation-page #selected-environments { display: none; }
-.translation-only { display: grid; gap: 12px; align-items: start; }
-.translation-only h1, .translation-only p { margin: 0; }
-.translation-only > a { color: var(--muted); font-size: .9rem; }
-.translation-only > button { justify-self: start; }
-.translation-only textarea { width: 100%; }

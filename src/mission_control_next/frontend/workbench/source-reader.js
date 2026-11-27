@@ -85,15 +85,15 @@ export function createSourceReader({paths, project, revision, paneId, journey, o
   }
   setWrap(matchMedia("(max-width: 640px)").matches);
   footer.append(lineCount, wrap);
-  const translate = control("Translate to English", "reader-language");
+  const translate = control("Read in English", "reader-language");
   const languageStatus = el("span", null, "reader-language-status");
   languageStatus.setAttribute("role", "status");
   footer.append(translate, languageStatus);
   let translation = null;
   function labelLanguage() {
     const on = !!englishChoice(journey);
-    translate.textContent = on ? "Show original" : "Translate to English";
-    translate.title = on ? "Use original text in Files and the source ZIP" : "Translate code identifiers, comments and documentation in Files and the source ZIP using Codex";
+    translate.textContent = on ? "Show original" : "Read in English";
+    translate.title = on ? "Show the project's own text again" : "Read the code's names, comments and documentation in English, using Codex. This only changes what you see here: the project and its checks are not changed";
   }
   labelLanguage();
   translate.onclick = async () => {
@@ -119,7 +119,7 @@ export function createSourceReader({paths, project, revision, paneId, journey, o
       }
     }
     labelLanguage();
-    languageStatus.textContent = translation ? "English · Files and ZIP" : "";
+    languageStatus.textContent = translation ? "English view · project unchanged" : "";
     loaded = false;
     await open(path);
   };
@@ -254,7 +254,7 @@ export function createSourceReader({paths, project, revision, paneId, journey, o
         if (englishChoice(journey)) {
           chooseEnglish(journey, translation);
           url += "&translation=" + encodeURIComponent(translation.translation);
-          languageStatus.textContent = "English · Files and ZIP";
+          languageStatus.textContent = "English view · project unchanged";
         }
       }
       const raw = await text(url);

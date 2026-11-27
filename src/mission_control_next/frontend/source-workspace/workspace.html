@@ -233,27 +233,13 @@
                 <p id="viewed-source" class="helper mono wrap"></p>
                 <pre id="source-code" class="code"></pre>
               </details>
-              <details>
-                <summary>Source translation to English</summary>
+              <details id="earlier-translations" hidden>
+                <summary>Earlier source translations</summary>
                 <p class="helper">
-                  Request English comments and private names for review. An accepted
-                  diff becomes a new revision. Runtime strings, public interfaces
-                  and frozen tests keep their original bytes.
-                </p>
-                <label for="translation-paths"
-                  >Translation files · optional (one exact path per line)</label
-                >
-                <textarea
-                  id="translation-paths"
-                  rows="2"
-                  placeholder="src/component.cpp"
-                ></textarea>
-                <button id="translation-prepare" class="secondary">
-                  Review source translation request
-                </button>
-                <p class="helper">
-                  Preparation checks source locally with Clang. You review the exact
-                  files before sharing them with Codex.
+                  Translating a project before its check is no longer offered. Read a
+                  project in English from the Files tab of a run, or choose the English
+                  copy when you download the finished project. Translations accepted
+                  before are kept here, as they were saved.
                 </p>
                 <div id="translation-results"></div>
               </details>

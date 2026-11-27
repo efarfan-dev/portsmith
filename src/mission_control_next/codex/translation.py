@@ -1,7 +1,13 @@
-"""Language-agnostic reviewed source translation, not a reading aid or a repair.
+"""Source translations saved in the past: how they are reopened and re-checked.
 
-Only exact comment spans and semantically bound private names can change.
-Provider output cannot replace files or alter code/test/output/interface tokens.
+Portsmith used to offer translating a project's source before checking it, as a reviewed change
+that became a new version of the source. That is no longer offered (see
+workflow/revisions.TRANSLATE_FIRST_RETIRED): English is a reading view in the Files tab and an
+option when downloading the finished project, both in codex/english_source.py.
+
+What remains here opens the translations people accepted before, exactly as they were saved. Only
+exact comment spans and semantically bound private names could change; a model's answer could
+never replace files or alter code, test, output or interface tokens.
 """
 
 from copy import deepcopy
@@ -9,9 +15,8 @@ from pathlib import Path
 import re
 
 import mission_control_next.github.wire as wire
-import mission_control_next.codex.connection as connection
 from mission_control_next.codex.client import CodexConnection, MODEL, CLI_VERSION
-from mission_control_next.codex.context_memory import attach, base, request_bytes
+from mission_control_next.codex.context_memory import attach, request_bytes
 from mission_control_next.llvm_clang.translation_tokens import tokens, comment_editable, KEYWORDS
 from mission_control_next.llvm_clang.translation_symbols import catalogue, validate_renames, SOURCE_SUFFIXES
 from mission_control_next.storage import project_store
@@ -361,103 +366,6 @@ class Translator(CodexConnection):
         )
 
 
-def request(workspace, project, approved_source_hash, *, actor, revision=None, paths=None, answers=None, provider=None):
-    view = project_store.open_project(workspace, project, revision)
-    history = store.records(workspace, view["revision"]["id"])
-    previous = [r for r in history if r["kind"] == "translation-request"]
-    approved = next(
-        (r for r in reversed(previous) if r["document"]["source_sharing_sha256"] == approved_source_hash), None
-    )
-    draft = prepare(
-        workspace,
-        project,
-        revision=revision,
-        paths=paths,
-        memory_snapshot=approved["document"]["context"]["memory"] if approved else None,
-        frozen_index=approved["document"]["context"]["symbol_index"] if approved else None,
-    )
-    if approved_source_hash != draft["source_sharing_sha256"] or not isinstance(actor, str) or not actor.strip():
-        raise ValueError("Approve the exact translation source/context hash and identify its actor.")
-    answers = {} if answers is None else answers
-    if (
-        not isinstance(answers, dict)
-        or len(answers) > 8
-        or not all(isinstance(k, str) and isinstance(v, str) and 0 < len(v) <= 4096 for k, v in answers.items())
-    ):
-        raise ValueError("Answer the saved translation questions with bounded text.")
-    matching = [r for r in previous if base(r["document"]["context"]) == base(draft["context"])]
-    for old in reversed(matching):
-        if not answers or answers == old["document"]["user_answers"]:
-            return reopen(workspace, old["id"])
-    clarification = None
-    if answers:
-        clarification = next(
-            (
-                store.child(workspace, r, "translation-result")
-                for r in reversed(matching)
-                if store.child(workspace, r, "translation-result")
-            ),
-            None,
-        )
-        if (
-            not clarification
-            or clarification["document"]["response"]["decision"] != "needs_information"
-            or set(answers) != {q["id"] for q in clarification["document"]["response"]["questions"]}
-        ):
-            raise ValueError("Answer every essential question from the saved translation proposal.")
-    earlier = {}
-    for old in matching:
-        earlier.update(old["document"]["user_answers"])
-    document = dict(
-        context=draft["context"],
-        source_sharing_sha256=approved_source_hash,
-        user_answers=deepcopy(answers),
-        earlier_answers=earlier,
-        clarification_for=clarification["id"] if clarification else None,
-        codex_connection=connection.codex_binding(workspace),
-        source_consent=dict(actor=actor, source_sharing_sha256=approved_source_hash),
-    )
-    request_bytes(document)
-    effect = {k: v for k, v in document.items() if k != "source_consent"}
-    saved, created = store.append(
-        workspace,
-        view["revision"]["id"],
-        "translation-request",
-        document,
-        key="translation-request:" + identity(effect),
-    )
-    return _invoke(workspace, saved, provider) if created else reopen(workspace, saved["id"])
-
-
-def _invoke(workspace, saved, provider):
-    try:
-        reply, metadata = (provider or Translator(workspace)).propose(saved["document"])
-        if metadata.get("connection") and metadata["connection"] != saved["document"]["codex_connection"]:
-            raise project_store.IntegrityError("Translation model connection differs from the reviewed request.")
-        if metadata.get("raw_reply") and wire.decode(metadata["raw_reply"]) != reply:
-            raise project_store.IntegrityError("Translation response differs from raw provider bytes.")
-        response = store.append(
-            workspace,
-            saved["revision_id"],
-            "translation-response",
-            dict(reply=deepcopy(reply), metadata=deepcopy(metadata)),
-            parent=saved["id"],
-            key="translation-response:" + saved["id"],
-        )[0]
-        validate_response(workspace, saved, response)
-    except Exception as error:
-        store.append(
-            workspace,
-            saved["revision_id"],
-            "translation-failure",
-            dict(type=type(error).__name__, message=str(error)),
-            parent=saved["id"],
-            key="translation-failure:" + saved["id"],
-        )
-        raise
-    return reopen(workspace, saved["id"])
-
-
 def _result(saved, response, *, version, validation=None):
     proposal = _proposal(
         saved["document"]["context"],
@@ -599,41 +507,3 @@ def reopen(workspace, identifier):
         verified=False,
         next_action="Review or clarify the exact translation. Acceptance saves a child revision; build/test verification and live provider acceptance remain separate.",
     )
-
-
-def revise(workspace, identifier, approved_source_hash, *, actor, provider=None):
-    previous = reopen(workspace, identifier)
-    review = previous["review"]
-    doc = previous["request"]["document"]
-    if (
-        not review
-        or review["document"]["decision"] != "request_changes"
-        or approved_source_hash != doc["source_sharing_sha256"]
-        or not isinstance(actor, str)
-        or not actor.strip()
-    ):
-        raise ValueError(
-            "Record requested changes and approve the same exact translation context before revision advice."
-        )
-    for old in store.records(workspace, previous["request"]["revision_id"]):
-        if old["kind"] == "translation-request" and old["document"].get("revision_for") == review["id"]:
-            return reopen(workspace, old["id"])
-    document = deepcopy(doc)
-    document.update(
-        revision_for=review["id"],
-        prior_request_id=previous["request"]["id"],
-        prior_proposal=previous["proposal"]["document"]["translation"],
-        user_revision_feedback=review["document"]["feedback"],
-        codex_connection=connection.codex_binding(workspace),
-        source_consent=dict(actor=actor, source_sharing_sha256=approved_source_hash),
-    )
-    request_bytes(document)
-    effect = {k: v for k, v in document.items() if k != "source_consent"}
-    saved, created = store.append(
-        workspace,
-        previous["request"]["revision_id"],
-        "translation-request",
-        document,
-        key="translation-request:" + identity(effect),
-    )
-    return _invoke(workspace, saved, provider) if created else reopen(workspace, saved["id"])

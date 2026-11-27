@@ -17,8 +17,6 @@ OPERATIONS = {
     "request-repair-revision",
     "suggest-tests",
     "request-annotations",
-    "request-translation",
-    "revise-translation",
     "request-explanation",
 }
 _context = ContextVar("mission_control_model_operation", default=None)

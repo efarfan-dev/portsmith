@@ -16,6 +16,15 @@ from mission_control_next.storage.database import database_path, database_connec
 from mission_control_next.file_handling.validation import validate_upload
 
 
+# Portsmith used to offer translating a project's source before checking it. That made the check
+# about a renamed copy instead of the person's own code, so it is no longer offered. Translations
+# accepted in the past still open; English is now a reading view, and a download option at the end.
+TRANSLATE_FIRST_RETIRED = (
+    "Translating a project before its check is no longer offered. Read it in English from the Files tab, "
+    "or choose the English copy when you download the finished project."
+)
+
+
 def promotion(workspace, revision):
     values = [r for r in store.records(workspace, revision) if r["kind"] == "source-promotion"]
     if len(values) > 1:
@@ -64,6 +73,8 @@ def promote(workspace, identifier, approved_hash):
                     raise project_store.IntegrityError("Promotion differs from the saved acceptance.")
                 revision = record["revision_id"]
             else:
+                if saved["request"]["kind"] == "translation-request":
+                    raise ValueError(TRANSLATE_FIRST_RETIRED)
                 actual_review = connection.execute(
                     "SELECT * FROM baseline_records WHERE id=?", (review["id"],)
                 ).fetchone()

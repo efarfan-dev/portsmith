@@ -179,6 +179,37 @@ class ServerRequests(unittest.TestCase):
                 model = api_requests._arguments_model(function)
                 self.assertNotIn("workspace", model.model_fields, "a request can never choose the storage folder")
 
+    # ----- translating a project before its check is no longer offered -----
+
+    def test_the_source_can_no_longer_be_translated_before_a_check(self):
+        """English is a reading view and a download option at the end; the check runs on the real code."""
+        from mission_control_next.api_actions import operations
+        from mission_control_next.cli import _parser
+
+        key = {"Content-Type": "application/json", "X-Mission-Control-Session": self.server.session_token}
+        for gone in ("prepare-translation", "request-translation", "revise-translation"):
+            with self.subTest(gone):
+                self.assertNotIn(gone, operations())
+                body = json.dumps({"operation": gone, "arguments": {"project": self.project}}).encode()
+                self.assertEqual(self.send("/api/actions", method="POST", headers=key, body=body)[0], 400)
+                with self.assertRaises(SystemExit):
+                    _parser().parse_args([gone, self.project])
+        # Translations accepted in the past can still be opened, and English reading copies still exist.
+        self.assertIn("open-translation", operations())
+        self.assertIn("english-source", operations())
+
+    def test_the_pages_offer_english_as_a_view_and_at_download_only(self):
+        pages = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend"
+        older_screen = (pages / "source-workspace/workspace.html").read_text()
+        self.assertNotIn("translation-prepare", older_screen)
+        self.assertIn("no longer offered", older_screen)
+        download = (pages / "shared/english-source.js").read_text()
+        for wording in ("Original language", "In English", "after the checks"):
+            self.assertIn(wording, download)
+        reader = (pages / "workbench/source-reader.js").read_text()
+        self.assertIn("Read in English", reader)
+        self.assertNotIn("Files and ZIP", reader)
+
     # ----- how it answers -----
 
     def test_errors_are_sentences_a_person_can_act_on(self):

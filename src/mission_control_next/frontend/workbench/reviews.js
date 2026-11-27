@@ -43,12 +43,7 @@ export function createReviewDialogs({
     const proposal = saved.proposal?.document;
     if (!proposal || proposal.response.decision !== "patch")
       throw new Error("No actual source patch is available.");
-    const { dialog: d, body } = dialog(
-      saved.request.kind === "translation-request"
-        ? "Review translation changes"
-        : "Review changes",
-      { returnFocus },
-    );
+    const { dialog: d, body } = dialog("Review changes", { returnFocus });
     if (saved.request.workflow_branch)
       body.append(
         el(
@@ -188,11 +183,7 @@ export function createReviewDialogs({
       ? saved.document.proposal.questions
       : saved.proposal.document.response.questions;
     const { dialog: d, body } = dialog(
-      isTest
-        ? "Test-planning clarification"
-        : saved.request.kind === "translation-request"
-          ? "Translation clarification"
-          : "Repair behavior clarification",
+      isTest ? "Test-planning clarification" : "Repair behavior clarification",
       { returnFocus },
     );
     const answers = {};
@@ -228,16 +219,6 @@ export function createReviewDialogs({
             wait: false,
             ...requestArgs(),
             approved_source_hash: saved.document.source_sharing_sha256,
-            answers: values,
-          });
-        else if (saved.request.kind === "translation-request")
-          await api.action("request-translation", {
-            project,
-            revision: saved.request.revision_id,
-            paths: saved.request.document.context.editable_paths,
-            approved_source_hash: saved.request.document.source_sharing_sha256,
-            actor: actor.value.trim(),
-            wait: false,
             answers: values,
           });
         else

@@ -753,40 +753,10 @@ def read_report(identifier, workspace=WORKSPACE):
     return read(workspace, identifier)
 
 
-def prepare_translation(
-    project: str, revision: Optional[str] = None, paths: Optional[list[str]] = None, workspace=WORKSPACE
-):
-    from mission_control_next.codex.translation import prepare
-
-    return prepare(workspace, project, revision=revision, paths=paths)
-
-
-def request_translation(
-    project: str,
-    approved_source_hash: str,
-    actor: str,
-    revision: Optional[str] = None,
-    paths: Optional[list[str]] = None,
-    answers=None,
-    workspace=WORKSPACE,
-):
-    from mission_control_next.codex.translation import request
-
-    return request(
-        workspace, project, approved_source_hash, actor=actor, revision=revision, paths=paths, answers=answers
-    )
-
-
 def open_translation(identifier: str, workspace=WORKSPACE):
     from mission_control_next.codex.translation import reopen
 
     return reopen(workspace, identifier)
-
-
-def revise_translation(identifier: str, approved_source_hash: str, actor: str, workspace=WORKSPACE):
-    from mission_control_next.codex.translation import revise
-
-    return revise(workspace, identifier, approved_source_hash, actor=actor)
 
 
 def prepare_annotations(

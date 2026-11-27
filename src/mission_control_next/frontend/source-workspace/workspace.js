@@ -29,7 +29,7 @@ import {
   executionReview as sharedExecutionReview,
   createReviewDialogs,
 } from "../workbench/reviews.js";
-import { mountTranslation, renderTranslations } from "./translation.js";
+import { renderTranslations } from "./translation.js";
 import { mountMemory } from "./memory.js";
 import { mountEnvironment, lockEnvironment } from "../shared/environments.js";
 export function createWorkflow(
@@ -40,7 +40,6 @@ export function createWorkflow(
     provider = "codex",
     namespace = "workflow",
     revision = null,
-    onPromotion = null,
     onModel = () => {},
     onActivity = () => {},
     onContext = () => {},
@@ -1201,11 +1200,7 @@ export function createWorkflow(
     if (reason !== "poll" || projection !== lastProjection) {
       draft = null;
       await render();
-      renderTranslations(model, { patchReview, clarification }, reload, {
-        onPromotion, $,
-        api,
-        providerName,
-      });
+      renderTranslations(model, { $, api });
       if (reason === "poll") restoreReadingPosition(root, saved);
     }
     root.dataset.loading = "false";
@@ -1220,7 +1215,6 @@ export function createWorkflow(
       return;
     }
     mountMemory(project, () => model, { $, api });
-    mountTranslation(project, () => model, reload, { $, api, providerName });
     capabilities = await api.state();
     $("#configuration-form").oninput = () => {
       configurationDirty = true;
@@ -1421,13 +1415,6 @@ export function createWorkflow(
       });
     await reload();
     if (disposed) return;
-    if (new URLSearchParams(location.search).get("view") === "translation") {
-      const focus = $("#translation-prepare");
-      for (let node = focus; node; node = node.parentElement)
-        if (node.tagName === "DETAILS") node.open = true;
-      focus.focus();
-      focus.scrollIntoView({ block: "center" });
-    }
     $("#refresh-workspace").disabled = false;
     // Reads never start work. Only an existing durable claim can be resumed here.
     timer = setInterval(async () => {

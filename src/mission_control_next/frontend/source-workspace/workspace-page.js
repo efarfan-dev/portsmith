@@ -26,9 +26,6 @@ import {
 import { connectClaude } from "../settings/claude-settings.js";
 const project = new URLSearchParams(location.search).get("project");
 const requestedRevision = new URLSearchParams(location.search).get("revision");
-const viewParams = new URLSearchParams(location.search);
-const translationJourney = viewParams.get("view") === "translation" && /^[0-9a-f]{32}$/.test(viewParams.get("journey") || "") ? viewParams.get("journey") : null;
-if (translationJourney) document.body.classList.add("translation-page");
 mountShell();
 const host = document.querySelector("#workflow-host"),
   split = document.querySelector("#comparison-host"),
@@ -49,16 +46,6 @@ function node() {
   const value = document
     .querySelector("#workflow-template")
     .content.firstElementChild.cloneNode(true);
-  if (translationJourney) {
-    const detail = value.querySelector("#translation-prepare").closest("details");
-    const panel = el("section", null, "translation-only");
-    panel.append(link("Return to workbench", "/journey.html?" + new URLSearchParams({ project, journey: translationJourney })),
-                 el("h1", "Translate to English"));
-    detail.querySelector("summary").remove();
-    panel.append(...Array.from(detail.children));
-    detail.remove();
-    value.prepend(panel);
-  }
   return value;
 }
 function environment(id, profiles) {
@@ -90,7 +77,7 @@ async function mountOrdinary() {
       }),
   );
   updateHeader(initial, capabilities);
-  if (!translationJourney && initial.verified && initial.presentation.verified) {
+  if (initial.verified && initial.presentation.verified) {
     host.replaceChildren();
     ordinary = createResults(host, initial);
     context = null;
@@ -102,15 +89,10 @@ async function mountOrdinary() {
   ordinary = createWorkflow(host.firstElementChild, {
     project,
     namespace: "ordinary",
-    revision: translationJourney ? requestedRevision : null,
-    onPromotion: translationJourney ? child => {
-      const address = new URL(location.href);
-      address.searchParams.set("revision", child.revision.id);
-      location.assign(address);
-    } : null,
+    revision: null,
     onModel(model, meta) {
       updateHeader(model, capabilities);
-      if (!translationJourney && model.verified && model.presentation.verified)
+      if (model.verified && model.presentation.verified)
         setTimeout(() => {
           if (
             selection ||
@@ -563,7 +545,7 @@ async function start() {
     localStorage.setItem("mc-recent-project", project);
   } catch {}
   await mountOrdinary();
-  if (translationJourney || ordinary.getModel()?.verified) return;
+  if (ordinary.getModel()?.verified) return;
   await checkAvailability();
   try {
     const selected = sessionStorage.getItem(

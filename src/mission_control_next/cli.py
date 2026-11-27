@@ -224,23 +224,10 @@ def _parser():
     report_download = commands.add_parser("download-report")
     report_download.add_argument("report")
     report_download.add_argument("--output", type=Path)
-    for name in ("prepare-translation", "request-translation"):
-        translation = commands.add_parser(
-            name, help="Reviewed language-agnostic C/C++ comment/private-name translation; never executes source."
-        )
-        translation.add_argument("project")
-        translation.add_argument("--revision")
-        translation.add_argument("--path", action="append")
-        if name == "request-translation":
-            translation.add_argument("--approve-source", required=True)
-            translation.add_argument("--actor", required=True)
-            translation.add_argument("--answers", type=Path)
-    translated = commands.add_parser("open-translation")
+    translated = commands.add_parser(
+        "open-translation", help="Open a source translation saved in the past. New ones are no longer made."
+    )
     translated.add_argument("request")
-    translated = commands.add_parser("revise-translation")
-    translated.add_argument("request")
-    translated.add_argument("--approve-source", required=True)
-    translated.add_argument("--actor", required=True)
     for name in ("prepare-annotations", "request-annotations"):
         reading = commands.add_parser(name)
         reading.add_argument("project")
@@ -553,19 +540,8 @@ def _run(args):
             args.output,
         )
         result = {"report_id": args.report, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
-    elif args.command == "prepare-translation":
-        result = application.prepare_translation(args.project, args.revision, args.path, args.workspace)
-    elif args.command == "request-translation":
-        from mission_control_next.project_analysis.inspection import strict_json
-
-        answers = strict_json(args.answers.read_text()) if args.answers else None
-        result = application.request_translation(
-            args.project, args.approve_source, args.actor, args.revision, args.path, answers, args.workspace
-        )
     elif args.command == "open-translation":
         result = application.open_translation(args.request, args.workspace)
-    elif args.command == "revise-translation":
-        result = application.revise_translation(args.request, args.approve_source, args.actor, args.workspace)
     elif args.command == "prepare-annotations":
         result = application.prepare_annotations(args.project, args.revision, args.path, args.workspace)
     elif args.command == "request-annotations":
