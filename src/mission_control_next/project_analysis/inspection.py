@@ -158,6 +158,81 @@ def inspect_project(upload):
         if value not in issues:
             issues.append(value)
 
+    _note_what_each_file_is(upload, files, texts, issue)
+
+    modules, entry_points, includes = _code_facts(files, texts, issue)
+
+    build_files, targets, package_requests, test_declarations, settings = _build_descriptions(files, texts, issue)
+
+    manifests = _dependency_manifests(files, texts, issue)
+
+    systems = sorted({r["system"] for r in build_files})
+    cmake_projects = [n for n in files if PurePosixPath(n).name == "CMakeLists.txt"]
+    make_projects = [n for n in files if PurePosixPath(n).name in ("Makefile", "makefile", "GNUmakefile")]
+    sources = [r for r in files.values() if "source" in r["roles"] and "test" not in r["roles"]]
+    headers = [r for r in files.values() if r["kind"] == "header" and "test" not in r["roles"]]
+    fragments = [r for r in files.values() if "included_implementation" in r["roles"]]
+    project_type, managers = _project_level_findings(
+        cmake_projects,
+        make_projects,
+        issue,
+        modules,
+        files,
+        headers,
+        sources,
+        fragments,
+        entry_points,
+        build_files,
+        targets,
+        manifests,
+        package_requests,
+        test_declarations,
+    )
+    counts = {}
+    for row in files.values():
+        for role in row["roles"]:
+            counts[role] = counts.get(role, 0) + 1
+    return {
+        "version": VERSION,
+        "classification_policy": policy.VERSION,
+        "project_type": project_type,
+        "tree_sha256": upload.tree_sha256,
+        "file_count": len(files),
+        "total_bytes": sum(r["size"] for r in files.values()),
+        "directories": list(upload.directories),
+        "counts_by_role": counts,
+        "files": list(files.values()),
+        "possible_entry_points": entry_points,
+        "includes": includes,
+        "modules": modules,
+        "build": {
+            "systems": systems,
+            "files": build_files,
+            "targets": targets,
+            "settings": settings,
+            "root_candidates": sorted({str(PurePosixPath(n).parent) for n in cmake_projects + make_projects}),
+            "commands_evaluated": False,
+        },
+        "tests": {"declarations": test_declarations, "executed": False},
+        "dependencies": {
+            "managers": managers,
+            "manifests": manifests,
+            "cmake_packages": package_requests,
+            "setup": "Not run",
+        },
+        "requirements": issues,
+        "inspection_state": "Complete; configuration review required",
+        "execution_state": "Not implemented / Not run",
+        "limitations": [
+            "Lexical/static hints only; not a compiler or a complete CMake/Make interpreter.",
+            "Macros, conditional branches, generated files and dynamic build logic require explicit configuration.",
+            "All accepted file bytes and the original upload are retained unchanged.",
+        ],
+    }
+
+
+def _note_what_each_file_is(upload, files, texts, issue):
+    """Record each file's encoding, keep the text of the readable ones, and flag what cannot be built."""
     for name, raw in upload.files.items():
         row = files[name]
         try:
@@ -193,6 +268,9 @@ def inspect_project(upload):
                 [name],
             )
 
+
+def _code_facts(files, texts, issue):
+    """What the source itself says: where programs start, what each file includes, and any modules."""
     entry_points, includes, modules = [], [], []
     for name, row in files.items():
         if row["kind"] not in ("source", "header", "module", "included_implementation") or name not in texts:
@@ -285,7 +363,14 @@ def inspect_project(upload):
                     [name],
                 )
             includes.append(include)
+    return modules, entry_points, includes
 
+
+def _build_descriptions(files, texts, issue):
+    """What the build files say: targets, settings, declared tests and the libraries they ask for.
+
+    Build files are only read. Nothing in them is ever run.
+    """
     build_files, targets, settings, test_declarations, package_requests = [], [], [], [], []
     for name, row in files.items():
         if row["kind"] != "build_file":
@@ -416,7 +501,11 @@ def inspect_project(upload):
                         )
                         if token.casefold() in ("test", "tests", "check"):
                             test_declarations.append({"path": name, "line": line, "system": "make", "target": token})
+    return build_files, targets, package_requests, test_declarations, settings
 
+
+def _dependency_manifests(files, texts, issue):
+    """The vcpkg and Conan files in the project, and what each one declares."""
     manifests = []
     for name, row in files.items():
         if row["kind"] != "dependency_manifest":
@@ -478,13 +567,26 @@ def inspect_project(upload):
                 [name],
                 "missing",
             )
+    return manifests
 
-    systems = sorted({r["system"] for r in build_files})
-    cmake_projects = [n for n in files if PurePosixPath(n).name == "CMakeLists.txt"]
-    make_projects = [n for n in files if PurePosixPath(n).name in ("Makefile", "makefile", "GNUmakefile")]
-    sources = [r for r in files.values() if "source" in r["roles"] and "test" not in r["roles"]]
-    headers = [r for r in files.values() if r["kind"] == "header" and "test" not in r["roles"]]
-    fragments = [r for r in files.values() if "included_implementation" in r["roles"]]
+
+def _project_level_findings(
+    cmake_projects,
+    make_projects,
+    issue,
+    modules,
+    files,
+    headers,
+    sources,
+    fragments,
+    entry_points,
+    build_files,
+    targets,
+    manifests,
+    package_requests,
+    test_declarations,
+):
+    """Findings about the project as a whole: what kind of project it is and what needs a person's decision."""
     if cmake_projects and make_projects:
         project_type = "mixed_build_project"
         issue(
@@ -566,44 +668,4 @@ def inspect_project(upload):
             "planned_execution_limit",
             "Upload is preserved, but exceeds the initial planned 64-file/24-KiB execution scope. Review a complete smaller scope or supported profile change before execution.",
         )
-    counts = {}
-    for row in files.values():
-        for role in row["roles"]:
-            counts[role] = counts.get(role, 0) + 1
-    return {
-        "version": VERSION,
-        "classification_policy": policy.VERSION,
-        "project_type": project_type,
-        "tree_sha256": upload.tree_sha256,
-        "file_count": len(files),
-        "total_bytes": sum(r["size"] for r in files.values()),
-        "directories": list(upload.directories),
-        "counts_by_role": counts,
-        "files": list(files.values()),
-        "possible_entry_points": entry_points,
-        "includes": includes,
-        "modules": modules,
-        "build": {
-            "systems": systems,
-            "files": build_files,
-            "targets": targets,
-            "settings": settings,
-            "root_candidates": sorted({str(PurePosixPath(n).parent) for n in cmake_projects + make_projects}),
-            "commands_evaluated": False,
-        },
-        "tests": {"declarations": test_declarations, "executed": False},
-        "dependencies": {
-            "managers": managers,
-            "manifests": manifests,
-            "cmake_packages": package_requests,
-            "setup": "Not run",
-        },
-        "requirements": issues,
-        "inspection_state": "Complete; configuration review required",
-        "execution_state": "Not implemented / Not run",
-        "limitations": [
-            "Lexical/static hints only; not a compiler or a complete CMake/Make interpreter.",
-            "Macros, conditional branches, generated files and dynamic build logic require explicit configuration.",
-            "All accepted file bytes and the original upload are retained unchanged.",
-        ],
-    }
+    return project_type, managers

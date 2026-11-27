@@ -274,6 +274,129 @@ def _status(workspace, identifier):
         if all(r["id"] != reference["id"] for r in executions):
             executions.insert(0, reference)
     requests = [r for r in records if r["kind"] == "repair-request"]
+    proposal, attempts, actual_model = _repair_attempts(requests, workspace, records)
+    with _lock:
+        running = (str(Path(workspace).resolve()), identifier) in _active
+    selections = settings.load(workspace)
+    github = selections.get("github") or {}
+    pending_upgrade, preview_plan, execution_scope = _execution_scope(
+        github, current, plans, root, executions, states, records, workspace
+    )
+    private_selection = dict(
+        github_id=github.get("id"),
+        repository=(github.get("repository") or {}).get("id"),
+        worker=(github.get("worker") or {}).get("commit"),
+        provider_id=(selections.get(provider) or {}).get("id"),
+        selected_model=selection["id"] if selection else None,
+    )
+    # Curation can return to an identical set of inputs. Each review still
+    # belongs to the specific saved plan the operator saw.
+    if plans and current["stage"] == "baseline":
+        private_selection["plan_record"] = plans[-1]["id"]
+    decision_hash = identity(
+        dict(
+            selection=private_selection,
+            root=root["sha256"],
+            state=current,
+            plan=plans[-1]["sha256"] if plans else None,
+            proposal=proposal.get("review_sha256") if proposal else None,
+        )
+    )
+    if pending_upgrade:
+        decision_hash = identity([decision_hash, preview_plan])
+    if (
+        preview_plan
+        and github.get("worker")
+        and any(c["command"][0] == "{ctest}" and len(c["command"]) > 1 for c in preview_plan["checks"])
+    ):
+        from mission_control_next.github.worker import bundle
+
+        producer = bundle(github["repository"]["full_name"])["backend/app/project_ci.py"]
+        execution_scope["needs_check_worker"] = github["worker"]["files"].get("backend/app/project_ci.py") != sha256(
+            producer
+        )
+    from mission_control_next.workflow.portable_baseline import capture_name
+
+    valid_pending, reference, pending, supplemental = _baseline_file_state(records, preview_plan, root)
+    from .run_usage import local as run_metrics
+
+    value = dict(
+        id=identifier,
+        run_metrics=run_metrics(workspace, identifier),
+        pending_baseline_current=valid_pending,
+        imported_baseline=reference,
+        pending_baseline=pending,
+        file_comparison=supplemental,
+        selected_provider=provider,
+        selected_model=chosen_model
+        or (selections.get(provider) or {}).get("model")
+        or ("gpt-6.1-sol" if provider == "codex" else None),
+        attempts=attempts,
+        attempts_remaining=max(0, REPAIR_ATTEMPTS - len(attempts)),
+        provider_selected=bool(selections.get(provider)),
+        capture_filename=capture_name({"plan": preview_plan}) + ".pyz",
+        project_id=root["document"]["project_id"],
+        root=root,
+        state=current,
+        plan=preview_plan,
+        plan_record_id=plans[-1]["id"] if plans else None,
+        proposal=proposal,
+        selected_effort=(selection or root)["document"].get("reasoning_effort"),
+        decision_hash=decision_hash,
+        active=running,
+        provider_model=actual_model,
+        execution_scope=execution_scope,
+        completed=current["stage"] == "complete",
+        events=states,
+        failures=[
+            dict(
+                id=r["id"],
+                run={k: r["document"]["run"].get(k) for k in ("id", "status", "conclusion", "html_url")},
+                message=r["document"]["message"],
+                partial=bool(r["document"].get("partial_archive_sha256")),
+            )
+            for r in records
+            if r["kind"] == "journey-infrastructure-failure"
+        ],
+        collection_available=not current.get("collection_finished")
+        and any(
+            journal.child(workspace, r, "journey-execution-claim")
+            and not journal.child(workspace, r, "journey-execution-result")
+            for r in records
+            if r["kind"] == "journey-execution-plan"
+        ),
+        correction_available=bool(
+            requests
+            and len(requests) < 3
+            and (
+                journal.child(workspace, requests[-1], "repair-response") or retryable_failure(workspace, requests[-1])
+            )
+            and current["stage"] == "attention"
+            and current.get("resume_stage") == "proposing"
+        ),
+        candidate_revision=next(
+            (r["document"]["candidate_revision"] for r in reversed(states) if r["document"].get("candidate_revision")),
+            root["document"].get("initial_candidate", root["revision_id"]),
+        ),
+        original_check_requested=any(
+            r["kind"] == "journey-decision" and r["document"].get("decision") == "baseline_capture" for r in records
+        ),
+        original_decision=_baseline_choice_in(records),
+        executions=executions,
+        comparison_baseline=(
+            baseline_choice(workspace, journal.get(workspace, root["document"]["comparison_parent"], "journey"))
+            if root["document"].get("comparison_parent")
+            else None
+        ),
+        analyses=[dict(r["document"], record_id=r["id"]) for r in records if r["kind"] == "journey-analysis"],
+        analysis=next((r["document"]["analysis"] for r in reversed(records) if r["kind"] == "journey-analysis"), None),
+    )
+    _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
+    return value
+
+
+def _repair_attempts(requests, workspace, records):
+    """Every repair asked for in this run, the proposal now open for review, and the model that answered."""
     attempts = []
     for ordinal, req in enumerate(requests, 1):
         record = journal.child(workspace, req, "repair-response")
@@ -318,10 +441,11 @@ def _status(workspace, identifier):
                 record_id=result["id"],
                 hunks=hunks(result["document"]["diff"]),
             )
-    with _lock:
-        running = (str(Path(workspace).resolve()), identifier) in _active
-    selections = settings.load(workspace)
-    github = selections.get("github") or {}
+    return proposal, attempts, actual_model
+
+
+def _execution_scope(github, current, plans, root, executions, states, records, workspace):
+    """What a remote run would use right now: repository, runner, limits and the exact commands, and whether an earlier run changes what may be sent."""
     execution_scope = dict(
         repository=(github.get("repository") or {}).get("full_name"),
         runner=wire.RUNNERS.get(
@@ -408,41 +532,11 @@ def _status(workspace, identifier):
                 )
         except (ValueError, KeyError, TypeError):
             execution_scope["commands"] = []
-    private_selection = dict(
-        github_id=github.get("id"),
-        repository=(github.get("repository") or {}).get("id"),
-        worker=(github.get("worker") or {}).get("commit"),
-        provider_id=(selections.get(provider) or {}).get("id"),
-        selected_model=selection["id"] if selection else None,
-    )
-    # Curation can return to an identical set of inputs. Each review still
-    # belongs to the specific saved plan the operator saw.
-    if plans and current["stage"] == "baseline":
-        private_selection["plan_record"] = plans[-1]["id"]
-    decision_hash = identity(
-        dict(
-            selection=private_selection,
-            root=root["sha256"],
-            state=current,
-            plan=plans[-1]["sha256"] if plans else None,
-            proposal=proposal.get("review_sha256") if proposal else None,
-        )
-    )
-    if pending_upgrade:
-        decision_hash = identity([decision_hash, preview_plan])
-    if (
-        preview_plan
-        and github.get("worker")
-        and any(c["command"][0] == "{ctest}" and len(c["command"]) > 1 for c in preview_plan["checks"])
-    ):
-        from mission_control_next.github.worker import bundle
+    return pending_upgrade, preview_plan, execution_scope
 
-        producer = bundle(github["repository"]["full_name"])["backend/app/project_ci.py"]
-        execution_scope["needs_check_worker"] = github["worker"]["files"].get("backend/app/project_ci.py") != sha256(
-            producer
-        )
-    from mission_control_next.workflow.portable_baseline import capture_name
 
+def _baseline_file_state(records, preview_plan, root):
+    """A baseline brought in as a file: the one in use, one waiting for approval, and whether it fits this plan."""
     reference = next(
         (
             r["document"]["imported_baseline"]
@@ -462,79 +556,11 @@ def _status(workspace, identifier):
         from mission_control_next.workflow.portable_baseline import binding as baseline_binding
 
         valid_pending = pending["scope_sha256"] == identity(baseline_binding(dict(plan=preview_plan, root=root)))
-    from .run_usage import local as run_metrics
+    return valid_pending, reference, pending, supplemental
 
-    value = dict(
-        id=identifier,
-        run_metrics=run_metrics(workspace, identifier),
-        pending_baseline_current=valid_pending,
-        imported_baseline=reference,
-        pending_baseline=pending,
-        file_comparison=supplemental,
-        selected_provider=provider,
-        selected_model=chosen_model
-        or (selections.get(provider) or {}).get("model")
-        or ("gpt-6.1-sol" if provider == "codex" else None),
-        attempts=attempts,
-        attempts_remaining=max(0, REPAIR_ATTEMPTS - len(attempts)),
-        provider_selected=bool(selections.get(provider)),
-        capture_filename=capture_name({"plan": preview_plan}) + ".pyz",
-        project_id=root["document"]["project_id"],
-        root=root,
-        state=current,
-        plan=preview_plan,
-        plan_record_id=plans[-1]["id"] if plans else None,
-        proposal=proposal,
-        selected_effort=(selection or root)["document"].get("reasoning_effort"),
-        decision_hash=decision_hash,
-        active=running,
-        provider_model=actual_model,
-        execution_scope=execution_scope,
-        completed=current["stage"] == "complete",
-        events=states,
-        failures=[
-            dict(
-                id=r["id"],
-                run={k: r["document"]["run"].get(k) for k in ("id", "status", "conclusion", "html_url")},
-                message=r["document"]["message"],
-                partial=bool(r["document"].get("partial_archive_sha256")),
-            )
-            for r in records
-            if r["kind"] == "journey-infrastructure-failure"
-        ],
-        collection_available=not current.get("collection_finished")
-        and any(
-            journal.child(workspace, r, "journey-execution-claim")
-            and not journal.child(workspace, r, "journey-execution-result")
-            for r in records
-            if r["kind"] == "journey-execution-plan"
-        ),
-        correction_available=bool(
-            requests
-            and len(requests) < 3
-            and (
-                journal.child(workspace, requests[-1], "repair-response") or retryable_failure(workspace, requests[-1])
-            )
-            and current["stage"] == "attention"
-            and current.get("resume_stage") == "proposing"
-        ),
-        candidate_revision=next(
-            (r["document"]["candidate_revision"] for r in reversed(states) if r["document"].get("candidate_revision")),
-            root["document"].get("initial_candidate", root["revision_id"]),
-        ),
-        original_check_requested=any(
-            r["kind"] == "journey-decision" and r["document"].get("decision") == "baseline_capture" for r in records
-        ),
-        original_decision=_baseline_choice_in(records),
-        executions=executions,
-        comparison_baseline=(
-            baseline_choice(workspace, journal.get(workspace, root["document"]["comparison_parent"], "journey"))
-            if root["document"].get("comparison_parent")
-            else None
-        ),
-        analyses=[dict(r["document"], record_id=r["id"]) for r in records if r["kind"] == "journey-analysis"],
-        analysis=next((r["document"]["analysis"] for r in reversed(records) if r["kind"] == "journey-analysis"), None),
-    )
+
+def _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference):
+    """Add the last decision about testing on the target, the comparison with the baseline, and the finished downloads."""
     candidate = value["candidate_revision"]
     value["target_decision"] = next(
         (
@@ -587,7 +613,6 @@ def _status(workspace, identifier):
             value["target_decision"],
             candidate != root["revision_id"],
         )
-    return value
 
 
 _baseline_lock = RLock()

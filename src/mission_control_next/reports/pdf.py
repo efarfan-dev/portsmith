@@ -147,6 +147,31 @@ def snapshot(model):
     return external(data)
 
 
+def _label(value):
+    """The plain name the report prints for a step or check."""
+    names = {
+        "existing_ctest_suite": "Existing CTest suite",
+        "existing_ctest_suite-inventory": "Existing CTest inventory",
+        "configure": "CMake configuration",
+        "build": "Compilation and linking",
+        "observations": "Recorded environment observations",
+        "llvm_ir": "LLVM IR",
+        "argv": "Command",
+        "stdin": "Standard input",
+        "stdout": "Standard output",
+        "stderr": "Standard error",
+        "suites": "Existing test suites",
+        "comparison": "Frozen behavior comparison",
+        "sanitizers": "Sanitizer configuration",
+        "coverage": "Verification scope",
+        "outcome": "Recorded outcome",
+    }
+    return names.get(
+        str(value),
+        str(value).replace("_", " ").capitalize().replace("sha256", "SHA-256").replace("llvm ir", "LLVM IR"),
+    )
+
+
 def render(data):
     from mission_control_next.public_data import external
 
@@ -203,28 +228,7 @@ def render(data):
     def heading(value):
         p(value, "Heading2")
 
-    def label(value):
-        names = {
-            "existing_ctest_suite": "Existing CTest suite",
-            "existing_ctest_suite-inventory": "Existing CTest inventory",
-            "configure": "CMake configuration",
-            "build": "Compilation and linking",
-            "observations": "Recorded environment observations",
-            "llvm_ir": "LLVM IR",
-            "argv": "Command",
-            "stdin": "Standard input",
-            "stdout": "Standard output",
-            "stderr": "Standard error",
-            "suites": "Existing test suites",
-            "comparison": "Frozen behavior comparison",
-            "sanitizers": "Sanitizer configuration",
-            "coverage": "Verification scope",
-            "outcome": "Recorded outcome",
-        }
-        return names.get(
-            str(value),
-            str(value).replace("_", " ").capitalize().replace("sha256", "SHA-256").replace("llvm ir", "LLVM IR"),
-        )
+    label = _label
 
     def block(value, key=""):
         """Readable fields and exact command/stream excerpts, never object dumps."""
@@ -300,6 +304,50 @@ def render(data):
         "Compilation, patch acceptance, build success and verified behavior are separate states. LLVM IR does not prove portability. This assessment covers only the recorded source, selected graph and exercised inputs."
     )
     heading("Assessment at a glance")
+    _write_execution_summaries(data, p)
+    if data.get("accepted_revision_association"):
+        p("Repair decision: Accepted candidate saved in this revision; original source preserved.")
+    else:
+        p("Repair decision: " + (data["repair"]["state"] if data["repair"] else "No proposal on this revision"))
+    if data.get("build_cache_reuse"):
+        p(
+            "Target build reused from cache; not a fresh build or behavior test. Origin GitHub run "
+            + str(data["build_cache_reuse"]["origin_run_id"])
+        )
+    p("Next action: " + data["next_action"])
+    p(
+        "Embedded fonts render supported Unicode as selectable text. Glyphs outside their coverage use explicit [U+code point] notation; original source and evidence bytes remain unchanged in saved views and downloads."
+    )
+    heading("Source and selected environments")
+    block(data["settings"])
+    p(f"Source files: {len(data['manifest']['files'])}. Project classification: {data['inspection']['project_type']}.")
+    heading("Build and declared dependencies")
+    p(
+        "Build systems: "
+        + ", ".join(data["inspection"]["build"].get("systems", []))
+        + ". Existing targets: "
+        + ", ".join(t.get("name", "") for t in data["inspection"]["build"].get("targets", []))
+    )
+    block(data["inspection"]["dependencies"])
+    _write_execution_details(data, heading, p, block, label)
+    _write_repair_and_identities(data, heading, p, block)
+    doc = SimpleDocTemplate(
+        out,
+        pagesize=A4,
+        rightMargin=38,
+        leftMargin=38,
+        topMargin=38,
+        bottomMargin=43,
+        title="Portsmith - " + text(data["project"]["name"]),
+        author="Portsmith",
+        pageCompression=1,
+    )
+    doc.build(story, onFirstPage=footer, onLaterPages=footer, canvasmaker=partial(Canvas, invariant=1))
+    return out.getvalue()
+
+
+def _write_execution_summaries(data, p):
+    """One paragraph for each remote run: what it was, how it ended, and what it observed."""
     for item in data["executions"]:
         summary = item.get("summary") or {}
         run = item.get("run")
@@ -331,30 +379,10 @@ def render(data):
                 + ": "
                 + finding["message"]
             )
-    if data.get("accepted_revision_association"):
-        p("Repair decision: Accepted candidate saved in this revision; original source preserved.")
-    else:
-        p("Repair decision: " + (data["repair"]["state"] if data["repair"] else "No proposal on this revision"))
-    if data.get("build_cache_reuse"):
-        p(
-            "Target build reused from cache; not a fresh build or behavior test. Origin GitHub run "
-            + str(data["build_cache_reuse"]["origin_run_id"])
-        )
-    p("Next action: " + data["next_action"])
-    p(
-        "Embedded fonts render supported Unicode as selectable text. Glyphs outside their coverage use explicit [U+code point] notation; original source and evidence bytes remain unchanged in saved views and downloads."
-    )
-    heading("Source and selected environments")
-    block(data["settings"])
-    p(f"Source files: {len(data['manifest']['files'])}. Project classification: {data['inspection']['project_type']}.")
-    heading("Build and declared dependencies")
-    p(
-        "Build systems: "
-        + ", ".join(data["inspection"]["build"].get("systems", []))
-        + ". Existing targets: "
-        + ", ".join(t.get("name", "") for t in data["inspection"]["build"].get("targets", []))
-    )
-    block(data["inspection"]["dependencies"])
+
+
+def _write_execution_details(data, heading, p, block, label):
+    """For each remote run: the reviewed scope, every command with its output, and the recorded environment."""
     for execution in data["executions"]:
         heading(execution["label"])
         p(execution["state"])
@@ -421,20 +449,6 @@ def render(data):
                 block(dict(argv=stage["argv"], stdin=stage["stdin"], stdout=stage["stdout"], stderr=stage["stderr"]))
         p("Reviewed configuration and complete frozen checks", "Heading3")
         block(dict(configuration=execution["configuration"], checks=execution["checks"]))
-    _write_repair_and_identities(data, heading, p, block)
-    doc = SimpleDocTemplate(
-        out,
-        pagesize=A4,
-        rightMargin=38,
-        leftMargin=38,
-        topMargin=38,
-        bottomMargin=43,
-        title="Portsmith - " + text(data["project"]["name"]),
-        author="Portsmith",
-        pageCompression=1,
-    )
-    doc.build(story, onFirstPage=footer, onLaterPages=footer, canvasmaker=partial(Canvas, invariant=1))
-    return out.getvalue()
 
 
 def _write_repair_and_identities(data, heading, p, block):

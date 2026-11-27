@@ -183,6 +183,119 @@ def present(workspace, view):
         return dict(label=label, kind=kind, arguments=arguments, **extra)
 
     pending = next((b for b in reversed(baselines + analyses + targets) if b["claim"] and not b["result"]), None)
+    primary = _next_action(
+        pending,
+        action,
+        settings,
+        frozen,
+        baselines,
+        view,
+        reference_revision,
+        analysis,
+        repair,
+        no_patch,
+        portable,
+        revision,
+        build,
+        verify,
+        cached,
+        primary,
+    )
+    # Keep state tied to the selected environment and configuration.
+    # Ignore completed results from other targets.
+    selected_next = view["workflow"]["next_action"]
+    if primary and primary["kind"] in ("configure", "plan", "plan-analysis"):
+        selected_next = (
+            primary["label"]
+            + " for the selected saved source and environment configuration. Existing evidence is preserved."
+        )
+        view["workflow"].update(state=primary["label"], next_action=selected_next)
+    from mission_control_next.codex.reading_view import reopen as open_annotations
+
+    reading = []
+    for record in records:
+        if record["kind"] == "annotation-request":
+            try:
+                reading.append(open_annotations(workspace, record["id"]))
+            except ValueError as error:
+                reading.append(
+                    dict(
+                        state="Reading view unavailable; workflow unaffected",
+                        error=str(error),
+                        result=None,
+                        failure=None,
+                    )
+                )
+    from mission_control_next.codex.translation import reopen as open_translation
+
+    translations = [open_translation(workspace, r["id"]) for r in records if r["kind"] == "translation-request"]
+    model = dict(
+        translations=translations,
+        project=view,
+        settings=settings,
+        stages=stages,
+        primary=primary,
+        analysis=analysis,
+        baseline=frozen,
+        build=build,
+        cached_build=cached,
+        verification=verify,
+        repair=repair,
+        running_plan=pending["plan"]["id"] if pending else None,
+        exports=[r for r in records if r["kind"] in ("source-export", "pdf-report")],
+        remote_task=(
+            dict(
+                state=pending["state"],
+                run_status=pending.get("run", {}).get("status"),
+                run_id=pending.get("run", {}).get("id"),
+                recovery_required=bool(pending.get("last_error")),
+            )
+            if pending
+            else None
+        ),
+        annotations=[r for r in records if r["kind"].startswith("annotation-")],
+        annotation_views=reading,
+        next_action=selected_next,
+        verified=bool(verify and verify.get("verification", {}).get("verified")),
+    )
+    if not frozen and settings.get("original"):
+        from mission_control_next.baseline_creation.planner import proposal
+
+        try:
+            model["test_plan"], _ = proposal(
+                workspace,
+                view["project"]["id"],
+                revision=reference_revision,
+                platform=settings["original"],
+                options=settings["options"],
+            )
+        except ValueError as error:
+            model["planning_error"] = str(error)
+    from mission_control_next.workflow.presentation import describe
+
+    model["presentation"] = describe(model)
+    return model
+
+
+def _next_action(
+    pending,
+    action,
+    settings,
+    frozen,
+    baselines,
+    view,
+    reference_revision,
+    analysis,
+    repair,
+    no_patch,
+    portable,
+    revision,
+    build,
+    verify,
+    cached,
+    primary,
+):
+    """The one step the older source screen offers next, chosen from what the project has saved so far."""
     if pending:
         primary = action("Resume saved execution", "resume", dict(plan_id=pending["plan"]["id"], timeout_seconds=0))
     elif not settings.get("original") or not settings.get("target"):
@@ -305,77 +418,4 @@ def present(workspace, view):
         )
     else:
         primary = action("Inspect verification differences", "findings", {})
-    # Keep state tied to the selected environment and configuration.
-    # Ignore completed results from other targets.
-    selected_next = view["workflow"]["next_action"]
-    if primary and primary["kind"] in ("configure", "plan", "plan-analysis"):
-        selected_next = (
-            primary["label"]
-            + " for the selected saved source and environment configuration. Existing evidence is preserved."
-        )
-        view["workflow"].update(state=primary["label"], next_action=selected_next)
-    from mission_control_next.codex.reading_view import reopen as open_annotations
-
-    reading = []
-    for record in records:
-        if record["kind"] == "annotation-request":
-            try:
-                reading.append(open_annotations(workspace, record["id"]))
-            except ValueError as error:
-                reading.append(
-                    dict(
-                        state="Reading view unavailable; workflow unaffected",
-                        error=str(error),
-                        result=None,
-                        failure=None,
-                    )
-                )
-    from mission_control_next.codex.translation import reopen as open_translation
-
-    translations = [open_translation(workspace, r["id"]) for r in records if r["kind"] == "translation-request"]
-    model = dict(
-        translations=translations,
-        project=view,
-        settings=settings,
-        stages=stages,
-        primary=primary,
-        analysis=analysis,
-        baseline=frozen,
-        build=build,
-        cached_build=cached,
-        verification=verify,
-        repair=repair,
-        running_plan=pending["plan"]["id"] if pending else None,
-        exports=[r for r in records if r["kind"] in ("source-export", "pdf-report")],
-        remote_task=(
-            dict(
-                state=pending["state"],
-                run_status=pending.get("run", {}).get("status"),
-                run_id=pending.get("run", {}).get("id"),
-                recovery_required=bool(pending.get("last_error")),
-            )
-            if pending
-            else None
-        ),
-        annotations=[r for r in records if r["kind"].startswith("annotation-")],
-        annotation_views=reading,
-        next_action=selected_next,
-        verified=bool(verify and verify.get("verification", {}).get("verified")),
-    )
-    if not frozen and settings.get("original"):
-        from mission_control_next.baseline_creation.planner import proposal
-
-        try:
-            model["test_plan"], _ = proposal(
-                workspace,
-                view["project"]["id"],
-                revision=reference_revision,
-                platform=settings["original"],
-                options=settings["options"],
-            )
-        except ValueError as error:
-            model["planning_error"] = str(error)
-    from mission_control_next.workflow.presentation import describe
-
-    model["presentation"] = describe(model)
-    return model
+    return primary

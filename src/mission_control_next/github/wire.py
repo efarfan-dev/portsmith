@@ -567,218 +567,250 @@ def _steps(files, config, checks, platform, phase):
         result.append(dict(name=name, argv=argv, phase=kind, stdin=stdin))
 
     if phase != "target-verify":
-        if d["manager"] == "conan":
-            python = root + ("/tools/Scripts/python.exe" if windows else "/tools/bin/python")
-            add("dependency-tools", ["python" if windows else "python3", "-m", "venv", root + "/tools"], "dependency")
-            add(
-                "dependency-tool-install",
-                [python, "-m", "pip", "install", "--disable-pip-version-check", "conan==" + d["tool_version"]],
-                "dependency",
-            )
-            args = [
-                root + ("/tools/Scripts/conan.exe" if windows else "/tools/bin/conan"),
-                "install",
-                src + "/conanfile.txt",
-                "--profile:host",
-                root + "/conan-profile",
-                "--profile:build",
-                root + "/conan-profile",
-                "--build=missing",
-                "--output-folder",
-                root + "/dependencies",
-                "--format=json",
-                "--out-file",
-                root + "/resolved-graph.json",
-                "--lockfile-out",
-                root + "/resolved.lock",
-            ]
-            if "conan.lock" in files:
-                args += ["--lockfile", src + "/conan.lock"]
-            parser = configparser.ConfigParser(allow_no_value=True, interpolation=None)
-            parser.optionxform = str
-            parser.read_string(files["conanfile.txt"].decode())
-            generators = list(parser["generators"]) if parser.has_section("generators") else []
-            for generator in ("CMakeDeps", "CMakeToolchain"):
-                if generator not in generators:
-                    args += ["-g", generator]
-            add("dependencies", args, "dependency")
-            add(
+        _dependency_steps(d, root, windows, add, src, files, config, platform)
+        flags = _compiler_flags(b, key, windows, config)
+        _configure_steps(b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang)
+        _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform)
+        _analysis_steps(phase, windows, b, d, add, src, root)
+    _check_steps(phase, checks, add, build, root, b, config, platform)
+    return result
+
+
+def _dependency_steps(d, root, windows, add, src, files, config, platform):
+    """The steps that fetch a project's libraries through Conan or vcpkg, at the versions it pins."""
+    if d["manager"] == "conan":
+        python = root + ("/tools/Scripts/python.exe" if windows else "/tools/bin/python")
+        add("dependency-tools", ["python" if windows else "python3", "-m", "venv", root + "/tools"], "dependency")
+        add(
+            "dependency-tool-install",
+            [python, "-m", "pip", "install", "--disable-pip-version-check", "conan==" + d["tool_version"]],
+            "dependency",
+        )
+        args = [
+            root + ("/tools/Scripts/conan.exe" if windows else "/tools/bin/conan"),
+            "install",
+            src + "/conanfile.txt",
+            "--profile:host",
+            root + "/conan-profile",
+            "--profile:build",
+            root + "/conan-profile",
+            "--build=missing",
+            "--output-folder",
+            root + "/dependencies",
+            "--format=json",
+            "--out-file",
+            root + "/resolved-graph.json",
+            "--lockfile-out",
+            root + "/resolved.lock",
+        ]
+        if "conan.lock" in files:
+            args += ["--lockfile", src + "/conan.lock"]
+        parser = configparser.ConfigParser(allow_no_value=True, interpolation=None)
+        parser.optionxform = str
+        parser.read_string(files["conanfile.txt"].decode())
+        generators = list(parser["generators"]) if parser.has_section("generators") else []
+        for generator in ("CMakeDeps", "CMakeToolchain"):
+            if generator not in generators:
+                args += ["-g", generator]
+        add("dependencies", args, "dependency")
+        add(
+            "dependency-policy",
+            [
+                "python" if windows else "python3",
+                "tools/ci/project_execution.py",
                 "dependency-policy",
+                "--root",
+                root,
+            ],
+            "dependency",
+        )
+    elif d["manager"] == "vcpkg":
+        add(
+            "dependency-checkout",
+            ["git", "clone", "--filter=blob:none", "https://github.com/microsoft/vcpkg.git", root + "/vcpkg"],
+            "dependency",
+        )
+        add(
+            "dependency-pin",
+            ["git", "-C", root + "/vcpkg", "checkout", "--detach", d["tool_version"]],
+            "dependency",
+        )
+        add(
+            "dependency-bootstrap",
+            (
+                ["cmd.exe", "/d", "/c", root + "/vcpkg/bootstrap-vcpkg.bat", "-disableMetrics"]
+                if windows
+                else [root + "/vcpkg/bootstrap-vcpkg.sh", "-disableMetrics"]
+            ),
+            "dependency",
+        )
+        if cacheable_packages(files, config, platform):
+            add(
+                "dependency-package-install",
                 [
-                    "python" if windows else "python3",
-                    "tools/ci/project_execution.py",
-                    "dependency-policy",
-                    "--root",
-                    root,
+                    root + "/vcpkg/vcpkg.exe",
+                    "install",
+                    "--triplet=x64-windows-static",
+                    "--x-manifest-root=" + root + "/package-manifest",
+                    "--x-install-root=" + root + "/packages-installed",
+                    "--binarysource=clear",
+                    "--binarysource=files," + root + "/package-cache,readwrite",
                 ],
                 "dependency",
             )
+
+
+def _compiler_flags(b, key, windows, config):
+    """The compiler options every build of this project gets on this platform."""
+    flags = ["-O2", "-Wall", "-Wextra", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
+    if key in ("macos-arm64", "linux-x64", "windows-arm64"):
+        flags.append("--target=" + TRIPLES[key])
+    if windows and b["system"] == "direct":
+        flags += ["-fms-runtime-lib=static"]
+    if config["sanitizers"]:
+        flags += ["-fsanitize=" + ",".join(config["sanitizers"]), "-fno-sanitize-recover=all"]
+    return flags
+
+
+def _configure_steps(b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang):
+    """The steps that configure the build: CMake when the project uses it, a direct compile otherwise."""
+    if b["system"] == "cmake":
+        argv = [
+            "cmake",
+            "-S",
+            src,
+            "-B",
+            build,
+            "-G",
+            "Ninja" if windows else "Unix Makefiles",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DCMAKE_C_COMPILER=clang",
+            "-DCMAKE_CXX_COMPILER=clang++",
+            "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+            "-DCMAKE_C_FLAGS=" + " ".join(flags),
+            "-DCMAKE_CXX_FLAGS=" + " ".join(flags),
+            "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
+            "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
+        ]
+        if windows:
+            argv += ["-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"]
+        if d["manager"] == "conan":
+            argv += ["-DCMAKE_TOOLCHAIN_FILE=" + root + "/dependencies/conan_toolchain.cmake"]
         elif d["manager"] == "vcpkg":
-            add(
-                "dependency-checkout",
-                ["git", "clone", "--filter=blob:none", "https://github.com/microsoft/vcpkg.git", root + "/vcpkg"],
-                "dependency",
-            )
-            add(
-                "dependency-pin",
-                ["git", "-C", root + "/vcpkg", "checkout", "--detach", d["tool_version"]],
-                "dependency",
-            )
-            add(
-                "dependency-bootstrap",
-                (
-                    ["cmd.exe", "/d", "/c", root + "/vcpkg/bootstrap-vcpkg.bat", "-disableMetrics"]
-                    if windows
-                    else [root + "/vcpkg/bootstrap-vcpkg.sh", "-disableMetrics"]
+            argv += [
+                "-DCMAKE_TOOLCHAIN_FILE=" + root + "/vcpkg/scripts/buildsystems/vcpkg.cmake",
+                "-DVCPKG_TARGET_TRIPLET="
+                + (
+                    ("arm64" if platform["cpu"] == "arm64" else "x64")
+                    + "-"
+                    + {"macos": "osx", "windows": "windows-static", "linux": "linux"}[platform["os"]]
                 ),
-                "dependency",
-            )
-            if cacheable_packages(files, config, platform):
-                add(
-                    "dependency-package-install",
-                    [
-                        root + "/vcpkg/vcpkg.exe",
-                        "install",
-                        "--triplet=x64-windows-static",
-                        "--x-manifest-root=" + root + "/package-manifest",
-                        "--x-install-root=" + root + "/packages-installed",
-                        "--binarysource=clear",
-                        "--binarysource=files," + root + "/package-cache,readwrite",
-                    ],
-                    "dependency",
-                )
-        flags = ["-O2", "-Wall", "-Wextra", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
-        if key in ("macos-arm64", "linux-x64", "windows-arm64"):
-            flags.append("--target=" + TRIPLES[key])
-        if windows and b["system"] == "direct":
-            flags += ["-fms-runtime-lib=static"]
-        if config["sanitizers"]:
-            flags += ["-fsanitize=" + ",".join(config["sanitizers"]), "-fno-sanitize-recover=all"]
-        if b["system"] == "cmake":
-            argv = [
-                "cmake",
-                "-S",
-                src,
-                "-B",
-                build,
-                "-G",
-                "Ninja" if windows else "Unix Makefiles",
-                "-DCMAKE_BUILD_TYPE=Release",
-                "-DCMAKE_C_COMPILER=clang",
-                "-DCMAKE_CXX_COMPILER=clang++",
-                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-                "-DCMAKE_C_FLAGS=" + " ".join(flags),
-                "-DCMAKE_CXX_FLAGS=" + " ".join(flags),
-                "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
-                "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
             ]
-            if windows:
-                argv += ["-DCMAKE_POLICY_DEFAULT_CMP0091=NEW", "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"]
-            if d["manager"] == "conan":
-                argv += ["-DCMAKE_TOOLCHAIN_FILE=" + root + "/dependencies/conan_toolchain.cmake"]
-            elif d["manager"] == "vcpkg":
-                argv += [
-                    "-DCMAKE_TOOLCHAIN_FILE=" + root + "/vcpkg/scripts/buildsystems/vcpkg.cmake",
-                    "-DVCPKG_TARGET_TRIPLET="
-                    + (
-                        ("arm64" if platform["cpu"] == "arm64" else "x64")
-                        + "-"
-                        + {"macos": "osx", "windows": "windows-static", "linux": "linux"}[platform["os"]]
-                    ),
-                ]
-            if cacheable_packages(files, config, platform):
-                argv += ["-DVCPKG_INSTALLED_DIR=" + root + "/packages-installed", "-DVCPKG_MANIFEST_INSTALL=OFF"]
-            add("configure", argv)
-            add(
-                "build",
-                [
-                    "cmake",
-                    "--build",
-                    build,
-                    "--target",
-                    (
-                        "all"
-                        if phase != "target-analysis" and any(c["command"][0] == "{ctest}" for c in checks)
-                        else b["target"]
-                    ),
-                    "--parallel",
-                    "1",
-                    "--verbose",
-                ],
-            )
-        else:
-            add(
-                "build",
-                [
-                    clang,
-                    "-std=" + b["cxx_standard" if clang == "clang++" else "c_standard"],
-                    *flags,
-                    *sum((["-I", src + ("/" + n if n != "." else "")] for n in b["include_dirs"]), []),
-                    *[src + "/" + n for n in b["sources"]],
-                    "-o",
-                    build + "/" + executable_name(b["executable"], platform),
-                ],
-            )
-        if phase != "target-analysis":
-            for h in config.get("test_harnesses", []):
-                add(
-                    "harness-build-" + h["name"],
-                    [
-                        "clang",
-                        "-std=" + b["c_standard"],
-                        *flags,
-                        *sum((["-I", src + ("/" + n if n != "." else "")] for n in h["include_dirs"]), []),
-                        *[
-                            root + "/harnesses/" + h["name"] + "/" + n
-                            for n in sorted(h["files"])
-                            if PurePosixPath(n).suffix.lower() in SOURCE
-                        ],
-                        *[src + "/" + n for n in h["sources"]],
-                        "-o",
-                        build + "/" + executable_name("harness-" + h["name"], platform),
-                    ],
-                )
-        if phase == "target-analysis" or (windows and phase == "target-check"):
-            # LLVM is generated from source on this target. These IR files are
-            # diagnostic artifacts, never claimed as the input of target builds.
-            for i, name in enumerate(b["sources"]):
-                compiler = "clang" if name.endswith(".c") else "clang++"
+        if cacheable_packages(files, config, platform):
+            argv += ["-DVCPKG_INSTALLED_DIR=" + root + "/packages-installed", "-DVCPKG_MANIFEST_INSTALL=OFF"]
+        add("configure", argv)
+        add(
+            "build",
+            [
+                "cmake",
+                "--build",
+                build,
+                "--target",
                 (
-                    add(
-                        "llvm-" + str(i),
-                        [
-                            compiler,
-                            "-S",
-                            "-emit-llvm",
-                            "-g",
-                            "-O0",
-                            "-fno-color-diagnostics",
-                            "-std=" + b["c_standard" if compiler == "clang" else "cxx_standard"],
-                            *["-D" + v for v in b["definitions"]],
-                            *sum((["-I", src + ("/" + n if n != "." else "")] for n in b["include_dirs"]), []),
-                            *[src + "/" + name],
-                            "-o",
-                            root + "/ir/" + str(i) + ".ll",
-                        ],
-                        "analysis",
-                    )
-                    if d["manager"] == "none" and b["system"] == "direct"
-                    else None
-                )
-            if b["system"] == "cmake":
+                    "all"
+                    if phase != "target-analysis" and any(c["command"][0] == "{ctest}" for c in checks)
+                    else b["target"]
+                ),
+                "--parallel",
+                "1",
+                "--verbose",
+            ],
+        )
+    else:
+        add(
+            "build",
+            [
+                clang,
+                "-std=" + b["cxx_standard" if clang == "clang++" else "c_standard"],
+                *flags,
+                *sum((["-I", src + ("/" + n if n != "." else "")] for n in b["include_dirs"]), []),
+                *[src + "/" + n for n in b["sources"]],
+                "-o",
+                build + "/" + executable_name(b["executable"], platform),
+            ],
+        )
+
+
+def _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform):
+    """The steps that build the project and any test harnesses that go with it."""
+    if phase != "target-analysis":
+        for h in config.get("test_harnesses", []):
+            add(
+                "harness-build-" + h["name"],
+                [
+                    "clang",
+                    "-std=" + b["c_standard"],
+                    *flags,
+                    *sum((["-I", src + ("/" + n if n != "." else "")] for n in h["include_dirs"]), []),
+                    *[
+                        root + "/harnesses/" + h["name"] + "/" + n
+                        for n in sorted(h["files"])
+                        if PurePosixPath(n).suffix.lower() in SOURCE
+                    ],
+                    *[src + "/" + n for n in h["sources"]],
+                    "-o",
+                    build + "/" + executable_name("harness-" + h["name"], platform),
+                ],
+            )
+
+
+def _analysis_steps(phase, windows, b, d, add, src, root):
+    """The steps that write out LLVM's intermediate form for inspection. Nothing is run."""
+    if phase == "target-analysis" or (windows and phase == "target-check"):
+        # LLVM is generated from source on this target. These IR files are
+        # diagnostic artifacts, never claimed as the input of target builds.
+        for i, name in enumerate(b["sources"]):
+            compiler = "clang" if name.endswith(".c") else "clang++"
+            (
                 add(
-                    "llvm-evidence",
+                    "llvm-" + str(i),
                     [
-                        "python" if windows else "python3",
-                        "tools/ci/project_execution.py",
-                        "emit-ir",
-                        "--root",
-                        root,
-                        "--sources-json",
-                        json.dumps(b["sources"], separators=(",", ":")),
+                        compiler,
+                        "-S",
+                        "-emit-llvm",
+                        "-g",
+                        "-O0",
+                        "-fno-color-diagnostics",
+                        "-std=" + b["c_standard" if compiler == "clang" else "cxx_standard"],
+                        *["-D" + v for v in b["definitions"]],
+                        *sum((["-I", src + ("/" + n if n != "." else "")] for n in b["include_dirs"]), []),
+                        *[src + "/" + name],
+                        "-o",
+                        root + "/ir/" + str(i) + ".ll",
                     ],
                     "analysis",
                 )
+                if d["manager"] == "none" and b["system"] == "direct"
+                else None
+            )
+        if b["system"] == "cmake":
+            add(
+                "llvm-evidence",
+                [
+                    "python" if windows else "python3",
+                    "tools/ci/project_execution.py",
+                    "emit-ir",
+                    "--root",
+                    root,
+                    "--sources-json",
+                    json.dumps(b["sources"], separators=(",", ":")),
+                ],
+                "analysis",
+            )
+
+
+def _check_steps(phase, checks, add, build, root, b, config, platform):
+    """The steps that run the reviewed checks: the project's own tests and any saved input cases."""
     if phase in ("original", "target-verify", "target-check"):
         for c in checks:
             if c["command"][0] == "{ctest}":
@@ -816,7 +848,6 @@ def _steps(files, config, checks, platform, phase):
                     "check",
                     c["inputs"]["stdin"],
                 )
-    return result
 
 
 def steps(files, config, checks, platform, phase):

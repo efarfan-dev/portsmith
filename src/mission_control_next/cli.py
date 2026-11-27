@@ -17,16 +17,8 @@ from mission_control_next.file_handling.validation import UploadError
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def _parser():
-    """Every command Portsmith accepts on the command line, and the options of each."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--workspace",
-        type=Path,
-        default=application.WORKSPACE,
-        help="Application workspace (default: ~/.mission-control-next). Acceptance must select an isolated path explicitly.",
-    )
-    commands = parser.add_subparsers(dest="command", required=True)
+def _project_commands(commands):
+    """Setting up, looking at projects, and starting the server."""
     for name in ("init", "status", "policy", "projects", "reviews"):
         commands.add_parser(name)
     server = commands.add_parser(
@@ -60,6 +52,10 @@ def _parser():
     read.add_argument("path")
     read.add_argument("--revision")
     read.add_argument("--output", type=Path)
+
+
+def _baseline_commands(commands):
+    """Planning the original baseline, and what a model would be shown."""
     for name in ("plan", "prepare-test-advice", "suggest-tests"):
         command = commands.add_parser(name)
         command.add_argument("project")
@@ -95,6 +91,10 @@ def _parser():
     context.add_argument("project")
     context.add_argument("request")
     context.add_argument("--revision")
+
+
+def _build_and_run_commands(commands):
+    """Planning, approving and running builds and tests on GitHub."""
     analysis = commands.add_parser("plan-analysis")
     analysis.add_argument("project")
     analysis.add_argument("--revision")
@@ -154,6 +154,10 @@ def _parser():
     saved.add_argument("plan")
     saved_analysis = commands.add_parser("open-analysis")
     saved_analysis.add_argument("plan")
+
+
+def _repair_commands(commands):
+    """Asking for a repair, and reviewing and accepting it."""
     for name in ("prepare-repair", "request-repair"):
         repair = commands.add_parser(
             name, help="Prepare/request an evidence-bound Codex repair assessment; no source application or execution."
@@ -206,6 +210,10 @@ def _parser():
     )
     promote.add_argument("request")
     promote.add_argument("--approve", required=True, help="Exact accepted patch review hash.")
+
+
+def _export_and_evidence_commands(commands):
+    """Downloads, reports, saved translations, reading notes, caches and evidence."""
     export = commands.add_parser(
         "prepare-export",
         help="Save a validated exact source ZIP; verification is claimed only with its successful plan.",
@@ -270,6 +278,10 @@ def _parser():
     member.add_argument("plan")
     member.add_argument("path")
     member.add_argument("--output", type=Path)
+
+
+def _connection_commands(commands):
+    """Sign-ins, the GitHub repository and its worker."""
     for name in (
         "connections-status",
         "codex-status",
@@ -315,326 +327,535 @@ def _parser():
         required=True,
         help="Exact prepared worker setup review hash; publishes reviewed infrastructure changes only.",
     )
+
+
+def _parser():
+    """Every command Portsmith accepts on the command line, and the options of each."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--workspace",
+        type=Path,
+        default=application.WORKSPACE,
+        help="Application workspace (default: ~/.mission-control-next). Acceptance must select an isolated path explicitly.",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    for add_family in (
+        _project_commands,
+        _baseline_commands,
+        _build_and_run_commands,
+        _repair_commands,
+        _export_and_evidence_commands,
+        _connection_commands,
+    ):
+        add_family(commands)
     return parser
+
+
+def _system_info(args):
+    from mission_control_next.project_analysis.hardware import local_memory
+
+    return local_memory(args.detect)
+
+
+def _configure(args):
+    from mission_control_next.project_analysis.inspection import strict_json
+
+    options = strict_json(args.config.read_text()) if args.config else None
+    target_options = strict_json(args.target_config.read_text()) if args.target_config else None
+    return application.configure_project(
+        args.project,
+        args.original,
+        args.target,
+        args.revision,
+        options,
+        args.target_memory_gib,
+        args.workspace,
+        target_options=target_options,
+    )
+
+
+def _connections_status(args):
+    return application.connection_status(args.workspace)
+
+
+def _codex_device_signin(args):
+    return codex_connection.run_prepared_signin(args.workspace, args.request)
+
+
+def _codex_connect(args):
+    return application.connect_codex(args.home, args.label, args.workspace)
+
+
+def _github_connect(args):
+    return application.connect_github(args.user, args.config_dir, args.workspace)
+
+
+def _github_repository(args):
+    return application.select_execution_repository(args.repository, args.workspace)
+
+
+def _account_command(args):
+    if args.command.endswith("disconnect"):
+        result = settings.disconnect(args.workspace, args.command.split("-")[0])
+    elif args.command == "codex-status":
+        result = codex_connection.codex_status(args.workspace, refresh=args.refresh)
+    elif args.command in ("codex-login", "codex-logout"):
+        result = codex_connection.codex_login(args.workspace, logout=args.command == "codex-logout")
+    else:
+        function = {
+            "codex-status": codex_connection.codex_status,
+            "github-status": github_account.github_status,
+            "github-login": github_account.github_login,
+        }[args.command]
+        result = function(args.workspace)
+    return result
+
+
+def _preflight(args):
+    return application.execution_preflight(args.workspace)
+
+
+def _worker_prepare(args):
+    return application.prepare_worker(args.workspace)
+
+
+def _worker_publish(args):
+    return application.publish_worker(args.approve, args.workspace)
+
+
+def _worker_check(args):
+    from mission_control_next.github.worker import check
+
+    return check(args.workspace, args.producer)
+
+
+def _init(args):
+    return application.initialize(args.workspace)
+
+
+def _status(args):
+    return application.status(args.workspace)
+
+
+def _policy(args):
+    return application.upload_policy()
+
+
+def _inspect(args):
+    return application.inspect_path(args.path)
+
+
+def _import(args):
+    return application.import_path(args.path, args.name, args.workspace)
+
+
+def _open(args):
+    return application.open_project(args.project, args.revision, args.workspace)
+
+
+def _projects(args):
+    return application.projects(args.workspace)
+
+
+def _memory(args):
+    return application.retrieve_memory(
+        args.project, args.revision, args.query, args.max_items, args.max_bytes, args.workspace
+    )
+
+
+def _codex_context(args):
+    return application.codex_request_context(args.project, args.request, args.revision, args.workspace)
+
+
+def _reviews(args):
+    return application.pending_reviews(args.workspace)
+
+
+def _baseline_planning(args):
+    from mission_control_next.project_analysis.inspection import strict_json
+
+    options = strict_json(args.config.read_text()) if args.config else None
+    if args.command == "plan":
+        result = application.plan_baseline(
+            args.project, args.platform, args.revision, options, args.workspace, renew=args.renew
+        )
+    elif args.command == "prepare-test-advice":
+        result = application.prepare_test_advice(args.project, args.platform, args.revision, options, args.workspace)
+    else:
+        answers = strict_json(args.answers.read_text()) if args.answers else None
+        result = application.suggest_tests(
+            args.project,
+            args.platform,
+            args.approve_source,
+            args.revision,
+            options,
+            args.workspace,
+            answers=answers,
+        )
+    return result
+
+
+def _plan_analysis(args):
+    from mission_control_next.project_analysis.inspection import strict_json
+
+    options = strict_json(args.config.read_text()) if args.config else None
+    return application.plan_analysis(
+        args.project, args.target, args.revision, args.baseline_plan, options, args.workspace, renew=args.renew
+    )
+
+
+def _plan_target_build(args):
+    return application.plan_target_build(args.project, args.analysis, args.revision, args.workspace, renew=args.renew)
+
+
+def _plan_verification(args):
+    return application.plan_verification(args.build_plan, args.workspace, renew=args.renew)
+
+
+def _review_execution(args):
+    return application.review_execution(args.plan, args.approve, args.actor, args.workspace)
+
+
+def _renew_target_review(args):
+    return application.renew_target_review(args.plan, args.workspace)
+
+
+def _execute(args):
+    function = {
+        "execute-baseline": application.execute_baseline,
+        "execute-analysis": application.execute_analysis,
+    }.get(args.command, application.execute_target)
+    if args.command in ("execute-target-build", "execute-verification"):
+        from mission_control_next.workflow.journal import get
+
+        get(
+            args.workspace,
+            args.plan,
+            "build-plan" if args.command == "execute-target-build" else "verification-plan",
+        )
+    return function(
+        args.plan, args.approve, args.actor, args.workspace, wait=not args.no_wait, timeout_seconds=args.timeout
+    )
+
+
+def _reconcile_baseline(args):
+    return application.reconcile_baseline(args.plan, args.run, args.workspace)
+
+
+def _open_baseline(args):
+    return application.open_baseline(args.plan, args.workspace)
+
+
+def _open_analysis(args):
+    return application.open_analysis(args.plan, args.workspace)
+
+
+def _open_target(args):
+    from mission_control_next.workflow.journal import get
+
+    if get(args.workspace, args.plan)["kind"] not in ("build-plan", "verification-plan"):
+        raise ValueError("Choose a target build or verification plan.")
+    return application.open_baseline(args.plan, args.workspace)
+
+
+def _repair_request(args):
+    from mission_control_next.project_analysis.inspection import strict_json
+
+    requirements = strict_json(args.requirements.read_text()) if args.requirements else None
+    if args.command == "prepare-repair":
+        result = application.prepare_repair(
+            args.project, args.analysis, args.revision, requirements, args.editable, args.workspace
+        )
+    else:
+        answers = strict_json(args.answers.read_text()) if args.answers else None
+        result = application.request_repair(
+            args.project,
+            args.analysis,
+            args.approve_source,
+            args.actor,
+            args.revision,
+            requirements,
+            args.editable,
+            args.workspace,
+            answers=answers,
+        )
+    return result
+
+
+def _open_repair(args):
+    return application.open_repair(args.request, args.workspace)
+
+
+def _validate_repair(args):
+    return application.validate_repair(args.request, args.workspace)
+
+
+def _request_repair_revision(args):
+    return application.request_repair_revision(args.request, args.approve_source, args.actor, args.workspace)
+
+
+def _review_repair(args):
+    return application.review_repair(
+        args.request, args.approve, args.decision, args.actor, args.feedback, args.workspace
+    )
+
+
+def _promote_repair(args):
+    return application.promote_repair(args.request, args.approve, args.workspace)
+
+
+def _prepare_export(args):
+    return application.export_source(args.project, args.revision, args.verification_plan, args.workspace)
+
+
+def _download_export(args):
+    raw = application.read_export(args.export, args.workspace)
+    args.output = save_download(
+        raw,
+        args.workspace,
+        args.command
+        + "-"
+        + sha256(raw)[:16]
+        + (
+            ".zip"
+            if args.command in ("download-export", "download-cache")
+            else ".pdf" if args.command == "download-report" else ".diff"
+        ),
+        args.output,
+    )
+    return {"export_id": args.export, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
+
+
+def _generate_report(args):
+    return application.generate_report(args.project, args.revision, args.workspace)
+
+
+def _download_report(args):
+    raw = application.read_report(args.report, args.workspace)
+    args.output = save_download(
+        raw,
+        args.workspace,
+        args.command
+        + "-"
+        + sha256(raw)[:16]
+        + (
+            ".zip"
+            if args.command in ("download-export", "download-cache")
+            else ".pdf" if args.command == "download-report" else ".diff"
+        ),
+        args.output,
+    )
+    return {"report_id": args.report, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
+
+
+def _open_translation(args):
+    return application.open_translation(args.request, args.workspace)
+
+
+def _prepare_annotations(args):
+    return application.prepare_annotations(args.project, args.revision, args.path, args.workspace)
+
+
+def _request_annotations(args):
+    return application.request_annotations(
+        args.project, args.approve_source, args.actor, args.revision, args.path, args.workspace
+    )
+
+
+def _open_annotations(args):
+    return application.open_annotations(args.request, args.workspace)
+
+
+def _check_build_cache(args):
+    return application.check_build_cache(args.project, args.revision, args.scope, args.workspace)
+
+
+def _cache_build(args):
+    return application.store_build_cache(args.plan, args.workspace)
+
+
+def _lookup_cache(args):
+    return application.lookup_build_cache(args.cache, args.key, args.workspace)
+
+
+def _find_build_cache(args):
+    return application.find_build_cache(args.plan, args.workspace)
+
+
+def _reuse_build_cache(args):
+    return application.reuse_build_cache(args.plan, args.cache, args.actor, args.workspace)
+
+
+def _download_cache(args):
+    raw = application.read_build_cache(args.cache, args.workspace)
+    args.output = save_download(
+        raw,
+        args.workspace,
+        args.command
+        + "-"
+        + sha256(raw)[:16]
+        + (
+            ".zip"
+            if args.command in ("download-export", "download-cache")
+            else ".pdf" if args.command == "download-report" else ".diff"
+        ),
+        args.output,
+    )
+    return {
+        "cache_id": args.cache,
+        "output": str(args.output),
+        "bytes": len(raw),
+        "sha256": sha256(raw),
+        "fresh_build": False,
+        "fresh_behavior_check": False,
+    }
+
+
+def _dependency_context(args):
+    return application.dependency_context(args.project, args.revision, args.workspace)
+
+
+def _dependency_documents(args):
+    return application.dependency_documents(args.project, args.revision, args.renew, args.workspace)
+
+
+def _repair_diff(args):
+    raw = application.repair_diff(args.request, args.workspace)
+    args.output = save_download(
+        raw,
+        args.workspace,
+        args.command
+        + "-"
+        + sha256(raw)[:16]
+        + (
+            ".zip"
+            if args.command in ("download-export", "download-cache")
+            else ".pdf" if args.command == "download-report" else ".diff"
+        ),
+        args.output,
+    )
+    return {
+        "request": args.request,
+        "output": str(args.output),
+        "bytes": len(raw),
+        "sha256": sha256(raw),
+        "source_applied": False,
+    }
+
+
+def _resume(args):
+    return application.resume_execution(args.plan, args.workspace, timeout_seconds=args.timeout)
+
+
+def _evidence(args):
+    return application.execution_evidence(args.plan, args.workspace)
+
+
+def _read_evidence(args):
+    raw = application.read_execution_evidence(args.plan, args.path, args.workspace)
+    args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
+    return {
+        "plan": args.plan,
+        "member": args.path,
+        "output": str(args.output),
+        "bytes": len(raw),
+        "sha256": sha256(raw),
+    }
+
+
+def _read_file(args):
+    raw = application.read_file(args.project, args.path, args.revision, args.workspace)
+    args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
+    return {
+        "project": args.project,
+        "path": args.path,
+        "output": str(args.output),
+        "bytes": len(raw),
+        "sha256": sha256(raw),
+        "scope": "Original file bytes; not a build or verified export.",
+    }
+
+
+# Every command and the function that carries it out. "serve" is started by main itself.
+COMMANDS = {
+    "system-info": _system_info,
+    "configure": _configure,
+    "connections-status": _connections_status,
+    "codex-device-signin": _codex_device_signin,
+    "codex-connect": _codex_connect,
+    "github-connect": _github_connect,
+    "github-repository": _github_repository,
+    "codex-status": _account_command,
+    "github-status": _account_command,
+    "codex-login": _account_command,
+    "codex-logout": _account_command,
+    "github-login": _account_command,
+    "codex-disconnect": _account_command,
+    "github-disconnect": _account_command,
+    "preflight": _preflight,
+    "worker-prepare": _worker_prepare,
+    "worker-publish": _worker_publish,
+    "worker-check": _worker_check,
+    "init": _init,
+    "status": _status,
+    "policy": _policy,
+    "inspect": _inspect,
+    "import": _import,
+    "open": _open,
+    "projects": _projects,
+    "memory": _memory,
+    "codex-context": _codex_context,
+    "reviews": _reviews,
+    "plan": _baseline_planning,
+    "prepare-test-advice": _baseline_planning,
+    "suggest-tests": _baseline_planning,
+    "plan-analysis": _plan_analysis,
+    "plan-target-build": _plan_target_build,
+    "plan-verification": _plan_verification,
+    "review-execution": _review_execution,
+    "renew-target-review": _renew_target_review,
+    "execute-baseline": _execute,
+    "execute-analysis": _execute,
+    "execute-target-build": _execute,
+    "execute-verification": _execute,
+    "reconcile-baseline": _reconcile_baseline,
+    "open-baseline": _open_baseline,
+    "open-analysis": _open_analysis,
+    "open-target": _open_target,
+    "prepare-repair": _repair_request,
+    "request-repair": _repair_request,
+    "open-repair": _open_repair,
+    "validate-repair": _validate_repair,
+    "request-repair-revision": _request_repair_revision,
+    "review-repair": _review_repair,
+    "promote-repair": _promote_repair,
+    "prepare-export": _prepare_export,
+    "download-export": _download_export,
+    "generate-report": _generate_report,
+    "download-report": _download_report,
+    "open-translation": _open_translation,
+    "prepare-annotations": _prepare_annotations,
+    "request-annotations": _request_annotations,
+    "open-annotations": _open_annotations,
+    "check-build-cache": _check_build_cache,
+    "cache-build": _cache_build,
+    "lookup-cache": _lookup_cache,
+    "find-build-cache": _find_build_cache,
+    "reuse-build-cache": _reuse_build_cache,
+    "download-cache": _download_cache,
+    "dependency-context": _dependency_context,
+    "dependency-documents": _dependency_documents,
+    "repair-diff": _repair_diff,
+    "resume": _resume,
+    "evidence": _evidence,
+    "read-evidence": _read_evidence,
+    "read-file": _read_file,
+}
 
 
 def _run(args):
     """Carry out one command and return its result. Each command hands over to an application service."""
-    if args.command == "system-info":
-        from mission_control_next.project_analysis.hardware import local_memory
-
-        result = local_memory(args.detect)
-    elif args.command == "configure":
-        from mission_control_next.project_analysis.inspection import strict_json
-
-        options = strict_json(args.config.read_text()) if args.config else None
-        target_options = strict_json(args.target_config.read_text()) if args.target_config else None
-        result = application.configure_project(
-            args.project,
-            args.original,
-            args.target,
-            args.revision,
-            options,
-            args.target_memory_gib,
-            args.workspace,
-            target_options=target_options,
-        )
-    elif args.command == "connections-status":
-        result = application.connection_status(args.workspace)
-    elif args.command == "codex-device-signin":
-        result = codex_connection.run_prepared_signin(args.workspace, args.request)
-    elif args.command == "codex-connect":
-        result = application.connect_codex(args.home, args.label, args.workspace)
-    elif args.command == "github-connect":
-        result = application.connect_github(args.user, args.config_dir, args.workspace)
-    elif args.command == "github-repository":
-        result = application.select_execution_repository(args.repository, args.workspace)
-    elif args.command in (
-        "codex-status",
-        "github-status",
-        "codex-login",
-        "codex-logout",
-        "github-login",
-        "codex-disconnect",
-        "github-disconnect",
-    ):
-        if args.command.endswith("disconnect"):
-            result = settings.disconnect(args.workspace, args.command.split("-")[0])
-        elif args.command == "codex-status":
-            result = codex_connection.codex_status(args.workspace, refresh=args.refresh)
-        elif args.command in ("codex-login", "codex-logout"):
-            result = codex_connection.codex_login(args.workspace, logout=args.command == "codex-logout")
-        else:
-            function = {
-                "codex-status": codex_connection.codex_status,
-                "github-status": github_account.github_status,
-                "github-login": github_account.github_login,
-            }[args.command]
-            result = function(args.workspace)
-    elif args.command == "preflight":
-        result = application.execution_preflight(args.workspace)
-    elif args.command == "worker-prepare":
-        result = application.prepare_worker(args.workspace)
-    elif args.command == "worker-publish":
-        result = application.publish_worker(args.approve, args.workspace)
-    elif args.command == "worker-check":
-        from mission_control_next.github.worker import check
-
-        result = check(args.workspace, args.producer)
-    elif args.command == "init":
-        result = application.initialize(args.workspace)
-    elif args.command == "status":
-        result = application.status(args.workspace)
-    elif args.command == "policy":
-        result = application.upload_policy()
-    elif args.command == "inspect":
-        result = application.inspect_path(args.path)
-    elif args.command == "import":
-        result = application.import_path(args.path, args.name, args.workspace)
-    elif args.command == "open":
-        result = application.open_project(args.project, args.revision, args.workspace)
-    elif args.command == "projects":
-        result = application.projects(args.workspace)
-    elif args.command == "memory":
-        result = application.retrieve_memory(
-            args.project, args.revision, args.query, args.max_items, args.max_bytes, args.workspace
-        )
-    elif args.command == "codex-context":
-        result = application.codex_request_context(args.project, args.request, args.revision, args.workspace)
-    elif args.command == "reviews":
-        result = application.pending_reviews(args.workspace)
-    elif args.command in ("plan", "prepare-test-advice", "suggest-tests"):
-        from mission_control_next.project_analysis.inspection import strict_json
-
-        options = strict_json(args.config.read_text()) if args.config else None
-        if args.command == "plan":
-            result = application.plan_baseline(
-                args.project, args.platform, args.revision, options, args.workspace, renew=args.renew
-            )
-        elif args.command == "prepare-test-advice":
-            result = application.prepare_test_advice(
-                args.project, args.platform, args.revision, options, args.workspace
-            )
-        else:
-            answers = strict_json(args.answers.read_text()) if args.answers else None
-            result = application.suggest_tests(
-                args.project,
-                args.platform,
-                args.approve_source,
-                args.revision,
-                options,
-                args.workspace,
-                answers=answers,
-            )
-    elif args.command == "plan-analysis":
-        from mission_control_next.project_analysis.inspection import strict_json
-
-        options = strict_json(args.config.read_text()) if args.config else None
-        result = application.plan_analysis(
-            args.project, args.target, args.revision, args.baseline_plan, options, args.workspace, renew=args.renew
-        )
-    elif args.command == "plan-target-build":
-        result = application.plan_target_build(
-            args.project, args.analysis, args.revision, args.workspace, renew=args.renew
-        )
-    elif args.command == "plan-verification":
-        result = application.plan_verification(args.build_plan, args.workspace, renew=args.renew)
-    elif args.command == "review-execution":
-        result = application.review_execution(args.plan, args.approve, args.actor, args.workspace)
-    elif args.command == "renew-target-review":
-        result = application.renew_target_review(args.plan, args.workspace)
-    elif args.command in ("execute-baseline", "execute-analysis", "execute-target-build", "execute-verification"):
-        function = {
-            "execute-baseline": application.execute_baseline,
-            "execute-analysis": application.execute_analysis,
-        }.get(args.command, application.execute_target)
-        if args.command in ("execute-target-build", "execute-verification"):
-            from mission_control_next.workflow.journal import get
-
-            get(
-                args.workspace,
-                args.plan,
-                "build-plan" if args.command == "execute-target-build" else "verification-plan",
-            )
-        result = function(
-            args.plan, args.approve, args.actor, args.workspace, wait=not args.no_wait, timeout_seconds=args.timeout
-        )
-    elif args.command == "reconcile-baseline":
-        result = application.reconcile_baseline(args.plan, args.run, args.workspace)
-    elif args.command == "open-baseline":
-        result = application.open_baseline(args.plan, args.workspace)
-    elif args.command == "open-analysis":
-        result = application.open_analysis(args.plan, args.workspace)
-    elif args.command == "open-target":
-        from mission_control_next.workflow.journal import get
-
-        if get(args.workspace, args.plan)["kind"] not in ("build-plan", "verification-plan"):
-            raise ValueError("Choose a target build or verification plan.")
-        result = application.open_baseline(args.plan, args.workspace)
-    elif args.command in ("prepare-repair", "request-repair"):
-        from mission_control_next.project_analysis.inspection import strict_json
-
-        requirements = strict_json(args.requirements.read_text()) if args.requirements else None
-        if args.command == "prepare-repair":
-            result = application.prepare_repair(
-                args.project, args.analysis, args.revision, requirements, args.editable, args.workspace
-            )
-        else:
-            answers = strict_json(args.answers.read_text()) if args.answers else None
-            result = application.request_repair(
-                args.project,
-                args.analysis,
-                args.approve_source,
-                args.actor,
-                args.revision,
-                requirements,
-                args.editable,
-                args.workspace,
-                answers=answers,
-            )
-    elif args.command == "open-repair":
-        result = application.open_repair(args.request, args.workspace)
-    elif args.command == "validate-repair":
-        result = application.validate_repair(args.request, args.workspace)
-    elif args.command == "request-repair-revision":
-        result = application.request_repair_revision(args.request, args.approve_source, args.actor, args.workspace)
-    elif args.command == "review-repair":
-        result = application.review_repair(
-            args.request, args.approve, args.decision, args.actor, args.feedback, args.workspace
-        )
-    elif args.command == "promote-repair":
-        result = application.promote_repair(args.request, args.approve, args.workspace)
-    elif args.command == "prepare-export":
-        result = application.export_source(args.project, args.revision, args.verification_plan, args.workspace)
-    elif args.command == "download-export":
-        raw = application.read_export(args.export, args.workspace)
-        args.output = save_download(
-            raw,
-            args.workspace,
-            args.command
-            + "-"
-            + sha256(raw)[:16]
-            + (
-                ".zip"
-                if args.command in ("download-export", "download-cache")
-                else ".pdf" if args.command == "download-report" else ".diff"
-            ),
-            args.output,
-        )
-        result = {"export_id": args.export, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
-    elif args.command == "generate-report":
-        result = application.generate_report(args.project, args.revision, args.workspace)
-    elif args.command == "download-report":
-        raw = application.read_report(args.report, args.workspace)
-        args.output = save_download(
-            raw,
-            args.workspace,
-            args.command
-            + "-"
-            + sha256(raw)[:16]
-            + (
-                ".zip"
-                if args.command in ("download-export", "download-cache")
-                else ".pdf" if args.command == "download-report" else ".diff"
-            ),
-            args.output,
-        )
-        result = {"report_id": args.report, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
-    elif args.command == "open-translation":
-        result = application.open_translation(args.request, args.workspace)
-    elif args.command == "prepare-annotations":
-        result = application.prepare_annotations(args.project, args.revision, args.path, args.workspace)
-    elif args.command == "request-annotations":
-        result = application.request_annotations(
-            args.project, args.approve_source, args.actor, args.revision, args.path, args.workspace
-        )
-    elif args.command == "open-annotations":
-        result = application.open_annotations(args.request, args.workspace)
-    elif args.command == "check-build-cache":
-        result = application.check_build_cache(args.project, args.revision, args.scope, args.workspace)
-    elif args.command == "cache-build":
-        result = application.store_build_cache(args.plan, args.workspace)
-    elif args.command == "lookup-cache":
-        result = application.lookup_build_cache(args.cache, args.key, args.workspace)
-    elif args.command == "find-build-cache":
-        result = application.find_build_cache(args.plan, args.workspace)
-    elif args.command == "reuse-build-cache":
-        result = application.reuse_build_cache(args.plan, args.cache, args.actor, args.workspace)
-    elif args.command == "download-cache":
-        raw = application.read_build_cache(args.cache, args.workspace)
-        args.output = save_download(
-            raw,
-            args.workspace,
-            args.command
-            + "-"
-            + sha256(raw)[:16]
-            + (
-                ".zip"
-                if args.command in ("download-export", "download-cache")
-                else ".pdf" if args.command == "download-report" else ".diff"
-            ),
-            args.output,
-        )
-        result = {
-            "cache_id": args.cache,
-            "output": str(args.output),
-            "bytes": len(raw),
-            "sha256": sha256(raw),
-            "fresh_build": False,
-            "fresh_behavior_check": False,
-        }
-    elif args.command == "dependency-context":
-        result = application.dependency_context(args.project, args.revision, args.workspace)
-    elif args.command == "dependency-documents":
-        result = application.dependency_documents(args.project, args.revision, args.renew, args.workspace)
-    elif args.command == "repair-diff":
-        raw = application.repair_diff(args.request, args.workspace)
-        args.output = save_download(
-            raw,
-            args.workspace,
-            args.command
-            + "-"
-            + sha256(raw)[:16]
-            + (
-                ".zip"
-                if args.command in ("download-export", "download-cache")
-                else ".pdf" if args.command == "download-report" else ".diff"
-            ),
-            args.output,
-        )
-        result = {
-            "request": args.request,
-            "output": str(args.output),
-            "bytes": len(raw),
-            "sha256": sha256(raw),
-            "source_applied": False,
-        }
-    elif args.command == "resume":
-        result = application.resume_execution(args.plan, args.workspace, timeout_seconds=args.timeout)
-    elif args.command == "evidence":
-        result = application.execution_evidence(args.plan, args.workspace)
-    elif args.command == "read-evidence":
-        raw = application.read_execution_evidence(args.plan, args.path, args.workspace)
-        args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
-        result = {
-            "plan": args.plan,
-            "member": args.path,
-            "output": str(args.output),
-            "bytes": len(raw),
-            "sha256": sha256(raw),
-        }
-    else:
-        raw = application.read_file(args.project, args.path, args.revision, args.workspace)
-        args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
-        result = {
-            "project": args.project,
-            "path": args.path,
-            "output": str(args.output),
-            "bytes": len(raw),
-            "sha256": sha256(raw),
-            "scope": "Original file bytes; not a build or verified export.",
-        }
-    return result
+    return COMMANDS[args.command](args)
 
 
 def main(argv=None):

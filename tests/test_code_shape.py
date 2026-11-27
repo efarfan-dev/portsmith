@@ -16,8 +16,8 @@ SOURCE = ROOT / "src" / "mission_control_next"
 FROZEN = ("worker_template", "capture_kit.py", "portable_format.py")
 
 # Long functions are being split up. These two numbers may only go down.
-LONGEST_ALLOWED = 458
-OVER_200_LINES_ALLOWED = 11
+LONGEST_ALLOWED = 236
+OVER_200_LINES_ALLOWED = 1
 
 
 def functions():
@@ -27,6 +27,32 @@ def functions():
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 yield node.end_lineno - node.lineno + 1, path.relative_to(ROOT), node.name
+
+
+def always_sets(statements, name):
+    """True when running these statements gives `name` a value on every path (errs toward False)."""
+
+    def branch(block):
+        return always_sets(block, name) or isinstance(block[-1], (ast.Raise, ast.Return))
+
+    for statement in statements:
+        if isinstance(statement, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            if any(isinstance(n, ast.Name) and n.id == name for target in targets for n in ast.walk(target)):
+                return True
+        elif isinstance(statement, (ast.Import, ast.ImportFrom)):
+            if any((alias.asname or alias.name).split(".")[0] == name for alias in statement.names):
+                return True
+        elif isinstance(statement, (ast.FunctionDef, ast.ClassDef)):
+            if statement.name == name:
+                return True
+        elif isinstance(statement, ast.If):
+            if statement.orelse and branch(statement.body) and branch(statement.orelse):
+                return True
+        elif isinstance(statement, ast.With):
+            if always_sets(statement.body, name):
+                return True
+    return False
 
 
 class CodeShape(unittest.TestCase):
@@ -44,6 +70,32 @@ class CodeShape(unittest.TestCase):
                     continue
                 with self.subTest(name):
                     self.assertLessEqual(length, 70)
+
+    def test_no_helper_hands_back_a_value_it_may_never_have_set(self):
+        """A helper that returns `x` must set `x` on every path, or receive it. Otherwise one rare
+        path ends in an error nobody saw coming. Splitting long functions makes this easy to get wrong."""
+        known = {("storage/project_store.py", "_report")}  # sets it in a try whose other path raises
+        risky = []
+        for path in sorted(SOURCE.rglob("*.py")):
+            if any(part in str(path) for part in FROZEN):
+                continue
+            for function in ast.walk(ast.parse(path.read_text())):
+                if not isinstance(function, ast.FunctionDef) or not function.name.startswith("_"):
+                    continue
+                last = function.body[-1]
+                if not isinstance(last, ast.Return) or last.value is None:
+                    continue
+                handed_in = {a.arg for a in function.args.args + function.args.kwonlyargs + function.args.posonlyargs}
+                set_somewhere = {
+                    n.id for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+                }
+                values = last.value.elts if isinstance(last.value, ast.Tuple) else [last.value]
+                for value in values:
+                    if not isinstance(value, ast.Name) or value.id in handed_in or value.id not in set_somewhere:
+                        continue
+                    if not always_sets(function.body[:-1], value.id):
+                        risky.append((path.relative_to(SOURCE).as_posix(), function.name))
+        self.assertEqual(sorted(set(risky) - known), [])
 
     @unittest.skipUnless(shutil.which("ruff"), "needs ruff:  pip install ruff")
     def test_the_mistake_finder_is_clean(self):

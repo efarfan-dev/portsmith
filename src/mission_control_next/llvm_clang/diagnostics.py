@@ -127,169 +127,19 @@ def summarize(plan, report, files, *, projection_version=2):
     databases = [
         (n, raw) for n, raw in files.items() if n.startswith("retained/build/") and n.endswith("compile_commands.json")
     ]
-    for member, raw in databases:
-        try:
-            if len(raw) > 1048576:
-                raise ValueError("Compile database exceeds the 1 MiB parsing limit.")
-            rows = wire.decode(raw)
-            if not isinstance(rows, list) or not 0 < len(rows) <= 64 or len(rows) + len(contexts) > 64:
-                raise ValueError("Compile database is not a nonempty bounded array (64 total contexts maximum).")
-            parsed = []
-            for row in rows:
-                argv = row.get("arguments") or shlex.split(row["command"])
-                if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
-                    raise ValueError("Invalid compile arguments.")
-                path = relative(row["file"], row.get("directory"))
-                output = row.get("output") or (argv[argv.index("-o") + 1] if "-o" in argv else "")
-                target = re.search(r"CMakeFiles/([^/]+)\.dir/", output)
-                parsed.append(
-                    {
-                        "source": reference(row["file"], cwd=row.get("directory")),
-                        "directory": row.get("directory"),
-                        "argv": argv,
-                        "target": target[1] if target else None,
-                        "database_member": member,
-                        "database_sha256": sha256(raw),
-                        "requested_for_ir": path in capture["runner"]["config"]["build"]["sources"],
-                        "build_invocation_observed": False,
-                        "build_stream_lines": [],
-                    }
-                )
-            contexts.extend(parsed)
-            database_state = "Available"
-        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
-            database_issues.append(
-                {
-                    "member": member,
-                    "sha256": sha256(raw),
-                    "reason": str(error),
-                    "scope": "Entire database left unexamined; no context subset was silently truncated. Original bytes remain accessible.",
-                }
-            )
-    if database_issues:
-        database_state = "Partially available" if contexts else "Unavailable; inspect retained database"
-    build = next((s for s in stages if s["name"].endswith("build") and s["phase"] == "build"), None)
-    if not contexts and capture["runner"]["config"]["build"]["system"] == "direct" and build:
-        for source in capture["runner"]["config"]["build"]["sources"]:
-            contexts.append(
-                {
-                    "source": reference(root + "/source/" + source),
-                    "directory": None,
-                    "argv": build["argv"],
-                    "target": capture["runner"]["config"]["build"]["target"],
-                    "database_member": None,
-                    "requested_for_ir": True,
-                    "build_invocation_observed": True,
-                    "build_stream_lines": [],
-                    "context_kind": "Explicit reviewed direct compile/link driver command; per-unit completion is not independently observed",
-                }
-            )
-    completed_targets = []
-    if build:
-        for number, line in enumerate(build["stdout"].splitlines(), 1):
-            target = re.search(r"\bBuilt target ([A-Za-z_][A-Za-z0-9_.-]*)", line)
-            if target and target[1] not in completed_targets:
-                completed_targets.append(target[1])
-            for context in contexts:
-                raw_path = context["source"]["raw_path"]
-                if raw_path in line and re.search(r"(?:clang|clang\+\+|gcc|g\+\+)(?:-\d+)?\b.*\s-c\s", line):
-                    context["build_invocation_observed"] = True
-                    context["build_stream_lines"].append(number)
+    build, database_state, completed_targets = _compile_contexts(
+        databases, contexts, relative, reference, capture, database_issues, stages, root, database_state
+    )
 
     ir = []
     ir_records = []
-    for name, raw in files.items():
-        if name.startswith("retained/ir/") and name.endswith("commands.json"):
-            rows = wire.decode(raw)
-            if not isinstance(rows, list) or len(rows) > 64:
-                raise IntegrityError("Invalid bounded IR command evidence.")
-            ir_records.extend(rows)
-    # A failed replay may only report completed invocations on stdout.
-    if not ir_records:
-        import json
-
-        for stage in stages:
-            if stage["phase"] == "analysis" and stage["name"].endswith("llvm-evidence"):
-                remaining = stage["stdout"].lstrip()
-                decoder = json.JSONDecoder()
-                while remaining:
-                    try:
-                        row, end = decoder.raw_decode(remaining)
-                    except ValueError:
-                        break
-                    if isinstance(row, dict) and "argv" in row:
-                        ir_records.append(row)
-                    remaining = remaining[end:].lstrip()
-    for stage in stages:
-        if stage["phase"] == "analysis" and "-emit-llvm" in stage["argv"]:
-            ir_records.append(dict(stage, cwd=None))
-    for row in ir_records:
-        argv = row["argv"]
-        output = argv[argv.index("-o") + 1] if "-o" in argv else None
-        member = "retained/" + output[len(root) + 1 :] if output and output.startswith(root + "/") else None
-        sources = [
-            arg for arg in argv if relative(arg, row.get("cwd")) in capture["runner"]["config"]["build"]["sources"]
-        ]
-        present = bool(member in files)
-        digest = sha256(files[member]) if present else None
-        if row.get("llvm_sha256") and row["llvm_sha256"] != digest:
-            raise IntegrityError("IR bytes differ from the authenticated compiler invocation record.")
-        ir.append(
-            {
-                "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
-                "member": member,
-                "sha256": digest,
-                "available": present and row["exit_code"] == 0 and not row.get("reason"),
-                "argv": argv,
-                "cwd": row.get("cwd"),
-                "exit_code": row["exit_code"],
-                "reason": row.get("reason"),
-                "child_reaped": row.get("child_reaped"),
-            }
-        )
-        # Keep compiler locations tied to the raw replay stream.
-        for index, stage in enumerate(stages):
-            if stage["phase"] == "analysis" and stage["name"].endswith("llvm-evidence"):
-                diagnostics(row.get("stderr", ""), index, "stdout", scope="IR replay record stderr", cwd=row.get("cwd"))
-                break
+    _llvm_ir_units(files, ir_records, stages, root, relative, capture, ir, reference, diagnostics)
     build_ok = bool(build and build["exit_code"] == 0 and not build.get("reason") and build["child_reaped"])
     failed = next((s for s in stages if s["exit_code"] or s.get("reason") or not s["child_reaped"]), None)
     completed = report["response"].get("cleanup_confirmed") is True
-    if failed and (failed.get("reason") or not failed["child_reaped"]):
-        outcome = "execution_resource_or_cleanup_failure"
-        completed = False
-    elif failed and failed["phase"] == "dependency":
-        outcome = "dependency_setup_failure"
-    elif failed and failed["name"].endswith("configure"):
-        outcome = "configuration_failure"
-    elif failed and failed["phase"] == "build":
-        categories = {f["category"] for f in findings if f["severity"] in ("error", "fatal error")}
-        outcome = (
-            "source_compilation_failure"
-            if "source_compile" in categories
-            else "linker_failure" if "linker" in categories else "build_failure_without_source_diagnostic"
-        )
-    elif failed and failed["phase"] == "analysis":
-        outcome = "ir_generation_failure"
-    else:
-        outcome = "target_build_completed"
-    if not completed and not failed:
-        outcome = "execution_resource_or_cleanup_failure"
-    requested = capture["runner"]["config"]["build"]["sources"]
-    produced = {r["source"]["execution_path"] for r in ir if r["available"] and r["source"]}
-    limits = list(plan["scope"]["limitations"])
-    if len(contexts) > 64:
-        raise IntegrityError("Compile context coverage exceeded its bound; no subset was claimed complete.")
-    if database_state != "Available" and capture["runner"]["config"]["build"]["system"] == "cmake":
-        limits.append(
-            "No compile_commands.json was produced; per-file compile context is unavailable. Make custom recipes also do not supply it through the existing CMake bridge."
-        )
-    if not build_ok:
-        ir_reason = "Unavailable or partial: the target build failed/stopped before the planned IR phase."
-    elif failed and failed["phase"] == "analysis":
-        ir_reason = "IR emission failed or was incomplete; inspect the actual replay/helper logs."
-    else:
-        ir_reason = "IR artifacts are diagnostics only; they do not establish runtime behavior or portability."
+    outcome, completed, requested, produced, ir_reason, limits = _outcome_of(
+        failed, findings, capture, ir, plan, contexts, database_state, build_ok, completed
+    )
     source_files = [n for n in mapping if PurePosixPath(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
     observed = {r["source"]["execution_path"] for r in contexts if r["build_invocation_observed"]}
     declared = [t["name"] for t in plan["scope"]["declared_targets"] if "name" in t]
@@ -359,3 +209,174 @@ def summarize(plan, report, files, *, projection_version=2):
     if projection_version >= 2:
         result["projection_version"] = projection_version
     return result
+
+
+def _compile_contexts(databases, contexts, relative, reference, capture, database_issues, stages, root, database_state):
+    """Read the compile databases a build left behind: which file was compiled with which options."""
+    for member, raw in databases:
+        try:
+            if len(raw) > 1048576:
+                raise ValueError("Compile database exceeds the 1 MiB parsing limit.")
+            rows = wire.decode(raw)
+            if not isinstance(rows, list) or not 0 < len(rows) <= 64 or len(rows) + len(contexts) > 64:
+                raise ValueError("Compile database is not a nonempty bounded array (64 total contexts maximum).")
+            parsed = []
+            for row in rows:
+                argv = row.get("arguments") or shlex.split(row["command"])
+                if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):
+                    raise ValueError("Invalid compile arguments.")
+                path = relative(row["file"], row.get("directory"))
+                output = row.get("output") or (argv[argv.index("-o") + 1] if "-o" in argv else "")
+                target = re.search(r"CMakeFiles/([^/]+)\.dir/", output)
+                parsed.append(
+                    {
+                        "source": reference(row["file"], cwd=row.get("directory")),
+                        "directory": row.get("directory"),
+                        "argv": argv,
+                        "target": target[1] if target else None,
+                        "database_member": member,
+                        "database_sha256": sha256(raw),
+                        "requested_for_ir": path in capture["runner"]["config"]["build"]["sources"],
+                        "build_invocation_observed": False,
+                        "build_stream_lines": [],
+                    }
+                )
+            contexts.extend(parsed)
+            database_state = "Available"
+        except (ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
+            database_issues.append(
+                {
+                    "member": member,
+                    "sha256": sha256(raw),
+                    "reason": str(error),
+                    "scope": "Entire database left unexamined; no context subset was silently truncated. Original bytes remain accessible.",
+                }
+            )
+    if database_issues:
+        database_state = "Partially available" if contexts else "Unavailable; inspect retained database"
+    build = next((s for s in stages if s["name"].endswith("build") and s["phase"] == "build"), None)
+    if not contexts and capture["runner"]["config"]["build"]["system"] == "direct" and build:
+        for source in capture["runner"]["config"]["build"]["sources"]:
+            contexts.append(
+                {
+                    "source": reference(root + "/source/" + source),
+                    "directory": None,
+                    "argv": build["argv"],
+                    "target": capture["runner"]["config"]["build"]["target"],
+                    "database_member": None,
+                    "requested_for_ir": True,
+                    "build_invocation_observed": True,
+                    "build_stream_lines": [],
+                    "context_kind": "Explicit reviewed direct compile/link driver command; per-unit completion is not independently observed",
+                }
+            )
+    completed_targets = []
+    if build:
+        for number, line in enumerate(build["stdout"].splitlines(), 1):
+            target = re.search(r"\bBuilt target ([A-Za-z_][A-Za-z0-9_.-]*)", line)
+            if target and target[1] not in completed_targets:
+                completed_targets.append(target[1])
+            for context in contexts:
+                raw_path = context["source"]["raw_path"]
+                if raw_path in line and re.search(r"(?:clang|clang\+\+|gcc|g\+\+)(?:-\d+)?\b.*\s-c\s", line):
+                    context["build_invocation_observed"] = True
+                    context["build_stream_lines"].append(number)
+    return build, database_state, completed_targets
+
+
+def _llvm_ir_units(files, ir_records, stages, root, relative, capture, ir, reference, diagnostics):
+    """Match each LLVM intermediate file the run kept to the source file and command that produced it."""
+    for name, raw in files.items():
+        if name.startswith("retained/ir/") and name.endswith("commands.json"):
+            rows = wire.decode(raw)
+            if not isinstance(rows, list) or len(rows) > 64:
+                raise IntegrityError("Invalid bounded IR command evidence.")
+            ir_records.extend(rows)
+    # A failed replay may only report completed invocations on stdout.
+    if not ir_records:
+        import json
+
+        for stage in stages:
+            if stage["phase"] == "analysis" and stage["name"].endswith("llvm-evidence"):
+                remaining = stage["stdout"].lstrip()
+                decoder = json.JSONDecoder()
+                while remaining:
+                    try:
+                        row, end = decoder.raw_decode(remaining)
+                    except ValueError:
+                        break
+                    if isinstance(row, dict) and "argv" in row:
+                        ir_records.append(row)
+                    remaining = remaining[end:].lstrip()
+    for stage in stages:
+        if stage["phase"] == "analysis" and "-emit-llvm" in stage["argv"]:
+            ir_records.append(dict(stage, cwd=None))
+    for row in ir_records:
+        argv = row["argv"]
+        output = argv[argv.index("-o") + 1] if "-o" in argv else None
+        member = "retained/" + output[len(root) + 1 :] if output and output.startswith(root + "/") else None
+        sources = [
+            arg for arg in argv if relative(arg, row.get("cwd")) in capture["runner"]["config"]["build"]["sources"]
+        ]
+        present = bool(member in files)
+        digest = sha256(files[member]) if present else None
+        if row.get("llvm_sha256") and row["llvm_sha256"] != digest:
+            raise IntegrityError("IR bytes differ from the authenticated compiler invocation record.")
+        ir.append(
+            {
+                "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
+                "member": member,
+                "sha256": digest,
+                "available": present and row["exit_code"] == 0 and not row.get("reason"),
+                "argv": argv,
+                "cwd": row.get("cwd"),
+                "exit_code": row["exit_code"],
+                "reason": row.get("reason"),
+                "child_reaped": row.get("child_reaped"),
+            }
+        )
+        # Keep compiler locations tied to the raw replay stream.
+        for index, stage in enumerate(stages):
+            if stage["phase"] == "analysis" and stage["name"].endswith("llvm-evidence"):
+                diagnostics(row.get("stderr", ""), index, "stdout", scope="IR replay record stderr", cwd=row.get("cwd"))
+                break
+
+
+def _outcome_of(failed, findings, capture, ir, plan, contexts, database_state, build_ok, completed):
+    """Name how the analysis ended, and say why no intermediate files exist when there are none."""
+    if failed and (failed.get("reason") or not failed["child_reaped"]):
+        outcome = "execution_resource_or_cleanup_failure"
+        completed = False
+    elif failed and failed["phase"] == "dependency":
+        outcome = "dependency_setup_failure"
+    elif failed and failed["name"].endswith("configure"):
+        outcome = "configuration_failure"
+    elif failed and failed["phase"] == "build":
+        categories = {f["category"] for f in findings if f["severity"] in ("error", "fatal error")}
+        outcome = (
+            "source_compilation_failure"
+            if "source_compile" in categories
+            else "linker_failure" if "linker" in categories else "build_failure_without_source_diagnostic"
+        )
+    elif failed and failed["phase"] == "analysis":
+        outcome = "ir_generation_failure"
+    else:
+        outcome = "target_build_completed"
+    if not completed and not failed:
+        outcome = "execution_resource_or_cleanup_failure"
+    requested = capture["runner"]["config"]["build"]["sources"]
+    produced = {r["source"]["execution_path"] for r in ir if r["available"] and r["source"]}
+    limits = list(plan["scope"]["limitations"])
+    if len(contexts) > 64:
+        raise IntegrityError("Compile context coverage exceeded its bound; no subset was claimed complete.")
+    if database_state != "Available" and capture["runner"]["config"]["build"]["system"] == "cmake":
+        limits.append(
+            "No compile_commands.json was produced; per-file compile context is unavailable. Make custom recipes also do not supply it through the existing CMake bridge."
+        )
+    if not build_ok:
+        ir_reason = "Unavailable or partial: the target build failed/stopped before the planned IR phase."
+    elif failed and failed["phase"] == "analysis":
+        ir_reason = "IR emission failed or was incomplete; inspect the actual replay/helper logs."
+    else:
+        ir_reason = "IR artifacts are diagnostics only; they do not establish runtime behavior or portability."
+    return outcome, completed, requested, produced, ir_reason, limits

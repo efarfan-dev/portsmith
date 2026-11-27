@@ -124,6 +124,87 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         b for b in report["build"]["files"] if b["system"] == "make" and str(PurePosixPath(b["path"]).parent) == root
     ]
     has_cmake = "CMakeLists.txt" in files
+    checks = _note_missing_build_details(
+        config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
+    )
+    # Reuse existing individual test executables as well as declared suites.
+    existing_test_files = [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
+    if not checks and existing_test_files:
+        missing.append(
+            "Existing test sources were found without a supported suite declaration. Configure their complete entry point/consumer and checks; no tests were discarded."
+        )
+    checks, test_questions, advice_id, test_assumptions = _checks_from_saved_advice(
+        checks,
+        existing_test_files,
+        workspace,
+        view,
+        use_saved_advice,
+        root,
+        config,
+        platform,
+        missing,
+        generated,
+        test_assumptions,
+        test_questions,
+        advice_id,
+    )
+    missing, checks = _apply_requested_checks(
+        options, checks, ctest, make, missing, existing_test_files, config, prefix, generated, files
+    )
+    language_conflict = bool(
+        config
+        and config["build"]["system"] == "direct"
+        and any(
+            file_policy.classify(name).get("language") == "C++" and PurePosixPath(name).suffix.lower() == ".c"
+            for name in config["build"]["sources"]
+        )
+    )
+    if language_conflict:
+        missing.append(
+            "The checked direct-worker compiler selection cannot preserve case-sensitive C++ .C inputs. Keep source unchanged and review an existing/generated CMake build or a compatible worker update; do not rename or reinterpret it as C."
+        )
+    if config and not test_questions and not language_conflict:
+        try:
+            wire.configuration(files, config)
+            wire.normalize(checks)
+            commands = wire.steps(files, config, checks, wire.PLATFORMS[platform], "original")
+        except (ValueError, TypeError, KeyError) as error:
+            missing.append(str(error))
+            commands = []
+    else:
+        commands = []
+    return {
+        "project_id": project,
+        "revision_id": view["revision"]["id"],
+        "source_tree_sha256": view["revision"]["tree_sha256"],
+        "inspection_sha256": identity(report),
+        "platform": wire.PLATFORMS[platform],
+        "platform_selection": "Explicit original-platform selection; not inferred from the host",
+        "build_root": root,
+        "source_mapping": mapping,
+        "generated_files": generated,
+        "inspection": {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
+        "existing_test_files": existing_test_files,
+        "configuration": config,
+        "checks": checks,
+        "advice_id": advice_id,
+        "test_assumptions": test_assumptions,
+        "test_questions": test_questions,
+        "dependency_setup": detected["dependencies"],
+        "commands": commands,
+        "missing_configuration": list(dict.fromkeys(missing)),
+        "warnings": warnings,
+        "state": "Configuration required" if missing else "Ready for exact review",
+        "source_sharing_sha256": identity(
+            {"revision": view["revision"]["id"], "tree": view["revision"]["tree_sha256"], "root": root}
+        ),
+    }, files
+
+
+def _note_missing_build_details(
+    config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
+):
+    """Fill in the build settings the project's own files state, and list what a person still has to choose."""
     if config:
         if (
             has_cmake
@@ -178,12 +259,25 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
                     behavior="Run the entire existing CTest suite without filters; retain remote inventory and JUnit results.",
                 )
             ]
-    # Reuse existing individual test executables as well as declared suites.
-    existing_test_files = [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
-    if not checks and existing_test_files:
-        missing.append(
-            "Existing test sources were found without a supported suite declaration. Configure their complete entry point/consumer and checks; no tests were discarded."
-        )
+    return checks
+
+
+def _checks_from_saved_advice(
+    checks,
+    existing_test_files,
+    workspace,
+    view,
+    use_saved_advice,
+    root,
+    config,
+    platform,
+    missing,
+    generated,
+    test_assumptions,
+    test_questions,
+    advice_id,
+):
+    """When a project has no tests of its own, use the checks a model suggested earlier and a person saved."""
     if not checks and not existing_test_files:
         saved_advice = [
             r
@@ -218,6 +312,13 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
             missing.append(
                 "Suitable existing tests absent. Request revision-bound Codex input/check advice, or supply reviewed input-only checks and a separate harness."
             )
+    return checks, test_questions, advice_id, test_assumptions
+
+
+def _apply_requested_checks(
+    options, checks, ctest, make, missing, existing_test_files, config, prefix, generated, files
+):
+    """Apply checks a person asked for. A project's own test suite can be added to, never cut down."""
     if "checks" in options:
         replacement = options["checks"]
         if checks and (ctest or make):
@@ -241,54 +342,7 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         if not isinstance(text, str):
             raise ValueError("Generated files must be source strings.")
         files[name] = text.encode()
-    language_conflict = bool(
-        config
-        and config["build"]["system"] == "direct"
-        and any(
-            file_policy.classify(name).get("language") == "C++" and PurePosixPath(name).suffix.lower() == ".c"
-            for name in config["build"]["sources"]
-        )
-    )
-    if language_conflict:
-        missing.append(
-            "The checked direct-worker compiler selection cannot preserve case-sensitive C++ .C inputs. Keep source unchanged and review an existing/generated CMake build or a compatible worker update; do not rename or reinterpret it as C."
-        )
-    if config and not test_questions and not language_conflict:
-        try:
-            wire.configuration(files, config)
-            wire.normalize(checks)
-            commands = wire.steps(files, config, checks, wire.PLATFORMS[platform], "original")
-        except (ValueError, TypeError, KeyError) as error:
-            missing.append(str(error))
-            commands = []
-    else:
-        commands = []
-    return {
-        "project_id": project,
-        "revision_id": view["revision"]["id"],
-        "source_tree_sha256": view["revision"]["tree_sha256"],
-        "inspection_sha256": identity(report),
-        "platform": wire.PLATFORMS[platform],
-        "platform_selection": "Explicit original-platform selection; not inferred from the host",
-        "build_root": root,
-        "source_mapping": mapping,
-        "generated_files": generated,
-        "inspection": {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
-        "existing_test_files": existing_test_files,
-        "configuration": config,
-        "checks": checks,
-        "advice_id": advice_id,
-        "test_assumptions": test_assumptions,
-        "test_questions": test_questions,
-        "dependency_setup": detected["dependencies"],
-        "commands": commands,
-        "missing_configuration": list(dict.fromkeys(missing)),
-        "warnings": warnings,
-        "state": "Configuration required" if missing else "Ready for exact review",
-        "source_sharing_sha256": identity(
-            {"revision": view["revision"]["id"], "tree": view["revision"]["tree_sha256"], "root": root}
-        ),
-    }, files
+    return missing, checks
 
 
 def prepare(workspace, project, *, platform, revision=None, options=None, renew=False):

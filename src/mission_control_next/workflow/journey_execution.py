@@ -230,35 +230,7 @@ def run(workspace, root, value, *, token, github=None):
     claim = journal.child(workspace, plan, "journey-execution-claim")
     if not claim:
         # Verify exact current producer, then reserve before the only dispatch.
-        client.published()
-        protocol.validate(request, historical=False)
-        existing = client.observe(request)
-        claim, created = journal.append(
-            workspace,
-            root["revision_id"],
-            "journey-execution-claim",
-            dict(journey_id=root["id"], plan_sha256=plan["sha256"], review_sha256=request["review_sha256"]),
-            parent=plan["id"],
-            key="journey-execution-claim:" + plan["id"],
-        )
-        if created and not existing:
-            _event(
-                workspace,
-                root,
-                value["state"]["stage"],
-                "Sending the approved dispatch to GitHub.",
-                candidate_revision=value["candidate_revision"],
-                changed=value["state"].get("changed", False),
-            )
-            client.dispatch(request)
-            _event(
-                workspace,
-                root,
-                value["state"]["stage"],
-                "GitHub accepted the dispatch. Waiting for the run ID.",
-                candidate_revision=value["candidate_revision"],
-                changed=value["state"].get("changed", False),
-            )
+        claim = _claim_and_send(client, protocol, request, workspace, root, plan, value)
     started = time.monotonic()
     while not token.is_set() and time.monotonic() - started < 1500:
         observed = [
@@ -314,175 +286,224 @@ def run(workspace, root, value, *, token, github=None):
             continue
         evidence = client.collect(request, remote)
         if evidence is None:
-            raw = client.logs(remote["id"])
-            detail = dict(
-                journey_id=root["id"],
-                run=remote,
-                logs_sha256=sha256(raw),
-                message="The completed run has no final worker receipt. Inspect the retained GitHub logs.",
-            )
-            blobs = {sha256(raw): raw}
-            partial = getattr(client, "partial_evidence", None)
-            if isinstance(partial, dict):
-                archive = partial["archive"]
-                detail.update(partial_archive_sha256=sha256(archive), artifact=partial["artifact"])
-                blobs[sha256(archive)] = archive
-            if not journal.child(workspace, plan, "journey-infrastructure-failure"):
-                journal.append(
-                    workspace,
-                    root["revision_id"],
-                    "journey-infrastructure-failure",
-                    detail,
-                    parent=plan["id"],
-                    key="journey-infrastructure-failure:" + plan["id"],
-                    blobs=blobs,
-                )
-            if remote.get("conclusion") == "cancelled":
-                _event(
-                    workspace,
-                    root,
-                    "canceled",
-                    "GitHub confirmed cancellation. The run log is retained.",
-                    candidate_revision=value["candidate_revision"],
-                    changed=value["state"].get("changed", False),
-                    run=remote,
-                    collection_finished=True,
-                )
-                return None
-            raise ValueError(
-                "GitHub finished without a final worker receipt. Inspect the retained run logs or review an updated worker."
-            )
-        files = read_archive(evidence["archive"])
-        report = evidence["report"]
-        protocol.verify_response(request, report, files)
-        summary = summarize(request, report, protocol=protocol)
-        membership_error = None
-        if summary["frozen"] and value["plan"].get("check_policy"):
-            from mission_control_next.baseline_creation.portable_format import validate_case_names
-
-            names = [
-                name
-                for row in summary["observations"]
-                for name in summary["suites"].get(row["name"], {}).get("names", [row["name"]])
-            ]
-            try:
-                validate_case_names(value["plan"]["baseline_cases"], names)
-            except ValueError as error:
-                membership_error = str(error)
-                summary["frozen"] = False
-        if summary["frozen"]:
-            executable = "retained/build/" + wire.executable_name(
-                request["capture_plan"]["runner"]["config"]["build"]["executable"], request["capture_plan"]["platform"]
-            )
-            if not files.get(executable):
-                raise ValueError("Successful execution lacks its retained native executable; no pass was recorded.")
-        executable_sha256 = sha256(files[executable]) if summary["frozen"] else None
-        comparison = None
-        if request["capture_plan"].get("baseline_reference"):
-            reference = request["capture_plan"]["baseline_reference"]
-            original = journal.get(workspace, reference["record"], "journey-execution-result")
-            original_files = read_archive(journal.blob(workspace, original["document"]["archive_sha256"]))
-            if wire.identity(wire.manifest(original_files)) != reference["artifact_sha256"]:
-                raise ValueError("Original artifact identity changed; no comparison was accepted.")
-            original_report = wire.decode(original_files["comparison.json"])
-            from mission_control_next.workflow.verification import compare
-
-            comparison = compare(request, report, original_report)
-            if comparison != report.get("comparison"):
-                raise ValueError("Worker comparison differs from recomputed original observations.")
-        if doc.get("imported_baseline"):
-            from mission_control_next.workflow import portable_baseline as portable
-
-            ref, imported = portable.selected(workspace, value, doc["imported_baseline"]["record"])
-            comparison = dict(
-                portable.compare_target(imported["observations"], report, summary),
-                baseline=dict(record=ref["record"], sha256=ref["sha256"], kind="imported"),
-                policy="User-supplied original observations compared with the authenticated target receipt.",
-            )
-        output_proof = None
-        if comparison:
-            from mission_control_next.reports.outcomes import case_outputs, compare_outputs
-
-            if doc.get("imported_baseline"):
-                left = {
-                    c["name"]: (c["stdout"], c.get("stderr", ""), c.get("exit_code", 0))
-                    for c in ref["cases"]
-                    if "stdout" in c
-                }
-            else:
-                left = case_outputs(original["document"]["stages"])
-            right = case_outputs(summary["stages"])
-            names = [n for suite in summary["suites"].values() for n in suite["names"]]
-            names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-            output_proof = compare_outputs(left, right, names)
-        # A capture made by an older kit may have check status but no original program output.
-        # Record target success in that case, with its original comparison unconfirmed.
-        unavailable = bool(
-            doc.get("imported_baseline")
-            and comparison
-            and comparison.get("checks")
-            and all(
-                c.get("matched") or (c.get("output_available") is False and c.get("inventory_matched"))
-                for c in comparison["checks"]
-            )
-        )
-        passed = bool(
-            summary["frozen"]
-            and (comparison is None or comparison["matched"] or unavailable)
-            and not (output_proof and output_proof["different"])
-        )
-        if doc["label"] == "Target tests" and not comparison:
-            passed = passed and all(s["exit_code"] == 0 for s in summary["stages"] if s["phase"] == "check")
-        output = dict(
-            journey_id=root["id"],
-            label=doc["label"],
-            run=remote,
-            passed=passed,
-            matched=bool(passed and comparison and comparison["matched"] and output_proof and output_proof["complete"]),
-            comparison=comparison,
-            output_comparison=output_proof,
-            stages=summary["stages"],
-            # Each test inside a CTest suite counts once; the suite's own line does not. A suite that
-            # never ran (the build failed first) contributes nothing, not minus one.
-            test_count=sum(1 for seen in summary["observations"] if seen["name"] not in summary["suites"])
-            + sum(suite["count"] for suite in summary["suites"].values()),
-            suites=summary["suites"],
-            environment=summary["environment"],
-            sanitizers=summary["sanitizers"],
-            artifact=evidence["artifact"],
-            archive_sha256=sha256(evidence["archive"]),
-            artifact_manifest_sha256=wire.identity(wire.manifest(files)),
-            report_sha256=report["record_sha256"],
-            logs_sha256=sha256(evidence["logs"]),
-            plan_id=plan["id"],
-            source_revision=doc["revision_id"],
-            source_tree_sha256=doc["source_tree_sha256"],
-            executable_sha256=executable_sha256,
-            authenticated=True,
-        )
-        if membership_error:
-            output["membership_error"] = membership_error
-        blobs = {sha256(evidence["archive"]): evidence["archive"], sha256(evidence["logs"]): evidence["logs"]}
-        if evidence.get("log_archive"):
-            output["logs_archive_sha256"] = sha256(evidence["log_archive"])
-            blobs[output["logs_archive_sha256"]] = evidence["log_archive"]
-        existing_result = journal.child(workspace, plan, "journey-execution-result")
-        if existing_result:
-            return existing_result["document"]
-        return journal.append(
-            workspace,
-            root["revision_id"],
-            "journey-execution-result",
-            output,
-            parent=plan["id"],
-            key="journey-execution-result:" + plan["id"],
-            blobs=blobs,
-        )[0]["document"]
+            return _record_missing_results(client, remote, root, workspace, plan, value)
+        return _verify_and_record(evidence, protocol, request, value, workspace, doc, root, remote, plan)
     if token.is_set():
         return None
     raise ValueError(
         "Bounded monitoring ended. The saved GitHub claim/run is retained; resume evidence collection without redispatching."
     )
+
+
+def _record_missing_results(client, remote, root, workspace, plan, value):
+    """A finished run that left no results package: keep its logs as evidence and stop. It never counts as a result."""
+    from mission_control_next.workflow.journey import _event
+
+    raw = client.logs(remote["id"])
+    detail = dict(
+        journey_id=root["id"],
+        run=remote,
+        logs_sha256=sha256(raw),
+        message="The completed run has no final worker receipt. Inspect the retained GitHub logs.",
+    )
+    blobs = {sha256(raw): raw}
+    partial = getattr(client, "partial_evidence", None)
+    if isinstance(partial, dict):
+        archive = partial["archive"]
+        detail.update(partial_archive_sha256=sha256(archive), artifact=partial["artifact"])
+        blobs[sha256(archive)] = archive
+    if not journal.child(workspace, plan, "journey-infrastructure-failure"):
+        journal.append(
+            workspace,
+            root["revision_id"],
+            "journey-infrastructure-failure",
+            detail,
+            parent=plan["id"],
+            key="journey-infrastructure-failure:" + plan["id"],
+            blobs=blobs,
+        )
+    if remote.get("conclusion") == "cancelled":
+        _event(
+            workspace,
+            root,
+            "canceled",
+            "GitHub confirmed cancellation. The run log is retained.",
+            candidate_revision=value["candidate_revision"],
+            changed=value["state"].get("changed", False),
+            run=remote,
+            collection_finished=True,
+        )
+        return None
+    raise ValueError(
+        "GitHub finished without a final worker receipt. Inspect the retained run logs or review an updated worker."
+    )
+
+
+def _verify_and_record(evidence, protocol, request, value, workspace, doc, root, remote, plan):
+    """Verify a finished run's results package, compare it with the baseline, and save the result. Nothing is saved unless every check on the package holds."""
+    files = read_archive(evidence["archive"])
+    report = evidence["report"]
+    protocol.verify_response(request, report, files)
+    summary = summarize(request, report, protocol=protocol)
+    membership_error = None
+    if summary["frozen"] and value["plan"].get("check_policy"):
+        from mission_control_next.baseline_creation.portable_format import validate_case_names
+
+        names = [
+            name
+            for row in summary["observations"]
+            for name in summary["suites"].get(row["name"], {}).get("names", [row["name"]])
+        ]
+        try:
+            validate_case_names(value["plan"]["baseline_cases"], names)
+        except ValueError as error:
+            membership_error = str(error)
+            summary["frozen"] = False
+    if summary["frozen"]:
+        executable = "retained/build/" + wire.executable_name(
+            request["capture_plan"]["runner"]["config"]["build"]["executable"], request["capture_plan"]["platform"]
+        )
+        if not files.get(executable):
+            raise ValueError("Successful execution lacks its retained native executable; no pass was recorded.")
+    executable_sha256 = sha256(files[executable]) if summary["frozen"] else None
+    comparison = None
+    if request["capture_plan"].get("baseline_reference"):
+        reference = request["capture_plan"]["baseline_reference"]
+        original = journal.get(workspace, reference["record"], "journey-execution-result")
+        original_files = read_archive(journal.blob(workspace, original["document"]["archive_sha256"]))
+        if wire.identity(wire.manifest(original_files)) != reference["artifact_sha256"]:
+            raise ValueError("Original artifact identity changed; no comparison was accepted.")
+        original_report = wire.decode(original_files["comparison.json"])
+        from mission_control_next.workflow.verification import compare
+
+        comparison = compare(request, report, original_report)
+        if comparison != report.get("comparison"):
+            raise ValueError("Worker comparison differs from recomputed original observations.")
+    if doc.get("imported_baseline"):
+        from mission_control_next.workflow import portable_baseline as portable
+
+        ref, imported = portable.selected(workspace, value, doc["imported_baseline"]["record"])
+        comparison = dict(
+            portable.compare_target(imported["observations"], report, summary),
+            baseline=dict(record=ref["record"], sha256=ref["sha256"], kind="imported"),
+            policy="User-supplied original observations compared with the authenticated target receipt.",
+        )
+    output_proof = None
+    if comparison:
+        from mission_control_next.reports.outcomes import case_outputs, compare_outputs
+
+        if doc.get("imported_baseline"):
+            left = {
+                c["name"]: (c["stdout"], c.get("stderr", ""), c.get("exit_code", 0))
+                for c in ref["cases"]
+                if "stdout" in c
+            }
+        else:
+            left = case_outputs(original["document"]["stages"])
+        right = case_outputs(summary["stages"])
+        names = [n for suite in summary["suites"].values() for n in suite["names"]]
+        names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
+        output_proof = compare_outputs(left, right, names)
+    # A capture made by an older kit may have check status but no original program output.
+    # Record target success in that case, with its original comparison unconfirmed.
+    unavailable = bool(
+        doc.get("imported_baseline")
+        and comparison
+        and comparison.get("checks")
+        and all(
+            c.get("matched") or (c.get("output_available") is False and c.get("inventory_matched"))
+            for c in comparison["checks"]
+        )
+    )
+    passed = bool(
+        summary["frozen"]
+        and (comparison is None or comparison["matched"] or unavailable)
+        and not (output_proof and output_proof["different"])
+    )
+    if doc["label"] == "Target tests" and not comparison:
+        passed = passed and all(s["exit_code"] == 0 for s in summary["stages"] if s["phase"] == "check")
+    output = dict(
+        journey_id=root["id"],
+        label=doc["label"],
+        run=remote,
+        passed=passed,
+        matched=bool(passed and comparison and comparison["matched"] and output_proof and output_proof["complete"]),
+        comparison=comparison,
+        output_comparison=output_proof,
+        stages=summary["stages"],
+        # Each test inside a CTest suite counts once; the suite's own line does not. A suite that
+        # never ran (the build failed first) contributes nothing, not minus one.
+        test_count=sum(1 for seen in summary["observations"] if seen["name"] not in summary["suites"])
+        + sum(suite["count"] for suite in summary["suites"].values()),
+        suites=summary["suites"],
+        environment=summary["environment"],
+        sanitizers=summary["sanitizers"],
+        artifact=evidence["artifact"],
+        archive_sha256=sha256(evidence["archive"]),
+        artifact_manifest_sha256=wire.identity(wire.manifest(files)),
+        report_sha256=report["record_sha256"],
+        logs_sha256=sha256(evidence["logs"]),
+        plan_id=plan["id"],
+        source_revision=doc["revision_id"],
+        source_tree_sha256=doc["source_tree_sha256"],
+        executable_sha256=executable_sha256,
+        authenticated=True,
+    )
+    if membership_error:
+        output["membership_error"] = membership_error
+    blobs = {sha256(evidence["archive"]): evidence["archive"], sha256(evidence["logs"]): evidence["logs"]}
+    if evidence.get("log_archive"):
+        output["logs_archive_sha256"] = sha256(evidence["log_archive"])
+        blobs[output["logs_archive_sha256"]] = evidence["log_archive"]
+    existing_result = journal.child(workspace, plan, "journey-execution-result")
+    if existing_result:
+        return existing_result["document"]
+    return journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-execution-result",
+        output,
+        parent=plan["id"],
+        key="journey-execution-result:" + plan["id"],
+        blobs=blobs,
+    )[0]["document"]
+
+
+def _claim_and_send(client, protocol, request, workspace, root, plan, value):
+    """Reserve this exact run, then send it to GitHub once. A run that already exists there is never sent again."""
+    from mission_control_next.workflow.journey import _event
+
+    # Verify exact current producer, then reserve before the only dispatch.
+    client.published()
+    protocol.validate(request, historical=False)
+    existing = client.observe(request)
+    claim, created = journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-execution-claim",
+        dict(journey_id=root["id"], plan_sha256=plan["sha256"], review_sha256=request["review_sha256"]),
+        parent=plan["id"],
+        key="journey-execution-claim:" + plan["id"],
+    )
+    if created and not existing:
+        _event(
+            workspace,
+            root,
+            value["state"]["stage"],
+            "Sending the approved dispatch to GitHub.",
+            candidate_revision=value["candidate_revision"],
+            changed=value["state"].get("changed", False),
+        )
+        client.dispatch(request)
+        _event(
+            workspace,
+            root,
+            value["state"]["stage"],
+            "GitHub accepted the dispatch. Waiting for the run ID.",
+            candidate_revision=value["candidate_revision"],
+            changed=value["state"].get("changed", False),
+        )
+    return claim
 
 
 def evidence(workspace, identifier):
