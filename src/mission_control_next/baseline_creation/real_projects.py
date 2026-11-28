@@ -131,11 +131,17 @@ def built_for(conditions: list[str], system: Optional[str]) -> bool:
 
 
 def library_tests(
-    files: dict[str, bytes], declarations: list, literal_targets: list, chosen_target: Any, system: Optional[str] = None
+    files: dict[str, bytes],
+    declarations: list,
+    literal_targets: list,
+    chosen_target: Any,
+    system: Optional[str] = None,
+    target_system: Optional[str] = None,
 ) -> dict:
     """What reading the build files adds to a plan. Empty when it adds nothing.
 
-    elsewhere:    tests the build files build only for another system than `system`; they are not checks here.
+    elsewhere:    tests the build files do not build for `system`, or for `target_system` when it is given:
+                  a test one of the two machines does not have cannot be compared, so it is not a check.
     declarations: tests found by following helper functions that the plain inspection did not list.
     options:      the project's own switches to turn on so those tests are built.
     program:      the test program, when the project has no single literal executable.
@@ -150,12 +156,20 @@ def library_tests(
         return {}
     listed = {cmake_reading.test_name(d["arguments"]) for d in declarations if d["system"] == "ctest"}
     named = [t for t in reading.tests if cmake_reading.test_name(t["arguments"])]
-    elsewhere = [
+    here = [
         name
         for t in named
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and not built_for(t["conditions"], system)
     ]
+    # Built for this system and not for the one the check is against: mio's Windows tests, checked against Linux.
+    there = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name and name not in here and target_system and not built_for(t["conditions"], target_system)
+    ]
+    elsewhere = here + there
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     extra, seen = [], set(listed)
     for test in named:
@@ -166,14 +180,27 @@ def library_tests(
     result: dict[str, Any] = {"notes": []}
     if elsewhere:
         result["elsewhere"] = elsewhere
+    if here:
         result["notes"].append(
             "%d test%s built only for another system (%s). %s not exist on this one, so %s not among the checks."
             % (
-                len(elsewhere),
-                " is" if len(elsewhere) == 1 else "s are",
-                ", ".join(elsewhere[:8]),
-                "It does" if len(elsewhere) == 1 else "They do",
-                "it is" if len(elsewhere) == 1 else "they are",
+                len(here),
+                " is" if len(here) == 1 else "s are",
+                ", ".join(here[:8]),
+                "It does" if len(here) == 1 else "They do",
+                "it is" if len(here) == 1 else "they are",
+            )
+        )
+    if there:
+        result["notes"].append(
+            "%d test%s built for this system and not for the one being checked against (%s). There is nothing "
+            "there to compare %s with, so %s not among the checks."
+            % (
+                len(there),
+                " is" if len(there) == 1 else "s are",
+                ", ".join(there[:8]),
+                "it" if len(there) == 1 else "them",
+                "it is" if len(there) == 1 else "they are",
             )
         )
     if extra:
