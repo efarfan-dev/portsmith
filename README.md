@@ -75,11 +75,11 @@ Both are on the New check page, under "Start here". Their source is in `examples
 
 ## The checks run by themselves
 
-Every time code is sent to GitHub, more than 200 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
+Every time code is sent to GitHub, more than 400 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
 
 They cover the things that protect people: what uploads get turned away, that reading your code can't be tricked into reading other files, what a suggested fix is allowed to change, what the server refuses, and a brand-new user's first launch. They also play a whole check from upload to finished download, with a stand-in for the AI model and a stand-in for GitHub, so every step is tested without contacting anyone. And they open every page in a hidden browser at three window sizes and look for anything cut off, overlapping or off the page.
 
-Together they run about half of Portsmith's Python code (49% when we last measured). What they don't reach is mostly the older screens, the sign-in steps and the launcher. The run on GitHub prints the figure every time.
+Together they run about two thirds of Portsmith's Python code (66% when we last measured, up from 49%). What they don't reach is mostly the sign-in steps, the launcher and parts of the older screens. The run on GitHub prints the figure every time.
 
 Want to run them on your own computer before you send anything? That's optional, and it takes about a minute:
 
@@ -91,12 +91,12 @@ python3 mission_control.py test
 
 Portsmith works, but it's still a prototype.
 
-- **Tested:** more than 200 checks run by themselves every time the code changes. More on that just above.
-- **Tried on real code:** four small open-source libraries, exactly as their authors publish them. Three behave the same on a second machine (ARM Linux for two, Windows for one). The fourth did not build on Windows; an AI model found the reason without touching its tests, asked first, and then proposed a three-line change that builds and passes there. Of nineteen libraries we tried, Portsmith can plan five as published. What happened, including what did not work, is in [docs/real-projects.md](docs/real-projects.md).
+- **Tested:** more than 400 checks run by themselves every time the code changes. More on that just above.
+- **Tried on real code:** five small open-source libraries, exactly as their authors publish them, each built and tested on a second machine. Four behave the same there (ARM Linux for two, Windows for two). On the fifth, the sanitizer we build with stops inside the library's own test code; with it off, 991 of its 992 tests pass, and the one that fails is our doing. We also asked two AI models, Codex and Claude, about two real build failures. Of nineteen libraries we tried, Portsmith can plan five as published; the others mostly spread their tests over several programs, which it does not support yet. What worked and what did not is in [docs/real-projects.md](docs/real-projects.md); what Clang's analysis found in nineteen libraries is in [docs/clang-analysis.md](docs/clang-analysis.md).
 - **What kind of project:** a CMake project whose tests are registered with CTest, up to 2,000 files and 4 MB. It can be a program, or a library whose tests run through one test program. A run checks up to ten of its tests.
 - **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux is analysis only: Portsmith finds and compiles a fix, but has no machine to run the tests on.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
-- **Install:** one command, run from a copy of this project: `sh install/install.sh` on macOS and Linux, `install\install.ps1` on Windows. It is not on PyPI or a download page yet. We have tried it from scratch on a Mac; Linux and Windows have a ready-made test that nobody has run yet. The steps are in [For developers](#for-developers), below.
+- **Install:** one command, run from a copy of this project: `sh install/install.sh` on macOS and Linux, `install\install.ps1` on Windows. It is not on PyPI or a download page yet. A run on GitHub installs it from a clean start on Ubuntu, macOS and Windows, and all three pass. Portsmith itself runs on macOS and Linux; on a Windows computer it installs and starts, but it is not usable there yet. The steps are in [For developers](#for-developers), below.
 - **Licence:** MIT. You may use, change and share Portsmith; the terms are in [LICENSE](LICENSE). The fonts that come with it keep their own licence, which sits beside the font files.
 
 For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
