@@ -66,6 +66,27 @@ EXACT_FILE_NAMES = (
 )
 
 
+# The sanitizer, when it stops a run. A real baseline of pugixml was stopped by it (its own test
+# allocator places blocks on purpose where the sanitizer calls the address misaligned) and the run
+# could only end there. The person may now build and test again with it off. That is their choice,
+# never made for them, and the run says so wherever it is read.
+SANITIZER_STOPPED = (
+    "The sanitizer stopped the {where} tests: {message}. This is the sanitizer's report of undefined "
+    "behaviour, not an ordinary test failure."
+)
+SANITIZER_CHOICE = " You can build and test again with the sanitizer off; the run will say so."
+SANITIZER_OFF_NOTE = (
+    "Built and tested without the sanitizer, on the original and the target alike, at the person's choice. "
+    "With it, the original tests had stopped at: {message}"
+)
+
+
+def sanitizer_stopped(result, where):
+    """The words for a run the sanitizer stopped, or None for any other run."""
+    report = ((result or {}).get("sanitizers") or {}).get("report")
+    return SANITIZER_STOPPED.format(where=where, message=report["message"]) if report else None
+
+
 _worker_limits = {}
 
 
@@ -447,8 +468,44 @@ def _status(workspace, identifier):
         analyses=[dict(r["document"], record_id=r["id"]) for r in records if r["kind"] == "journey-analysis"],
         analysis=next((r["document"]["analysis"] for r in reversed(records) if r["kind"] == "journey-analysis"), None),
     )
+    # Present only when the sanitizer stopped this run's baseline, or when the person turned it off.
+    stop = _sanitizer_stop(root, current, executions, preview_plan)
+    if stop:
+        value["sanitizer_stop"] = stop
+    chosen = next(
+        (
+            r
+            for r in reversed(records)
+            if r["kind"] == "journey-decision" and r["document"]["decision"] == "baseline_without_sanitizer"
+        ),
+        None,
+    )
+    if chosen:
+        value["sanitizer_off"] = dict(
+            record=chosen["id"], actor=chosen["document"]["actor"], report=chosen["document"]["sanitizer_report"]
+        )
     _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
     return value
+
+
+def _sanitizer_stop(root, current, executions, plan):
+    """The sanitizer's report when it stopped this run's latest original baseline and it is still on.
+
+    A run shared with a model comparison is left out: both runs use one baseline, and turning the
+    sanitizer off for one alone would make their plans differ.
+    """
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "baseline_running"
+        or root["document"].get("comparison_parent")
+        or not ((plan or {}).get("configuration") or {}).get("sanitizers")
+    ):
+        return None
+    original = next((r for r in reversed(executions) if r["document"]["label"] == "Original baseline"), None)
+    if not original or original["document"]["passed"]:
+        return None
+    report = (original["document"].get("sanitizers") or {}).get("report")
+    return dict(report, record=original["id"]) if report else None
 
 
 def _repair_attempts(requests, workspace, records):
@@ -669,6 +726,10 @@ def _add_target_decision_and_downloads(value, records, proposal, root, current, 
             value["target_decision"],
             candidate != root["revision_id"],
         )
+        if value.get("sanitizer_off"):
+            off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
+            value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
+            value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + off).strip()
 
 
 _baseline_lock = RLock()
@@ -762,6 +823,11 @@ def _decide(workspace, identifier, decision_hash, decision, actor, feedback, opt
             )
     if decision == "review_updated_baseline" and not value["execution_scope"].get("updated_original"):
         raise ValueError("A completed failed original run and a different checked worker are required.")
+    if decision == "baseline_without_sanitizer" and (not value.get("sanitizer_stop") or feedback or options):
+        raise ValueError(
+            "Only a baseline the sanitizer stopped can be built and tested again without it, "
+            "and not in a check shared with a model comparison."
+        )
     imported = None
     if decision == "baseline_import":
         from mission_control_next.workflow.portable_baseline import selected
@@ -807,6 +873,10 @@ def _decide(workspace, identifier, decision_hash, decision, actor, feedback, opt
         doc["local_analysis_only"] = True
     if imported:
         doc["imported_baseline"] = imported
+    if decision == "baseline_without_sanitizer":
+        # What the sanitizer said, kept with the person's choice so that it can always be quoted.
+        doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
+        doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
     journal.append(
         workspace,
         root["revision_id"],
@@ -816,6 +886,8 @@ def _decide(workspace, identifier, decision_hash, decision, actor, feedback, opt
         key="journey-decision:" + identifier + ":" + decision_hash,
     )
     _transition(workspace, root, value, doc)
+    if decision == "baseline_without_sanitizer":
+        _capture_again(workspace, identifier, root, actor)
     if not defer:
         schedule(workspace, identifier)
     return status(workspace, identifier)
@@ -849,6 +921,7 @@ def _decision_fits_this_run(stage, decision, root, workspace, value, feedback):
             "continue_without_baseline",
             "retry_proposal",
             "review_updated_baseline",
+            "baseline_without_sanitizer",
             "authorize_provider",
             "keep_after_analysis",
         },
@@ -903,6 +976,9 @@ def _model_connection_for(decision, value, stage, options, workspace):
 
 def _execution_binding_for(decision, value, root, workspace, identifier, decision_hash):
     execution_binding = None
+    # Building again without the sanitizer is a new original run: it is checked as one.
+    if decision == "baseline_without_sanitizer":
+        decision = "baseline_capture"
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
         raise ValueError(
             "Review the GitHub Actions worker update in Settings to run a selection of named CTest checks."
@@ -967,6 +1043,8 @@ def _transition(workspace, root, value, doc):
                 "Review the original plan with the updated worker.",
                 candidate_revision=value["candidate_revision"],
             )
+        elif decision == "baseline_without_sanitizer":
+            _plan_without_sanitizer(workspace, root, value, doc)
         elif decision == "retry_proposal":
             _event(
                 workspace,
@@ -1097,6 +1175,55 @@ def _transition(workspace, root, value, doc):
             changed=value["state"].get("changed", False),
             test_result=retained if decision == "skip_tests" else None,
         )
+
+
+def _plan_without_sanitizer(workspace, root, value, doc):
+    """Save the plan the run now uses: the same build and checks, with the sanitizer off, and say so.
+
+    The plan is the run's one build setting for both machines, so the target is built the same way.
+    """
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["sanitizers"] = []
+    for mode in plan["configuration"].get("build_modes", []):
+        mode["sanitizers"] = []
+    plan["notes"] = [*plan.get("notes", []), SANITIZER_OFF_NOTE.format(message=doc["sanitizer_report"]["message"])]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "baseline",
+        "Sanitizer off for this check, at your choice. Building and testing the original again.",
+        candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
+    )
+
+
+def _capture_again(workspace, identifier, root, actor):
+    """The one click asked for the original to be built and tested again: approve that run now.
+
+    It is approved as any original run is, with today's GitHub selection, and the same choice about
+    a model that the first original run was approved with.
+    """
+    value = status(workspace, identifier)
+    if value["state"]["stage"] != "baseline":
+        return
+    first = next(
+        r["document"]
+        for r in reversed(_saved(workspace, root, "journey-decision"))
+        if r["document"]["decision"] == "baseline_capture"
+    )
+    options = {"inspect_only": True} if first.get("local_analysis_only") else None
+    _decide(workspace, identifier, value["decision_hash"], "baseline_capture", actor, "", options, defer=True)
 
 
 def _plain_reason(failure):
@@ -1635,12 +1762,22 @@ def _pause_for_a_model_choice(workspace, root, value):
     dropped. Say what happened and keep them.
     """
     failed_run = value["state"].get("previous_downloads")
+    target = next(
+        (
+            r["document"]
+            for r in reversed(value["executions"])
+            if r["document"]["label"] == "Target tests"
+            and r["document"].get("source_revision") == value["candidate_revision"]
+        ),
+        None,
+    )
+    stopped = sanitizer_stopped(target, "target") if target and not target["passed"] else None
     _event(
         workspace,
         root,
         "attention",
         (
-            "The target failed. Connect a provider for a repair proposal or keep this source."
+            (stopped or "The target failed.") + " Connect a provider for a repair proposal or keep this source."
             if failed_run
             else "Local inspection finished. Connect a provider for a repair proposal or continue with this source."
         ),
@@ -1681,8 +1818,10 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                 )
             elif stage == "baseline_running":
                 if not result["passed"]:
+                    stopped = sanitizer_stopped(result, "original")
                     raise ValueError(
                         result.get("membership_error")
+                        or (stopped + SANITIZER_CHOICE if stopped else None)
                         or "Original baseline did not pass. Review the recorded evidence before continuing."
                     )
                 _event(
@@ -1718,12 +1857,14 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                         ),
                         {},
                     )
+                    stopped = sanitizer_stopped(result, "target")
                     if latest_test.get("review_failure"):
                         _event(
                             workspace,
                             root,
                             "attention",
-                            "The target failed. Review the recorded failure before requesting another proposal.",
+                            (stopped or "The target failed.")
+                            + " Review the recorded failure before requesting another proposal.",
                             resume_stage="provider_selection",
                             candidate_revision=value["candidate_revision"],
                             changed=value["state"].get("changed", False),
@@ -1734,7 +1875,8 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                             workspace,
                             root,
                             "analyzing",
-                            "Target tests failed. Preparing a new proposal; no additional change is applied automatically.",
+                            (stopped or "Target tests failed.")
+                            + " Preparing a new proposal; no additional change is applied automatically.",
                             candidate_revision=value["candidate_revision"],
                             changed=value["state"].get("changed", False),
                             round=len(_saved(workspace, root, "repair-request")),

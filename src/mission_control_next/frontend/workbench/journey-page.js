@@ -415,7 +415,7 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
         actor:"Local user · interactive browser", ...(options ? {options} : {}),
       });
       surfaceChosen = false;
-      if (["baseline_capture","test"].includes(kind)) {
+      if (["baseline_capture","test","baseline_without_sanitizer"].includes(kind)) {
         userChoseView=false;
         showSurface("evidence");
         await showView("Output").catch(error => notice("Decision saved. " + error.message, true));
@@ -899,8 +899,11 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
       controls.append(action("Review target build","keep_after_analysis",!issue && !value.provider_selected));
       box.append(controls);
     } else if (state === "attention") {
+      // The sanitizer stopped the original tests: said as such, with a way forward in place of
+      // collecting a run that has already finished, so the row of buttons keeps its length.
+      const sanitizer = value.sanitizer_stop;
       box.append(
-        el("h2", value.state.resume_stage === "proposing" ? "Repair request stopped" : "Run needs attention"),
+        el("h2", value.state.resume_stage === "proposing" ? "Repair request stopped" : sanitizer ? "Sanitizer stopped the run" : "Run needs attention"),
         el("p", value.attempts?.at(-1)?.reason && value.state.resume_stage === "proposing"
           ? value.attempts.at(-1).reason : value.state.message),
       );
@@ -913,7 +916,10 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
         const reviewed = value.decision_hash;
         recovery.prepend(tip(attemptsLeft(button("New proposal", opener => requestProposal(opener, reviewed), "primary")), "Request a new repair proposal"));
       }
-      if (["baseline_running", "testing"].includes(value.state.resume_stage))
+      if (sanitizer)
+        box.append(tip(action("Skip sanitizer", "baseline_without_sanitizer", true),
+          "Build and test again with the sanitizer off. The run will say so."));
+      else if (["baseline_running", "testing"].includes(value.state.resume_stage))
         box.append(
           tip(button(
             "Resume collection",

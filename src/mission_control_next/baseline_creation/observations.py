@@ -1,6 +1,58 @@
 """Freeze actual original-platform observations and complete test inventories."""
 
+import re
+
 from mission_control_next.github import wire
+
+# What the undefined-behaviour sanitizer prints when it stops a program: a "runtime error:" line,
+# usually with the file, line and column where it happened, and a closing "SUMMARY:" line. A real
+# run of pugixml stopped with "src/pugixml.cpp:8715:28: runtime error: constructor call on
+# misaligned address ..." and Portsmith said only that the baseline did not pass.
+LOCATION = r"(?P<file>(?:[A-Za-z]:[\\/])?[^\s:]+):(?P<line>\d+):(?P<column>\d+)"
+RUNTIME_ERROR = re.compile(r"(?:" + LOCATION + r": )?runtime error: \S[^\n]*")
+SANITIZER_SUMMARY = re.compile(r"SUMMARY: \w*Sanitizer: \S+(?: " + LOCATION + r")?[^\n]*")
+
+
+def _texts(stage):
+    """Everything a stage printed: its own output, and the test output CTest kept in its JUnit record."""
+    texts = [stage.get("stderr") or "", stage.get("stdout") or ""]
+    junit = stage.get("ctest_junit") or ""
+    if junit and "<!" not in junit and len(junit.encode()) <= 262144:
+        import xml.etree.ElementTree as ET
+
+        try:
+            texts.extend(
+                node.text or "" for node in ET.fromstring(junit).iter() if node.tag in ("system-out", "system-err")
+            )
+        except ET.ParseError:
+            pass
+    return texts
+
+
+def sanitizer_report(stages, configured):
+    """The sanitizer's own first message from a run it stopped, with its file and line, or None.
+
+    Only a run built with a sanitizer, and only a step that failed, is read: a program that prints
+    "runtime error:" in a run without a sanitizer is the program talking, not the sanitizer.
+    """
+    if not configured:
+        return None
+    failed = [s for s in stages if s.get("reason") or s.get("exit_code") or "runtime error:" in (s.get("stderr") or "")]
+    for pattern in (RUNTIME_ERROR, SANITIZER_SUMMARY):
+        for stage in failed:
+            for text in _texts(stage):
+                found = pattern.search(text)
+                if not found:
+                    continue
+                report = dict(check=stage["name"], message=found.group(0).strip()[:400])
+                if found.group("file"):
+                    report.update(
+                        file=found.group("file").strip(),
+                        line=int(found.group("line")),
+                        column=int(found.group("column")),
+                    )
+                return report
+    return None
 
 
 def summarize(request, report, *, protocol=None):
@@ -83,7 +135,7 @@ def summarize(request, report, *, protocol=None):
             "inventory": "test_inventory_failure",
         }.get(failure_phase, "test_or_cleanup_failure")
     )
-    return {
+    summary = {
         "outcome": outcome,
         "frozen": successful,
         "observations": observations,
@@ -107,3 +159,8 @@ def summarize(request, report, *, protocol=None):
         "expected_stage_count": len(expected),
         "captured_stage_count": len(stages),
     }
+    # Named only when the sanitizer stopped the run, so a run it never stopped is recorded as before.
+    report = None if successful else sanitizer_report(stages, summary["sanitizers"]["configured"])
+    if report:
+        summary["sanitizers"]["report"] = report
+    return summary
