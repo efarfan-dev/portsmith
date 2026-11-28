@@ -72,6 +72,21 @@ def left_out_note(left: list[dict[str, str]]) -> str:
     )
 
 
+def _programs_not_built(reading: Any, named: list) -> dict[str, list[str]]:
+    """{program: [tests that run it]} for tests whose command is a plain program name the project does not build.
+
+    xml.c runs two of its tests under valgrind, which the build machines do not have; those two failed the
+    whole baseline until they were taken out. A path, a name still holding `${...}` and CMake's own
+    `$<...>` are not plain names: a script in the project travels with it, and the rest is not known here.
+    """
+    found: dict[str, list[str]] = {}
+    for test in named:
+        program, name = cmake_reading.test_program(test["arguments"]), cmake_reading.test_name(test["arguments"])
+        if program and name and program not in reading.executables and re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", program):
+            found.setdefault(program, []).append(name)
+    return found
+
+
 def here_only(declarations: list, library: dict) -> list:
     """The tests the plain inspection listed, without those the build files build only for another system."""
     elsewhere = set(library.get("elsewhere", []))
@@ -166,6 +181,20 @@ def library_tests(
         result["notes"].append(
             "%d more test%s declared through the project's own helper functions; read from its build files."
             % (len(extra), " is" if len(extra) == 1 else "s are")
+        )
+    needed = _programs_not_built(reading, named)
+    if needed:
+        tests = sum(len(names) for names in needed.values())
+        result["notes"].append(
+            "%d test%s a program the build files do not show being built (%s). If the build machine does not have "
+            "it, %s there, and can be taken out of the checks: %s."
+            % (
+                tests,
+                " runs" if tests == 1 else "s run",
+                ", ".join(sorted(needed)),
+                "that test fails" if tests == 1 else "those tests fail",
+                ", ".join(name for program in sorted(needed) for name in needed[program][:8]),
+            )
         )
     conditions = [c for t in named for c in t["conditions"]]
     programs = {cmake_reading.test_program(t["arguments"]) for t in named}

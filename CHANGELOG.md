@@ -19,6 +19,9 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   arrived, and the plan says what was converted and in how many files the text is inside quotes,
   where the program now prints it as UTF-8. Of twelve real projects with comments in another
   language, eleven can now be uploaded; six could before.
+- **A test that needs a tool is named in the plan.** When a project's test runs a program its build
+  files do not show being built (xml.c runs two under valgrind), the plan says which tests and
+  which program, so a person can take them out before a build machine without it fails them.
 - **Libraries can be checked.** A library has no program of its own, so Portsmith now builds and
   runs its test program. It reads tests declared through the project's own helper functions, and
   turns on the project's own switch (such as `ENABLE_TESTS`) when the tests are only built with it.

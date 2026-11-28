@@ -430,6 +430,29 @@ class PlanningALibrary(unittest.TestCase):
         self.assertTrue(plan["own_tests_only"])
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["first", "second"])
 
+    def test_a_test_that_needs_a_tool_the_build_machine_may_not_have_is_said(self):
+        """xml.c runs two tests under valgrind. On a real build machine they failed the baseline; nothing said why
+        until the build files were read by hand."""
+        plan = self.several(
+            b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
+            b"add_test(NAME kit-one COMMAND kit-one)\n"
+            b"add_test(NAME kit-one-checked COMMAND valgrind --quiet $<TARGET_FILE:kit-one>)\n"
+            b"add_test(NAME kit-one-again COMMAND valgrind --leak-check=full kit-one)\n"
+            b'add_test(NAME script COMMAND "${CMAKE_CURRENT_LIST_DIR}/run.sh")\n'
+            b"add_test(NAME unknown COMMAND ${SOME_TOOL} kit-one)\n",
+            "tool",
+        )
+        said = [note for note in plan["notes"] if "do not show being built" in note]
+        self.assertEqual(len(said), 1)
+        self.assertIn("2 tests run a program the build files do not show being built (valgrind)", said[0])
+        self.assertIn("kit-one-checked, kit-one-again", said[0])
+        # A script in the project and a name that could not be read are not named as missing tools.
+        self.assertNotIn("run.sh", said[0])
+        self.assertNotIn("SOME_TOOL", said[0])
+
+    def test_tests_that_run_only_what_the_project_builds_get_no_such_note(self):
+        self.assertFalse(any("do not show being built" in note for note in self.plan["notes"]))
+
     def test_a_test_that_runs_something_the_project_does_not_build_names_no_program(self):
         """One built program and one script: that is one test program, said as it always was."""
         plan = self.several(
