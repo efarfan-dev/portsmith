@@ -515,6 +515,11 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         Every piece of text the page draws on a canvas is noted, and the frames are counted. The
         panel titles are drawn at a width of 1201; at 870, with the picture still running (other
         words drawn, frames counted), they are not.
+
+        The panels come in one after another on the picture's own clock, so a wide chat is given
+        until all six have been drawn, not a fixed number of frames: on one of GitHub's machines 90
+        frames had passed with only the first four in. The narrow chat is then watched for half as
+        long again as the wide one needed, so "none drawn" is not read too early either.
         """
         record = """(() => { window.__drawn = new Set(); window.__frames = 0;
             const fill = CanvasRenderingContext2D.prototype.fillText;
@@ -524,14 +529,24 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
             window.requestAnimationFrame = step => frame(t => { window.__frames++; step(t); }); })()"""
         titles = {"WEATHER", "RUN", "VOICE", "CLOCK", "MODEL"}
         here = {"THIS MAC", "THIS PC", "THIS COMPUTER"}
+        all_six = "(%s.every(t => window.__drawn.has(t)) && %s.some(t => window.__drawn.has(t)))" % (
+            json.dumps(sorted(titles)),
+            json.dumps(sorted(here)),
+        )
         recording = self.browser.before_every_page(record)
         try:
-            drawn = {}
+            drawn, needed = {}, 90
             for width in (1201, 870):
                 self.browser.resize(width, 900)
                 self.open_chat()
                 self.browser.evaluate("window.__drawn.clear(); window.__frames = 0")
-                self.browser.wait_for("window.__frames > 90", 60)  # the picture has run for a while
+                self.browser.wait_for("window.__frames > %d" % needed, 120)  # the picture has run for a while
+                if width == 1201:
+                    try:
+                        self.browser.wait_for(all_six, 30)
+                    except AssertionError:
+                        pass  # what was drawn is compared below, so the failure names the panels that are missing
+                    needed = min(max(needed, int(self.browser.evaluate("window.__frames") * 1.5)), 900)
                 seen = set(self.browser.evaluate("[...window.__drawn]"))
                 drawn[width] = sorted(seen & titles) + sorted(seen & here)[:1]
                 self.assertIn("READY", seen, "the picture is running and drawing words at %d" % width)
