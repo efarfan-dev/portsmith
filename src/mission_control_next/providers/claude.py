@@ -154,11 +154,13 @@ def vault() -> Any:
 
     if sys.platform == "darwin":
         from keyring.backends.macOS import Keyring
-    elif sys.platform == "win32":
-        from keyring.backends.Windows import WinVaultKeyring as Keyring
-    else:
-        raise ValueError("Select the official Claude Code login on this host.")
-    return Keyring()
+
+        return Keyring()
+    if sys.platform == "win32":
+        from keyring.backends.Windows import WinVaultKeyring
+
+        return WinVaultKeyring()
+    raise ValueError("Select the official Claude Code login on this host.")
 
 
 def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:

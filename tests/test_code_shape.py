@@ -112,9 +112,14 @@ class CodeShape(unittest.TestCase):
         """The server, service and Codex session files state what every function takes and returns.
 
         The list of files is in pyproject.toml. It only grows.
+
+        Checked as each system we run on reads the code, not only the one the self-tests are on: two
+        mistakes that only a Linux reading shows once passed every check on a Mac and failed on GitHub.
         """
-        found = subprocess.run(["mypy"], cwd=ROOT, capture_output=True, text=True)
-        self.assertEqual(found.returncode, 0, found.stdout[-2000:])
+        for system in ("linux", "darwin"):
+            with self.subTest(system=system):
+                found = subprocess.run(["mypy", "--platform", system], cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(found.returncode, 0, found.stdout[-2000:])
 
     @unittest.skipUnless(shutil.which("black"), "needs black:  pip install black")
     def test_every_file_has_the_one_layout(self):

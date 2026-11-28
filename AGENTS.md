@@ -27,10 +27,11 @@ this says how to work on it without breaking what people rely on.
 PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests    # about five minutes
 ruff check src tests
 black --check <the files you changed>     # name the files; never a whole folder
-mypy                                      # the files listed in pyproject.toml
+mypy --platform linux                     # the files listed in pyproject.toml, as Linux reads them
+mypy --platform darwin                    # and as a Mac reads them: a mistake can show on one only
 ```
 
-All four must be clean. Do not edit files under `src/` while the self-tests are running: a run
+All of them must be clean. Do not edit files under `src/` while the self-tests are running: a run
 that sees half of a change gives a result nobody can trust.
 
 `baseline_creation/portable_format.py` and `baseline_creation/capture_kit.py` are frozen: they

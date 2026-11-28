@@ -81,12 +81,13 @@ def _toolchain() -> tuple[Path, list[str]]:
         if code:
             raise ValueError("Clang resource discovery failed.")
         resource = Path(raw.decode().strip()).resolve()
-        library = _linux_libclang(resource)
-        if library is None:
+        matching = _linux_libclang(resource)
+        if matching is None:
             raise ValueError(
                 "A matching system libclang is required for identifier checks. On Debian or Ubuntu: "
                 "apt install libclang1-" + resource.name.split(".")[0]
             )
+        library = matching
         # Query only the trusted compiler's system paths. Never ingest project build flags.
         code, _, diagnostic = capture(
             [compiler, "-E", "-x", "c++", "-", "-v"],
