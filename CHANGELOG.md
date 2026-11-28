@@ -104,6 +104,10 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 - New self-tests: libraries from plan to build, layout at three window sizes on five pages, and
   saved requests under reworded instructions, the Workbench and the other pages driven in a real
   browser at each stage of a run, and Clang's own answers about each machine. More than 400 in all.
+- On a Mac the install also writes Portsmith.app into the Applications folder in your home folder,
+  with the Portsmith icon, and on Linux an entry in the applications menu. Opening it runs the same
+  start command. Uninstall removes it, and neither ever touches one it did not write. Tried on one
+  Mac with a stand-in for Portsmith; not yet from a clean machine.
 - Portsmith installs with one command (`install/`), checked from a clean start on Ubuntu, macOS
   and Windows by a run on GitHub. Its own self-tests pass on macOS; on Windows 39 of 299 fail, so
   the app is not yet usable on a Windows computer.

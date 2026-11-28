@@ -10,7 +10,9 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import plistlib
 import re
+import shlex
 import socket
 import subprocess
 import sys
@@ -220,6 +222,123 @@ class InstallAndUninstall(unittest.TestCase):
         setup.write_record(lay.home, record)
         self.uninstall(lay)
         self.assertEqual(self.lay.command.read_text(), "#!/bin/sh\necho another portsmith\n")
+
+    # ----- what a person double-clicks: Portsmith.app on a Mac, a menu entry on Linux -----
+
+    def with_app(self, name="Portsmith.app"):
+        return self.lay._replace(app=self.root / "Applications" / name)
+
+    def test_the_app_goes_in_and_out_with_everything_else(self):
+        (self.root / "Applications" / "Other.app").mkdir(parents=True)
+        (self.root / "Applications" / "Other.app" / "note").write_text("someone else's")
+        before = snapshot(self.root)
+        lay = self.with_app()
+        self.install(lay)
+        self.assertTrue(setup.is_our_app(lay.app))
+        program = lay.app / "Contents" / "MacOS" / "Portsmith"
+        self.assertIn("-I -m mission_control_next.launcher start", program.read_text())
+        self.assertIn(str(setup.environment_python(lay.environment)), program.read_text())
+        if os.name != "nt":
+            self.assertTrue(os.access(program, os.X_OK), "the system must be able to run it")
+        with (lay.app / "Contents" / "Info.plist").open("rb") as stream:
+            details = plistlib.load(stream)
+        self.assertEqual((details["CFBundleExecutable"], details["CFBundlePackageType"]), ("Portsmith", "APPL"))
+        self.assertEqual(setup.read_record(lay.home)["app"], str(lay.app))
+        self.assertIn(str(lay.app), "\n".join(setup.where_lines(lay)))
+        self.assertIn("Open Portsmith from", setup.start_advice(lay)[0])
+        removed = self.uninstall(lay)
+        self.assertIn(lay.app, removed)
+        self.assertEqual(snapshot(self.root), before, "someone else's app, and everything else, is as it was")
+
+    def test_the_applications_folder_goes_only_if_install_made_it(self):
+        before = snapshot(self.root)
+        lay = self.with_app()  # there is no Applications folder yet
+        self.install(lay)
+        self.uninstall(lay)
+        self.assertEqual(snapshot(self.root), before)
+
+    def test_an_app_of_the_same_name_is_never_replaced_or_removed(self):
+        lay = self.with_app()
+        (lay.app / "Contents").mkdir(parents=True)
+        (lay.app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({"CFBundleName": "Portsmith"}))
+        before = snapshot(self.root)
+        with self.assertRaises(SystemExit):
+            self.install(lay)
+        self.assertEqual(snapshot(self.root), before, "a refused install changes nothing")
+        # Installed with another name, and a record that points at the stranger: uninstall keeps it.
+        other = self.with_app("Portsmith Two.app")
+        self.install(other)
+        record = setup.read_record(other.home)
+        record["app"] = str(lay.app)
+        setup.write_record(other.home, record)
+        self.uninstall(other)
+        self.assertTrue((lay.app / "Contents" / "Info.plist").is_file())
+        # A link of that name is not ours either, whatever it points at.
+        self.assertFalse(setup.is_our_app(self.root / "nowhere.app"))
+
+    def test_an_upgrade_writes_the_app_again(self):
+        lay = self.with_app()
+        self.install(lay)
+        program = lay.app / "Contents" / "MacOS" / "Portsmith"
+        program.write_text("stale")
+        (lay.app / "Contents" / "left-over").write_text("from an older version")
+        self.install(lay)
+        self.assertIn("launcher start", program.read_text())
+        self.assertFalse((lay.app / "Contents" / "left-over").exists())
+        self.assertFalse(lay.app.with_name(lay.app.name + ".new").exists())
+
+    def test_on_linux_it_is_an_entry_in_the_applications_menu(self):
+        before = snapshot(self.root)
+        lay = self.lay._replace(app=self.root / "share" / "applications" / "portsmith.desktop")
+        self.install(lay)
+        entry = lay.app.read_text()
+        self.assertTrue(entry.startswith("[Desktop Entry]\n"))
+        self.assertIn("Exec=" + shlex.quote(str(lay.command)) + " start\n", entry)
+        self.assertTrue(setup.is_our_app(lay.app))
+        self.assertIn("applications menu", setup.start_advice(lay)[0])
+        self.uninstall(lay)
+        self.assertEqual(snapshot(self.root), before)
+        # An entry of that name that someone else wrote stays, and stops the install.
+        lay.app.parent.mkdir(parents=True)
+        lay.app.write_text("[Desktop Entry]\nName=Another Portsmith\n")
+        with self.assertRaises(SystemExit):
+            self.install(lay)
+        self.assertEqual(lay.app.read_text(), "[Desktop Entry]\nName=Another Portsmith\n")
+
+    def test_with_no_app_asked_for_none_is_written_or_recorded(self):
+        self.install()
+        self.assertNotIn("app", setup.read_record(self.lay.home))
+        self.assertEqual(len(setup.where_lines(self.lay)), 4)
+        self.assertFalse(setup.start_advice(self.lay)[0].startswith("Open Portsmith"))
+
+    @unittest.skipIf(os.name == "nt", "a shell script is what a Mac runs")
+    def test_double_clicking_runs_exactly_what_the_start_command_runs(self):
+        """The environment's Python is replaced by a script that writes down how it was called."""
+        lay = self.with_app()
+        self.install(lay)
+        called = self.root / "called.txt"
+        python = setup.environment_python(lay.environment)
+        python.write_text('#!/bin/sh\necho "$@" > %s\n' % shlex.quote(str(called)))
+        python.chmod(0o755)
+        subprocess.run([str(lay.app / "Contents" / "MacOS" / "Portsmith")], check=True, timeout=30)
+        self.assertEqual(called.read_text().strip(), "-I -m mission_control_next.launcher start")
+
+    @unittest.skipUnless(sys.platform == "darwin", "the icon is made with the Mac's own tools")
+    def test_on_a_mac_the_app_carries_the_portsmith_icon(self):
+        lay = self.with_app()
+        self.install(lay)
+        icon = lay.app / "Contents" / "Resources" / "Portsmith.icns"
+        self.assertEqual(icon.read_bytes()[:4], b"icns")
+        with (lay.app / "Contents" / "Info.plist").open("rb") as stream:
+            self.assertEqual(plistlib.load(stream)["CFBundleIconFile"], "Portsmith")
+
+    def test_without_the_picture_the_app_is_still_written(self):
+        lay = self.with_app()
+        with mock.patch("sys.stdout"):
+            setup.install(lay, source=self.root / "no-such-source", prepare=fake_prepare)
+        self.assertTrue(setup.is_our_app(lay.app))
+        with (lay.app / "Contents" / "Info.plist").open("rb") as stream:
+            self.assertNotIn("CFBundleIconFile", plistlib.load(stream))
 
     def test_uninstall_removes_no_environment_but_the_one_in_the_data_folder(self):
         self.install()
