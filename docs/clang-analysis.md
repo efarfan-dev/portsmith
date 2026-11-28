@@ -35,6 +35,9 @@ What this means in plain words:
 - **Later the same night we cut those by thirteen.** The plain-char check now reports 21 functions
   where it reported 34, and the 73 distinct reports are 60. All four real differences are still
   reported. See "A second pass on the plain-char check".
+- **The next day we cut seven more, and found one we had misjudged.** The plain-char check now
+  reports 14 functions, and the 60 distinct reports are 53. One report we had counted as a false
+  alarm is real, so five of the 14 are real differences. See "A third pass on the plain-char check".
 
 ## Findings worth showing
 
@@ -241,7 +244,7 @@ its 34 reports. Two causes accounted for thirteen of them.
 | parson | 1 | 0 |
 
 What it does not do. Seventeen of the 21 are still not real differences, or ones we could not
-settle. The ones we looked at:
+settle (the third pass, below, takes seven of them and finds one of them real). The ones we looked at:
 a char passed to a printing function through a pointer (cargs), a char passed to one of the
 project's own functions that only compares it with ASCII (picohttpparser's `decode_hex`, zlib's
 `update_keys` and `bits`), and range checks written as two separate comparisons. Clearing those
@@ -251,6 +254,76 @@ Each rule has self-tests that try to get round it: a table index, `tolower`, an 
 comparison, equality with 200 and with EOF, the length argument of `memset`, a project that
 defines its own `putchar`. We planted eight faults in the rules one at a time and a self-test
 failed for each.
+
+## A third pass on the plain-char check
+
+On 29 November we read the compiler's text behind each of the 21 remaining reports. The second
+pass stops at the first use of a widened char that it does not know. In seven reports, following
+the char a little further shows that the difference cannot reach a result. There were four kinds.
+
+1. **The project's own function keeps only the low byte** (four reports, all in zlib's minizip:
+   `init_keys` twice, `unzOpenCurrentFile3`, `unzReadCurrentFile`). Each hands a char to
+   `update_keys`, which uses it only as `(key ^ c) & 0xff`, and none of them uses what
+   `update_keys` hands back. The check now follows a char into the project's own functions, up to
+   three deep, and keeps track of which bits can differ between the two compilations. A value
+   that reaches memory, a branch, an index or a call it cannot follow keeps the report.
+2. **The project's own function gives the same answer for every byte** (one report:
+   picohttpparser's `phr_decode_chunked`, which calls `decode_hex`). For a function of one number
+   made only of arithmetic, comparisons and branches, the check works out the answer from the
+   compiler's text for every byte from 128 to 255, widened each way, and compares. `decode_hex`
+   answers -1 for all of them, both ways. Nothing is run.
+3. **The char comes from a constant table of small numbers** (one report: `decomp` in zlib's
+   `contrib/blast`, whose table `extra` holds 0 to 8). A number below 128 is the same either way.
+4. **The char is read as a number only after a test that only an ASCII character passes** (one
+   report: `h2b` in zlib's `test/infcover.c`, which adds a char to a total only inside
+   `if (c >= '0' && c <= '9')` and the like). The test is tried on all 256 values. It must be on
+   the same char, and the code must be reachable only when the test passes.
+
+One thing we did not expect. A function that only its own file calls is shaped by the optimiser
+around how it is called, so `update_keys` came out as `(c ^ k) & 255` in one compilation and
+`(k & 255) ^ c` in the other, each right only for its own caller. Neither text can be trusted for
+the other's values. When that happens the file is compiled once more, both ways, with the
+function's address taken, which stops the shaping. This is compiled, never run.
+
+| Plain-char check, 19 libraries, one target | Second pass | Third pass |
+| --- | --- | --- |
+| Functions reported | 21 | 14 |
+| Of which real differences | 4 (as we counted then) | 5 |
+| zlib | 8 | 2 |
+| picohttpparser | 3 | 2 |
+| Time for the nineteen libraries on this computer | 93 seconds | 95 seconds |
+
+**One report we had wrong.** mio's test helper `test_at_offset` (`test/test.cpp`, line 168) prints
+two bytes with `%d` when they do not match: "expected(%d) <> actual(%d)". For a byte of 128 or
+more that prints a negative number where char is signed and a positive one where it is unsigned.
+We had counted it as a false alarm. It is a real difference, though only in what a failing test
+prints. The five real ones are now cwalk, zlib's minizip, xml.c's two test helpers, and this.
+
+**What is left.** Nine of the 14 are still not real differences, or ones we could not settle:
+
+- cargs, two: a char handed with `%c` to a printing function that the caller supplies through a
+  pointer. We cannot know what that function does.
+- libhydrogen, two: its own `strchr` and `strrchr` for WebAssembly compare with `(char)c`. The
+  answer is the same, but the two compilations are written differently, not just widened differently.
+- picohttpparser's `parse_http_version` and `parse_response`, and tinyxml2's `GetCharacterRef`:
+  a digit is subtracted after a digit check, and the compiler writes the two versions in a
+  different order or width.
+- mio's `main` in `test/test.cpp`: a counter the code keeps between 33 and 125, which the
+  optimiser cannot see.
+- zlib's `minizip.c` `main`: not settled.
+
+**How we tried to break the rules.** Five small programs of the four kinds are set aside.
+Eighteen near misses stay reported: nine bits kept, the number stored, the number handed back and
+added up, a function another file may replace, a function that answers differently from 128 up,
+a table with an entry of 200, a table that can be written, a test that lets values above 127
+through, a test on another char, two different chars compared. More tests give the follower
+compiler text directly. We then planted faults in the rules one at a time. The first round caught
+11 of 18, which showed seven conditions that no test reached. We added tests for those and for
+five more conditions, and now each of the 23 faults makes a self-test fail.
+
+**What this does not show.** The rules were written from these nineteen libraries, so the count
+on them flatters the check. Another library can have kinds we have not seen. The table rule trusts
+that an index stays inside the table, which C requires of the program anyway.
 
 ## What did not work
 

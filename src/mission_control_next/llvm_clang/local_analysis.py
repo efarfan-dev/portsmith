@@ -1,6 +1,8 @@
 """Bounded syntax-only diagnostics. Never run submitted code or build scripts."""
 
+from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import os
 from pathlib import Path
 import posixpath
@@ -440,6 +442,604 @@ def _sign_cannot_reach_a_result(signed, unsigned, defined):
     return bool(widened)
 
 
+# Following a widened char further than its first use. Last night's rule stops at the first use it
+# does not know. On the trial libraries seven more reports were functions where the difference
+# plainly dies: zlib's `update_keys` keeps only the low byte, picohttpparser's `decode_hex` gives
+# the same answer for every byte, blast's table holds only small numbers, and `h2b` reads the char
+# as a number only after checking it is a digit.
+_BINARY = re.compile(
+    r"(%[\w.]+) = (add|sub|mul|and|or|xor|shl|lshr|ashr)(?: nuw| nsw| exact| disjoint)* i(\d+) (\S+), (\S+)"
+)
+_CAST = re.compile(r"(%[\w.]+) = (trunc|zext|sext)(?: nuw| nsw| nneg)* i(\d+) (\S+) to i(\d+)")
+_COMPARE = re.compile(r"(%[\w.]+) = icmp(?: samesign)? (eq|ne|ult|ule|ugt|uge|slt|sle|sgt|sge) i(\d+) (\S+), (\S+)")
+_SELECT = re.compile(r"(%[\w.]+) = select i1 (\S+), i(\d+) (\S+), i\d+ (\S+)")
+_PHI = re.compile(r"(%[\w.]+) = phi i(\d+) (.*)")
+_INCOMING = re.compile(r"\[ (\S+), %([\w.$-]+) \]")
+_LABEL = re.compile(r"([\w.$-]+):(?:\s*; preds = (.*))?")
+_VALUE = re.compile(r"%[\w.]+")
+_CALLED = re.compile(r"\b(?:call|invoke)\b[^@]*?(\S+) @([\w.$]+)\((.*)\)")
+_FOLLOWED = 3  # how many of the project's own functions deep a char is followed
+_STEPS = 4096  # how many lines of one function are worked through for one value before giving up
+
+
+def _ones(width):
+    return (1 << width) - 1
+
+
+def _number(text, width):
+    """A whole number written in the compiler's text, as `width` bits, or None when it is not one."""
+    if text in ("true", "false"):
+        return int(text == "true")
+    return int(text) & _ones(width) if re.fullmatch(r"-?\d+", text) else None
+
+
+def _as_signed(value, width):
+    return value - (1 << width) if value >> (width - 1) else value
+
+
+def _applied(operation, width, left, right):
+    """What the operation gives for two known numbers of `width` bits, or None when it has no defined answer."""
+    if operation in ("shl", "lshr", "ashr"):
+        if right >= width:
+            return None
+        if operation == "shl":
+            return (left << right) & _ones(width)
+        return ((left if operation == "lshr" else _as_signed(left, width)) >> right) & _ones(width)
+    if operation == "add":
+        return (left + right) & _ones(width)
+    if operation == "sub":
+        return (left - right) & _ones(width)
+    if operation == "mul":
+        return (left * right) & _ones(width)
+    return {"and": left & right, "or": left | right, "xor": left ^ right}[operation]
+
+
+def _compared(predicate, width, left, right):
+    """1 when the comparison holds for two known numbers of `width` bits, else 0."""
+    if predicate[0] == "s":
+        left, right = _as_signed(left, width), _as_signed(right, width)
+    return int(
+        {
+            "eq": left == right,
+            "ne": left != right,
+            "lt": left < right,
+            "le": left <= right,
+            "gt": left > right,
+            "ge": left >= right,
+        }[predicate[-2:]]
+    )
+
+
+def _cast(kind, width, to, value):
+    if kind == "sext":
+        return _as_signed(value, width) & _ones(to)
+    return value & _ones(to)
+
+
+def _upward(bits, width):
+    """Every bit from the lowest one set upward: where a sum or a product can differ when its parts differ there."""
+    return _ones(width) & ~((bits & -bits) - 1) if bits else 0
+
+
+def _layout(lines):
+    """For a function's lines: the block each line is in, each block's predecessors, each block's last line,
+    and the line that defines each value. The first block has no label and is filed under None."""
+    block_of, before, last, defined, here = [], {}, {}, {}, None
+    for line in lines:
+        text = line.strip()
+        label = _LABEL.fullmatch(text)
+        if label:
+            here = label[1]
+            before[here] = [name.strip().lstrip("%") for name in (label[2] or "").split(",") if name.strip()]
+        elif text:
+            last[here] = text
+            if re.match(r"%[\w.]+ = ", text):
+                defined[text.split(" = ", 1)[0]] = text
+        block_of.append(here)
+    return block_of, before, last, defined
+
+
+def _only_ascii_passes(test, source, wanted, defined):
+    """True when this test on the char itself comes out as `wanted` only for an ASCII value.
+
+    `if (c >= '0' && c <= '9') n = n * 16 + c - '0';` reads the char as a number, but only when it is
+    a digit, and a digit is the same number either way. The test is tried on all 256 values.
+    """
+    found = _COMPARE.fullmatch(defined.get(test, ""))
+    if not found or found[3] != "8":
+        return False
+    constant, moved_by = _number(found[5], 8), 0
+    if found[4] != source:
+        moved = _BINARY.fullmatch(defined.get(found[4], ""))
+        if not moved or moved[2] != "add" or moved[3] != "8" or moved[4] != source:
+            return False
+        moved_by = _number(moved[5], 8)
+    if constant is None or moved_by is None:
+        return False
+    return all(byte < 128 for byte in range(256) if _compared(found[2], 8, (byte + moved_by) & 255, constant) == wanted)
+
+
+def _only_ascii_gets_here(label, source, before, last, defined):
+    """True when this block is entered only through a branch on a test that only an ASCII value passes."""
+    if label is None or len(before.get(label, [])) != 1:
+        return False
+    came_from = before[label][0]
+    branch = last.get(came_from if came_from in before else None, "")
+    taken = re.fullmatch(r"br i1 (%[\w.]+), label %([\w.$-]+), label %([\w.$-]+)", branch)
+    if not taken or (taken[2] == label) == (taken[3] == label):
+        return False
+    return _only_ascii_passes(taken[1], source, int(taken[2] == label), defined)
+
+
+def _works_out_to(lines, parameter, value):
+    """What a function of one number returns for this value, worked out from its lines and never run.
+
+    Only whole-number arithmetic, comparisons and branches are understood. Anything else (memory,
+    a call, a loop that does not end in time) gives None, and the caller then clears nothing.
+    """
+    labels = {m[1]: index for index, line in enumerate(lines) for m in [_LABEL.fullmatch(line.strip())] if m}
+    known = {parameter: value}
+
+    def of(text, width):
+        return known[text] if text in known else _number(text, width)
+
+    def enter(label, came_from):
+        """The first line after the block's opening choices, with those choices made, or None."""
+        if label not in labels:
+            return None
+        index, chosen = labels[label] + 1, {}
+        while index < len(lines):
+            choice = _PHI.fullmatch(lines[index].strip())
+            if not choice:
+                break
+            picked = [
+                v
+                for v, block in _INCOMING.findall(choice[3])
+                if block == came_from or (came_from is None and block not in labels)
+            ]
+            if len(picked) != 1 or of(picked[0], int(choice[2])) is None:
+                return None
+            chosen[choice[1]] = of(picked[0], int(choice[2]))
+            index += 1
+        known.update(chosen)  # all at once: one choice may name another made in the same place
+        return index
+
+    index, here = 0, None
+    for _ in range(_STEPS):
+        if index is None or index >= len(lines):
+            return None
+        text = lines[index].strip()
+        index += 1
+        if not text:
+            continue
+        found = _BINARY.fullmatch(text)
+        if found:
+            width = int(found[3])
+            left, right = of(found[4], width), of(found[5], width)
+            answer = None if left is None or right is None else _applied(found[2], width, left, right)
+            if answer is None:
+                return None
+            known[found[1]] = answer
+            continue
+        found = _CAST.fullmatch(text)
+        if found:
+            inner = of(found[4], int(found[3]))
+            if inner is None:
+                return None
+            known[found[1]] = _cast(found[2], int(found[3]), int(found[5]), inner)
+            continue
+        found = _COMPARE.fullmatch(text)
+        if found:
+            width = int(found[3])
+            left, right = of(found[4], width), of(found[5], width)
+            if left is None or right is None:
+                return None
+            known[found[1]] = _compared(found[2], width, left, right)
+            continue
+        found = _SELECT.fullmatch(text)
+        if found:
+            which, width = of(found[2], 1), int(found[3])
+            answer = None if which is None else of(found[4] if which else found[5], width)
+            if answer is None:
+                return None
+            known[found[1]] = answer
+            continue
+        found = re.fullmatch(r"br label %([\w.$-]+)", text)
+        if found:
+            index, here = enter(found[1], here), found[1]
+            continue
+        found = re.fullmatch(r"br i1 (\S+), label %([\w.$-]+), label %([\w.$-]+)", text)
+        if found:
+            which = of(found[1], 1)
+            if which is None:
+                return None
+            target = found[2] if which else found[3]
+            index, here = enter(target, here), target
+            continue
+        found = re.fullmatch(r"ret i(\d+) (\S+)", text)
+        if found:
+            return of(found[2], int(found[1]))
+        return "nothing" if text == "ret void" else None
+    return None
+
+
+def _module(signed_text, unsigned_text):
+    """What following a char needs to know about the whole file: its functions both ways, the names of
+    each function's parameters, and its tables of constant small numbers."""
+    parameters, tables = {}, {}
+    for line in signed_text.splitlines():
+        start = re.match(r'define (.*?)@("[^"]+"|[\w.$]+)\(', line)
+        if start and not re.search(r"\b(?:weak|linkonce|available_externally)\b", start[1]):
+            depth, end = 1, start.end()
+            while end < len(line) and depth:
+                depth += (line[end] == "(") - (line[end] == ")")
+                end += 1
+            inside = line[start.end() : end - 1].strip()
+            names = [part.split()[-1] for part in _arguments(inside)] if inside else []
+            if all(_VALUE.fullmatch(name) for name in names):  # a function taking "..." is left out
+                parameters[start[2].strip('"')] = names
+        table = re.match(
+            r'@([\w.$]+) = (?:private|internal)\b.*?\bconstant \[\d+ x i8\] (zeroinitializer|c"((?:[^"\\]|\\[0-9A-Fa-f]{2})*)")',
+            line,
+        )
+        if table:
+            text = table[3] or ""
+            tables[table[1]] = [
+                int(code, 16) if code else ord(plain) for code, plain in re.findall(r"\\([0-9A-Fa-f]{2})|(.)", text)
+            ]
+    return dict(
+        one={name: _code(body) for name, body in _functions(signed_text).items()},
+        other={name: _code(body) for name, body in _functions(unsigned_text).items()},
+        parameters=parameters,
+        tables=tables,
+    )
+
+
+def _from_a_table_of_small_numbers(source, defined, tables):
+    """True when the char is read from a constant table in which every entry is below 128."""
+    read = re.fullmatch(r"%[\w.]+ = load i8, ptr (%[\w.]+)(?:, align \d+)?", defined.get(source, ""))
+    place = read and re.fullmatch(
+        r"%[\w.]+ = getelementptr inbounds(?: nuw)? \[\d+ x i8\], ptr @([\w.$]+), i64 0, i64 \S+",
+        defined.get(read[1], ""),
+    )
+    return bool(place) and place[1] in tables and all(entry < 128 for entry in tables[place[1]])
+
+
+_Differs = namedtuple("_Differs", "bits numbers width origin chars")
+# bits: the bits that can differ between the two compilations. numbers: for a value worked out from
+# one char and constants alone, its number each way for every byte from 128 to 255, else None.
+# origin: the char those numbers are worked out from. chars: every widened char the difference comes from.
+_SAME = _Differs(0, None, 0, None, frozenset())
+
+
+def _part(state, text, width):
+    """An operand: how it differs between the two compilations, and its plain number when it is a constant."""
+    return (state[text], None) if text in state else (_SAME, _number(text, width))
+
+
+def _each_way(operation, width, left, right):
+    """The numbers of an operation each way for every byte, or None when they cannot be worked out."""
+    (one, plain), (other, number) = left, right
+    if not (one.numbers or plain is not None) or not (other.numbers or number is not None):
+        return None
+    if one.numbers and other.numbers and one.origin != other.origin:
+        return None  # worked out from two different chars: their bytes are not the same byte
+    answers = [
+        tuple(
+            operation(
+                width,
+                one.numbers[index][way] if one.numbers else plain,
+                other.numbers[index][way] if other.numbers else number,
+            )
+            for way in (0, 1)
+        )
+        for index in range(128)
+    ]
+    return None if any(None in pair for pair in answers) else answers
+
+
+def _bits_after(kind, width, one, other, plain, number):
+    """The bits of an operation's result that can differ, when its numbers cannot be worked out. None: not safe."""
+    if kind in ("shl", "lshr", "ashr"):
+        if other.bits:
+            return None  # the amount shifted by differs
+        if kind == "shl":
+            known = number is not None and number < width
+            return (one.bits << number) & _ones(width) if known else _upward(one.bits, width)
+        if number is None or number >= width:
+            return _ones(width)
+        bits = one.bits >> number
+        if kind == "ashr" and one.bits >> (width - 1):
+            bits |= _ones(width) & ~(_ones(width) >> number)
+        return bits
+    if kind in ("add", "sub", "mul"):
+        return _upward(one.bits | other.bits, width)
+    bits = one.bits | other.bits
+    for constant in (plain, number):
+        if constant is not None and kind != "xor":
+            bits &= constant if kind == "and" else ~constant
+    return bits
+
+
+_NOT_ARITHMETIC = object()
+
+
+def _carried_by_arithmetic(text, state, sources, defined):
+    """What a line of arithmetic, comparison or choosing passes on: a _Differs for its result,
+    ("returned", bits), None when it cannot be followed, or _NOT_ARITHMETIC when it is another kind of line."""
+    found = _BINARY.fullmatch(text)
+    if found:
+        kind, width = found[2], int(found[3])
+        left, right = _part(state, found[4], width), _part(state, found[5], width)
+        (one, plain), (other, number) = left, right
+        numbers = _each_way(lambda w, x, y: _applied(kind, w, x, y), width, left, right)
+        if numbers:
+            bits = 0
+            for first, second in numbers:
+                bits |= first ^ second
+            return _Differs(bits, numbers, width, one.origin or other.origin, one.chars | other.chars)
+        bits = _bits_after(kind, width, one, other, plain, number)
+        return None if bits is None else _Differs(bits, None, width, None, one.chars | other.chars)
+    found = _CAST.fullmatch(text)
+    if found:
+        kind, width, to = found[2], int(found[3]), int(found[5])
+        inner = _part(state, found[4], width)[0]
+        bits, numbers = inner.bits, inner.numbers
+        if numbers:
+            numbers = [(_cast(kind, width, to, first), _cast(kind, width, to, second)) for first, second in numbers]
+        if kind == "sext" and bits >> (width - 1):
+            bits |= _ones(to) & ~_ones(width)
+        return _Differs(bits & _ones(to), numbers, to, inner.origin, inner.chars)
+    found = _COMPARE.fullmatch(text)
+    if found:
+        width = int(found[3])
+        left, right = _part(state, found[4], width), _part(state, found[5], width)
+        if sources and found[2] in ("eq", "ne") and found[4] in sources and found[5] in sources:
+            return _SAME  # two chars widened the same way are equal or not, whichever way that is
+        numbers = _each_way(lambda w, x, y: _compared(found[2], w, x, y), width, left, right)
+        if not numbers:
+            return None
+        differs = int(any(first != second for first, second in numbers))
+        return _Differs(differs, numbers, 1, left[0].origin or right[0].origin, left[0].chars | right[0].chars)
+    found = _SELECT.fullmatch(text)
+    if found:
+        if found[2] in state:
+            return None  # which value is chosen differs
+        width, bits, chars = int(found[3]), 0, frozenset()
+        for value, wanted in ((found[4], 1), (found[5], 0)):
+            chosen = _part(state, value, width)[0]
+            # Chosen only when a test that only an ASCII character passes has passed: the same either way.
+            safe = bool(sources and chosen.chars) and all(
+                char in sources and _only_ascii_passes(found[2], sources[char], wanted, defined)
+                for char in chosen.chars
+            )
+            if not safe:
+                bits, chars = bits | chosen.bits, chars | chosen.chars
+        return _Differs(bits, None, width, None, chars)
+    found = _PHI.fullmatch(text)
+    if found:
+        width, bits, chars = int(found[2]), 0, frozenset()
+        for value, _ in _INCOMING.findall(found[3]):
+            bits, chars = bits | _part(state, value, width)[0].bits, chars | _part(state, value, width)[0].chars
+        return _Differs(bits, None, width, None, chars)
+    found = re.fullmatch(r"ret i(\d+) (\S+)", text)
+    if found:
+        return "returned", _part(state, found[2], int(found[1]))[0].bits
+    return _NOT_ARITHMETIC
+
+
+def _carried_into_a_call(text, result, state, module, depth):
+    """What a call passes on when it is handed a value that differs: _SAME, a _Differs for what it
+    hands back, or None when it cannot be followed."""
+    body = text.split(" = ", 1)[1] if result else text
+    found = _CALLED.search(body)
+    if not found:
+        return None
+    handed = _arguments(found[3])
+    places = [index for index, given in enumerate(handed) if given.split()[-1:] and given.split()[-1] in state]
+    if len(places) != sum(1 for name in _VALUE.findall(body) if name in state):
+        return None  # the value is used somewhere other than as a whole argument
+    name = found[2]
+    if name in _CONVERTS_BACK and name not in module["one"]:
+        only_low_byte = all(state[handed[place].split()[-1]].bits & 255 == 0 for place in places)
+        return _SAME if places == [_CONVERTS_BACK[name]] and only_low_byte else None
+    names = module["parameters"].get(name)
+    if (
+        names is None
+        or len(names) != len(handed)
+        or depth >= _FOLLOWED
+        or name not in module["other"]
+        or module["one"][name] != module["other"][name]
+    ):
+        return None
+    inside, chars = {}, frozenset()
+    for place in places:
+        kind, value = handed[place].split()[0], handed[place].split()[-1]
+        if not re.fullmatch(r"i\d+", kind) or int(kind[1:]) != state[value].width:
+            return None
+        inside[names[place]] = state[value]
+        chars |= state[value].chars
+    code = module["one"][name]
+    if len(names) == 1 and inside[names[0]].numbers:
+        answers = [
+            (_works_out_to(code, names[0], first), _works_out_to(code, names[0], second))
+            for first, second in inside[names[0]].numbers
+        ]
+        if all(first is not None and first == second for first, second in answers):
+            return _SAME  # the function gives the same answer for every byte, either way
+    back = _bits_that_reach_the_return(code, inside, module, depth + 1)
+    if back is None:
+        return None
+    if not back or not result:
+        return _SAME
+    kind = found[1]
+    return _Differs(back, None, int(kind[1:]), None, chars) if re.fullmatch(r"i\d+", kind) else None
+
+
+def _bits_that_reach_the_return(lines, start, module, depth=0, sources=None):
+    """Follow values that differ between the two compilations through a function's lines.
+
+    `start` is {value: _Differs}. Returns the bits of the returned value that can differ (0 when
+    none can), or None when the difference reaches something this cannot show to be safe: memory,
+    a branch, an ordered comparison of unknown numbers, a call it cannot follow.
+
+    Two ways of knowing are used. Where a value is worked out from one char and constants alone,
+    both numbers are worked out for every byte and compared (`c - '0' < 10` is false both ways).
+    Elsewhere only the bits that can differ are tracked (`(key ^ c) & 0xff` keeps none of them).
+    `sources` is given for the function first looked at only: {widened value: the char it widens}.
+    """
+    block_of, before, last, defined = _layout(lines)
+    state, returned = dict(start), 0
+    for _ in range(64):  # the bits only grow, so this settles; a loop in the code can need more than one pass
+        was, had = dict(state), returned
+        for index, line in enumerate(lines):
+            text = line.strip()
+            if not text or _LABEL.fullmatch(text):
+                continue
+            result = text.split(" = ", 1)[0] if re.match(r"%[\w.]+ = ", text) else None
+            if result in start:
+                continue
+            used = [name for name in _VALUE.findall(text.split(" = ", 1)[1] if result else text) if name in state]
+            if not used:
+                continue
+            if sources and all(
+                name in sources and _only_ascii_gets_here(block_of[index], sources[name], before, last, defined)
+                for name in used
+            ):
+                continue  # reached only after a test that only an ASCII character passes
+            outcome = _carried_by_arithmetic(text, state, sources, defined)
+            if outcome is _NOT_ARITHMETIC:
+                outcome = _carried_into_a_call(text, result, state, module, depth)
+            if outcome is None:
+                return None
+            if isinstance(outcome, tuple) and outcome[0] == "returned":
+                returned |= outcome[1]
+            elif outcome.bits:
+                if result is None:
+                    return None
+                if result in state:
+                    earlier = state[result]
+                    same = outcome.numbers == earlier.numbers
+                    outcome = _Differs(
+                        outcome.bits | earlier.bits,
+                        outcome.numbers if same else None,
+                        outcome.width,
+                        outcome.origin if same else None,
+                        outcome.chars | earlier.chars,
+                    )
+                state[result] = outcome
+        if state == was and returned == had:
+            return returned
+    return None
+
+
+def _difference_dies_out(signed, unsigned, module):
+    """True when two compilations of a function differ only in how a char is widened, and following the
+    widened value shows the difference never reaches memory, a branch, the return value or a call that
+    could use it. See `_bits_that_reach_the_return` for how it is followed."""
+    one, other = _code(signed), _code(unsigned)
+    if len(one) != len(other):
+        return False
+    defined = _layout(one)[3]
+    start, sources, differing = {}, {}, 0
+    for first, second in zip(one, other):
+        if first == second:
+            continue
+        here, there = _WIDENED.fullmatch(first), _WIDENED.fullmatch(second)
+        if not (here and there and here.groups() == there.groups()):
+            return False
+        differing += 1
+        name, source, width = here[1], here[2], int(here[3][1:])
+        if _from_a_table_of_small_numbers(source, defined, module["tables"]):
+            continue
+        numbers = [((byte - 256) & _ones(width), byte) for byte in range(128, 256)]
+        start[name] = _Differs(_ones(width) & ~255, numbers, width, name, frozenset([name]))
+        sources[name] = source
+    if not differing:
+        return False
+    return not start or _bits_that_reach_the_return(one, start, module, 0, sources) == 0
+
+
+def _called_and_shaped_differently(bodies, module, most=32):
+    """The project's own functions these bodies call, directly or through each other, that came out
+    differently in the two compilations. An empty list when there are none, or more than `most`."""
+    if module is None:
+        return []
+    found, waiting = [], [_code(body) for body in bodies]
+    while waiting:
+        for line in waiting.pop():
+            called = _CALLED.search(line)
+            name = called and called[2]
+            if name and name in module["parameters"] and name in module["other"] and name not in found:
+                found.append(name)
+                waiting.append(module["one"][name])
+    shaped = [name for name in found if module["one"][name] != module["other"][name]]
+    return shaped if len(shaped) <= most else []
+
+
+def _with_addresses_taken(both_ways, root, name, displays):
+    """The file compiled again both ways with the address of each named function taken.
+
+    A function only this file calls is shaped by the optimiser around how it is called: zlib's
+    `update_keys` came out as `(c ^ k) & 255` one way and `(k & 255) ^ c` the other, each right
+    only for its own caller. Taking the address stops that, so the function reads the same both
+    ways and can be followed. Compiled, never run.
+    """
+    probe = root / (name + ".probe" + Path(name).suffix)
+    text = ['#include "%s"' % Path(name).name]
+    text += ["void *portsmith_keep_%d = (void *)%s;" % (index, display) for index, display in enumerate(displays)]
+    try:
+        probe.write_text("\n".join(text) + "\n")
+        return both_ways(probe.relative_to(root).as_posix(), "-O1", "-fno-inline")
+    finally:
+        probe.unlink(missing_ok=True)
+
+
+def _followed_to_the_end(unsettled, still, optimised, programs, differing, compile_again):
+    """Set aside the functions still unsettled whose difference dies when the widened char is followed.
+
+    They are removed from `unsettled`; the number removed is returned. Nothing is set aside when the
+    optimised compile failed: an unconfirmed finding stays a finding.
+    """
+    if len(optimised) != 2 or not any(function in still for function in unsettled):
+        return 0
+    module, count = _module(*optimised), 0
+    for function in [f for f in unsettled if f in still]:
+        if _difference_dies_out(*still[function], module):
+            count += 1
+            del unsettled[function]
+    # What is left may call a function of the project's that the optimiser shaped differently each way.
+    shaped = _called_and_shaped_differently([still[f][0] for f in unsettled if f in still], module)
+    displays = [programs[called][0] for called in shaped if called in programs]
+    general = compile_again(displays) if displays and len(displays) == len(shaped) else []
+    if len(general) == 2:
+        again, whole = differing(general), _module(*general)
+        for function in [f for f in unsettled if f in again]:
+            if _difference_dies_out(*again[function], whole):
+                count += 1
+                del unsettled[function]
+    return count
+
+
+def _say_what_was_set_aside(report, same_in_every_use, same_when_followed):
+    """Each is written only when it set something aside, so an analysis it did not touch reads as before."""
+    if same_in_every_use:
+        report["same_in_every_use"] = same_in_every_use
+        report["method"] += (
+            " A function was also set aside when the two versions differed only in how a char is widened and "
+            "every use of the widened value gives the same result either way (equality with an ASCII constant, "
+            "or a C library routine that converts it back to a char)."
+        )
+    if same_when_followed:
+        report["same_when_followed"] = same_when_followed
+        report["method"] += (
+            " A function was also set aside when following the widened char showed the difference cannot reach a "
+            "result: every byte from 128 to 255 gives the same answer either way, only the low byte is kept, the "
+            "char comes from a constant table of numbers below 128, or it is read as a number only after a test "
+            "that only an ASCII character passes. The project's own functions are followed up to three deep."
+        )
+
+
 def _system_include_roots(compiler):
     """The folders this computer's compiler searches for its own headers."""
     try:
@@ -624,7 +1224,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
     def compile_twice(name):
         return name, both_ways(name, "-O0")
 
-    same_in_every_use = 0
+    same_in_every_use = same_when_followed = 0
 
     for name, versions in _side_by_side(compile_twice, units):
         if len(versions) != 2:
@@ -663,6 +1263,9 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         for function in same_for_every_high_value(name, takes_one_number):
             report["same_for_every_value"] += 1
             del unsettled[function]
+        # Last, so that whatever the steps above set aside reads as before: follow the char through what is left.
+        again = partial(_with_addresses_taken, both_ways, root, name)
+        same_when_followed += _followed_to_the_end(unsettled, still, optimised, programs, differing, again)
         for body, other, display, inside, declared in unsettled.values():
             plain, plain_other, body = _code(body), _code(other), _kept(body)
             where = (
@@ -688,13 +1291,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             )
     report["functions"].sort(key=lambda f: (f["path"], f["line"]))
     del report["functions"][40:]
-    if same_in_every_use:  # written only when it set something aside, so an analysis it did not touch reads as before
-        report["same_in_every_use"] = same_in_every_use
-        report["method"] += (
-            " A function was also set aside when the two versions differed only in how a char is widened and "
-            "every use of the widened value gives the same result either way (equality with an ASCII constant, "
-            "or a C library routine that converts it back to a char)."
-        )
+    _say_what_was_set_aside(report, same_in_every_use, same_when_followed)
     return report
 
 

@@ -313,6 +313,243 @@ class CharSignedness(unittest.TestCase):
         self.assertIn("look", flagged)
         self.assertNotIn("same_in_every_use", report)
 
+    # A char widened and then followed: small copies of what real libraries do (zlib's `update_keys`
+    # and `h2b`, picohttpparser's `decode_hex`, blast's table of extra bits).
+    MIX = b"static void mix(unsigned long *k, const unsigned *tab, int c) { *k = tab[(*k ^ c) & %s] ^ (*k >> 8); %s }\n"
+    FEED = b"void look(unsigned long *k, const unsigned *tab, const char *p) { while (*p) mix(k, tab, *p++); }\n"
+    HEX = b"static int hex(int ch) { %s return -1; }\nint look(const char *p) { return hex(p[1]); }\n"
+    TABLE = b"int need(void *s, int n);\n%s\nint look(void *s, int i) { %s return need(s, extra[i & 3]); }\n"
+    LOOP = b"unsigned look(const char *p, const char *q) { unsigned v = 1; for (; *p; p++, q++) { %s } return v; }\n"
+
+    def test_a_char_followed_to_where_the_difference_dies_is_not_flagged(self):
+        """Seven reports on real libraries were of these four kinds; a reader had to dismiss each by hand."""
+        cases = {
+            "the project's own function keeps only the low byte": self.MIX % (b"0xff", b"") + self.FEED,
+            "the project's own function answers the same for every byte": self.HEX
+            % b"if ('0' <= ch && ch <= '9') return ch - '0'; if ('a' <= ch && ch <= 'f') return ch - 'a' + 10;",
+            "a constant table of small numbers": self.TABLE % (b"", b"static const char extra[4] = {0, 1, 2, 8};"),
+            "read as a number only when it is a digit": self.LOOP
+            % b"if (*p >= '0' && *p <= '9') v = (v << 4) + *p - '0';",
+            "read as a number only when it is a hex digit, by branches": self.LOOP
+            % (
+                b"if (*p >= '0' && *p <= '9') v = (v << 4) + *p - '0'; "
+                b"else if (*p >= 'A' && *p <= 'F') v = (v << 4) + *p - 'A' + 10; "
+                b"else if (*p >= 'a' && *p <= 'f') v = (v << 4) + *p - 'a' + 10; "
+                b"else if (v != 1 && v < 32) v += 0xf0; if (v > 0xff) v = 1;"
+            ),
+        }
+        for label, source in cases.items():
+            with self.subTest(label):
+                flagged, report = self.flagged_functions(source)
+                self.assertEqual(flagged, [], label)
+                self.assertEqual(report.get("same_when_followed"), 1)
+                self.assertIn("following the widened char", report["method"])
+                self.assertNotIn("same_in_every_use", report)
+
+    def test_following_a_char_does_not_hide_a_real_difference(self):
+        """Near misses of each kind. In every one the sign does reach a result, so none may be set aside."""
+        cases = {
+            "nine bits are kept, not eight": self.MIX % (b"0x1ff", b"") + self.FEED,
+            "the function also stores the number": self.MIX % (b"0xff", b"k[1] += c;") + self.FEED,
+            "the function also keeps the bits above the low byte": self.MIX % (b"0xff", b"k[2] = (unsigned)c >> 4;")
+            + self.FEED,
+            "the function hands the number back and the caller adds it up": b"static int mix(unsigned long *k, "
+            b"const unsigned *tab, int c) { *k = tab[(*k ^ c) & 0xff]; return c; }\n"
+            b"int look(unsigned long *k, const unsigned *tab, const char *p) "
+            b"{ int t = 0; while (*p) t += mix(k, tab, *p++); return t; }\n",
+            "a function another file may replace": b"__attribute__((weak)) "
+            + (self.MIX % (b"0xff", b""))[7:]
+            + self.FEED,
+            "the function answers differently from 128 up": self.HEX % b"if (ch >= 128) return 1;",
+            "the function answers differently below zero": self.HEX % b"if (ch < 0) return 1;",
+            "the function hands the number back": self.HEX % b"if (ch != 7) return ch;",
+            "a function of two numbers": b"static int pick(int c, int d) { return c < d; }\n"
+            b"int look(const char *p, int d) { return pick(p[1], d); }\n",
+            "a table with an entry of 200": self.TABLE % (b"", b"static const char extra[4] = {0, 1, 2, (char)200};"),
+            "a table another file can write": self.TABLE % (b"char extra[4] = {0, 1, 2, 8};", b""),
+            "a table this file writes": self.TABLE
+            % (b"static char extra[4] = {0, 1, 2, 8};\nvoid set(int i, char c) { extra[i & 3] = c; }", b""),
+            "a test that lets values above 127 through": self.LOOP % b"if (*p >= '0') v = (v << 4) + *p;",
+            "a test that lets some values above 127 through": self.LOOP
+            % b"if (*p >= '0' && *p <= 'z' + 20) v = (v << 4) + *p - '0';",
+            "read as a number when the test fails": self.LOOP
+            % b"if (!(*p >= '0' && *p <= '9')) v = (v << 4) + *p - '0';",
+            "the test is on another char": self.LOOP % b"if (*q >= '0' && *q <= '9') v = (v << 4) + *p - '0';",
+            "the test is on another char, by branches": self.LOOP
+            % (
+                b"if (*q >= '0' && *q <= '9') v = (v << 4) + *p - '0'; "
+                b"else if (*q >= 'A' && *q <= 'F') v = (v << 4) + *p - 'A' + 10; "
+                b"else if (*q >= 'a' && *q <= 'f') v = (v << 4) + *p - 'a' + 10; "
+                b"else if (v != 1 && v < 32) v += 0xf0; if (v > 0xff) v = 1;"
+            ),
+            "two different chars, each scaled, then ordered": b"int look(const char *p, const char *q) "
+            b"{ return p[1] * 3 < q[1] * 5; }\n",
+        }
+        for label, source in cases.items():
+            with self.subTest(label):
+                flagged, report = self.flagged_functions(source)
+                self.assertEqual(flagged, ["look"], label)
+                self.assertNotIn("same_when_followed", report)
+
+    def test_a_function_of_one_number_is_worked_out_not_run(self):
+        """The lines of a small function are followed for one value. Anything not understood gives no answer."""
+        hex_digit = [
+            "  %2 = add nsw i32 %0, -48",
+            "  %3 = icmp ult i32 %2, 10",
+            "  br i1 %3, label %9, label %4",
+            "",
+            "4:                                                ; preds = %1",
+            "  %5 = add nsw i32 %0, -97",
+            "  %6 = icmp ult i32 %5, 6",
+            "  %7 = add nsw i32 %0, -87",
+            "  %8 = select i1 %6, i32 %7, i32 -1",
+            "  br label %9",
+            "",
+            "9:                                                ; preds = %1, %4",
+            "  %10 = phi i32 [ %8, %4 ], [ %2, %1 ]",
+            "  ret i32 %10",
+        ]
+        work = local_analysis._works_out_to
+        self.assertEqual(work(hex_digit, "%0", ord("7")), 7)
+        self.assertEqual(work(hex_digit, "%0", ord("c")), 12)
+        self.assertEqual(work(hex_digit, "%0", 200), 0xFFFFFFFF)
+        self.assertEqual(work(hex_digit, "%0", (200 - 256) & 0xFFFFFFFF), 0xFFFFFFFF)
+        swap = [  # two choices made in one place, each naming the other: both are made from the values before
+            "  br label %3",
+            "",
+            "3:                                                ; preds = %3, %1",
+            "  %4 = phi i32 [ %0, %1 ], [ %5, %3 ]",
+            "  %5 = phi i32 [ 9, %1 ], [ %4, %3 ]",
+            "  %6 = phi i32 [ 0, %1 ], [ %7, %3 ]",
+            "  %7 = add i32 %6, 1",
+            "  %8 = icmp eq i32 %7, 3",
+            "  br i1 %8, label %9, label %3",
+            "",
+            "9:                                                ; preds = %3",
+            "  ret i32 %4",
+        ]
+        self.assertEqual(work(swap, "%0", 4), 4)
+        self.assertIsNone(work(hex_digit[:8] + ["  %8 = load i32, ptr @g"] + hex_digit[9:], "%0", 200), "memory")
+        self.assertIsNone(work(hex_digit[:8] + ["  %8 = call i32 @f(i32 %7)"] + hex_digit[9:], "%0", 200), "a call")
+        self.assertIsNone(work(["  br label %2", "", "2:  ; preds = %2, %1", "  br label %2"], "%0", 1), "no end")
+        self.assertIsNone(work(["  %2 = shl i32 %0, 40", "  ret i32 %2"], "%0", 1), "a shift past the width")
+        self.assertIsNone(work(["  %2 = add i32 %0, %9", "  ret i32 %2"], "%0", 1), "a value never given")
+
+    def test_following_a_char_reads_only_what_it_was_written_for(self):
+        """The follower on its own, given compiler text: what it accepts, and near misses it must refuse."""
+        nothing = dict(one={}, other={}, parameters={}, tables={})
+
+        def judge(lines, module=nothing):
+            signed = ["  %3 = load i8, ptr %0", "  %4 = sext i8 %3 to i32"] + lines
+            unsigned = ["  %3 = load i8, ptr %0", "  %4 = zext i8 %3 to i32"] + lines
+            return local_analysis._difference_dies_out(signed, unsigned, module)
+
+        # Bits: only the low byte kept, through something unknown.
+        mixed = ["  %5 = xor i32 %4, %1"]
+        self.assertTrue(judge(mixed + ["  %6 = and i32 %5, 255", "  ret i32 %6"]))
+        self.assertFalse(judge(mixed + ["  %6 = and i32 %5, 511", "  ret i32 %6"]), "nine bits")
+        self.assertFalse(
+            judge(mixed + ["  %6 = lshr i32 %5, 4", "  %7 = and i32 %6, 255", "  ret i32 %7"]), "shifted down"
+        )
+        self.assertFalse(
+            judge(mixed + ["  %6 = ashr i32 %5, 28", "  %7 = and i32 %6, 255", "  ret i32 %7"]), "sign bits"
+        )
+        self.assertTrue(
+            judge(mixed + ["  %6 = shl i32 %5, 4", "  %7 = and i32 %6, 4095", "  ret i32 %7"]), "shifted up"
+        )
+        self.assertFalse(judge(mixed + ["  %6 = shl i32 %5, 4", "  %7 = and i32 %6, 8191", "  ret i32 %7"]))
+        # Shifted down by 28, bits 4 to 7 are zeros when zeros are shifted in, and copies of the sign when it is.
+        self.assertTrue(judge(mixed + ["  %6 = lshr i32 %5, 28", "  %7 = and i32 %6, 240", "  ret i32 %7"]))
+        self.assertFalse(judge(mixed + ["  %6 = ashr i32 %5, 28", "  %7 = and i32 %6, 240", "  ret i32 %7"]))
+        self.assertFalse(judge(mixed + ["  %6 = add i32 %5, %2", "  %7 = and i32 %6, 511", "  ret i32 %7"]), "a sum")
+        self.assertTrue(judge(mixed + ["  %6 = add i32 %5, %2", "  %7 = trunc i32 %6 to i8", "  ret i8 %7"]))
+        self.assertFalse(judge(mixed + ["  store i32 %5, ptr %2", "  ret void"]), "stored")
+        self.assertFalse(judge(mixed + ["  %6 = getelementptr i32, ptr %2, i32 %5", "  ret ptr %6"]), "an index")
+        # Numbers: every byte from 128 to 255 tried both ways.
+        self.assertTrue(judge(["  %5 = add nsw i32 %4, -48", "  %6 = icmp ult i32 %5, 10", "  ret i1 %6"]), "a digit")
+        self.assertFalse(judge(["  %5 = icmp slt i32 %4, 0", "  ret i1 %5"]), "below zero")
+        self.assertFalse(judge(["  %5 = icmp sgt i32 %4, 127", "  %6 = zext i1 %5 to i32", "  ret i32 %6"]))
+        # Read without a sign, every byte from 128 up is above 127 whichever way it was widened.
+        self.assertTrue(judge(["  %5 = icmp ugt i32 %4, 127", "  %6 = zext i1 %5 to i32", "  ret i32 %6"]))
+        chosen = ["  %5 = icmp slt i32 %4, 0", "  %6 = select i1 %5, i32 1, i32 2", "  ret i32 %6"]
+        self.assertFalse(judge(chosen), "which of two constants is chosen differs")
+        two = [
+            "  %5 = load i8, ptr %1",
+            "  %6 = sext i8 %5 to i32",
+            "  %7 = add nsw i32 %4, 1",
+            "  %8 = add nsw i32 %6, 1",
+            "  %9 = icmp slt i32 %7, %8",
+            "  ret i1 %9",
+        ]
+        unsigned = ["  %3 = load i8, ptr %0", "  %4 = zext i8 %3 to i32"] + [
+            line.replace("sext", "zext") for line in two
+        ]
+        signed = ["  %3 = load i8, ptr %0", "  %4 = sext i8 %3 to i32"] + two
+        self.assertFalse(local_analysis._difference_dies_out(signed, unsigned, nothing), "two different chars, ordered")
+        equal = [line.replace("icmp slt i32 %7, %8", "icmp eq i32 %4, %6") for line in two]
+        signed = ["  %3 = load i8, ptr %0", "  %4 = sext i8 %3 to i32"] + equal
+        unsigned = [line.replace("sext", "zext") for line in signed]
+        self.assertTrue(local_analysis._difference_dies_out(signed, unsigned, nothing), "two chars, equal or not")
+        # A test on the char itself, before it is read as a number.
+        guarded = [
+            "  %5 = add i8 %3, -48",
+            "  %6 = icmp ult i8 %5, 10",
+            "  br i1 %6, label %7, label %9",
+            "",
+            "7:                                                ; preds = %2",
+            "  %8 = add i32 %1, %4",
+            "  br label %9",
+            "",
+            "9:                                                ; preds = %7, %2",
+            "  %10 = phi i32 [ %8, %7 ], [ %1, %2 ]",
+            "  ret i32 %10",
+        ]
+        self.assertTrue(judge(guarded))
+        swapped = [line.replace("label %7, label %9", "label %9, label %7") for line in guarded]
+        self.assertFalse(judge(swapped), "read as a number when the test fails")
+        wide = [line.replace("icmp ult i8 %5, 10", "icmp ult i8 %5, 100") for line in guarded]
+        self.assertFalse(judge(wide), "the test passes values above 127")
+        second_way_in = (
+            guarded[:3] + ["", "6:                              ; preds = %2", "  br label %7"] + guarded[3:]
+        )
+        second_way_in[2] = "  br i1 %6, label %7, label %6"
+        second_way_in[7] = "7:                                                ; preds = %2, %6"
+        self.assertFalse(judge(second_way_in), "the test is not the only way in")
+        # The project's own function: followed only when it reads the same both ways.
+        body = ["  %2 = and i32 %0, 255", "  ret i32 %2"]
+        call = ["  %5 = tail call i32 @low(i32 %4)", "  ret i32 %5"]
+        known = dict(one={"low": body}, other={"low": body}, parameters={"low": ["%0"]}, tables={})
+        self.assertTrue(judge(call, known))
+        shaped = dict(known, other={"low": ["  ret i32 %0"]})
+        self.assertFalse(judge(call, shaped), "the function came out differently the other way")
+        self.assertFalse(judge(call, dict(known, parameters={})), "a function whose parameters are not known")
+        self.assertFalse(judge(call, dict(known, parameters={"low": ["%0", "%1"]})), "a different number of parameters")
+        self.assertFalse(judge(["  %5 = tail call i32 %2(i32 %4)", "  ret i32 %5"], known), "a call through a pointer")
+        deep = dict(one={"low": call}, other={"low": call}, parameters={"low": ["%4"]}, tables={})
+        self.assertFalse(judge(call, deep), "a function that calls itself is not followed for ever")
+        # Arithmetic the follower relies on.
+        self.assertEqual(local_analysis._compared("slt", 32, 0xFFFFFFFF, 0), 1)
+        self.assertEqual(local_analysis._compared("ult", 32, 0xFFFFFFFF, 0), 0)
+        self.assertEqual(local_analysis._compared("sgt", 8, 200, 100), 0)
+        self.assertEqual(local_analysis._compared("sge", 8, 100, 200), 1)
+        self.assertEqual(local_analysis._applied("ashr", 8, 0x80, 7), 0xFF)
+        self.assertEqual(local_analysis._applied("lshr", 8, 0x80, 7), 1)
+        self.assertEqual(local_analysis._applied("sub", 8, 0, 1), 0xFF)
+        self.assertIsNone(local_analysis._applied("shl", 8, 1, 8))
+        self.assertEqual(local_analysis._cast("sext", 8, 32, 200), 0xFFFFFFC8)
+        self.assertEqual(local_analysis._cast("zext", 8, 32, 200), 200)
+
+    def test_nothing_is_set_aside_when_the_optimised_compile_failed(self):
+        """An unconfirmed finding stays a finding: without both optimised versions nothing is followed or compiled."""
+        unsettled = {"look": (["  ret i32 0"], ["  ret i32 0"])}
+
+        def refuse(*_):
+            self.fail("nothing more may be compiled or compared")
+
+        for failed in ([], ["only one version"]):
+            self.assertEqual(local_analysis._followed_to_the_end(unsettled, unsettled, failed, {}, refuse, refuse), 0)
+            self.assertEqual(list(unsettled), ["look"])
+
     def test_debug_records_are_not_code(self):
         """Two bodies that differ only in debug records and their numbering are the same code.
 

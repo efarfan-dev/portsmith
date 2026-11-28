@@ -281,7 +281,9 @@ libraries for the first time. Before this night it could read the files of one l
 nineteen, and everything it reported was noise. After the work described in
 [clang-analysis.md](clang-analysis.md) it reads sixteen of nineteen and makes 60 distinct reports:
 4 are real portability differences, 18 are true on every system, and most of the rest are false
-alarms from one check (down by thirteen during the night). That page lists what we found.
+alarms from one check (down by thirteen during the night). The next day a third pass took the
+60 to 53 and found that one report we had dismissed is real, so 5 are real. That page lists
+what we found.
 
 ### Installing, and other systems
 
