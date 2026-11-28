@@ -3,12 +3,14 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 import tempfile
 import sys
 import struct
 import time
+import unicodedata
 
 from mission_control_next.github.wire import platform_id, TRIPLES
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
@@ -25,13 +27,278 @@ LOCAL_BYTES = 4 * 1048576
 LOCAL_UNITS = 64
 
 
-def _opened_only_project_files(stderr, root, allowed):
+# ---- Line splices -----------------------------------------------------------------------------
+# Almost every C library continues long macros onto the next line with a backslash. The include
+# check (includes_safe) refuses any file with such a "line splice", because a splice can hide an
+# #include from a check that reads line by line. That refused 17 of 19 real libraries we tried.
+# Instead the check is now shown each file the way the compiler itself sees it after joining
+# spliced lines (translation phase 2), so a hidden #include becomes an ordinary one and is judged
+# as such. The pattern is clang's own rule, no wider and no narrower: a backslash, then only
+# spaces, tabs, form feeds or vertical tabs, then one line break (\r\n, \n\r, \n or \r). Anything
+# that only looks like a splice (other white space before the line break, or a trigraph) is left
+# in place, and includes_safe still refuses it as before. The compiler is given the files as
+# uploaded; this joined copy is only what the check reads.
+_SPLICE = re.compile(r"\\[ \t\f\v]*(?:\r\n|\n\r|\n|\r)")
+# The include check reads the text line by line with Python's splitlines, which also ends a line at
+# a form feed, a vertical tab and a few other characters. Clang ends a line only at \r or \n, and
+# treats a form feed or vertical tab as a space, so "#<form feed>include" is a directive to clang
+# that the check did not see. Those characters become plain spaces in the copy the check reads, so
+# its lines are clang's lines. (Found on 2026-11-28: such an include reached the compiler, and only
+# the -H check below stopped it.)
+_NOT_A_LINE_END_TO_CLANG = re.compile("[\f\v\x1c\x1d\x1e\x85\u2028\u2029]")
+
+
+def _as_the_compiler_reads_them(files):
+    """The files as the include check should read them: spliced lines joined and line ends as clang's.
+
+    Undecodable files are left as they are; includes_safe reads them the same way and refuses them.
+    """
+    joined = {}
+    for name, raw in files.items():
+        try:
+            text = _SPLICE.sub("", raw.decode("utf-8"))
+        except UnicodeError:
+            joined[name] = raw
+            continue
+        joined[name] = _NOT_A_LINE_END_TO_CLANG.sub(" ", text).encode("utf-8")
+    return joined
+
+
+# ---- Which project files can a translation unit open? ------------------------------------------
+# The include check refuses a whole project when any one file in it is refused: one bundled test
+# framework larger than its token limit, or one "???" in a comment, used to stop every file of the
+# library from being checked. Now each translation unit is checked on its own, and only when every
+# project file it could possibly open has passed the same include check.
+#
+# "Could possibly open" is worked out generously, never narrowly. Whatever spelling an #include
+# uses, the file it names ends in that file's own name, so every project file whose name appears
+# anywhere in a file's text (comments and strings too, in any capitalisation, since this computer's
+# disk ignores capitals) counts as reachable from it, and so on from those files. That can only
+# over-count. As a check on this reasoning, the compiler's own list of files it entered (-H) must
+# fall inside the set; if it ever does not, everything from that run is thrown away unread.
+def _fold(path):
+    return unicodedata.normalize("NFD", path).casefold()
+
+
+def _reachable(units, joined):
+    """{unit: set of project paths (folded) the compiler could open for it, the unit included}."""
+    by_name = {}
+    for name in joined:
+        by_name.setdefault(_fold(posixpath.basename(name)), set()).add(name)
+    plain = {n for n in by_name if not re.search(r'[\s"<>/\\]', n)}
+    odd = [n for n in by_name if n not in plain]
+    named = {}
+
+    def names_in(name):
+        if name not in named:
+            text = _fold(joined[name].decode("utf-8", "replace"))
+            found = {piece for piece in re.split(r'[\s"<>/\\]+', text) if piece in plain}
+            found.update(n for n in odd if n in text)
+            named[name] = {other for n in found for other in by_name[n]}
+        return named[name]
+
+    reach = {}
+    for unit in units:
+        seen, todo = {unit}, [unit]
+        while todo:
+            for other in names_in(todo.pop()):
+                if other not in seen:
+                    seen.add(other)
+                    todo.append(other)
+        reach[unit] = seen
+    return reach
+
+
+def _refusals(joined, reach):
+    """{project file: why the include check refused it} for every file some unit can reach."""
+    refused = {}
+    for name in sorted(set().union(*reach.values()) if reach else ()):
+        # A file whose #include climbs out of its folder ("../x.h") is checked against the files it
+        # may name; they are present here as empty stand-ins, which pass the check on their own.
+        text = joined[name].decode("utf-8", "replace")
+        company = (
+            {other: b"" for other in joined if other != name and posixpath.basename(other) in text}
+            if ".." in text
+            else {}
+        )
+        try:
+            includes_safe({name: joined[name], **company})
+        except (ValueError, UnicodeError) as error:
+            refused[name] = str(error)
+    return refused
+
+
+# ---- Project folders the build would search ---------------------------------------------------
+# A library usually keeps its public headers in a folder such as include/ and its build adds that
+# folder to the search path: "#include <termcolor/termcolor.hpp>" only works with -I include. The
+# analysis has no build script to read, so an include that names a project file it cannot find
+# from the including file's folder or the project root is looked up: when exactly one project
+# folder would satisfy it, that folder is searched too. Several candidates are left alone (we would
+# be guessing), a system header's name (<stdint.h>) is never redirected to a project file, and a
+# folder that holds a file named like a system header (libhydrogen ships its own stdlib.h for
+# WebAssembly) is never added, because every file would then read that stand-in instead.
+LOCAL_FOLDERS = 16
+_DIRECTIVE = re.compile(r'^[ \t\f\v]*#[ \t\f\v]*include[ \t\f\v]*([<"])([^>"\r\n]+)[>"]', re.M)
+
+
+def _include_folders(joined):
+    names = set(joined)
+    found = set()
+    for name, raw in joined.items():
+        for m in _DIRECTIVE.finditer(raw.decode("utf-8", "replace")):
+            wanted = posixpath.normpath(m[2].strip())
+            if wanted.startswith(("/", "../")) or wanted == ".." or wanted in names:
+                continue
+            if m[1] == '"' and posixpath.normpath(posixpath.join(posixpath.dirname(name), wanted)) in names:
+                continue
+            if _is_system_header(wanted):
+                continue
+            homes = {n[: -len(wanted) - 1] for n in names if n.endswith("/" + wanted)}
+            if len(homes) == 1:
+                found.update(homes)
+    shadowing = {
+        folder
+        for folder in found
+        for n in names
+        if n.startswith(folder + "/") and _is_system_header(n[len(folder) + 1 :])
+    }
+    return sorted(found - shadowing, key=lambda f: (f.count("/"), f))[:LOCAL_FOLDERS]
+
+
+def _included_by(joined, folders):
+    """{source file: [project files that #include it]}, for .c/.cpp files written to be included."""
+    names = set(joined)
+    found = {}
+    for name, raw in joined.items():
+        for m in _DIRECTIVE.finditer(raw.decode("utf-8", "replace")):
+            wanted = m[2].strip()
+            places = ([posixpath.dirname(name)] if m[1] == '"' else []) + [""] + list(folders)
+            for place in places:
+                path = posixpath.normpath(posixpath.join(place, wanted))
+                if path in names:
+                    if path != name and Path(path).suffix.lower() in (".c", ".cc", ".cpp", ".cxx"):
+                        found.setdefault(path, []).append(name)
+                    break
+    return found
+
+
+# ---- Missing headers --------------------------------------------------------------------------
+# This computer has no system headers for the target machine (the syntax check is run with
+# -nostdinc for every target), so "'stdio.h' file not found" says nothing about the project. Such
+# a file is reported as not checked here, with the header that stopped it, never as a finding.
+_SYSTEM_HEADERS = frozenset(
+    """assert.h complex.h ctype.h errno.h fenv.h float.h inttypes.h iso646.h limits.h locale.h math.h
+    setjmp.h signal.h stdalign.h stdarg.h stdatomic.h stdbit.h stdbool.h stdckdint.h stddef.h stdint.h
+    stdio.h stdlib.h stdnoreturn.h string.h tgmath.h threads.h time.h uchar.h wchar.h wctype.h
+    algorithm any array atomic barrier bit bitset cassert ccomplex cctype cerrno cfenv cfloat charconv
+    chrono cinttypes ciso646 climits clocale cmath codecvt compare complex concepts condition_variable
+    coroutine csetjmp csignal cstdalign cstdarg cstdbool cstddef cstdint cstdio cstdlib cstring ctgmath
+    ctime cuchar cwchar cwctype deque exception execution expected filesystem flat_map flat_set format
+    forward_list fstream functional future generator initializer_list iomanip ios iosfwd iostream
+    istream iterator latch limits list locale map mdspan memory memory_resource mutex new numbers
+    numeric optional ostream print queue random ranges ratio regex scoped_allocator semaphore set
+    shared_mutex source_location span spanstream sstream stack stacktrace stdexcept stdfloat stop_token
+    streambuf string string_view strstream syncstream system_error thread tuple type_traits typeindex
+    typeinfo unordered_map unordered_set utility valarray variant vector version
+    aio.h alloca.h arpa/inet.h dirent.h dlfcn.h endian.h execinfo.h fcntl.h fnmatch.h getopt.h glob.h
+    grp.h iconv.h langinfo.h libgen.h malloc.h memory.h netdb.h netinet/in.h netinet/tcp.h poll.h
+    pthread.h pwd.h regex.h sched.h search.h semaphore.h spawn.h strings.h syslog.h termios.h ucontext.h
+    unistd.h utime.h wordexp.h byteswap.h features.h libkern/OSByteOrder.h
+    windows.h winsock2.h ws2tcpip.h io.h conio.h direct.h process.h share.h tchar.h wincrypt.h bcrypt.h
+    intrin.h crtdbg.h excpt.h ntsecapi.h shlwapi.h shlobj.h objbase.h winbase.h windef.h winnt.h
+    immintrin.h emmintrin.h xmmintrin.h pmmintrin.h tmmintrin.h smmintrin.h nmmintrin.h wmmintrin.h
+    x86intrin.h cpuid.h arm_neon.h arm_acle.h arm_sve.h altivec.h""".split()
+)
+_SYSTEM_FOLDERS = (
+    "sys/",
+    "bits/",
+    "linux/",
+    "asm/",
+    "mach/",
+    "machine/",
+    "os/",
+    "net/",
+    "netinet/",
+    "arpa/",
+    "CoreFoundation/",
+    "Security/",
+)
+
+
+def _is_system_header(header):
+    return header in _SYSTEM_HEADERS or header.startswith(_SYSTEM_FOLDERS)
+
+
+def _missing(header, names, target):
+    """(cause, plain reason) for a header the compiler could not find."""
+    platform = platform_id(target)
+    if _is_system_header(header):
+        return (
+            "target-system-header",
+            "needs <" + header + ">, a system header of " + platform + ", which this computer does not have",
+        )
+    if posixpath.basename(header) in {posixpath.basename(n) for n in names}:
+        return (
+            "project-header-not-found",
+            "needs the project's own header " + header + ", which is in the upload but not where this "
+            "file looks for it; the build probably adds a search folder we could not work out",
+        )
+    return (
+        "not-in-upload",
+        "needs " + header + ", which is not in the upload; it may come from a dependency or be made by the build",
+    )
+
+
+def _header_not_here(match, files):
+    """The header a compiler message says this computer lacks, or None when the message is a finding.
+
+    Two messages count. "'stdio.h' file not found" (fatal) for a header that is not in the upload.
+    And, for Windows targets, "'windows.h' file not found with <angled> include; use \"quotes\"
+    instead" for a system header's name: with no Windows headers here, clang falls back to the
+    including file's own folder, finds a project file of that name (libhydrogen has
+    impl/random/windows.h, which includes <windows.h>) and includes it again and again. On the real
+    machine the system's header is found first. Any other name keeps the message a finding.
+    """
+    if not match:
+        return None
+    plain = re.fullmatch(r"'(.+)' file not found", match[5])
+    if plain and match[4] == "fatal error" and plain[1] not in files:
+        return plain[1]
+    fallback = re.fullmatch(r"'(.+)' file not found with <angled> include; use \"quotes\" instead", match[5])
+    if fallback and _is_system_header(fallback[1]):
+        return fallback[1]
+    return None
+
+
+def _search(root, folders):
+    """The -I arguments for the extra project folders."""
+    return [part for folder in folders for part in ("-I", str(root / folder))]
+
+
+def _checked(reachable, name):
+    """The folded project paths a compile of `name` may open, or None when no limit applies.
+
+    The char-signedness probe ("x.c.probe.c") is written by us and includes its unit, so it may
+    open what the unit may, and itself.
+    """
+    if reachable is None:
+        return None
+    if name in reachable:
+        return reachable[name]
+    unit = name[: name.rindex(".probe")] if ".probe" in name else name
+    return reachable.get(unit, set()) | {_fold(name)}
+
+
+def _opened_only_project_files(stderr, root, allowed, reachable=None):
     """Second line of defence behind includes_safe: ask the compiler which files it opened.
 
     With -H the compiler prints one ". path" line for every file it enters, before any message
     about that file. If one of them is outside the uploaded project (or the compiler's own
     headers), everything this run printed is thrown away unread: nothing from the outside file
     is stored, shown or sent anywhere. Returns the messages with the -H lines removed.
+
+    With `reachable` (folded project paths), a project file outside that set is treated the same
+    way: it was not read by the include check, so nothing from the run is kept.
     """
     kept = []
     for line in stderr.decode("utf-8", "replace").splitlines(keepends=True):
@@ -42,6 +309,14 @@ def _opened_only_project_files(stderr, root, allowed):
             if not any(base == opened or base in opened.parents for base in (root, *allowed)):
                 raise ValueError(
                     "Source inspection tried to read a file outside the project; its output was discarded and nothing from that file was kept."
+                )
+            if (
+                reachable is not None
+                and root in opened.parents
+                and _fold(opened.relative_to(root).as_posix()) not in reachable
+            ):
+                raise ValueError(
+                    "Source inspection opened a project file the include check had not read; its output was discarded."
                 )
             continue
         outside = re.match(r"^(?:In file included from )?((?:/|[A-Za-z]:[\\/])[^:\n]*):\d+", line)
@@ -135,7 +410,7 @@ def _side_by_side(work, names):
         return list(pool.map(work, names))
 
 
-def char_signedness(compiler, root, units, target, *, cancel=None):
+def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), reachable=None):
     """Functions in the uploaded files whose behaviour depends on whether plain char is signed.
 
     Each file is compiled twice, once each way, and the two results compared function by function.
@@ -181,13 +456,14 @@ def char_signedness(compiler, root, units, target, *, cancel=None):
             "-std=c17" if name.endswith(".c") else "-std=c++17",
             "-I",
             str(root),
+            *_search(root, folders),
             str(root / name),
         ]
         try:
             code, out, err = capture(
                 argv, seconds=20, limit=6 * 1048576, env=provider_environment(), cwd=root, cancel=cancel
             )
-            _opened_only_project_files(err, root, roots)
+            _opened_only_project_files(err, root, roots, _checked(reachable, name))
         except (ValueError, OSError):
             return None
         return None if code else out.decode("utf-8", "replace")
@@ -318,7 +594,7 @@ _BUG_LINE = re.compile(
 )
 
 
-def bug_check(compiler, root, units, *, cancel=None, seconds=45):
+def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), reachable=None):
     """Likely bugs in the uploaded files, found by the checker built into clang. Nothing is run.
 
     The checker follows each function's possible paths and reports things such as reading through
@@ -360,11 +636,12 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45):
             "-std=c17" if name.endswith(".c") else "-std=c++17",
             "-I",
             str(root),
+            *_search(root, folders),
             str(root / name),
         ]
         try:
             code, _, err = capture(argv, seconds=20, limit=262144, env=provider_environment(), cwd=root, cancel=cancel)
-            _opened_only_project_files(err, root, roots)
+            _opened_only_project_files(err, root, roots, _checked(reachable, name))
         except (ValueError, OSError):
             return name, None
         if code:
@@ -398,16 +675,170 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45):
     return report
 
 
+def _admit(units, joined, result):
+    """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked."""
+    reach = _reachable(units, joined)
+    refused = _refusals(joined, reach)
+    admitted = []
+    for name in units:
+        blocked = sorted(f for f in reach[name] if f in refused)
+        if not blocked:
+            admitted.append(name)
+            continue
+        result["not_checked"].append(
+            dict(
+                path=name,
+                stage="all",
+                cause="include-check-refused",
+                file=blocked[0],
+                reason="not compiled here: the include check refused "
+                + blocked[0]
+                + " ("
+                + refused[blocked[0]].rstrip(".")
+                + "), and this file could open it",
+            )
+        )
+    for message in sorted({refused[e["file"]] for e in result["not_checked"]}):
+        count = sum(1 for e in result["not_checked"] if refused[e["file"]] == message)
+        result["limitations"].append(message + " (%d of %d files not checked for this reason.)" % (count, len(units)))
+    reachable = {name: {_fold(f) for f in reach[name]} for name in admitted}
+    return admitted, reachable
+
+
+def _read_syntax(result, stage, name, fragments, files, target):
+    """Sort one syntax stage's messages into findings and what this computer could not check."""
+    if stage["exit_code"] and name in fragments:
+        # Written to be #included by another file (base64's lib/arch/*/dec_loop.c, for
+        # one); on its own it lacks that file's types and macros, so its own errors say
+        # nothing. It is read as part of the file that includes it.
+        result["not_checked"].append(
+            dict(
+                path=name,
+                stage="syntax",
+                cause="included-file",
+                included_by=sorted(fragments[name])[:4],
+                reason="written to be included by "
+                + ", ".join(sorted(fragments[name])[:4])
+                + ", not compiled on its own; it is read as part of that file",
+            )
+        )
+        return
+    for line in stage["stderr"].splitlines():
+        match = re.match(r"\{source\}/(.+?):(\d+):(\d+):\s*(fatal error|error|warning):\s*(.*)", line)
+        header = _header_not_here(match, files)
+        if header:
+            cause, reason = _missing(header, files, target)
+            entry = dict(
+                path=name,
+                stage="syntax",
+                cause=cause,
+                header=header,
+                where=match[1] + ":" + match[2],
+                reason="read up to " + match[1] + " line " + match[2] + ", which " + reason,
+            )
+            if entry not in result["not_checked"]:
+                result["not_checked"].append(entry)
+            continue
+        if match:
+            result["findings"].append(
+                dict(
+                    id="local-" + sha256(line.encode())[:12],
+                    path=match[1],
+                    line=int(match[2]),
+                    severity=match[4],
+                    message=match[5],
+                )
+            )
+
+
+def _signedness_findings(signedness):
+    """One warning per function whose result can depend on the sign of plain char."""
+    found = []
+    for function in signedness["functions"]:
+        lines = ", ".join(str(n) for n in function["lines"]) or str(function["line"])
+        found.append(
+            dict(
+                id="signedness-" + sha256((function["path"] + ":" + function["function"]).encode())[:12],
+                path=function["path"],
+                line=function["line"],
+                severity="warning",
+                message="'"
+                + function["function"]
+                + "' reads a plain char as a number (line "
+                + lines
+                + "). Plain char is signed on "
+                "x86 and unsigned on ARM and RISC-V Linux, so a value of 128 or more can be read as negative on one and "
+                "positive on the other. On this target plain char is " + signedness["target_plain_char"] + ".",
+            )
+        )
+    return found
+
+
+def _bug_findings(bugs):
+    """One warning per possible bug the checker reported."""
+    found = []
+    for bug in bugs["findings"]:
+        found.append(
+            dict(
+                id="bugcheck-" + sha256((bug["path"] + ":" + str(bug["line"]) + bug["message"]).encode())[:12],
+                path=bug["path"],
+                line=bug["line"],
+                severity="warning",
+                message="Possible bug at line "
+                + str(bug["line"])
+                + ": "
+                + bug["message"].rstrip(".")
+                + ". Found by reading the code, not by running it; review it before relying on it.",
+            )
+        )
+    return found
+
+
+_CAUSES = (
+    ("target-system-header", "stopped at a system header of {platform} that this computer does not have ({headers})"),
+    ("not-in-upload", "need a header that is not in the upload, from a dependency or made by the build ({headers})"),
+    ("project-header-not-found", "need one of the project's own headers in a folder we could not work out ({headers})"),
+    ("included-file", "are written to be included by another file and are read as part of it"),
+    ("include-check-refused", "could open a file the include check refused, so they were not compiled"),
+    ("compiler-limit", "did not finish within the time or output limit"),
+)
+
+
+def _not_checked_summary(result, units, target):
+    """One plain sentence on what the syntax check could not read here, or None."""
+    entries = result["not_checked"]
+    if not entries:
+        return None
+    parts = []
+    for cause, text in _CAUSES:
+        found = [e for e in entries if e["cause"] == cause]
+        if found:
+            headers = sorted({e["header"] for e in found if e.get("header")})
+            shown = ", ".join(headers[:6]) + (" and others" if len(headers) > 6 else "")
+            count = len({e["path"] for e in found})
+            parts.append("%d %s" % (count, text.format(platform=platform_id(target), headers=shown)))
+    return (
+        "Not checked here: %d of %d files could not be read to the end for %s. "
+        % (len({e["path"] for e in entries}), units, platform_id(target))
+        + "; ".join(parts)
+        + ". That is a limit of this computer, not a problem found in the project; building and testing "
+        "on the target machine is what checks that code."
+    )
+
+
 def analyze(files, target, *, cancel=None, object_blobs=None):
     result = dict(
-        profile="local-static-v1",
+        profile="local-static-v2",
         target=target,
         code_executed=False,
         target_compiled=False,
         stages=[],
         findings=[],
         limitations=[],
+        not_checked=[],
     )
+    not_checked = result["not_checked"]
+    units = []
     compiler = shutil.which("clang")
     if not compiler:
         result["limitations"].append("Local Clang is unavailable; source inspection only.")
@@ -416,10 +847,13 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
         if len(files) > LOCAL_FILES or sum(map(len, files.values())) > LOCAL_BYTES:
             raise ValueError("Local analysis is limited to 2000 files / 4 MiB.")
         files = {name: raw for name, raw in files.items() if Path(name).suffix.lower() in SOURCE_SUFFIXES}
-        includes_safe(files)
+        joined = _as_the_compiler_reads_them(files)
         units = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
         if len(units) > LOCAL_UNITS:
             raise ValueError("Local analysis supports at most %d translation units." % LOCAL_UNITS)
+        admitted, reachable = _admit(units, joined, result)
+        folders = _include_folders(joined)
+        fragments = _included_by(joined, folders)
         with tempfile.TemporaryDirectory(prefix="mc-static-") as temporary:
             root = Path(temporary).resolve()
             for name, raw in files.items():
@@ -438,7 +872,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                 if not status and resource.is_dir():
                     flags += ["-isystem", str(resource)]
                     allowed.append(resource.resolve())
-            for name in units:
+            for name in admitted:
                 # No SDK or compiler options from uploaded build metadata. Missing
                 # headers are limitations, not target compilation failures.
                 is_c = name.endswith(".c")
@@ -460,12 +894,29 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                     "-std=c17" if name.endswith(".c") else "-std=c++17",
                     "-I",
                     str(root),
+                    *_search(root, folders),
                     str(root / name),
                 ]
-                code, stdout, stderr = capture(
-                    argv, seconds=15, limit=16384, env=provider_environment(), cwd=root, cancel=cancel
-                )
-                stderr = _opened_only_project_files(stderr, root, allowed)
+                # One file that runs out of time or prints too much is reported as not checked;
+                # it no longer stops the files after it. (The output limit was 16 KB until
+                # 2026-11-28; the -H list of entered files alone passed that on a real library.)
+                try:
+                    code, stdout, stderr = capture(
+                        argv, seconds=15, limit=262144, env=provider_environment(), cwd=root, cancel=cancel
+                    )
+                except ValueError as error:
+                    if cancel is not None and cancel.is_set():
+                        raise
+                    not_checked.append(
+                        dict(
+                            path=name,
+                            stage="syntax",
+                            cause="compiler-limit",
+                            reason="the syntax check did not finish: " + str(error),
+                        )
+                    )
+                    continue
+                stderr = _opened_only_project_files(stderr, root, allowed, reachable[name])
                 clean = lambda value: value.decode("utf-8", "replace").replace(str(root), "{source}")
                 stage = dict(
                     name="Syntax inspection: " + name,
@@ -476,18 +927,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                     recorded=True,
                 )
                 result["stages"].append(stage)
-                for line in stage["stderr"].splitlines():
-                    match = re.match(r"\{source\}/(.+?):(\d+):(\d+):\s*(fatal error|error|warning):\s*(.*)", line)
-                    if match:
-                        result["findings"].append(
-                            dict(
-                                id="local-" + sha256(line.encode())[:12],
-                                path=match[1],
-                                line=int(match[2]),
-                                severity=match[4],
-                                message=match[5],
-                            )
-                        )
+                _read_syntax(result, stage, name, fragments, files, target)
                 if cross and code == 0 and sys.platform.startswith("linux"):
                     output = root / "probe.o"
                     if "probe.o" in files:
@@ -545,41 +985,14 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                                 message="Target object compilation failed. " + clean(err)[:2048],
                             )
                         )
-            signedness = char_signedness(compiler, root, units, target, cancel=cancel)
+            signedness = char_signedness(
+                compiler, root, admitted, target, cancel=cancel, folders=folders, reachable=reachable
+            )
             result["char_signedness"] = signedness
-            for function in signedness["functions"]:
-                lines = ", ".join(str(n) for n in function["lines"]) or str(function["line"])
-                result["findings"].append(
-                    dict(
-                        id="signedness-" + sha256((function["path"] + ":" + function["function"]).encode())[:12],
-                        path=function["path"],
-                        line=function["line"],
-                        severity="warning",
-                        message="'"
-                        + function["function"]
-                        + "' reads a plain char as a number (line "
-                        + lines
-                        + "). Plain char is signed on "
-                        "x86 and unsigned on ARM and RISC-V Linux, so a value of 128 or more can be read as negative on one and "
-                        "positive on the other. On this target plain char is " + signedness["target_plain_char"] + ".",
-                    )
-                )
-            bugs = bug_check(compiler, root, units, cancel=cancel)
+            result["findings"].extend(_signedness_findings(signedness))
+            bugs = bug_check(compiler, root, admitted, cancel=cancel, folders=folders, reachable=reachable)
             result["bug_check"] = bugs
-            for bug in bugs["findings"]:
-                result["findings"].append(
-                    dict(
-                        id="bugcheck-" + sha256((bug["path"] + ":" + str(bug["line"]) + bug["message"]).encode())[:12],
-                        path=bug["path"],
-                        line=bug["line"],
-                        severity="warning",
-                        message="Possible bug at line "
-                        + str(bug["line"])
-                        + ": "
-                        + bug["message"].rstrip(".")
-                        + ". Found by reading the code, not by running it; review it before relying on it.",
-                    )
-                )
+            result["findings"].extend(_bug_findings(bugs))
             if cross:
                 result["target_compiled"] = bool(units and len(result.get("objects", [])) == len(units))
                 result["limitations"].append(
@@ -587,6 +1000,9 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                 )
     except (ValueError, OSError, UnicodeError) as error:
         result["limitations"].append(str(error))
+    summary = _not_checked_summary(result, len(units), target)
+    if summary:
+        result["limitations"].insert(0, summary)
     result["limitations"].append(
         "Local syntax inspection uses no target SDK, dependency installation or uploaded build scripts. Missing headers/context are not evidence of a target defect. No application was linked or executed. Runtime behavior remains untested."
     )

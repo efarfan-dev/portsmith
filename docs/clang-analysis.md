@@ -1,0 +1,246 @@
+# What the before-build analysis finds in real code
+
+Before any build, Portsmith reads a project with Clang for the target machine and reports likely
+problems. Nobody had ever measured how many of those reports were real. On 28 November 2026 we
+measured it on nineteen open-source libraries, exactly as their authors publish them, for three
+targets each. We read the code behind the reports. Then we changed the analysis, and measured again.
+
+**Nothing was built or run.** Clang only read the code: syntax checks, compiling to Clang's
+intermediate form to compare plain `char` signed against unsigned, and Clang's own bug checker.
+Nothing was linked or executed, no library's build script was used, and no GitHub machine or AI
+model was involved. Clang was Apple clang 21.0.0 on an ARM Mac.
+
+## The short answer
+
+| | Libraries with at least one file compiled | Findings (57 library × target runs) | Real, and different on the target | True, but the same everywhere | Noise from this computer | False alarm | Unknown |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| The analysis as it was | 1 of 19 | 18 | 0 | 0 | 18 | 0 | 0 |
+| Same, once spliced lines no longer stop it (see below) | 10 of 19 | 639 | 0 | 18 | 543 (85%) | 63 | 15 |
+| **After this change** | 16 of 19 | **219** | **12** | 54 | **0** | 129 | 24 |
+
+The three targets give the same findings for almost every library, so the 219 are 73 distinct
+reports, each counted three times. Of those 73: 4 are real portability differences (in three
+libraries), 18 are true but the same on every machine, 43 are false alarms and 8 we could not settle.
+
+What this means in plain words:
+
+- **The noise is gone.** Before, 85% of what the analysis reported was "this computer has no
+  `<stdio.h>` for Windows", and similar. None of that is reported as a problem any more. It is
+  listed as "not checked here", with the header that stopped each file.
+- **The analysis now reads far more of each project.** The two checks that produce real findings
+  (plain `char` and the bug checker) read 0 files of these libraries before. Now they read 91 and
+  109 files.
+- **What remains is mostly false alarms from the plain-char check.** 87 of its 102 reports (29 of
+  34 distinct functions) are code that gives the same answer either way. That check needs work next (see "What did not work").
+
+## Findings worth showing
+
+These are real, and a developer can check them in a minute.
+
+1. **cwalk, `src/cwalk.c` line 150** (`cwk_path_is_string_equal`). It calls
+   `tolower(*first)` with a plain `char`. On x86, Windows and macOS, plain char is signed, so a
+   path byte of 128 or more (any accented letter in UTF-8) is passed as a negative number. That is
+   undefined for `tolower`. On ARM Linux, char is unsigned and the same call is fine. So the
+   Windows-style path comparison can behave differently depending on the machine.
+2. **zlib, `contrib/minizip/unzip.c` lines 274–276** (`strcmpcasenosensitive_internal`). It orders
+   two file names with `c1 < c2` on plain chars. For a non-ASCII name the answer flips: `é`
+   (byte 0xC3) sorts before `A` where char is signed, and after it where char is unsigned.
+3. **xml.c, `test/test-xml-c.c` line 65** (and `test/test-xml-cpp.cpp` line 60), the test helper
+   `string_equals`. It compares a `uint8_t` with a plain `char`. For a byte of 128 or more, it says
+   "different" where char is signed and "equal" where it is unsigned.
+
+True everywhere, and worth fixing, but not a portability difference:
+
+- **xml.c, `src/xml.c` line 737**: on the failure path of `xml_parse_node`, the `attributes`
+  array is never freed.
+- **zlib, `contrib/minizip/zip.c` lines 1217–1220**: each `err = zip64local_putValue(...)`
+  overwrites the last, so a failed write of the zip64 extra field is lost.
+
+## How we classified each report
+
+- **Real, and different on the target**: a property of the project's code that behaves
+  differently on the target. All four come from the plain-char check, and we read each one.
+  Whether one matters for a given move depends on the original machine. Plain char is signed on
+  x86, Windows and macOS (including Apple ARM) and unsigned on ARM and RISC-V Linux.
+- **True, but the same everywhere**: what Clang's bug checker says is right (a leak, a value
+  stored and never read), but it is not about the target. The three CMake probe messages count
+  here too: base64's `cmake/test-arch.c` stops on purpose with `#error ##arch=arm64##` to tell its
+  build which processor it is on.
+- **Noise from this computer**: caused by how this computer reads the code, not by the code.
+  There are three kinds:
+  - system headers this computer does not have for the target (`'stdio.h' file not found`);
+  - the project's own headers in a folder that its build adds to the search path
+    (`#include <cwalk.h>` lives in `include/`);
+  - files written to be `#include`d by another file, compiled on their own. base64 compiles
+    `lib/arch/avx2/codec.c`, which includes `dec_reshuffle.c` and other `.c` files; on its own,
+    such a file gives "unknown type name 'uint8_t'".
+- **False alarm**: we read the code and it gives the same result either way. Typical case: a
+  char compared only with ASCII constants (`*p == '='`, `c >= '0' && c <= '9'`), which is false
+  for every byte of 128 or more whether char is signed or not. Another: parson's "null pointer
+  dereference" at `parson.c` line 644 needs `cells` to be NULL just after it was read.
+- **Unknown**: we could not tell without tracing more code. Examples: `realloc(ptr, 0)` in
+  minizip's `skipset.h`, where we did not trace whether the size can be 0; headers that are not in
+  the upload (`tests.h`, which cargs's and cwalk's tests include but neither upload contains).
+
+We read the code behind every distinct plain-char report and every distinct bug-checker report:
+66 places in the code in all. Eight of them we could not settle, and they are counted as unknown.
+
+## Library by library
+
+"Now" is the analysis as it was. "Splices joined" is the same analysis, but with spliced lines
+no longer stopping it. "Real" means real and different on the target; "same" means true but the
+same everywhere. "Not checked here" counts the files the target syntax check could not read to
+the end, out of all the project's translation units.
+
+| Library | Target | Now | Splices joined: findings | real | same | noise | false alarm | unknown | After: findings | real | same | noise | false alarm | unknown | Not checked here |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Mustache | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 of 1 |
+| Mustache | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 of 1 |
+| Mustache | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 of 1 |
+| SPSCQueue | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 of 5 |
+| SPSCQueue | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 of 5 |
+| SPSCQueue | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 of 5 |
+| argh | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 of 3 |
+| argh | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 of 3 |
+| argh | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 of 3 |
+| argparse | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 of 50 |
+| argparse | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 of 50 |
+| argparse | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 50 of 50 |
+| base64 | linux-arm64 | 0 | 147 | 0 | 2 | 143 | 2 | 0 | 4 | 0 | 2 | 0 | 2 | 0 | 49 of 50 |
+| base64 | macos-arm64 | 0 | 147 | 0 | 2 | 143 | 2 | 0 | 4 | 0 | 2 | 0 | 2 | 0 | 49 of 50 |
+| base64 | windows-x64 | 0 | 146 | 0 | 2 | 142 | 2 | 0 | 4 | 0 | 2 | 0 | 2 | 0 | 49 of 50 |
+| cargs | linux-arm64 | 0 | 4 | 0 | 0 | 2 | 0 | 2 | 3 | 0 | 0 | 0 | 3 | 0 | 4 of 4 |
+| cargs | macos-arm64 | 0 | 4 | 0 | 0 | 2 | 0 | 2 | 3 | 0 | 0 | 0 | 3 | 0 | 4 of 4 |
+| cargs | windows-x64 | 0 | 4 | 0 | 0 | 2 | 0 | 2 | 3 | 0 | 0 | 0 | 3 | 0 | 4 of 4 |
+| cglm | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 53 of 54 |
+| cglm | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 53 of 54 |
+| cglm | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 53 of 54 |
+| cwalk | linux-arm64 | 0 | 16 | 0 | 0 | 15 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 16 of 16 |
+| cwalk | macos-arm64 | 0 | 16 | 0 | 0 | 15 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 16 of 16 |
+| cwalk | windows-x64 | 0 | 16 | 0 | 0 | 15 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 16 of 16 |
+| cxxopts | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 of 7 |
+| cxxopts | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 of 7 |
+| cxxopts | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 7 of 7 |
+| libhydrogen | linux-arm64 | 0 | 6 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| libhydrogen | macos-arm64 | 0 | 6 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| libhydrogen | windows-x64 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| mio | linux-arm64 | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 2 | 1 | 2 of 2 |
+| mio | macos-arm64 | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 2 | 1 | 2 of 2 |
+| mio | windows-x64 | 0 | 2 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 2 | 1 | 2 of 2 |
+| parson | linux-arm64 | 0 | 9 | 0 | 3 | 2 | 4 | 0 | 7 | 0 | 3 | 0 | 4 | 0 | 2 of 2 |
+| parson | macos-arm64 | 0 | 9 | 0 | 3 | 2 | 4 | 0 | 7 | 0 | 3 | 0 | 4 | 0 | 2 of 2 |
+| parson | windows-x64 | 0 | 9 | 0 | 3 | 2 | 4 | 0 | 7 | 0 | 3 | 0 | 4 | 0 | 2 of 2 |
+| picohttpparser | linux-arm64 | 0 | 6 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| picohttpparser | macos-arm64 | 0 | 6 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| picohttpparser | windows-x64 | 0 | 6 | 0 | 0 | 3 | 3 | 0 | 3 | 0 | 0 | 0 | 3 | 0 | 3 of 3 |
+| pugixml | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | not analysed |
+| pugixml | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | not analysed |
+| pugixml | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | not analysed |
+| termcolor | linux-arm64 | 6 | 6 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 of 6 |
+| termcolor | macos-arm64 | 6 | 6 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 of 6 |
+| termcolor | windows-x64 | 6 | 6 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 6 of 6 |
+| tinyxml2 | linux-arm64 | 0 | 13 | 0 | 0 | 3 | 10 | 0 | 10 | 0 | 0 | 0 | 10 | 0 | 3 of 3 |
+| tinyxml2 | macos-arm64 | 0 | 13 | 0 | 0 | 3 | 10 | 0 | 10 | 0 | 0 | 0 | 10 | 0 | 3 of 3 |
+| tinyxml2 | windows-x64 | 0 | 13 | 0 | 0 | 3 | 10 | 0 | 10 | 0 | 0 | 0 | 10 | 0 | 3 of 3 |
+| utf8_h | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 of 12 |
+| utf8_h | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 of 12 |
+| utf8_h | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 12 of 12 |
+| xml_c | linux-arm64 | 0 | 6 | 0 | 1 | 5 | 0 | 0 | 3 | 2 | 1 | 0 | 0 | 0 | 5 of 5 |
+| xml_c | macos-arm64 | 0 | 6 | 0 | 1 | 5 | 0 | 0 | 3 | 2 | 1 | 0 | 0 | 0 | 5 of 5 |
+| xml_c | windows-x64 | 0 | 6 | 0 | 1 | 5 | 0 | 0 | 3 | 2 | 1 | 0 | 0 | 0 | 5 of 5 |
+| zlib | linux-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 36 | 1 | 12 | 0 | 16 | 7 | 48 of 48 |
+| zlib | macos-arm64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 36 | 1 | 12 | 0 | 16 | 7 | 48 of 48 |
+| zlib | windows-x64 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 36 | 1 | 12 | 0 | 16 | 7 | 48 of 48 |
+
+A library with 0 findings and every file "not checked here" (argh, cxxopts, termcolor) was still
+read, at least in part, by the plain-char check and the bug checker, which found nothing to report.
+Mustache, utf8_h and pugixml had no file compiled at all (see "What did not work"). The "not checked
+here" column is about the target syntax check only.
+
+## What we changed
+
+All in `src/mission_control_next/llvm_clang/local_analysis.py`. New analyses are marked
+`profile: local-static-v2`. Saved analyses are not touched and read exactly as before.
+
+1. **What cannot be checked here is said once, plainly, and is not a finding.** A file stopped by
+   a system header this computer lacks goes into a new `not_checked` list, with the header, the
+   line it stopped at and why. The first limitation now sums it up, for example: "Not checked
+   here: 6 of 6 files could not be read to the end for windows-x64. 6 stopped at a system header
+   of windows-x64 that this computer does not have (iostream). That is a limit of this computer,
+   not a problem found in the project…". Only that one compiler message is moved. Every other
+   message in the same file stays a finding, including one before the missing header. The
+   compiler's full output is still recorded under the stage, word for word.
+2. **Spliced lines no longer stop the analysis.** The include check refuses any file with a
+   backslash at the end of a line, because such a "splice" can hide an `#include` from a check
+   that reads line by line. That refused 17 of the 19 libraries outright. Now the check is shown
+   each file the way Clang reads it, with spliced lines joined by Clang's exact rule, so a hidden
+   `#include` becomes an ordinary one and is judged as such. The check itself is unchanged.
+3. **One refused file no longer stops the whole project.** Each translation unit is now compiled
+   only if every project file it could possibly open has passed the same include check. "Could
+   possibly open" is deliberately generous: every project file whose name appears anywhere in its
+   text, in any capitalisation, followed from file to file. As a backstop, the compiler's own
+   list of the files it entered must fall inside that set, or the whole run is thrown away unread.
+   So cxxopts's library files are checked even though its bundled `catch.hpp` is refused.
+4. **The project's include folders are searched.** When an `#include` names a project file that
+   only one project folder holds, that folder is searched too, as the project's build would. A
+   folder holding a file named like a system header is never added (libhydrogen ships its own
+   `stdlib.h` for WebAssembly). This is what let the plain-char check and the bug checker read
+   termcolor, cwalk and cargs at all. (zlib was let in by the previous change.)
+5. **Files written to be included are not judged on their own.** A `.c` file that another
+   project file `#include`s, and that does not compile alone, is listed as "read as part of" that
+   file. A real error in it still shows when the file that includes it is compiled.
+6. **One slow or noisy file no longer ends the analysis.** A file that runs out of time or prints
+   too much is listed as not checked, and the files after it are still checked. The syntax
+   check's output limit went from 16 KB to 256 KB, the same as the bug checker's. On Windows,
+   libhydrogen's `impl/random/windows.h` includes `<windows.h>`. With no Windows headers here,
+   Clang found that file itself again, 200 levels deep, and the list of entered files alone
+   passed 16 KB.
+7. **A gap in the include check is closed.** The check splits lines the way Python does, which
+   also ends a line at a form feed. Clang does not. So `#<form feed>include "/some/file"` passed
+   the check and reached the compiler. It was then stopped by the second line of defence (the
+   compiler's list of entered files), so nothing leaked. The text the check reads now has those
+   characters turned into spaces.
+
+The self-tests in `tests/test_local_analysis_real_code.py` hold both sides. Some would fail if a
+real finding were hidden; others would fail if the noise came back. Some try to get round the
+include check. We planted twelve faults one at a time (missing headers back as findings,
+splices not joined, the reachable set too small, capitals ignored, and others) and watched a
+self-test fail for each.
+
+## What did not work
+
+- **The target syntax check still reads almost nothing to the end.** Without the target's system
+  headers, every file stops at its first `#include <...>` of one. Of 168 files compiled, one was
+  read to the end. The analysis now says so honestly, but it is not yet a useful check. Giving
+  it real headers would change that: the macOS SDK on a Mac for macOS targets, Clang's own
+  freestanding headers for every target, or a downloaded sysroot.
+- **The plain-char check is mostly false alarms on real code.** 87 of its 102 reports are
+  functions that compare a char only with ASCII constants, or hand it to `strchr` or `fputc`,
+  which convert it back. Its own "try every value from 128 to 255" step clears such functions
+  only when they take a single number, and it did not clear tinyxml2's one-number member
+  functions such as `XMLUtil::IsUTF8Continuation`. We think its probe calls them by their bare
+  name and fails to compile; we did not confirm that. We did not change the check tonight, because making it narrower risks
+  hiding the real cases above.
+- **Some libraries are still mostly refused by the include check.** That check is not ours to
+  change tonight (it lives in `translation_tokens.py`).
+  - pugixml is not analysed at all: 69 translation units against a limit of 64. Its
+    `pugixml.cpp` is also over the include check's limit of 20,000 tokens per file.
+  - cglm: 53 of 54 files are refused. One comment in `simd/arm.h` contains `???`, which the
+    check refuses as a possible trigraph, and every file reaches it.
+  - utf8_h: all 12 are refused, for a test string `"A???B"` and a token-pasting macro near the
+    word "include" in `utest.h`.
+  - argparse (35 of 50 files), cxxopts (2 of 7), argh (1 of 3) and Mustache (its one test file)
+    are refused for bundled test frameworks over 20,000 tokens. So is zlib's `crc32.c`, for its `crc32.h` table, and one SPSCQueue benchmark,
+    for a computed `#include`.
+- **The bug checker reads with this computer's headers, whatever the target.** For a Windows
+  target it reads the POSIX side of each `#ifdef`. Its reports are about the code, not the target.
+- **The Workbench's Analyze step shows only findings.** The new "not checked here" summary
+  appears in the compiler output view and in the report's limitations, but not in that step.
+  Showing it there is a change in `frontend/`, outside this work.
+
+## How to measure it again
+
+The script that ran the analyses lives outside the repository. It imports each library ZIP into
+a fresh workspace made with `application.initialize`, loads it back from the project store, and
+calls `local_analysis.analyze(files, wire.PLATFORMS[target])`, as the Workbench does. It ran with
+`python -I`, and the libraries were read as data only.
