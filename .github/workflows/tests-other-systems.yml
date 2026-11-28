@@ -1,0 +1,48 @@
+# Runs Portsmith's own self-tests on Windows and macOS. The everyday run (tests.yml) is on Linux only.
+#
+# It runs in two cases only, so merging this file to main costs nothing:
+#  - started by hand (Actions > Tests on Windows and macOS > Run workflow);
+#  - a push to a work branch made for it (claude/lane-g-*).
+# GitHub counts a Windows minute twice and a macOS minute ten times against the account's minutes,
+# and the self-tests take several minutes, so this is for now and then, not for every change.
+# It builds nobody's project and makes no AI request.
+name: Tests on Windows and macOS
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "claude/lane-g-*"
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Portsmith and its packages
+        run: python -m pip install .
+      - name: Which tools this machine has
+        shell: bash
+        run: |
+          python --version
+          (clang --version || echo "no clang") 2>&1 | head -2
+          (cmake --version || echo "no cmake") 2>&1 | head -1
+      - name: Self-tests
+        shell: bash
+        env:
+          PYTHONPATH: src
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python -m unittest discover -s tests 2>&1 | tail -n 120
