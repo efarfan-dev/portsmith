@@ -1,5 +1,7 @@
 """Plain summaries of saved workflow records. Reading never starts work."""
 
+from typing import Any, Mapping, Optional
+
 STEPS = (
     ("Upload project", "Inspect the source and build files."),
     (
@@ -16,7 +18,7 @@ STEPS = (
     ("Compare results", "Run the frozen checks and download source and a report."),
 )
 
-ACTION_LABELS = {
+ACTION_LABELS: dict[Optional[str], str] = {
     "configure": "Choose environments",
     "plan": "Prepare test plan",
     "plan-analysis": "Prepare target check",
@@ -35,12 +37,12 @@ ACTION_LABELS = {
 }
 
 
-def display_name(name):
+def display_name(name: str) -> str:
     # Old labels remain in the saved record.
     return name.replace(" (pending execution)", "")
 
 
-def inspection_summary(view):
+def inspection_summary(view: Mapping[str, Any]) -> dict[str, Any]:
     report = view["inspection"]
     files = report["files"]
     tests = report["tests"]["declarations"]
@@ -67,7 +69,7 @@ def inspection_summary(view):
     )
 
 
-def execution_state(saved, phase):
+def execution_state(saved: Optional[Mapping[str, Any]], phase: str) -> str:
     if not saved:
         return "ready"
     if saved.get("result"):
@@ -88,7 +90,7 @@ def execution_state(saved, phase):
     return "waiting"
 
 
-def confirmed(saved, phase):
+def confirmed(saved: Optional[Mapping[str, Any]], phase: str) -> bool:
     # Reopen validates the receipt against the saved logs and source.
     return bool(
         saved
@@ -98,7 +100,7 @@ def confirmed(saved, phase):
     )
 
 
-def required_step(model, baseline):
+def required_step(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]]) -> int:
     settings = model.get("settings", {})
     if not settings.get("original") or not settings.get("target"):
         return 0
@@ -122,7 +124,7 @@ def required_step(model, baseline):
     return 6
 
 
-def run_links(model, baseline):
+def run_links(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
     rows = []
     for phase, label, saved in (
         ("baseline", "Original results", baseline),
@@ -138,7 +140,7 @@ def run_links(model, baseline):
     return rows
 
 
-def describe(model):
+def describe(model: Mapping[str, Any]) -> dict[str, Any]:
     view = model["project"]
     summary = inspection_summary(view)
     stages = [dict(name=name, explanation=why, status="ready") for name, why in STEPS]

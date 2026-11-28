@@ -1,11 +1,12 @@
 """Private drafts, explicit saved projects and durable, source-free run summaries."""
 
-from typing import Any, Iterator
+from typing import Any, Iterator, Optional
 from pathlib import Path
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import re
+import sqlite3
 from mission_control_next.reports.outcomes import check_statuses, describe
 
 from mission_control_next.storage.database import database_connection, database_path
@@ -16,7 +17,7 @@ DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 
 
 @contextmanager
-def _write(workspace: Path) -> Iterator[Any]:
+def _write(workspace: Path) -> Iterator[sqlite3.Connection]:
     with database_connection(database_path(workspace)) as con:
         con.execute("PRAGMA foreign_keys=ON")
         with con:
@@ -24,7 +25,7 @@ def _write(workspace: Path) -> Iterator[Any]:
             yield con
 
 
-def _present(con: Any, summary: dict, source_available: bool) -> dict:
+def _present(con: sqlite3.Connection, summary: dict[str, Any], source_available: bool) -> dict[str, Any]:
     """Project historical summaries from retained evidence without scheduling work."""
     if "matched" in summary.get("recorded_outcome", {}) or not source_available:
         return summary
@@ -68,7 +69,7 @@ def _present(con: Any, summary: dict, source_available: bool) -> dict:
     return summary
 
 
-def retain_result(con: Any, journey_id: str, state_id: str, *, rebuild: bool = False) -> Any:
+def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, rebuild: bool = False) -> None:
     """Part of the completion transaction. No raw source, patch or archive enters history."""
     if not rebuild and con.execute("SELECT 1 FROM run_history WHERE journey_id=?", (journey_id,)).fetchone():
         return
@@ -175,7 +176,7 @@ def footprint(workspace: Path, project: str) -> str:
     return row[0]
 
 
-def _skipped_original(con: Any, journey: Any) -> Any:
+def _skipped_original(con: sqlite3.Connection, journey: str) -> bool:
     row = con.execute(
         """SELECT json_extract(document_json,'$.decision') FROM baseline_records
         WHERE parent_id=? AND kind='journey-decision' AND json_extract(document_json,'$.decision')
@@ -185,7 +186,7 @@ def _skipped_original(con: Any, journey: Any) -> Any:
     return bool(row and row[0] == "baseline_skip")
 
 
-def inventory(workspace: Path) -> dict:
+def inventory(workspace: Path) -> dict[str, list[dict[str, Any]]]:
     if not database_path(workspace).exists():
         return dict(projects=[], drafts=[], history=[])
     with _read_connection(workspace) as con:
@@ -246,7 +247,7 @@ def inventory(workspace: Path) -> dict:
         )
 
 
-def result(workspace: Path, identifier: Any) -> Any:
+def result(workspace: Path, identifier: str) -> dict[str, Any]:
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT h.summary_json,p.id FROM run_history h LEFT JOIN projects p ON p.id=h.project_id "
@@ -263,7 +264,7 @@ def result(workspace: Path, identifier: Any) -> Any:
         return dict(summary, source_available=row[1] is not None)
 
 
-def save(workspace, project: str):
+def save(workspace: Path, project: str) -> dict[str, str]:
     with _write(workspace) as con:
         if not con.execute("SELECT 1 FROM projects WHERE id=?", (project,)).fetchone():
             raise ValueError("Project not found in this workspace.")
@@ -271,7 +272,7 @@ def save(workspace, project: str):
     return dict(project=project, state="saved")
 
 
-def route(workspace, project: str, original="", target=""):
+def route(workspace: Path, project: str, original: Optional[str] = "", target: Optional[str] = "") -> dict[str, str]:
     from mission_control_next.github.wire import PLATFORMS
 
     if any(p and p not in PLATFORMS for p in (original, target)):
@@ -285,19 +286,19 @@ def route(workspace, project: str, original="", target=""):
     return dict(project=project)
 
 
-def release(workspace, project: str):
+def release(workspace: Path, project: str) -> dict[str, str]:
     return _remove_project(workspace, project, saved=False)
 
 
-def delete_saved(workspace, project: str):
+def delete_saved(workspace: Path, project: str) -> dict[str, str]:
     return _remove_project(workspace, project, saved=True)
 
 
-def delete_draft(workspace, project: str):
+def delete_draft(workspace: Path, project: str) -> dict[str, str]:
     return _remove_project(workspace, project, saved=False, discard=True)
 
 
-def delete_history(workspace, identifiers):
+def delete_history(workspace: Path, identifiers: object) -> dict[str, bool]:
     """Remove exactly the entries confirmed in this workspace, including on a retry."""
     if (
         not isinstance(identifiers, list)
@@ -310,7 +311,7 @@ def delete_history(workspace, identifiers):
     return dict(deleted=True)
 
 
-def _remove_project(workspace: Path, project: str, *, saved: Any, discard: bool = False) -> Any:
+def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool = False) -> dict[str, str]:
     """Purge only this workspace's chosen project, preserving history and shared bytes."""
     result = dict(project=project, state="deleted" if saved or discard else "released")
     with _write(workspace) as con:

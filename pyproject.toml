@@ -172,4 +172,11 @@ files = [
     "src/mission_control_next/workflow/run_progress.py",
     "src/mission_control_next/workflow/target.py",
     "src/mission_control_next/workflow/verification.py",
+    "src/mission_control_next/cli.py",
+    "src/mission_control_next/storage/library.py",
+    "src/mission_control_next/workflow/state.py",
+    "src/mission_control_next/workflow/presentation.py",
+    "src/mission_control_next/github/account.py",
+    "src/mission_control_next/storage/project_store.py",
+    "src/mission_control_next/workflow/run_usage.py",
 ]
