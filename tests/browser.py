@@ -215,3 +215,14 @@ class Browser:
         if not clicked:
             raise AssertionError("Nothing to click at " + selector)
         self.settle(0.3)
+
+    def before_every_page(self, script):
+        """Run this JavaScript in every page opened from now on, before the page's own scripts.
+
+        Lets a check watch something a page does not show in its words, such as what it draws on a
+        canvas. Returns a name to pass to `stop_before_every_page`.
+        """
+        return self._command("Page.addScriptToEvaluateOnNewDocument", source=script)["identifier"]
+
+    def stop_before_every_page(self, name):
+        self._command("Page.removeScriptToEvaluateOnNewDocument", identifier=name)

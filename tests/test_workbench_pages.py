@@ -1,0 +1,524 @@
+"""The Workbench as a person sees it, at every stage a run stops at, in a hidden Chrome window.
+
+A temporary Portsmith (page_world.py) holds runs stopped at Baseline, at Review with a proposed
+change, at Review with a model's question, right after a failed target run, one step on from
+that, and finished. The model and GitHub are stand-ins: nothing here builds anything or asks a
+model anything, and no test presses a control that would.
+
+Each test says what a person relies on: the headline and stage, exactly which controls move the
+run on, the tabs under the run panel, the check editor, and the chat. Every page must also open
+without a script error, a console error or a failed request.
+
+They skip where Chrome, the app's packages or clang are missing.
+"""
+
+import json
+import time
+import unittest
+
+from browser import Browser
+from page_world import FAILING, MISSING, QUESTION, TEST_NAMES, PageChecks, World
+
+# What a person can press to move a run on, wherever it appears. A stage offers some of these
+# in its row of actions; none may appear anywhere else, and none the stage does not offer.
+# Matched exactly ("Finish without saving" is not "Finish"); an ending of " …" means "and more words".
+MOVES_THE_RUN_ON = (
+    "Review baseline run",
+    "Skip baseline",
+    "Accept changes",
+    "Reject",
+    "Answer questions",
+    "Review target build",
+    "Share source for repair",
+    "Finish",
+    "Skip test",
+    "Undo repair",
+    "Approve and run …",
+    "Approve target build",
+    "Request Codex repair",
+    "Test on ARM64",
+)
+
+# The run's row of actions, and every control on the page that carries a decision.
+ACTIONS = "#codex-shell .header-choices :is(button, a[href])"
+DECISIONS = """[...document.querySelectorAll('[data-decision]')].filter(e => e.getClientRects().length)
+    .map(e => e.dataset.decision).sort()"""
+MOVERS = """[...document.querySelectorAll('button, a[href], [role=button]')].filter(e => e.getClientRects().length)
+    .map(e => e.textContent.trim().replace(/\\s+/g, ' ')).filter(t => %s.some(m => m.endsWith(' …') ? t.startsWith(m.slice(0, -1)) : t === m))"""
+# The heading of what the stage asks: its accessible name, which is what it says in words.
+HEADING = """(() => { const h = document.querySelector('#codex-shell :is(.journey-decision, .journey-outcome) h2');
+    return h ? (h.getAttribute('aria-label') || h.textContent).replace(/\\s+/g, ' ').trim() : null; })()"""
+PANEL_AND_PAGE = """(() => { const r = document.querySelector('#codex-shell .step-workbench').getBoundingClientRect();
+    const page = document.documentElement;
+    return {panel: [Math.round(r.width), Math.round(r.height)],
+            scrolls_down: page.scrollHeight > innerHeight, scrolls_across: page.scrollWidth > innerWidth}; })()"""
+
+# Each stage: the run it is shown on, its data-stage, the step and the heading shown, the run's
+# row of actions in order, and the decisions those controls carry. A heading of None is not
+# compared here (see test_right_after_a_failed_target_run_the_headline_says_so).
+STAGES = {
+    "waiting at Baseline": dict(
+        run="baseline",
+        stage="baseline",
+        step="Step 2 of 7 · Baseline",
+        heading="Record 6 baseline checks",
+        actions=["Review baseline run", "Manage checks", "Skip baseline"],
+        decisions=[],
+    ),
+    "Review with a proposed change": dict(
+        run="change",
+        stage="changes",
+        step="Step 5 of 7 · Review",
+        heading="Review delta.cpp",
+        actions=["Why this change?", "Accept changes", "Reject"],
+        decisions=["apply", "original"],
+    ),
+    "Review with a model's question": dict(
+        run="question",
+        stage="changes",
+        step="Step 5 of 7 · Review",
+        heading="Clarification needed",
+        actions=["Why this change?", "Answer questions", "Reject"],
+        decisions=["original"],
+    ),
+    "right after a failed target run": dict(
+        run="failed",
+        stage="attention",
+        step="Step 3 of 7 · Analyze",
+        heading=None,
+        actions=["Review target build"],
+        decisions=["keep_after_analysis"],
+    ),
+    "reviewing a failed target run": dict(
+        run="failed_review",
+        stage="tests",
+        step="Step 5 of 7 · Review",
+        heading="2 of 6 checks failed on Linux ARM64",
+        actions=["Connect provider", "Failed checks", "Finish", "Recheck on Linux x86-64"],
+        decisions=["skip_tests"],
+    ),
+    "finished with every check matching": dict(
+        run="finished",
+        stage="complete",
+        step="Step 7 of 7 · Verify",
+        heading="6/6 target checks passed on Linux ARM64",
+        actions=["Download ZIP", "Results", "Recheck on Linux x86-64"],
+        decisions=[],
+    ),
+}
+
+
+# One temporary Portsmith and one browser for the whole file: making the runs takes half a minute.
+# The check editor changes only the two runs kept for it.
+SHARED = {}
+
+
+def setUpModule():
+    if MISSING:
+        return
+    SHARED["world"] = World()
+    try:
+        SHARED["browser"] = Browser().__enter__()
+    except BaseException:
+        SHARED.pop("world").close()
+        raise
+
+
+def tearDownModule():
+    if "browser" in SHARED:
+        SHARED.pop("browser").__exit__(None, None, None)
+    if "world" in SHARED:
+        SHARED.pop("world").close()
+
+
+class WorkbenchPage(PageChecks):
+    @classmethod
+    def setUpClass(cls):
+        cls.world, cls.browser = SHARED["world"], SHARED["browser"]
+        cls.browser.resize(1400, 900)
+
+    def run_of(self, name):
+        return getattr(self.world, name)
+
+    def stage(self, name):
+        want = STAGES[name]
+        page = self.workbench(self.run_of(want["run"]), want["stage"])
+        # The row of actions slides in; wait for exactly what the stage offers, not for a time.
+        self.until("%s.map(e => e.textContent.trim().replace(/\\s+/g, ' '))" % self.visible(ACTIONS), want["actions"])
+        return page
+
+    @staticmethod
+    def visible(selector):
+        return "[...document.querySelectorAll(%s)].filter(e => e.getClientRects().length)" % json.dumps(selector)
+
+    def tab(self, name):
+        self.click_text("#codex-shell [role=tab]", name)
+        self.until(
+            "document.querySelector('#codex-shell [role=tab][aria-selected=true]')?.textContent.trim()",
+            name,
+        )
+
+    def panel_text(self):
+        return self.browser.evaluate("document.querySelector('#codex-workbench-reader').innerText")
+
+    def steady(self, script, seconds=30):
+        """The value of `script` once it has stopped changing (an entrance movement has ended)."""
+        deadline, last, same = time.monotonic() + seconds, None, 0
+        while time.monotonic() < deadline:
+            self.browser.settle(0.25)
+            now = self.browser.evaluate(script)
+            same = same + 1 if now == last else 0
+            last = now
+            if same >= 3:
+                return now
+        self.fail("%s never settled; last seen %r" % (script, last))
+
+
+@unittest.skipIf(MISSING, MISSING)
+class WorkbenchStages(WorkbenchPage, unittest.TestCase):
+    """At each stage: the headline, the step, and exactly the controls that move the run on."""
+
+    def check_stage(self, name):
+        want = STAGES[name]
+        run = self.run_of(want["run"])
+        self.stage(name)
+        self.assertEqual(self.text("#journey-name"), run.name, "the headline names the project")
+        self.assertEqual(self.text("#codex-shell .workflow-position"), want["step"])
+        if want["heading"] is not None:
+            self.assertEqual(self.browser.evaluate(HEADING), want["heading"])
+        self.assertEqual(self.browser.evaluate(DECISIONS), sorted(want["decisions"]), "controls carrying a decision")
+        offered = [words for words in want["actions"] if words in MOVES_THE_RUN_ON]
+        self.assertEqual(
+            self.browser.evaluate(MOVERS % json.dumps(MOVES_THE_RUN_ON)),
+            offered,
+            "a control that moves the run on appears that this stage does not offer, or appears twice",
+        )
+        self.assertNoErrors()
+
+    def test_waiting_at_baseline(self):
+        self.check_stage("waiting at Baseline")
+
+    def test_review_with_a_proposed_change(self):
+        self.check_stage("Review with a proposed change")
+        self.tab("Changes")
+        shown = self.panel_text()
+        self.assertIn("-\n    const char delta = static_cast<char>(wire_byte);", shown)
+        self.assertIn("+\n    const signed char delta = static_cast<signed char>(wire_byte);", shown)
+        self.assertNoErrors()
+
+    def test_review_with_a_models_question(self):
+        self.check_stage("Review with a model's question")
+        # The question is read in "Answer questions". The answer cannot be sent empty; it is never sent here.
+        self.click_text(ACTIONS, "Answer questions")
+        self.browser.wait_for("document.querySelector('dialog[open].proposal-reason')")
+        self.assertIn(QUESTION, self.text("dialog[open].proposal-reason"))
+        self.assertEqual(self.texts("dialog[open].proposal-reason button.primary"), ["Send clarification"])
+        self.assertTrue(
+            self.browser.evaluate("document.querySelector('dialog[open].proposal-reason button.primary').disabled"),
+            "an empty clarification cannot be sent",
+        )
+        self.browser.evaluate("document.querySelector('dialog[open]').close()")
+        self.assertNoErrors()
+
+    def test_right_after_a_failed_target_run(self):
+        self.check_stage("right after a failed target run")
+        self.assertIn(
+            "The target failed. Review the recorded failure before requesting another proposal.",
+            self.text("#codex-shell .journey-decision"),
+        )
+        self.assertNoErrors()
+
+    @unittest.expectedFailure
+    def test_right_after_a_failed_target_run_the_headline_says_so(self):
+        """Known defect, left for the owner: the headline reads "Local inspection complete".
+
+        The run has just failed on the target, and the words under the headline say so, but the
+        headline is the one written for a finished local inspection (journey-page.js, the
+        "attention" stage with resume_stage "provider_selection", which a failed target run with
+        "review a failed run" ticked also reaches). Remove expectedFailure when it is fixed.
+        """
+        self.stage("right after a failed target run")
+        heading = self.browser.evaluate(HEADING)
+        self.assertIn("fail", heading.lower(), "the headline says the target run failed")
+
+    def test_reviewing_a_failed_target_run(self):
+        self.check_stage("reviewing a failed target run")
+        self.click_text(ACTIONS, "Failed checks")
+        self.browser.wait_for("document.querySelector('dialog[open] tr .report-case')")
+        self.assertEqual(self.text("dialog[open] h2"), "Failed checks")
+        listed = self.texts("dialog[open] tr:not([hidden]) .report-case > span")
+        self.assertEqual(listed, list(FAILING), "the failed checks, and only those, are listed")
+        self.browser.evaluate("document.querySelector('dialog[open]').close()")
+        self.assertNoErrors()
+
+    def test_finished_with_every_check_matching(self):
+        self.check_stage("finished with every check matching")
+
+    def test_the_run_panel_keeps_one_size_and_the_page_never_scrolls_at_any_stage(self):
+        """Two standing design rules, at every stage, in a laptop window and a narrow side pane."""
+        try:
+            for width, height in ((1400, 900), (973, 760)):
+                self.browser.resize(width, height)
+                sizes = {}
+                for name in STAGES:
+                    with self.subTest(stage=name, window="%d by %d" % (width, height)):
+                        self.stage(name)
+                        seen = self.steady(PANEL_AND_PAGE)
+                        sizes[name] = seen.pop("panel")
+                        self.assertEqual(seen, {"scrolls_down": False, "scrolls_across": False}, "the page scrolls")
+                self.workbench(self.world.library, "baseline")
+                sizes["library waiting at Baseline"] = self.steady(PANEL_AND_PAGE)["panel"]
+                first = sizes["waiting at Baseline"]
+                self.assertEqual(sizes, {name: first for name in sizes}, "the run panel changes size between stages")
+        finally:
+            self.browser.resize(1400, 900)
+
+
+@unittest.skipIf(MISSING, MISSING)
+class WorkbenchTabs(WorkbenchPage, unittest.TestCase):
+    """The tabs under the run panel open, and show this run."""
+
+    def test_each_tab_opens_and_shows_this_run(self):
+        run = self.world.finished
+        recorded = {
+            r["document"]["label"]: str(r["document"]["run"]["id"]) for r in self.world.status(run)["executions"]
+        }
+        self.stage("finished with every check matching")
+        expect = {
+            "Terminal": ["Target tests · Run " + recorded["Target tests"], "$ cmake -S", "existing_ctest_suite"],
+            "Files": ["thermal-drift-cpp", "delta.cpp", "CMakeLists.txt", "25 files"],
+            "Changes": ["const signed char delta = static_cast<signed char>(wire_byte);"],
+            "Checks": ["Linux x86-64 → Linux ARM64", *TEST_NAMES],
+            "Run history": [
+                "7 / 7 completed",
+                "GitHub run " + recorded["Target tests"],
+                "GitHub run " + recorded["Original baseline"],
+            ],
+        }
+        for name, words in expect.items():
+            with self.subTest(tab=name):
+                self.tab(name)
+                tab_id = self.browser.evaluate(
+                    "document.querySelector('#codex-shell [role=tab][aria-selected=true]').id"
+                )
+                self.assertEqual(
+                    self.browser.evaluate(
+                        "document.querySelector('#codex-workbench-reader').getAttribute('aria-labelledby')"
+                    ),
+                    tab_id,
+                    "the panel is labelled by the open tab",
+                )
+                self.browser.wait_for(
+                    "document.querySelector('#codex-workbench-reader').innerText.includes(%s)" % json.dumps(words[-1])
+                )
+                shown = self.panel_text()
+                for word in words:
+                    self.assertIn(word, shown)
+        self.assertEqual(self.panel_text().count("6 / 6 passed"), 0, "the history is not the check panel")
+        self.tab("Checks")
+        self.assertEqual(self.panel_text().count("6 / 6 passed"), 2, "six of six passed on both platforms")
+        self.assertNoErrors()
+
+    def test_the_files_tab_shows_this_runs_project_and_no_other(self):
+        self.workbench(self.world.library, "baseline")
+        self.tab("Files")
+        self.browser.wait_for("document.querySelector('#codex-workbench-reader').innerText.includes('tally.c')")
+        shown = self.panel_text()
+        self.assertIn("sum_test.c", shown)
+        self.assertNotIn("delta.cpp", shown)
+        self.assertNoErrors()
+
+    def steps(self):
+        return self.browser.evaluate(
+            "[...document.querySelectorAll('#codex-shell .history-stage-list li')].map(li =>"
+            " li.innerText.split('\\n').map(s => s.trim()).filter(Boolean).slice(0, 2))"
+        )
+
+    def test_run_history_lists_every_step_with_its_state(self):
+        steps = ["Upload", "Baseline", "Analyze", "Repair", "Review", "Build", "Verify"]
+        self.stage("finished with every check matching")
+        self.tab("Run history")
+        self.assertEqual(self.steps(), [[step, "Completed"] for step in steps])
+        self.stage("waiting at Baseline")
+        self.tab("Run history")
+        self.assertEqual(
+            self.steps(),
+            [["Upload", "Completed"], ["Baseline", "Needs your review"]] + [[s, "Upcoming"] for s in steps[2:]],
+        )
+        self.assertNoErrors()
+
+    def test_a_librarys_notes_are_listed_under_run_history_baseline(self):
+        notes = self.world.status(self.world.library)["plan"]["notes"]
+        self.assertEqual(len(notes), 4, "left out, tests read, test program, switch")
+        self.workbench(self.world.library, "baseline")
+        self.tab("Run history")
+        self.click_text("#codex-shell .history-stage-list button", "Baseline")
+        self.until("document.querySelector('#codex-shell .history-step-reading h4')?.textContent", "Baseline")
+        self.assertEqual(self.texts("#codex-shell .history-step-reading .history-notes li"), notes)
+        self.assertNoErrors()
+
+
+@unittest.skipIf(MISSING, MISSING)
+class CheckEditor(WorkbenchPage, unittest.TestCase):
+    """ "Manage checks": what it says, adding and removing, and the limits, kept by the page."""
+
+    COUNT = "Number(document.querySelector('dialog[open] .check-manager-tools h3 strong')?.textContent)"
+    NAMES = "[...document.querySelectorAll('dialog[open] .baseline-case > strong')].map(e => e.textContent.trim())"
+    REMOVES = """[...document.querySelectorAll('dialog[open] .case-actions button')]
+        .filter(b => b.getAttribute('aria-label').startsWith('Remove '))"""
+
+    def open_editor(self, run):
+        self.workbench(run, "baseline")
+        self.until("%s.length" % self.visible(ACTIONS), 3)
+        self.click_text(ACTIONS, "Manage checks")
+        self.browser.wait_for("document.querySelector('dialog[open].baseline-review .baseline-check-list li')")
+        self.assertEqual(self.text("dialog[open] h2"), "Manage checks")
+
+    def count(self):
+        return self.browser.evaluate(self.COUNT)
+
+    def server_count(self, run):
+        return len(self.world.status(run)["plan"]["baseline_cases"])
+
+    def add(self, words):
+        before = self.count()
+        self.click_text("dialog[open] .generate-check", words)
+        self.until(self.COUNT, before + 1, message="pressing %s adds one check" % words)
+
+    def remove(self, name=None):
+        before = self.count()
+        pressed = self.browser.evaluate(
+            "(() => { const b = %s.find(b => !b.disabled && (%s === null || b.getAttribute('aria-label') === 'Remove ' + %s));"
+            " if (b) b.click(); return Boolean(b); })()" % (self.REMOVES, json.dumps(name), json.dumps(name))
+        )
+        self.assertTrue(pressed, "a check can be removed")
+        self.until(self.COUNT, before - 1, message="pressing Remove takes one check away")
+
+    def removes_disabled(self):
+        return self.browser.evaluate("%s.map(b => [b.disabled, b.title])" % self.REMOVES)
+
+    def test_an_ordinary_program_keeps_five_to_ten_checks(self):
+        run = self.world.editor
+        self.open_editor(run)
+        helper = self.text("dialog[open] .review-checks .helper")
+        self.assertTrue(helper.startswith("Keep 5–10 checks."), helper)
+        self.assertEqual(self.texts("dialog[open] .generate-check"), ["Generate a check"])
+        self.assertEqual(self.count(), 6)
+        while self.count() < 10:
+            self.add("Generate a check")
+        self.assertEqual(self.browser.evaluate(self.NAMES + ".length"), 10, "ten checks are listed")
+        self.assertTrue(
+            self.browser.evaluate("document.querySelector('dialog[open] .generate-check').disabled"),
+            "at ten checks, Generate a check cannot be pressed",
+        )
+        self.assertEqual(self.server_count(run), 10, "the server holds what the page shows")
+        while self.count() > 5:
+            self.remove()
+        self.assertEqual(self.removes_disabled(), [[True, "A baseline needs at least five checks."]] * 5)
+        self.assertFalse(
+            self.browser.evaluate("document.querySelector('dialog[open] .generate-check').disabled"),
+            "below ten, a check can be added again",
+        )
+        self.assertEqual(self.server_count(run), 5)
+        self.assertNoErrors()
+
+    def test_a_library_keeps_one_to_ten_of_its_own_tests(self):
+        run = self.world.library_editor
+        self.open_editor(run)
+        helper = self.text("dialog[open] .review-checks .helper")
+        self.assertTrue(helper.startswith("These checks are the project's own tests. Keep 1–10."), helper)
+        self.assertEqual(self.texts("dialog[open] .generate-check"), ["Add next test"])
+        tests = ["sum_small", "sum_empty", "sum_negative", "sum_wraps", "mean_small", "mean_empty"]
+        self.assertEqual(self.browser.evaluate(self.NAMES), tests)
+        # Every declared test is already a check: asking for one more is refused, in plain words.
+        self.allowed = ["/api/actions", "status of 400"]
+        self.click_text("dialog[open] .generate-check", "Add next test")
+        self.until(
+            "document.querySelector('dialog[open] .action-error')?.textContent",
+            "Every one of the project's tests is already a check.",
+        )
+        self.assertEqual(self.count(), 6)
+        self.assertEqual(
+            len(self.browser.errors), 2, "the refusal is the server's one answer: %s" % self.browser.errors
+        )
+        self.remove("sum_wraps")
+        self.assertNotIn("sum_wraps", self.browser.evaluate(self.NAMES))
+        self.add("Add next test")
+        self.assertIn("sum_wraps", self.browser.evaluate(self.NAMES), "the test taken out is the one put back")
+        while self.count() > 1:
+            self.remove()
+        self.assertEqual(self.removes_disabled(), [[True, "Keep at least one of the project's tests."]])
+        self.assertEqual(self.server_count(run), 1)
+        self.assertNoErrors()
+
+
+@unittest.skipIf(MISSING, MISSING)
+class WorkbenchChat(WorkbenchPage, unittest.TestCase):
+    """The chat opens from the rail and names what it is about. No message is ever sent here."""
+
+    CHAT = "dialog.explanation-chat[open]"
+
+    def open_chat(self):
+        self.workbench(self.world.change, "changes")
+        self.browser.wait_for("document.querySelector('.up-core-button[aria-disabled=false]')")
+        self.assertEqual(
+            self.browser.evaluate("document.querySelector('.up-core-button').getAttribute('aria-label')"),
+            "Open Portsmith chat",
+        )
+        self.browser.click(".up-core-button")
+        self.browser.wait_for("document.querySelector('%s .chat-composer .up-topic')" % self.CHAT, 30)
+
+    def test_the_chat_opens_from_the_rail_and_names_its_topic_above_the_message_box(self):
+        self.open_chat()
+        self.assertEqual(self.text(self.CHAT + " .evidence-title h2"), "Explanation chat")
+        self.assertEqual(self.text(self.CHAT + " .up-topic-tag"), "About Change delta.cpp")
+        above = self.browser.evaluate(
+            "(() => { const t = document.querySelector('%s .up-topic').getBoundingClientRect(),"
+            " box = document.querySelector('%s .chat-composer textarea').getBoundingClientRect();"
+            " return t.bottom <= box.top + 1 && t.height > 0; })()" % (self.CHAT, self.CHAT)
+        )
+        self.assertTrue(above, "the topic is named above the message box")
+        self.assertEqual(self.browser.evaluate("document.querySelector('%s textarea').value" % self.CHAT), "")
+        self.assertTrue(
+            self.browser.evaluate("document.querySelector('%s .chat-send button').disabled" % self.CHAT),
+            "nothing can be sent before something is written",
+        )
+        self.assertNoErrors()
+
+    def test_six_side_panels_are_drawn_beside_a_wide_chat_and_not_beside_a_narrow_one(self):
+        """By design the panels need room. They are a picture, so what is drawn is recorded, not compared.
+
+        Every piece of text the page draws on a canvas is noted, and the frames are counted. The
+        panel titles are drawn at a width of 1201; at 870, with the picture still running (other
+        words drawn, frames counted), they are not.
+        """
+        record = """(() => { window.__drawn = new Set(); window.__frames = 0;
+            const fill = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
+                window.__drawn.add(String(text)); return fill.call(this, text, ...rest); };
+            const frame = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = step => frame(t => { window.__frames++; step(t); }); })()"""
+        titles = {"WEATHER", "RUN", "VOICE", "CLOCK", "MODEL"}
+        here = {"THIS MAC", "THIS PC", "THIS COMPUTER"}
+        recording = self.browser.before_every_page(record)
+        try:
+            drawn = {}
+            for width in (1201, 870):
+                self.browser.resize(width, 900)
+                self.open_chat()
+                self.browser.evaluate("window.__drawn.clear(); window.__frames = 0")
+                self.browser.wait_for("window.__frames > 90", 60)  # the picture has run for a while
+                seen = set(self.browser.evaluate("[...window.__drawn]"))
+                drawn[width] = sorted(seen & titles) + sorted(seen & here)[:1]
+                self.assertIn("READY", seen, "the picture is running and drawing words at %d" % width)
+                self.assertNoErrors()
+            self.assertEqual(len(drawn[1201]), 6, drawn[1201])
+            self.assertEqual(drawn[870], [], "no side panel is drawn beside a narrow chat")
+        finally:
+            self.browser.stop_before_every_page(recording)
+            self.browser.resize(1400, 900)
+        self.assertTrue(self.world.internet.asked, "the weather was asked of the stand-in, never the internet")
+
+
+if __name__ == "__main__":
+    unittest.main()
