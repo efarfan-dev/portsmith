@@ -16,6 +16,7 @@ Two things keep it honest:
 
 import base64
 import contextlib
+import hashlib
 import importlib
 import io
 import json
@@ -236,6 +237,9 @@ class StandInGitHub(GitHub):
         self.script = script
         self.runs, self.artifacts, self.logs_by_run, self.requests = {}, {}, {}, {}
         self.dispatches = 0
+        # What a build repository holds for requests too large for the dispatch message: the
+        # uploaded files by GitHub's own identity for them, and the names that keep them.
+        self.blobs, self.refs, self.fetches, self.messages = {}, {}, 0, []
         # For checks of what Portsmith refuses: a function that alters the finished results
         # package (return None for "the run left no package at all"), and whether GitHub's own
         # checksum is recomputed afterwards (a careful forger would do that; a corrupted
@@ -252,8 +256,24 @@ class StandInGitHub(GitHub):
             files=self.binding["worker"]["files"],
         )
 
-    def api(self, route, *, data=None, raw=False, limit=8 * 1048576):
+    def api(self, route, *, data=None, raw=False, limit=8 * 1048576, method=None):
         workflow = Path(wire.WORKFLOW).name
+        if route == "git/blobs":
+            raw_file = base64.b64decode(data["content"])
+            name = hashlib.sha1(b"blob %d\0" % len(raw_file) + raw_file).hexdigest()
+            self.blobs[name] = raw_file
+            return {"sha": name}
+        if route in ("git/trees", "git/commits"):
+            return {"sha": hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()}
+        if route.startswith("git/matching-refs/"):
+            name = "refs/" + route[len("git/matching-refs/") :]
+            return [{"ref": name, "object": {"sha": self.refs[name]}}] if name in self.refs else []
+        if route == "git/refs":
+            self.refs[data["ref"]] = data["sha"]
+            return {"ref": data["ref"]}
+        if route.startswith("git/refs/") and method == "DELETE":
+            del self.refs[route[len("git/") :]]
+            return b""
         if route == "actions/workflows/" + workflow + "/dispatches":
             return self._dispatched(data)
         if route.startswith("actions/workflows/" + workflow + "/runs?"):
@@ -293,9 +313,29 @@ class StandInGitHub(GitHub):
             return {"jobs": []}
         raise AssertionError("The stand-in GitHub was asked for something it does not play: " + route)
 
+    def _reviewed(self, inputs):
+        """The request a run would work from, read the way the real worker reads it."""
+        self.messages.append(len(inputs["request_base64"]))
+        carried = wire.decode(base64.b64decode(inputs["request_base64"]))
+        if set(carried) != {"reference"}:
+            return carried
+        self.fetches += 1
+
+        def github_answers(asked, timeout=None):
+            file = self.blobs[asked.full_url.rsplit("/", 1)[1]]
+            answer = {"encoding": "base64", "size": len(file), "content": base64.b64encode(file).decode()}
+            return io.BytesIO(json.dumps(answer).encode())
+
+        with _worker(self.repository) as (module, folder):
+            module.FETCHED = folder / "reviewed-request.bin"
+            environment = {"REQUEST_BASE64": inputs["request_base64"], "GH_TOKEN": "stand-in"}
+            with patch.dict(os.environ, environment), patch("urllib.request.urlopen", github_answers):
+                return module.reviewed_request()
+
     def _dispatched(self, data):
         self.dispatches += 1
-        request = wire.decode(base64.b64decode(data["inputs"]["request_base64"]))
+        request = self._reviewed(data["inputs"])
+        assert request["review_sha256"] == data["inputs"]["review_sha256"], "the worker refuses a mismatched review"
         run = 46000000000 + self.dispatches
         archive, printed = produce(request, run, self.script, self.artifacts)
         self.checksums[run] = sha256(archive)

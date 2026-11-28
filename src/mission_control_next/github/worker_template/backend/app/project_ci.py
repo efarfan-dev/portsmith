@@ -33,12 +33,20 @@ TRIPLES = {'linux-x64': 'x86_64-linux-gnu', 'linux-arm64': 'aarch64-linux-gnu',
            'linux-riscv64': 'riscv64-linux-gnu', 'macos-x64': 'x86_64-apple-darwin',
            'macos-arm64': 'arm64-apple-darwin', 'windows-x64': 'x86_64-pc-windows-msvc',
            'windows-arm64': 'aarch64-pc-windows-msvc'}
-LIMITS = dict(job_minutes=60, build_seconds=180, dependency_seconds=600,
-              check_seconds=60, output_bytes=16384, source_bytes=24576,
+LIMITS = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
+              check_seconds=300, output_bytes=16384, source_bytes=4*1048576,
               artifact_bytes=32*1048576, retries=0)
+# A project of real size: up to 2000 files, 1 MiB a file, 4 MiB in all (LIMITS['source_bytes']).
+SOURCE_FILES = 2000
+SOURCE_FILE_BYTES = 1048576
+# GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
+# it; a larger one is uploaded to this repository first and fetched by its fingerprint.
+INLINE_REQUEST = 60000
+REFERENCE_BYTES = 8*1048576
+REQUEST_BYTES = 16*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-longer-limits-v11'
+WORKER_RELEASE = 'native-large-source-v12'
 SOURCE = {'.c', '.cc', '.cpp', '.cxx'}
 HEADERS = {'.h', '.hh', '.hpp', '.hxx'}
 
@@ -60,9 +68,10 @@ def path(value, directory=False):
 
 
 def source_files(files):
-    require(isinstance(files, dict) and 0 < len(files) <= 64 and
+    require(isinstance(files, dict) and 0 < len(files) <= SOURCE_FILES and
+            all(isinstance(v, bytes) and len(v) <= SOURCE_FILE_BYTES for v in files.values()) and
             sum(len(v) for v in files.values()) <= LIMITS['source_bytes'],
-            'GitHub execution supports at most64 UTF-8 files /24KiB source; reduce the submitted execution scope.')
+            'GitHub execution supports at most 2000 UTF-8 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.')
     require(len({n.casefold() for n in files})==len(files),'Source paths conflict on the selected case-insensitive platform.')
     for name, raw in files.items():
         path(name)
@@ -405,7 +414,7 @@ def validate(value,*,historical=True):
     else:require(p['execution_source_revision']==p['revision'] and p['current_source_sha256']==p['source_sha256'],'Accepted/current-source execution revision changed.')
     require(identity(p)==value['capture_plan_sha256'] and value['created_at']==p['created_at'] and value['expires_at']==p['expires_at'] and 0<value['expires_at']-value['created_at']<=901,'Invalid plan identity or lifetime.')
     require(historical or value['created_at']<=time.time()+30 and value['expires_at']>=time.time(),'Execution review expired.')
-    require(isinstance(r.get('source_files'),dict) and len(r['source_files'])<=64 and all(isinstance(s,str) and len(s)<=32768 for s in r['source_files'].values()),'Source payload exceeds its bound.')
+    require(isinstance(r.get('source_files'),dict) and len(r['source_files'])<=SOURCE_FILES and all(isinstance(s,str) and len(s)<=4*((SOURCE_FILE_BYTES+2)//3) for s in r['source_files'].values()),'Source payload exceeds its bound.')
     files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
     require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
     require(r==describe(files,p['checks'],p['platform'],p['nonce'],r['config']),'Commands, dependencies, configuration or platform changed.')
@@ -424,7 +433,7 @@ def validate(value,*,historical=True):
         b=value['build']
         require(isinstance(b,dict) and set(b)=={'run_id','artifact','report_sha256','artifact_sha256','record','plan_sha256'} and re.fullmatch('[1-9][0-9]*',b['run_id']) and re.fullmatch('[a-f0-9]{32}',b['record']) and all(re.fullmatch('[a-f0-9]{64}',b[k]) for k in ('report_sha256','artifact_sha256','plan_sha256')) and re.fullmatch('project-execution-'+b['run_id']+'-[a-f0-9]{64}',b['artifact']),'Verification requires an exact successful retained build.')
     else:require(value['build'] is None,'Unexpected retained build.')
-    require(len(base64.b64encode(encode(value)))<=60000,'Source, inputs and review exceed GitHub manual-dispatch60KiB bound. Reduce execution scope.')
+    require(len(encode(value))<=REQUEST_BYTES,'Source, inputs and review exceed the reviewed request bound. Reduce execution scope.')
     return files
 
 

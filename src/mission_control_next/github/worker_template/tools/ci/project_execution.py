@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from backend.app import project_ci as ci
@@ -68,7 +69,7 @@ def emit_ir(root,mode=None,allowed=None):
     build=root/'build'/mode if mode else root/'build'
     ir=root/'ir'/mode if mode else root/'ir'
     database=ci.decode((build/'compile_commands.json').read_bytes())
-    ci.require(isinstance(database,list) and 0<len(database)<=64,'No bounded CMake compile database was produced.')
+    ci.require(isinstance(database,list) and 0<len(database)<=ci.SOURCE_FILES,'No bounded CMake compile database was produced.')
     records=[]
     for i,item in enumerate(database):
         source=Path(item['file']).resolve()
@@ -292,14 +293,45 @@ def run(request,retained,original=None):
     print('PROJECT_EVIDENCE '+report['record_sha256'])
 
 
+FETCHED=Path('reviewed-request.bin')
+
+
+def reviewed_request(save=False):
+    """The exact request the app reviewed.
+
+    It travels in the manual-dispatch message when it fits. A larger one was uploaded to this
+    repository by the app; the message then carries only where it is and its fingerprint, and it
+    is fetched here, checked against that fingerprint and unpacked. Either way the caller then
+    validates the whole request and its review hash exactly as before.
+    """
+    raw=base64.b64decode(os.environ['REQUEST_BASE64'],validate=True);ci.require(len(raw)<=45000,'Oversized manual-dispatch request.')
+    value=ci.decode(raw)
+    if not (isinstance(value,dict) and set(value)=={'reference'}):return value
+    ref=value['reference']
+    ci.require(isinstance(ref,dict) and set(ref)=={'blob','sha256','bytes'} and isinstance(ref['blob'],str) and re.fullmatch('[a-f0-9]{40}',ref['blob']) and isinstance(ref['sha256'],str) and re.fullmatch('[a-f0-9]{64}',ref['sha256']) and type(ref['bytes']) is int and 0<ref['bytes']<=ci.REFERENCE_BYTES,'Invalid reference to the reviewed request.')
+    if FETCHED.is_file() and not FETCHED.is_symlink():packed=FETCHED.read_bytes()
+    else:
+        # Only the fetch itself uses the repository token; project commands never see it (see environment()).
+        url='https://api.github.com/repos/'+ci.REPOSITORY+'/git/blobs/'+ref['blob']
+        headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}
+        with urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=120) as response:blob=json.load(response)
+        ci.require(blob.get('encoding')=='base64' and blob.get('size')==ref['bytes'],'The uploaded request differs from its reference.')
+        packed=base64.b64decode(blob['content'])
+    ci.require(len(packed)==ref['bytes'] and ci.sha(packed)==ref['sha256'],'The uploaded request differs from its fingerprint.')
+    if save:FETCHED.write_bytes(packed)
+    unpack=zlib.decompressobj();plain=unpack.decompress(packed,ci.REQUEST_BYTES+1)
+    ci.require(unpack.eof and not unpack.unconsumed_tail and not unpack.unused_data and len(plain)<=ci.REQUEST_BYTES,'The uploaded request is larger than its bound.')
+    return ci.decode(plain)
+
+
 def main():
-    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=('admit','run','emit-ir','dependency-policy'));parser.add_argument('--retained',type=Path,default=Path('retained-build'));parser.add_argument('--root',type=Path);parser.add_argument('--mode');parser.add_argument('--sources-json');parser.add_argument('--original',type=Path,default=Path('original-baseline'));args=parser.parse_args()
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('command',choices=('admit','fetch','run','emit-ir','dependency-policy'));parser.add_argument('--retained',type=Path,default=Path('retained-build'));parser.add_argument('--root',type=Path);parser.add_argument('--mode');parser.add_argument('--sources-json');parser.add_argument('--original',type=Path,default=Path('original-baseline'));args=parser.parse_args()
     ci.require(os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('GITHUB_REPOSITORY')==ci.REPOSITORY and os.environ.get('GITHUB_RUN_ATTEMPT')=='1','Project execution only runs in the reviewed GitHub repository, attempt1.')
     if args.command=='emit-ir':return emit_ir(args.root,args.mode,ci.decode(args.sources_json) if args.sources_json else None)
     if args.command=='dependency-policy':return dependency_policy(args.root)
-    raw=base64.b64decode(os.environ['REQUEST_BASE64'],validate=True);ci.require(len(raw)<=45000,'Oversized manual-dispatch request.')
-    request=ci.decode(raw);ci.validate(request,historical=False)
+    request=reviewed_request(save=args.command=='fetch');ci.validate(request,historical=False)
     ci.require(request['source_revision']==os.environ['GITHUB_SHA'] and os.environ.get('REVIEW_SHA256')==request['review_sha256'] and subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()==request['source_revision'],'GitHub checkout differs from exact reviewed producer.')
+    if args.command=='fetch':return 0
     if args.command=='run':return run(request,args.retained,args.original)
     url='https://api.github.com/repos/'+ci.REPOSITORY+'/actions/workflows/'+Path(ci.WORKFLOW).name+'/runs?event=workflow_dispatch&per_page=100'
     headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'}

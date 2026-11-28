@@ -17,6 +17,14 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.workflow.process_io import capture, provider_environment
 
 
+# How much source the local analysis takes on. Each translation unit is compiled a few times
+# with a time limit apiece, so the number of units is what bounds the wait. A project beyond
+# these is still checked on the build machines; it only goes without the local findings.
+LOCAL_FILES = 2000
+LOCAL_BYTES = 4 * 1048576
+LOCAL_UNITS = 64
+
+
 def _opened_only_project_files(stderr, root, allowed):
     """Second line of defence behind includes_safe: ask the compiler which files it opened.
 
@@ -405,13 +413,13 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
         result["limitations"].append("Local Clang is unavailable; source inspection only.")
         return result
     try:
-        if len(files) > 64 or sum(map(len, files.values())) > 98304:
-            raise ValueError("Local analysis is limited to 64 files / 96 KiB.")
+        if len(files) > LOCAL_FILES or sum(map(len, files.values())) > LOCAL_BYTES:
+            raise ValueError("Local analysis is limited to 2000 files / 4 MiB.")
         files = {name: raw for name, raw in files.items() if Path(name).suffix.lower() in SOURCE_SUFFIXES}
         includes_safe(files)
         units = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
-        if len(units) > 8:
-            raise ValueError("Local analysis supports at most eight translation units.")
+        if len(units) > LOCAL_UNITS:
+            raise ValueError("Local analysis supports at most %d translation units." % LOCAL_UNITS)
         with tempfile.TemporaryDirectory(prefix="mc-static-") as temporary:
             root = Path(temporary).resolve()
             for name, raw in files.items():

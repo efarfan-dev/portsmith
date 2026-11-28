@@ -18,6 +18,7 @@ import mission_control_next.github.wire as wire
 
 
 ARCHIVES = {
+    "native-longer-limits-v11": "worker_longer_limits_v11.zip",
     "native-selected-checks-v10": "worker_selected_checks_v10.zip",
     "native-platforms-v9": "worker_platforms_v9.zip",
     "native-conan-sdk-v8": "worker_conan_sdk_v8.zip",

@@ -50,6 +50,28 @@ TRIPLES = {
 }
 LIMITS = dict(
     job_minutes=60,
+    build_seconds=900,
+    dependency_seconds=600,
+    check_seconds=300,
+    output_bytes=16384,
+    source_bytes=4 * 1048576,
+    artifact_bytes=32 * 1048576,
+    retries=0,
+)
+# A project of real size: up to 2000 files, 1 MiB a file, 4 MiB in all (LIMITS["source_bytes"]).
+SOURCE_FILES = 2000
+SOURCE_FILE_BYTES = 1048576
+# GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
+# it; a larger one is uploaded to the build repository first and fetched by its fingerprint
+# (github/jobs.py: GitHub.dispatch; worker: tools/ci/project_execution.py: reviewed_request).
+INLINE_REQUEST = 60000
+REFERENCE_BYTES = 8 * 1048576
+REQUEST_BYTES = 16 * 1048576
+# App side only (the worker's own copy has no need of it): limits of earlier reviewed workers.
+# A request reviewed for one of those workers keeps its limits. It runs at that worker's immutable
+# tag, which enforces them, so the app must go on recognising such requests after the limits rise.
+_UP_TO_V11 = dict(
+    job_minutes=60,
     build_seconds=180,
     dependency_seconds=600,
     check_seconds=60,
@@ -58,10 +80,7 @@ LIMITS = dict(
     artifact_bytes=32 * 1048576,
     retries=0,
 )
-# App side only (the worker's own copy has no need of it): limits of earlier reviewed workers.
-# A request reviewed for one of those workers keeps its limits. It runs at that worker's immutable
-# tag, which enforces them, so the app must go on recognising such requests after the limits rise.
-EARLIER_LIMITS = (dict(LIMITS, job_minutes=20, check_seconds=15),)
+EARLIER_LIMITS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15))
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -69,7 +88,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-longer-limits-v11"
+WORKER_RELEASE = "native-large-source-v12"
 SOURCE = {".c", ".cc", ".cpp", ".cxx"}
 HEADERS = {".h", ".hh", ".hpp", ".hxx"}
 
@@ -96,9 +115,10 @@ def path(value, directory=False):
 def source_files(files):
     require(
         isinstance(files, dict)
-        and 0 < len(files) <= 64
+        and 0 < len(files) <= SOURCE_FILES
+        and all(isinstance(v, bytes) and len(v) <= SOURCE_FILE_BYTES for v in files.values())
         and sum(len(v) for v in files.values()) <= LIMITS["source_bytes"],
-        "GitHub execution supports at most64 UTF-8 files /24KiB source; reduce the submitted execution scope.",
+        "GitHub execution supports at most 2000 UTF-8 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.",
     )
     require(
         len({n.casefold() for n in files}) == len(files),
@@ -1018,8 +1038,10 @@ def validate(value, *, historical=True):
     )
     require(
         isinstance(r.get("source_files"), dict)
-        and len(r["source_files"]) <= 64
-        and all(isinstance(s, str) and len(s) <= 32768 for s in r["source_files"].values()),
+        and len(r["source_files"]) <= SOURCE_FILES
+        and all(
+            isinstance(s, str) and len(s) <= 4 * ((SOURCE_FILE_BYTES + 2) // 3) for s in r["source_files"].values()
+        ),
         "Source payload exceeds its bound.",
     )
     files = source_files({n: base64.b64decode(raw, validate=True) for n, raw in r["source_files"].items()})
@@ -1093,10 +1115,37 @@ def validate(value, *, historical=True):
     else:
         require(value["build"] is None, "Unexpected retained build.")
     require(
-        len(base64.b64encode(encode(value))) <= 60000,
-        "Source, inputs and review exceed GitHub manual-dispatch60KiB bound. Reduce execution scope.",
+        len(encode(value)) <= REQUEST_BYTES,
+        "Source, inputs and review exceed the reviewed request bound. Reduce execution scope.",
     )
     return files
+
+
+def fits_the_dispatch_message(value):
+    """Whether a reviewed request can travel inside GitHub's manual-dispatch message."""
+    return len(base64.b64encode(encode(value))) <= INLINE_REQUEST
+
+
+def packed(value):
+    """A reviewed request too large for the dispatch message, packed for upload to the build repository."""
+    import zlib
+
+    raw = zlib.compress(encode(value), 9)
+    require(len(raw) <= REFERENCE_BYTES, "Source, inputs and review exceed the upload bound. Reduce execution scope.")
+    return raw
+
+
+def reference(blob, raw):
+    """What the dispatch message carries in place of an uploaded request: where it is, and its fingerprint."""
+    require(
+        bool(re.fullmatch("[a-f0-9]{40}", str(blob))), "GitHub returned no usable identity for the uploaded request."
+    )
+    return {"reference": {"blob": blob, "sha256": sha(raw), "bytes": len(raw)}}
+
+
+def upload_ref(value):
+    """The name that keeps an uploaded request in the build repository until its run has been collected."""
+    return "refs/portsmith/requests/" + value["review_sha256"][:32]
 
 
 def tag(commit):

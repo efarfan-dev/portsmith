@@ -35,8 +35,10 @@ class GitHub:
     def command(self, arguments: Any, *, stdin: Any = None, limit: Any = 8 * 1048576) -> Any:
         return self.client.command(arguments, data=wire.decode(stdin) if stdin else None, limit=limit)
 
-    def api(self, route: Any, *, data: Any = None, raw: bool = False, limit: Any = 8 * 1048576) -> Any:
-        return self.client.api("repos/" + self.repository + "/" + route, data, raw=raw, limit=limit)
+    def api(
+        self, route: Any, *, data: Any = None, raw: bool = False, limit: Any = 8 * 1048576, method: Any = None
+    ) -> Any:
+        return self.client.api("repos/" + self.repository + "/" + route, data, method=method, raw=raw, limit=limit)
 
     def published(self) -> Any:
         result = worker_setup.check(self.workspace, self.commit, client=self.client, persist=False)
@@ -63,18 +65,65 @@ class GitHub:
         if request["repository"] != self.repository or request["source_revision"] != self.commit:
             raise ValueError("Request differs from selected connection/repository/worker.")
         wire.validate(request, historical=False)
+        carried = request if wire.fits_the_dispatch_message(request) else self.upload(request)
         self.api(
             "actions/workflows/" + Path(wire.WORKFLOW).name + "/dispatches",
             data={
                 "ref": wire.tag(self.commit),
                 "inputs": {
-                    "request_base64": base64.b64encode(wire.encode(request)).decode(),
+                    "request_base64": base64.b64encode(wire.encode(carried)).decode(),
                     "review_sha256": request["review_sha256"],
                     "approve_reviewed_checks": "true",
                 },
             },
             raw=True,
         )
+
+    def upload(self, request: dict) -> dict:
+        """Put a reviewed request that is too large for the dispatch message into the build repository.
+
+        GitHub's manual-dispatch message holds about 60 KiB, which is a project of a few small
+        files. A larger request is stored in the user's own private build repository as one packed
+        file, under a name of its own so GitHub keeps it, and the message carries only where it
+        is and its fingerprint. The worker fetches it, checks the fingerprint, unpacks it and then
+        validates the request and its review hash exactly as it does for one sent in the message.
+        Storing the same request twice gives the same file, so a repeat is harmless.
+        """
+        raw = wire.packed(request)
+        blob = self.api("git/blobs", data={"encoding": "base64", "content": base64.b64encode(raw).decode()})["sha"]
+        tree = self.api(
+            "git/trees",
+            data={"tree": [{"path": "reviewed-request.bin", "mode": "100644", "type": "blob", "sha": blob}]},
+        )["sha"]
+        commit = self.api(
+            "git/commits",
+            data={
+                "message": "Portsmith reviewed request " + request["review_sha256"] + " [skip ci]",
+                "tree": tree,
+                "parents": [],
+            },
+        )["sha"]
+        name = wire.upload_ref(request)
+        if not self.api("git/matching-refs/" + name[len("refs/") :]):
+            self.api("git/refs", data={"ref": name, "sha": commit})
+        return wire.reference(blob, raw)
+
+    def release(self, request: dict) -> bool:
+        """Remove an uploaded request once its run has been collected. Says whether one was removed.
+
+        Nothing depends on this: a name left behind only keeps a packed copy of a request the
+        repository's owner already approved, in their own private repository.
+        """
+        if wire.fits_the_dispatch_message(request):
+            return False
+        name = wire.upload_ref(request)
+        try:
+            if not self.api("git/matching-refs/" + name[len("refs/") :]):
+                return False
+            self.api("git/" + name, method="DELETE", raw=True)
+            return True
+        except (ValueError, OSError):
+            return False
 
     @staticmethod
     def check_run(request: dict, run: dict) -> dict:

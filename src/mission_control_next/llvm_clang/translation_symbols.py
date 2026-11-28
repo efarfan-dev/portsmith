@@ -153,8 +153,8 @@ def _toolchain():
 def analyze(files):
     """Return a source-linked symbol catalogue or an explicit unavailable reason."""
     try:
-        if len(files) > 64 or sum(len(raw) for raw in files.values()) > 98304:
-            raise ValueError("Local parser scope exceeds 64 files / 96 KiB.")
+        if len(files) > 512 or sum(len(raw) for raw in files.values()) > 2 * 1048576:
+            raise ValueError("Local parser scope exceeds 512 files / 2 MiB.")
         for name in files:
             path = PurePosixPath(name)
             if (

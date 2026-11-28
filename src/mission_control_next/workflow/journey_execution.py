@@ -75,7 +75,13 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
     protocol = worker.protocol(binding)
     if (
         protocol.WORKER_RELEASE
-        not in (wire.WORKER_RELEASE, "native-selected-checks-v10", "native-platforms-v9", "native-conan-sdk-v8")
+        not in (
+            wire.WORKER_RELEASE,
+            "native-longer-limits-v11",
+            "native-selected-checks-v10",
+            "native-platforms-v9",
+            "native-conan-sdk-v8",
+        )
         or platform not in protocol.PLATFORMS.values()
     ):
         raise ValueError("Review the platform worker update in Connections before using this target.")
@@ -287,6 +293,7 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
             token.wait(6)
             continue
         evidence = client.collect(request, remote)
+        client.release(request)  # an uploaded request is no longer needed once its run is collected
         if evidence is None:
             return _record_missing_results(client, remote, root, workspace, plan, value)
         return _verify_and_record(evidence, protocol, request, value, workspace, doc, root, remote, plan)

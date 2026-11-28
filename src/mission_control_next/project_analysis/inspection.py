@@ -666,9 +666,11 @@ def _project_level_findings(
             "test_inputs_required",
             "No existing test declaration/file was recognized. Review meaningful program inputs or a library consumer; inspection does not invent tests or expected outputs.",
         )
-    if len(files) > 64 or sum(r["size"] for r in files.values()) > 24576:
+    from mission_control_next.github import wire
+
+    if len(files) > wire.SOURCE_FILES or sum(r["size"] for r in files.values()) > wire.LIMITS["source_bytes"]:
         issue(
             "planned_execution_limit",
-            "Upload is preserved, but exceeds the initial planned 64-file/24-KiB execution scope. Review a complete smaller scope or supported profile change before execution.",
+            "Upload is preserved, but exceeds the 2000-file/4-MiB execution scope. Review a complete smaller scope before execution.",
         )
     return project_type, managers

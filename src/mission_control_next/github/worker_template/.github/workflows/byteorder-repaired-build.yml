@@ -56,6 +56,17 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      # A reviewed request too large for the start message was uploaded to this repository. It is
+      # fetched and checked here, with the repository token; the run step below gets no token.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci/project_execution.py fetch
+      - if: runner.os != 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/project_execution.py fetch
       - if: ${{ needs.admit.outputs.build_run != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

@@ -270,3 +270,137 @@ class RemoteBuildWithNoModel(unittest.TestCase):
         self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
         self.assertIn("The target failed", value["state"]["message"])
         self.assertTrue(value["state"]["previous_downloads"], "the failed run's report stays available")
+
+
+def bigger_than_the_start_message():
+    """Thermal Drift with 90 extra headers: about 150 KB in 115 files, six times the old limit."""
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(EXAMPLE) as small, zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bigger:
+        for item in small.infolist():
+            bigger.writestr(item, small.read(item))
+        for number in range(90):
+            text = "// table %d\n" % number + "".join(
+                "// row %04d of padding for a project of real size\n" % i for i in range(30)
+            )
+            bigger.writestr("thermal-drift-cpp/include/tables/table_%02d.hpp" % number, text + "#pragma once\n")
+    return buffer.getvalue()
+
+
+class ProjectsOfRealSize(unittest.TestCase):
+    """A project too big for GitHub's start message is uploaded first and fetched by its fingerprint."""
+
+    def setUp(self):
+        account = patch(
+            "mission_control_next.github.jobs.github_account.github_binding",
+            side_effect=lambda workspace, binding: (binding, None),
+        )
+        account.start()
+        self.addCleanup(account.stop)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        app.initialize(self.workspace)
+        self.binding = github.connect(self.workspace)
+
+    def baseline(self, name, raw):
+        project = app.import_submission(name, raw, "Sized project", self.workspace, draft=True)["project"]["id"]
+        started = app.start_journey(project, "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace)
+        run_id = started["root"]["id"]
+        journey.decide(
+            self.workspace,
+            run_id,
+            started["decision_hash"],
+            "baseline_capture",
+            PERSON,
+            options={"inspect_only": True},
+            defer=True,
+        )
+        client = github.StandInGitHub(self.workspace, self.binding, github.tests(TEST_NAMES))
+
+        def remote(workspace, root, value, token):
+            return journey_execution.run(workspace, root, value, token=token, github=client)
+
+        value = journey.advance(self.workspace, run_id, provider=StandInModel(None), token=Event(), remote=remote)
+        return value, client
+
+    def test_a_small_project_still_travels_in_the_start_message(self):
+        value, client = self.baseline(EXAMPLE.name, EXAMPLE.read_bytes())
+        self.assertEqual(results(value), [("Original baseline", True, len(TEST_NAMES))])
+        self.assertEqual((client.fetches, client.blobs, client.refs), (0, {}, {}), "nothing was uploaded")
+
+    def test_a_project_of_real_size_is_uploaded_built_and_then_removed(self):
+        value, client = self.baseline("thermal-drift-bigger.zip", bigger_than_the_start_message())
+        self.assertEqual(results(value), [("Original baseline", True, len(TEST_NAMES))])
+        request = client.requests[min(client.requests)]
+        files = request["capture_plan"]["runner"]["source_files"]
+        self.assertGreater(len(files), 64, "more files than the old limit allowed")
+        self.assertGreater(sum(len(text) for text in files.values()) * 3 // 4, 100_000, "several times the old 24 KiB")
+        self.assertEqual(client.fetches, 1, "the worker fetched the uploaded request")
+        self.assertLess(client.messages[0], 1000, "the start message carried only where it is and its fingerprint")
+        self.assertEqual(len(client.blobs), 1)
+        self.assertEqual(client.refs, {}, "the uploaded copy was removed once the results were collected")
+
+    def uploaded(self, change):
+        """A big request as the worker would receive it, with the uploaded file altered by `change`."""
+        import base64
+        import io
+        import json
+        import os
+
+        request = {"review_sha256": "0" * 64, "padding": "x" * 100_000}
+        packed = github.wire.packed(request)
+        carried = github.wire.reference("a" * 40, packed)
+        stored = change(packed)
+
+        def github_answers(asked, timeout=None):
+            answer = {"encoding": "base64", "size": len(stored), "content": base64.b64encode(stored).decode()}
+            return io.BytesIO(json.dumps(answer).encode())
+
+        message = base64.b64encode(github.wire.encode(carried)).decode()
+        with github._worker("owner/repo") as (module, folder):
+            module.FETCHED = folder / "reviewed-request.bin"
+            with patch.dict(os.environ, {"REQUEST_BASE64": message, "GH_TOKEN": "stand-in"}):
+                with patch("urllib.request.urlopen", github_answers):
+                    return module.reviewed_request(), request
+
+    def test_the_worker_reads_back_exactly_what_was_uploaded(self):
+        read, sent = self.uploaded(lambda packed: packed)
+        self.assertEqual(read, sent)
+
+    def test_the_worker_refuses_an_uploaded_request_that_was_altered(self):
+        for change in (lambda p: p[:-1] + bytes([p[-1] ^ 1]), lambda p: p + b"extra", lambda p: p[:50]):
+            with self.assertRaises(ValueError):
+                self.uploaded(change)
+
+    def test_the_app_and_the_worker_hold_the_same_limits(self):
+        with github._worker("owner/repo") as (module, _):
+            worker_side = module.ci
+            for name in (
+                "LIMITS",
+                "SOURCE_FILES",
+                "SOURCE_FILE_BYTES",
+                "INLINE_REQUEST",
+                "REFERENCE_BYTES",
+                "REQUEST_BYTES",
+                "WORKER_RELEASE",
+            ):
+                self.assertEqual(getattr(github.wire, name), getattr(worker_side, name), name)
+
+    def test_too_much_source_is_refused_before_anything_is_sent(self):
+        too_many = {"src/f%04d.c" % i: b"int x;\n" for i in range(github.wire.SOURCE_FILES + 1)}
+        one_too_large = {"src/big.c": b"/" * (github.wire.SOURCE_FILE_BYTES + 1)}
+        for files in (too_many, one_too_large):
+            with self.assertRaises(ValueError) as refused:
+                github.wire.source_files(files)
+            self.assertIn("at most 2000", str(refused.exception))
+
+    def test_builds_recorded_with_the_earlier_worker_keep_their_limits(self):
+        from mission_control_next.github import worker
+
+        earlier = worker.bundle("owner/repo", release="native-longer-limits-v11")["backend/app/project_ci.py"].decode()
+        self.assertIn("source_bytes=24576", earlier)
+        self.assertEqual(github.wire.EARLIER_LIMITS[0]["source_bytes"], 24576)
+        self.assertEqual(github.wire.EARLIER_LIMITS[0]["build_seconds"], 180)

@@ -397,6 +397,7 @@ def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any 
     if run["status"] != "completed":
         return reopen(workspace, plan_id)
     evidence = github.collect(plan["document"]["request"], run)
+    github.release(plan["document"]["request"])  # an uploaded request is no longer needed once its run is collected
     if evidence is None:
         # Missing receipts are infrastructure failures, not source findings.
         logs = (

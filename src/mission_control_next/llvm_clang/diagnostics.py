@@ -16,6 +16,11 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.project_store import IntegrityError
 
 
+# The most compile commands read back from one build: one per source file a project of the
+# largest admitted size could have (github/wire.py: SOURCE_FILES).
+CONTEXTS = 2000
+
+
 def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2) -> Any:
     if projection_version not in (1, 2):
         raise IntegrityError("Unsupported analysis projection version.")
@@ -229,8 +234,10 @@ def _compile_contexts(
             if len(raw) > 1048576:
                 raise ValueError("Compile database exceeds the 1 MiB parsing limit.")
             rows = wire.decode(raw)
-            if not isinstance(rows, list) or not 0 < len(rows) <= 64 or len(rows) + len(contexts) > 64:
-                raise ValueError("Compile database is not a nonempty bounded array (64 total contexts maximum).")
+            if not isinstance(rows, list) or not 0 < len(rows) <= CONTEXTS or len(rows) + len(contexts) > CONTEXTS:
+                raise ValueError(
+                    "Compile database is not a nonempty bounded array (%d total contexts maximum)." % CONTEXTS
+                )
             parsed = []
             for row in rows:
                 argv = row.get("arguments") or shlex.split(row["command"])
@@ -310,7 +317,7 @@ def _llvm_ir_units(
     for name, raw in files.items():
         if name.startswith("retained/ir/") and name.endswith("commands.json"):
             rows = wire.decode(raw)
-            if not isinstance(rows, list) or len(rows) > 64:
+            if not isinstance(rows, list) or len(rows) > CONTEXTS:
                 raise IntegrityError("Invalid bounded IR command evidence.")
             ir_records.extend(rows)
     # A failed replay may only report completed invocations on stdout.
@@ -398,7 +405,7 @@ def _outcome_of(
     requested = capture["runner"]["config"]["build"]["sources"]
     produced = {r["source"]["execution_path"] for r in ir if r["available"] and r["source"]}
     limits = list(plan["scope"]["limitations"])
-    if len(contexts) > 64:
+    if len(contexts) > CONTEXTS:
         raise IntegrityError("Compile context coverage exceeded its bound; no subset was claimed complete.")
     if database_state != "Available" and capture["runner"]["config"]["build"]["system"] == "cmake":
         limits.append(
