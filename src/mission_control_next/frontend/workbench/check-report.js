@@ -1,11 +1,12 @@
 import { commonField, outputField } from "./check-observations.js";
 import { evidenceDialog } from "./evidence-dialog.js";
-import { checkPairs, checkSummary, targetCheckFailed } from "./check-tracks.js";
+import { checkPairs, checkSummary, targetCheckFailed, LINE_ENDINGS_LABEL, LINE_ENDINGS_NOTE } from "./check-tracks.js";
 import { icon } from "../shared/icons.js";
 import { el, link } from "../shared/ui.js";
 
 function comparisonLabel(row) {
   if (row?.status === "matched") return "Matched";
+  if (row?.lineEndings) return LINE_ENDINGS_LABEL;
   if (row?.status === "different") return "Different";
   return "Not compared";
 }
@@ -74,6 +75,7 @@ function outputPair(column, row, comparison) {
     item.append(label,value);values.append(item);
   }
   group.append(values);
+  if (row.lineEndings) group.append(el("p", LINE_ENDINGS_NOTE));
   return group;
 }
 
@@ -154,6 +156,11 @@ export function openCheckReport(opener, runs, platformName, {failedOnly = false}
     const identity = col.run.provider_model || col.run.selected_model || col.run.selected_provider;
     const model = [comparing && col.title, identity, col.run.selected_effort && col.run.selected_effort+" effort"].filter(Boolean);
     const label = el("span",model.join(" · ") || col.original+" → "+col.target);
+    // A run built without the sanitizer says so wherever its results are read.
+    if (col.run.sanitizer_off) {
+      label.append(" · Sanitizer off");
+      label.title = "Built and tested without the sanitizer, at the person's choice.";
+    }
     const rows = [...col.rows.values()];
     const skipped = col.run.completed && col.run.target_decision === "skip_tests" && !rows.some(row=>row.target);
     const verdict = skipped ? "Target tests skipped" : col.run.original_decision === "baseline_skip" && !rows.some(row=>row.original) ? "Original baseline skipped"
