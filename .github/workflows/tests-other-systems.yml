@@ -6,6 +6,11 @@
 # GitHub counts a Windows minute twice and a macOS minute ten times against the account's minutes,
 # and the self-tests take several minutes, so this is for now and then, not for every change.
 # It builds nobody's project and makes no AI request.
+#
+# First run, 28 November 2026: macOS passed all 313 self-tests. Windows did not: of 299 that ran, 39
+# failed. Three causes are in the app (its check that the connections file is private, the
+# before-build Clang analysis finding nothing, and the name finder not locating libclang) and two
+# are in the tests themselves. Portsmith installs and starts on Windows, but is not working there yet.
 name: Tests on Windows and macOS
 on:
   workflow_dispatch:
@@ -24,6 +29,8 @@ jobs:
       matrix:
         include:
           - os: windows-latest
+            python: "3.13"
+          - os: macos-latest
             python: "3.13"
     steps:
       - uses: actions/checkout@v7
