@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Intake and evidence compositions adapted from the connected Thermal Drift design. */
 body[data-page] { --signal:#baf97f; --green:var(--signal); }
 body.guided-setup main.setup-main {padding-top:clamp(24px,5vh,60px);}
@@ -16,9 +19,6 @@ body.guided-setup .app-main h1 {font:670 clamp(2.55rem,5.2vw,4.25rem)/1.04 var(-
 .source-ready .file-picker {background:transparent;color:var(--text);border-color:var(--line);}
 .source-intake #selected-file {color:var(--text);font:600 clamp(1.7rem,3.5vw,2.9rem)/1.12 var(--heading);}
 .source-intake #source-help:empty {display:none;}
-
-
-
 
 .guided-setup .intake-grid .platform-pair {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:clamp(10px,1.6vw,24px);align-items:end;margin:0 0 24px;padding:0;border:0;}
 .intake-grid fieldset {border:0;padding:0;margin:0;min-width:0;}
@@ -150,7 +150,6 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
 }
 @media(prefers-reduced-motion:no-preference) {
   #example-source svg {transition:transform 140ms var(--ease-console);}
-
 
   .processor[data-connection=running] .processor-trace {animation:processor-scan 650ms var(--ease-console);}
   @keyframes processor-scan {
@@ -331,4 +330,5 @@ body[data-page] dialog {background:#1b2022;border:1px solid #576260;border-radiu
 }
 @media (forced-colors:active) {
   .processor-engraving {color:CanvasText;background:Canvas;}
+}
 }

@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Shared instrument glass. The narrow reflection stays on the rim, away from controls. */
 #main-content :is(#workbench-header, #connections-header, #projects-header) {
   --rim: rgb(141 229 201 / .25);
@@ -245,4 +248,5 @@
 }
 @media (pointer:coarse) {
  #main-content :is(#projects-header,#connections-header) .return-project:not([hidden]) {min-height:44px;}
+}
 }

@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Instrument panels share the CPU's registration marks, bus lines and contact points. */
 body[data-page] {
   --signal:#3dff8b;
@@ -68,12 +71,16 @@ body[data-page] main.app-main .instrument-header h1,.source-workspace .project-n
   letter-spacing:-.04em;overflow-wrap:anywhere;
 }
 .instrument-header img {width:clamp(150px,31%,390px);height:clamp(76px,10.4vh,114px);object-fit:contain;mix-blend-mode:screen;filter:contrast(1.14) brightness(1.18);flex:none;}
+}
+
 @media(min-width:1280px) {
+@layer base {
   body[data-page] #app-shell {border-right:1px solid #38523f;}
   #app-shell .app-rail nav {position:relative;flex:0 0 auto;}
   body[data-page] #app-shell .app-rail .rail-bottom {margin-top:auto;}
-
 }
+}
+@layer base {
 .platform-route-display {
   display:grid;grid-template-columns:minmax(0,max-content) minmax(20px,72px) minmax(0,max-content);
   align-items:center;gap:12px;min-width:0;
@@ -850,7 +857,10 @@ body[data-page] .check-manager-tools strong {font:600 1.4rem/1.1 "Barlow Condens
 body[data-page] #app-shell,body[data-page] #app-shell .app-rail {background:#0a1014;border-color:#25323a;}
 body[data-page] #app-shell .app-rail nav a {color:#b6c6ce;font:520 .9rem/1.35 "Onest",system-ui,sans-serif;}
 body[data-page] #app-shell .app-rail nav a:is(:hover,[aria-current]) {color:#edf8f6;background:#17272b;border-color:#33494c;box-shadow:none;}
+}
+
 @media(min-width:1280px) {
+@layer base {
   body[data-page] #app-shell .app-rail {padding:23px 13px 14px;}
   #app-shell .app-rail .brand {margin-bottom:17px;padding:0 4px 19px;border-bottom:1px solid #26343b;}
   #app-shell .app-rail nav a {min-height:36px;padding:7px 9px;}
@@ -860,6 +870,8 @@ body[data-page] #app-shell .app-rail nav a:is(:hover,[aria-current]) {color:#edf
   body[data-page] #app-shell .app-rail [data-section=setup]:is(:hover,[aria-current]) {background:#204037;border-color:#6eab94;}
   body[data-page] #app-shell .rail-bottom {padding:13px 4px 0;color:#93a6ad;border-color:#25343b;}
 }
+}
+@layer base {
 body[data-page] :is(input,textarea)::placeholder {color:#a2c4cd;opacity:1;}
 body[data-page] ::selection {color:#081e25;background:#9ee7d9;}
 .guided-app #journey-layout .working-bar {background:#132d36;border-color:#375a64;}
@@ -1158,3 +1170,4 @@ body.guided-app .local-ram .ram-refresh:hover {background:#9adabc17;color:#c4f6d
   @keyframes ram-refresh-turn {to {transform:rotate(360deg);}}
 }
 @media(pointer:coarse) {body.guided-app .local-ram .ram-refresh {width:44px;height:44px;}}
+}

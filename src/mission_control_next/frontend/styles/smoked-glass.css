@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* The rim and its reflection are painted on the surface. Children keep their native contrast. */
 :root {
   --workspace-ground: #030605;
@@ -255,7 +258,10 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
 
 /* Preserve the labelled top navigation wherever the original sidebar collapses. */
 #app-shell nav .folder-lid, #app-shell nav :is(.slider-top,.slider-bottom) {fill:#13231e;}
+}
+
 @media (min-width:1280px) {
+@layer base {
   body[data-page] {--rail-width:68px;}
   body[data-page] #app-shell {
     box-sizing:border-box;padding:12px 0 12px 8px;border:0;background:transparent;overflow:visible;
@@ -312,6 +318,8 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   #app-shell .rail-bottom span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;}
   #app-shell .rail-bottom svg {width:17px;height:17px;}
 }
+}
+@layer base {
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   #app-shell nav svg, #app-shell nav :is(.folder-lid,.slider-top,.slider-bottom) {
     transition:transform 190ms cubic-bezier(.2,.75,.25,1);transform-origin:center;transform-box:fill-box;
@@ -882,7 +890,10 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
 @media (max-width:1279px) {
   body[data-page] #app-shell .app-rail .brand .rail-label {display:none;}
 }
+}
+
 @media (min-width:1280px) {
+@layer base {
   body[data-page] #app-shell .brand img {width:34px;height:34px;}
   .product-masthead {
     display:flex;align-items:center;flex:none;gap:18px;
@@ -895,6 +906,8 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
     background:linear-gradient(90deg,#65b09852,transparent 85%);
   }
 }
+}
+@layer base {
 @media (max-width:540px) {
   body[data-page] #app-shell .app-rail {
     display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;gap:8px;
@@ -908,14 +921,18 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
     min-height:44px;min-width:44px;padding:2px 4px;white-space:nowrap;font-size:11px;
   }
 }
+}
 
 @media (min-width:1280px) {
+@layer base {
   /* The P's bowl gives the mark a left-heavy optical center. */
   body[data-page] #app-shell .app-rail .brand picture {justify-self:center;translate:2px 0;}
+}
 }
 
 /* The rail owns the whole wordmark. Its initial sits inside the rail. */
 @media (min-width:1280px) {
+@layer base {
   body[data-page] #app-shell .app-rail .brand {
     justify-self:start;align-self:flex-start;margin-inline-start:12px;
     width:179px;max-width:none;display:flex;justify-content:flex-start;
@@ -935,4 +952,5 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
   body[data-page] #app-shell .app-rail .brand.rail-mark-only {width:37px;overflow:hidden;border-radius:0;}
   .product-masthead {min-height:39px;padding-inline-start:140px;pointer-events:none;}
   .guided-setup .intake-hero > .product-masthead::after {display:none;}
+}
 }

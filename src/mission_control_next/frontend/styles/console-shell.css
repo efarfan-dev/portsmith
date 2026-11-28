@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Shared instrument frame. The matte surface also underlies scrollable reading areas. */
 body[data-page] {
   --dial-face: conic-gradient(from -35deg,#98edcf 0 59deg,#255764 59deg 70deg,#518d94 70deg 148deg,#eab48b 148deg 163deg,#285562 163deg 248deg,#73b6b3 248deg 328deg,#204352 328deg);
@@ -404,3 +407,4 @@ body[data-page] .instrument-header .return-project:hover {background:#1b4449;bor
 /* The chip is printed on the same board as its stage. */
 body[data-page] .processor-face .processor-dial {opacity:.56;}
 body[data-page] .processor-face .processor-engraving {font-family:var(--console-mono);letter-spacing:-.04em;}
+}

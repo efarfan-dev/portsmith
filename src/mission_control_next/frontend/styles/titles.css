@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* The Projects lettering, with a shorter reflection for instrument and dialog titles. */
 :root {
   --title-face:"Zalando Sans Expanded",var(--console-sans,sans-serif);
@@ -32,4 +35,5 @@ body[data-page] .title-ink {max-width:100%;width:fit-content;}
   body[data-page] :is(main,dialog) :is(h1,h2,h3,h4) > *, body[data-page] .title-ink {
     background-image:none !important;-webkit-text-fill-color:currentColor !important;
   }
+}
 }

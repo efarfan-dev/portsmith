@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Reflections point toward the processor. Reading surfaces stay dark. */
 body.guided-setup #main-content #upload-form .intake-hero {
   background:
@@ -14,8 +17,11 @@ body.guided-setup #main-content .intake-grid > :is(.route-controls,#recent-work,
     linear-gradient(100deg,transparent,var(--glass-glint) 14%,transparent 76%) top / 100% 1px no-repeat,
     linear-gradient(145deg,#1e3a305e,transparent 43%),var(--glass-fill);
 }
+}
+
 /* The wordmark occupies the upper margin of the original upload plate. */
 @media (min-width:1280px) {
+@layer base {
   .guided-setup .intake-hero > .product-masthead {
     position:absolute;z-index:3;inset:6px auto auto clamp(26px,3.3vw,52px);
     gap:12px;margin:0;
@@ -26,6 +32,8 @@ body.guided-setup #main-content .intake-grid > :is(.route-controls,#recent-work,
     padding-block:clamp(46px,5.7vh,58px) clamp(16px,2.7vh,30px);
   }
 }
+}
+@layer base {
 body.guided-setup #main-content #invitation {
   display:block;color:#e9f2eb;
   font:450 clamp(1.32rem,1.96vw,1.88rem)/1.14 var(--console-sans);
@@ -226,4 +234,5 @@ body.guided-setup dialog.example-picker .example-choice small {color:#bccfc5; fo
 @media(forced-colors:active) {
   body.guided-setup #main-content #intake-title em {background:none; color:CanvasText;}
   body.guided-setup dialog.example-picker .example-choice:focus-visible {outline-color:Highlight;}
+}
 }

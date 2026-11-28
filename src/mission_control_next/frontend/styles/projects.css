@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Keep the collection controls close to the records they affect. */
 body[data-page=projects] main.library-main .archive-header {
   grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
@@ -157,9 +160,9 @@ body[data-page=projects] .library-nav .collection-count {
   .library-main .library-empty .secondary {grid-column: 2; justify-self: start;}
 }
 
-
 /* Shown when the Projects page cannot load its list at all. */
 body[data-page="projects"] .open-failure {margin:24px auto;max-width:560px;padding:22px 24px;border:1px solid #3c4b3e;border-radius:8px;background:#151d18;}
 body[data-page="projects"] .open-failure h2 {margin:0 0 8px;font-size:1.25rem;}
 body[data-page="projects"] .open-failure p {margin:0 0 16px;color:#cfdcd3;max-width:60ch;}
 body[data-page="projects"] .open-failure-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+}

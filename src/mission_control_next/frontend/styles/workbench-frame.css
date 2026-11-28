@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* The rail, project header and view picker belong to the window. Each reader
    owns its overflow, including the report when no run is selected. */
 html:has(body.guided-app #journey-layout) {height:100%;overflow:hidden;}
@@ -452,7 +455,10 @@ body.guided-app .check-report .report-search {background:var(--reader-inset);bor
 .check-report .report-downloads {flex:none;padding:7px clamp(12px,2.5vw,22px);border-top:1px solid var(--reader-rule);background:#111b21;}
 .check-report .report-downloads a {color:#b0e6cf;text-decoration:none;}
 .check-report .report-downloads a:hover {text-decoration:underline;}
+}
+
 @media(min-width:1280px) {
+@layer base {
   body[data-page=workspace] #app-shell .app-rail nav a[data-section=setup]:not(:hover):not(:focus-visible) {
     background:transparent;border-color:transparent;color:#c3d6d4;
   }
@@ -460,7 +466,10 @@ body.guided-app .check-report .report-search {background:var(--reader-inset);bor
     background:#142224;border-color:transparent;box-shadow:inset 2px 0 #87cdb4;color:#e3f5ef;
   }
 }
+}
+@layer base {
 @media(max-height:540px) {
   body.guided-app .check-report>.dialog-body {display:block;overflow:auto;}
   .check-report .report-readings {overflow:visible;}
+}
 }

@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Shared dialog chrome. Each tool keeps its own content and scrolling regions. */
 body[data-page] .mc-dialog {border-color:#3b606d;border-radius:12px;box-shadow:0 20px 76px #020c12a6;}
 body[data-page] .mc-dialog::backdrop {background:rgb(3 12 17 / 69%);}
@@ -187,4 +190,5 @@ body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {
     & .chat-composer textarea {height:38px;min-height:36px;}
     & .chat-evidence>details {max-height:14vh;}
   }
+}
 }

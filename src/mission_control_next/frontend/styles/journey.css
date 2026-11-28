@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Three decisions, one conversation, one execution-reading surface. */
 #journey-name {
   font-size: 1.15rem;
@@ -543,3 +546,4 @@
 .guided-app .journey-layout-compare .output-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
 .guided-app .journey-layout-compare .output-picker label {display:grid;gap:1px;align-items:center;margin:0;font-size:.69rem;}
 .guided-app .journey-layout-compare .output-picker select {width:100%;min-width:0;max-width:100%;}
+}
