@@ -142,6 +142,37 @@ class ReadingBuildFiles(unittest.TestCase):
         self.assertEqual(names, ["unit_alpha", "unit_beta", "one", "two"])
         self.assertEqual(reading.executables["unit"]["folder"], "tests", "where its program will be in the build")
 
+    def test_the_folder_a_build_file_sits_in_is_followed(self):
+        """`add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/test")` is how xml.c reaches its tests. CMake fills
+        that name with the folder of the file being read; so does the reader, for each file in turn."""
+        files = {
+            "CMakeLists.txt": b"project(kit C)\nenable_testing()\nadd_subdirectory(first)\n"
+            b'add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/second")\ninclude("${CMAKE_CURRENT_LIST_DIR}/extra/more.cmake")\n',
+            "first/CMakeLists.txt": b'add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/deep")\n',
+            "first/deep/CMakeLists.txt": b'add_executable("${PROJECT_NAME}-deep" d.c)\nadd_test(NAME deep COMMAND "${PROJECT_NAME}-deep")\n',
+            "second/CMakeLists.txt": b"add_executable(two t.c)\nadd_test(NAME two COMMAND two)\n",
+            "extra/more.cmake": b"add_executable(three t.c)\nadd_test(NAME three COMMAND three)\n",
+        }
+        reading = cmake_reading.read(files)
+        self.assertEqual([cmake_reading.test_name(t["arguments"]) for t in reading.tests], ["deep", "two", "three"])
+        folders = {name: built["folder"] for name, built in reading.executables.items()}
+        # "second" is found from the top folder, not from "first", which was read just before it.
+        self.assertEqual(folders, {"kit-deep": "first/deep", "two": "second", "three": ""})
+
+    def test_a_folder_above_the_project_is_never_followed(self):
+        outside = {
+            "CMakeLists.txt": b'add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/../elsewhere")\n'
+            b'add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/sub/../../elsewhere")\n'
+            b'include("${CMAKE_CURRENT_LIST_DIR}/../elsewhere/x.cmake")\n',
+            "elsewhere/CMakeLists.txt": b"add_test(NAME stray COMMAND stray)\n",
+            "elsewhere/x.cmake": b"add_test(NAME stray2 COMMAND stray)\n",
+        }
+        self.assertEqual(cmake_reading.read(outside).tests, [])
+        self.assertIsNone(cmake_reading.from_the_top(cmake_reading.HERE + "/.."))
+        self.assertIsNone(cmake_reading.from_the_top("/elsewhere"), "any other full path is not the project's")
+        self.assertIsNone(cmake_reading.from_the_top(cmake_reading.HERE + "x"))
+        self.assertEqual(cmake_reading.from_the_top(cmake_reading.HERE + "/a/./b/../c"), "a/c")
+
     def test_a_hostile_build_file_cannot_make_reading_run_away(self):
         endless = b"function(again)\n  again()\nendfunction()\nagain()\n"
         growing = b"set(X a)\n" + b'set(X "${X}${X}${X}${X}")\n' * 40 + b"add_test(NAME t COMMAND ${X})\n"
@@ -284,6 +315,131 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(plan["missing_configuration"], [])
         build_settings = plan["configuration"]["build"]
         self.assertEqual((build_settings["target"], build_settings["executable"]), ("shapetests", "shapetests"))
+
+    def several(self, tests, name="kit", folder="test", original="linux-x64", target="windows-x64"):
+        """A library in the shape of xml.c: its tests sit in a folder reached through the file's own folder."""
+        files = {
+            "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.16)\nproject(kit C)\nadd_library(kit kit.c)\n"
+            b'enable_testing()\nadd_subdirectory("${CMAKE_CURRENT_LIST_DIR}/' + folder.encode() + b'")\n',
+            folder + "/CMakeLists.txt": tests,
+            "kit.c": b"int kit(int n) { return n + 1; }\n",
+            folder + "/one.c": b"int kit(int);\nint main(void) { return kit(0) == 1 ? 0 : 1; }\n",
+            folder + "/two.c": b"int kit(int);\nint main(void) { return kit(1) == 2 ? 0 : 1; }\n",
+            folder + "/run.sh": b"#!/bin/sh\nexit 0\n",
+        }
+        project = app.import_submission(name + ".zip", archive(files, name + "-main"), name, self.workspace, draft=True)
+        return app.start_journey(project["project"]["id"], original, target, "", "codex", None, None, self.workspace)[
+            "plan"
+        ]
+
+    def test_a_library_whose_tests_run_through_several_programs_is_planned(self):
+        """xml.c has four test programs and mio has up to four. Before, each needed a person to pick one."""
+        plan = self.several(
+            b'add_executable("${PROJECT_NAME}-one" one.c)\ntarget_link_libraries("${PROJECT_NAME}-one" PRIVATE kit)\n'
+            b'add_test(NAME "${PROJECT_NAME}-one" COMMAND "${PROJECT_NAME}-one")\n'
+            b"add_executable(kit-two two.c)\ntarget_link_libraries(kit-two PRIVATE kit)\n"
+            b"add_test(NAME kit-two COMMAND kit-two)\nadd_test(NAME kit-two-again COMMAND checker --quiet kit-two)\n"
+        )
+        self.assertEqual(plan["missing_configuration"], [])
+        build = plan["configuration"]["build"]
+        self.assertEqual((build["target"], build["executable"]), ("kit-one", "test/kit-one"))
+        said = [note for note in plan["notes"] if "test programs" in note]
+        self.assertEqual(len(said), 1)
+        self.assertIn("2 test programs (kit-one, kit-two)", said[0])
+        self.assertIn("kit-one is the one kept for analysis", said[0])
+        # The third test runs kit-two through another tool, as xml.c runs two of its programs under valgrind.
+        self.assertTrue(plan["own_tests_only"], "a test program is checked through its tests, not with made-up inputs")
+        self.assertEqual(plan["test_programs"], ["kit-one", "kit-two"])
+        self.assertEqual(
+            sorted(case["name"] for case in plan["baseline_cases"]), ["kit-one", "kit-two", "kit-two-again"]
+        )
+        whole = [step["argv"] for step in plan["commands"] if step["name"] == "build"]
+        self.assertIn("all", whole[0], "every program is built, not only the one kept")
+
+    def test_the_program_kept_is_the_one_built_under_the_fewest_conditions(self):
+        """mio builds three of its test programs on Windows only. The one kept has to exist on both machines."""
+        plan = self.several(
+            b"if(WIN32)\n  add_executable(kit-windows two.c)\n  target_link_libraries(kit-windows PRIVATE kit)\n"
+            b"  add_test(NAME kit-windows COMMAND kit-windows)\nendif()\n"
+            b"add_executable(kit-everywhere one.c)\ntarget_link_libraries(kit-everywhere PRIVATE kit)\n"
+            b"add_test(NAME kit-everywhere COMMAND kit-everywhere)\n",
+            "fewest",
+            original="windows-x64",
+            target="linux-x64",
+        )
+        self.assertEqual(plan["missing_configuration"], [])
+        self.assertEqual(plan["configuration"]["build"]["target"], "kit-everywhere")
+        self.assertIn("(kit-everywhere, kit-windows)", " ".join(plan["notes"]))
+
+    WINDOWS_ONLY = (
+        b"if(WIN32)\n  add_executable(kit-windows two.c)\n  target_link_libraries(kit-windows PRIVATE kit)\n"
+        b"  add_test(NAME kit-windows COMMAND kit-windows)\nelse()\n"
+        b"  add_test(NAME kit-not-windows COMMAND kit-everywhere quiet)\nendif()\n"
+        b"add_executable(kit-everywhere one.c)\ntarget_link_libraries(kit-everywhere PRIVATE kit)\n"
+        b"add_test(NAME kit-everywhere COMMAND kit-everywhere)\n"
+    )
+
+    def test_a_test_built_only_for_another_system_is_not_a_check_here(self):
+        """mio has one test on Linux and four on Windows. On a real Linux machine its one test passed, and the
+        run stopped because the plan had listed all four as checks."""
+        plan = self.several(self.WINDOWS_ONLY, "elsewhere")
+        self.assertEqual(plan["missing_configuration"], [])
+        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere", "kit-not-windows"])
+        self.assertEqual(plan["tests_elsewhere"], ["kit-windows"])
+        said = [note for note in plan["notes"] if "another system" in note]
+        self.assertEqual(len(said), 1)
+        self.assertIn("1 test is built only for another system (kit-windows)", said[0])
+        # The tests both machines have are named, so the other machine runs these and not its extra one.
+        self.assertEqual(sorted(plan["checks"][0]["command"]), ["kit-everywhere", "kit-not-windows", "{ctest}"])
+        self.assertNotIn("test_programs", plan, "one program is left, so it is the test program as before")
+
+    def test_the_same_library_planned_from_the_other_system(self):
+        plan = self.several(self.WINDOWS_ONLY, "elsewhere2", original="windows-x64", target="linux-x64")
+        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere", "kit-windows"])
+        self.assertEqual(plan["tests_elsewhere"], ["kit-not-windows"])
+
+    def test_only_cmakes_own_names_for_the_system_decide_where_a_test_is_built(self):
+        built = real_projects.built_for
+        self.assertFalse(built(["WIN32"], "linux"))
+        self.assertTrue(built(["WIN32"], "windows"))
+        self.assertFalse(built(["not (WIN32)"], "windows"))
+        self.assertFalse(built(["NOT WIN32"], "windows"))
+        self.assertTrue(built(["not (WIN32)"], "macos"))
+        self.assertTrue(built(["UNIX"], "macos"))
+        self.assertFalse(built(["UNIX"], "windows"))
+        self.assertFalse(built(["APPLE"], "linux"))
+        self.assertFalse(built(["BUILD_TESTING", "LINUX"], "macos"), "any one condition that fails is enough")
+        # Not decided, so the test counts as built: a compiler, a mixed condition, the project's own switch.
+        for undecided in (["MSVC"], ["WIN32 AND USE_ICU"], ["NOT WIN32 OR FORCE"], ["mio.tests"], ["not (HAVE_X)"]):
+            self.assertTrue(built(undecided, "linux"), undecided)
+            self.assertTrue(built(undecided, "windows"), undecided)
+        self.assertTrue(built(["WIN32"], None), "with no system named, nothing is left out")
+
+    def test_several_programs_are_test_programs_wherever_their_sources_sit(self):
+        """Nothing in these names says "test"; that every program is run by a test is what makes each one."""
+        plan = self.several(
+            b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
+            b"add_test(NAME first COMMAND kit-one)\n"
+            b"add_executable(kit-two two.c)\ntarget_link_libraries(kit-two PRIVATE kit)\n"
+            b"add_test(NAME second COMMAND kit-two)\n",
+            "plain",
+            "extra",
+        )
+        self.assertEqual(plan["missing_configuration"], [])
+        self.assertEqual(plan["existing_test_files"], [], "the fixture must not lean on a folder called test")
+        self.assertTrue(plan["own_tests_only"])
+        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["first", "second"])
+
+    def test_a_test_that_runs_something_the_project_does_not_build_names_no_program(self):
+        """One built program and one script: that is one test program, said as it always was."""
+        plan = self.several(
+            b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
+            b"add_test(NAME kit-one COMMAND kit-one)\n"
+            b'add_test(NAME script COMMAND "${CMAKE_CURRENT_LIST_DIR}/run.sh")\n',
+            "script",
+        )
+        self.assertNotIn("test programs", " ".join(plan.get("notes", [])))
+        self.assertNotEqual(plan["configuration"]["build"]["target"], "run.sh")
 
     def test_an_example_is_planned_exactly_as_before(self):
         raw = (EXAMPLES / "thermal-drift-cpp.zip").read_bytes()

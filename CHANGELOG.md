@@ -6,6 +6,13 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### Real projects
 
+- **A library's tests can run through several programs.** xml.c has four test programs and mio up
+  to four; each used to need a person to pick one. Portsmith now builds and runs all of them and
+  keeps one for analysis, the one built under the fewest conditions. A test the project builds
+  only for another system (mio has three for Windows alone) is left out of the checks and named
+  in the plan. It also follows a tests folder reached through `${CMAKE_CURRENT_LIST_DIR}`. On real
+  machines xml.c behaves the same on ARM Linux, and mio's test is stopped on Windows by the
+  sanitizer at a value the library never set. See [docs/real-projects.md](docs/real-projects.md).
 - **Libraries can be checked.** A library has no program of its own, so Portsmith now builds and
   runs its test program. It reads tests declared through the project's own helper functions, and
   turns on the project's own switch (such as `ENABLE_TESTS`) when the tests are only built with it.

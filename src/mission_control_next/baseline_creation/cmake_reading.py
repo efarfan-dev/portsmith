@@ -26,6 +26,24 @@ ITEMS = 512
 VALUE = 65536  # the longest value a variable may hold
 WORK = 16 * 1048576  # characters of variable filling in one reading; a hostile file stops here
 NAME = r"[A-Za-z0-9_.+:-]{1,96}"
+# Where the file being read sits, the way CMake says it: a full path. No project writes this one by
+# hand, so a path that starts with it is known to be counted from the project's top folder.
+HERE = "/portsmith-project"
+
+
+def from_the_top(value: str) -> Optional[str]:
+    """A path written with `${CMAKE_CURRENT_LIST_DIR}`, counted from the project's top folder. None for any other."""
+    if value != HERE and not value.startswith(HERE + "/"):
+        return None
+    parts: list[str] = []
+    for part in value[len(HERE) :].split("/"):
+        if part == "..":
+            if not parts:
+                return None  # above the project: not followed
+            parts.pop()
+        elif part not in ("", "."):
+            parts.append(part)
+    return "/".join(parts)
 
 
 def commands(text: str) -> Iterator[tuple[str, list[str], int]]:
@@ -181,8 +199,9 @@ class Reading:
             self.ctest_module = self.ctest_module or values[0] == "CTest"
             self.include(values[0], folder, depth, conditions)
         elif name == "add_subdirectory" and values:
-            inner = str(PurePosixPath(folder) / values[0]) if folder else values[0]
-            self.file(inner + "/CMakeLists.txt", inner, depth, conditions)
+            top = from_the_top(values[0])
+            inner = top if top is not None else str(PurePosixPath(folder) / values[0]) if folder else values[0]
+            self.file((inner + "/" if inner else "") + "CMakeLists.txt", inner, depth, conditions)
         elif name == "add_executable" and values and "IMPORTED" not in values and "ALIAS" not in values:
             self.executables.setdefault(values[0], dict(folder=folder, conditions=conditions, path=path, line=line))
         elif name == "add_test" and values:
@@ -199,7 +218,10 @@ class Reading:
                     self.variables[parameter] = value
 
     def include(self, name: str, folder: str, depth: int, conditions: list[str]) -> None:
-        if name.endswith(".cmake"):
+        top = from_the_top(name)
+        if top is not None:
+            wanted = [top] if top in self.files else []
+        elif name.endswith(".cmake"):
             wanted = [n for n in self.files if n == name or n.endswith("/" + name)]
         else:
             wanted = [n for n in self.files if PurePosixPath(n).name == name + ".cmake"]
@@ -215,7 +237,16 @@ class Reading:
             text = raw.decode()
         except UnicodeDecodeError:
             return
-        self.within(conditions, lambda: self.run(list(commands(text)), folder, path, None, depth + 1))
+        parent = str(PurePosixPath(path).parent)
+        saved = self.variables.get("CMAKE_CURRENT_LIST_DIR")
+        self.variables["CMAKE_CURRENT_LIST_DIR"] = HERE + ("" if parent == "." else "/" + parent)
+        try:
+            self.within(conditions, lambda: self.run(list(commands(text)), folder, path, None, depth + 1))
+        finally:
+            if saved is None:
+                self.variables.pop("CMAKE_CURRENT_LIST_DIR", None)
+            else:
+                self.variables["CMAKE_CURRENT_LIST_DIR"] = saved
 
 
 def read(files: dict[str, bytes]) -> Optional[Reading]:

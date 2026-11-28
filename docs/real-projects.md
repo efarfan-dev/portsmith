@@ -294,6 +294,77 @@ what we found.
   before-build analysis finds nothing. Portsmith checks projects *for* Windows on GitHub's
   machines; running the app itself *on* a Windows computer does not work yet.
 
+## 29 November 2026: tests spread over several programs
+
+Until now a library whose tests run through more than one program had to be configured by hand.
+We asked Portsmith to plan all nineteen libraries again and read each refusal. Tests spread over
+several programs was the only thing stopping two of them (mio and xml.c), and one of two or three
+things stopping nine more.
+
+What changed, all in how the plan is written. The build helper did not change: when tests go
+through CTest it already builds everything.
+
+- **Every test program is built and run, and one is kept.** The kept one is what the analysis
+  reads and what is saved from the build. It is the program built under the fewest conditions, so
+  that it exists on both machines. The plan names them all.
+- **A folder reached through the file's own folder is followed.** xml.c reaches its tests with
+  `add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/test")`. A path that climbs above the project is
+  not followed.
+- **A test built only for another system is not a check.** See mio below.
+
+| Planning the nineteen, as published | Before | After |
+| --- | --- | --- |
+| Planned, nothing left to choose | 5 | 7 |
+| One thing still in the way | 4 | 6 |
+| Two or three things in the way | 10 | 6 |
+
+The one thing still in the way, for those six: outside libraries Portsmith reads the project as
+declaring and will not skip (base64, cxxopts, zlib), a folder layout it does not accept (utf8.h),
+no test program in the CMake files (parson), and more than 16 include folders (cglm).
+
+### xml.c: four test programs, the same on ARM Linux
+
+xml.c registers six tests through four programs. Two of the six run a program under valgrind,
+which GitHub's machines do not have, so we took those two out first, as a person would in the
+check editor. The other four were built and run on Linux x64 and on ARM Linux. All four passed
+on both, and the results match. Two builds.
+
+### mio: one fault of ours, then a real fault of the library's
+
+mio has one test on Linux and four on Windows: three of its test programs sit under `if(WIN32)`.
+
+The first try stopped on Linux, and that was our fault. The plan had listed all four tests as
+checks. The Linux build ran the one that exists there, it passed, and Portsmith refused the
+result because the tests that ran were not the reviewed checks. One build, no result.
+
+We changed the plan: a test that the build files build only for another system (under CMake's own
+`WIN32`, `UNIX`, `APPLE` or `LINUX`, alone or negated) is left out and named in a note, and the
+tests both machines have are named in the check, so the other machine runs the same ones. Any
+other condition is not decided, and the test stays.
+
+The second try ran to the end. On Linux x64 the test passed. On Windows the same test was stopped
+by the sanitizer:
+
+    include/mio/detail/mmap.ipp:273:31: runtime error: load of value 72, which is not a valid
+    value for type 'bool'
+
+Line 273 is `is_handle_internal_ = std::move(other.is_handle_internal_);` in the move assignment.
+The field is declared `bool is_handle_internal_;` with no starting value, and the object moved
+from here never set it. Reading it is undefined on every system; on Linux the leftover value
+happened to be 0 or 1, and on Windows it was 72. Portsmith reported it as the sanitizer's report
+of undefined behaviour, not as an ordinary test failure. Two builds.
+
+This is one run on one version of mio. We have not reported it to mio's authors or tried a fix.
+
+### What this does not do yet
+
+- **mio's three Windows-only tests were not run at all.** There is nothing on Linux to compare
+  them with, so they are left out. Running them and reporting what they do would be worth having.
+- **The other direction is not handled.** A test that exists on the original machine and not on
+  the target still stops the comparison, because the plan is written before the target is known.
+- **A test that runs something the project does not build** (CMake itself, a script) is still run
+  with the suite, and may need tools the build machine does not have, as xml.c's valgrind tests do.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
@@ -329,8 +400,9 @@ them, and each is now fixed and covered by a self-test:
 
 - **Ten tests at most.** Portsmith checks up to ten of a project's tests per run: the first ten
   by default, and you can swap others in. cwalk has 180; we ran ten.
-- **One test program.** A library whose tests are spread over several programs is not supported
-  yet.
+- **Tests for one system only are not checked.** A library's tests can run through several
+  programs, but a test its build files build only for another system is left out, and a test
+  that exists only on the original machine still stops the comparison.
 - **CMake only**, with tests registered through CTest.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.

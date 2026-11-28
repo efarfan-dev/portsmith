@@ -150,14 +150,18 @@ def proposal(
     declarations = report["tests"]["declarations"]
     library = (
         real_projects.library_tests(
-            files, declarations, detected["detected"]["executable_targets"], options.get("build", {}).get("target")
+            files,
+            declarations,
+            detected["detected"]["executable_targets"],
+            options.get("build", {}).get("target"),
+            wire.PLATFORMS[platform]["os"],
         )
         if config and "CMakeLists.txt" in files
         else {}
     )
     if library:
         # What reading the build files adds goes through the same doors a person's choices do.
-        declarations = declarations + library.get("declarations", [])
+        declarations = real_projects.here_only(declarations, library) + library.get("declarations", [])
         build = options.setdefault("build", {})
         for key, value in library.get("program", {}).items():
             build.setdefault(key, value)
@@ -231,7 +235,11 @@ def proposal(
         "generated_files": generated,
         "inspection": dict(
             {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
-            **({"tests": dict(report["tests"], declarations=declarations)} if library.get("declarations") else {}),
+            **(
+                {"tests": dict(report["tests"], declarations=declarations)}
+                if library.get("declarations") or library.get("elsewhere")
+                else {}
+            ),
         ),
         "existing_test_files": existing_test_files,
         "configuration": config,
@@ -249,6 +257,8 @@ def proposal(
         ),
         **({"left_out": left_out} if left_out else {}),
         **({"test_program": library["test_program"]} if library.get("test_program") else {}),
+        **({"test_programs": library["programs"]} if library.get("programs") else {}),
+        **({"tests_elsewhere": library["elsewhere"]} if library.get("elsewhere") else {}),
         **({"notes": notes} if notes else {}),
     }, files
 

@@ -37,6 +37,10 @@ def own_tests_only(plan: dict) -> bool:
     # also run by its tests is neither, and keeps its input checks.
     if not declared or not target or not (plan.get("test_program") == target or plan.get("existing_test_files")):
         return False
+    if plan.get("test_programs"):
+        # Several programs, each run by a test: every one is a test runner. A test that runs one of them
+        # through another tool (xml.c runs two of its four under valgrind) is still the project's own test.
+        return True
     for entry in declared.values():
         args = entry["arguments"]
         command = args[args.index("COMMAND") + 1 :] if "COMMAND" in args else args[1:]
@@ -160,7 +164,10 @@ def select(plan: dict, ids: list) -> None:
             names = [name for name in declared if "ctest:" + name in keep]
             if names:
                 source_tests = [t for t in plan["inspection"]["tests"]["declarations"] if t["system"] == "ctest"]
-                full_suite = names == list(declared) and len(source_tests) == len(names)
+                # Tests built only for another system are named out: the other machine would run them too,
+                # and its list of tests would then never match this one's.
+                whole = names == list(declared) and len(source_tests) == len(names)
+                full_suite = whole and not plan.get("tests_elsewhere")
                 command = ["{ctest}"] if full_suite else ["{ctest}", *names]
                 retained.append(
                     dict(

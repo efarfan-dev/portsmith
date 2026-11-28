@@ -18,6 +18,7 @@ import mission_control_next.file_handling.policy as file_policy
 from mission_control_next.baseline_creation import cmake_reading
 
 PART = r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}"  # the same rule as wire.path
+TARGET = r"[A-Za-z_][A-Za-z0-9_.-]{0,79}"  # the same rule as wire.configuration has for a target
 BUILD_KINDS = ("source", "header", "module", "included_implementation", "build_file", "dependency_manifest")
 
 
@@ -71,9 +72,55 @@ def left_out_note(left: list[dict[str, str]]) -> str:
     )
 
 
-def library_tests(files: dict[str, bytes], declarations: list, literal_targets: list, chosen_target: Any) -> dict:
+def here_only(declarations: list, library: dict) -> list:
+    """The tests the plain inspection listed, without those the build files build only for another system."""
+    elsewhere = set(library.get("elsewhere", []))
+    if not elsewhere:
+        return declarations
+    return [
+        d for d in declarations if d["system"] != "ctest" or cmake_reading.test_name(d["arguments"]) not in elsewhere
+    ]
+
+
+def _test_programs(reading: Any, named: list) -> list[str]:
+    """The programs the project builds that its tests run, when there are several: the one built under
+    the fewest conditions first, so the one kept for analysis is the likeliest to exist on every machine.
+
+    A test that runs something the project does not build (CMake itself, a script) names no program
+    here; it still runs with the rest of the suite.
+    """
+    order: list[str] = []
+    for test in named:
+        program = cmake_reading.test_program(test["arguments"])
+        if program and program in reading.executables and program not in order and re.fullmatch(TARGET, program):
+            order.append(program)
+    if len(order) < 2:
+        return []
+    return sorted(order, key=lambda name: (len(reading.executables[name]["conditions"]), order.index(name)))
+
+
+# What CMake's own names for the system say about a machine. Anything else in a condition is not decided here.
+SYSTEMS = {"WIN32": ("windows",), "UNIX": ("linux", "macos"), "APPLE": ("macos",), "LINUX": ("linux",)}
+
+
+def built_for(conditions: list[str], system: Optional[str]) -> bool:
+    """False only when the build files plainly build this for another system: under `if(WIN32)` on Linux,
+    under its `else()` on Windows. A condition that is anything but one of CMake's names for the system,
+    alone or negated, is not decided, and the test counts as built."""
+    for text in conditions:
+        found = re.fullmatch(r"(?i:not)\s*\(?\s*([A-Z0-9]+)\s*\)?|([A-Z0-9]+)", text.strip())
+        name = found and (found[1] or found[2])
+        if system and name in SYSTEMS and (system in SYSTEMS[name]) == bool(found and found[1]):
+            return False
+    return True
+
+
+def library_tests(
+    files: dict[str, bytes], declarations: list, literal_targets: list, chosen_target: Any, system: Optional[str] = None
+) -> dict:
     """What reading the build files adds to a plan. Empty when it adds nothing.
 
+    elsewhere:    tests the build files build only for another system than `system`; they are not checks here.
     declarations: tests found by following helper functions that the plain inspection did not list.
     options:      the project's own switches to turn on so those tests are built.
     program:      the test program, when the project has no single literal executable.
@@ -88,6 +135,13 @@ def library_tests(files: dict[str, bytes], declarations: list, literal_targets: 
         return {}
     listed = {cmake_reading.test_name(d["arguments"]) for d in declarations if d["system"] == "ctest"}
     named = [t for t in reading.tests if cmake_reading.test_name(t["arguments"])]
+    elsewhere = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name and not built_for(t["conditions"], system)
+    ]
+    named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     extra, seen = [], set(listed)
     for test in named:
         name = cmake_reading.test_name(test["arguments"])
@@ -95,6 +149,18 @@ def library_tests(files: dict[str, bytes], declarations: list, literal_targets: 
             seen.add(name)
             extra.append({k: test[k] for k in ("path", "line", "system", "arguments")})
     result: dict[str, Any] = {"notes": []}
+    if elsewhere:
+        result["elsewhere"] = elsewhere
+        result["notes"].append(
+            "%d test%s built only for another system (%s). %s not exist on this one, so %s not among the checks."
+            % (
+                len(elsewhere),
+                " is" if len(elsewhere) == 1 else "s are",
+                ", ".join(elsewhere[:8]),
+                "It does" if len(elsewhere) == 1 else "They do",
+                "it is" if len(elsewhere) == 1 else "they are",
+            )
+        )
     if extra:
         result["declarations"] = extra
         result["notes"].append(
@@ -104,17 +170,29 @@ def library_tests(files: dict[str, bytes], declarations: list, literal_targets: 
     conditions = [c for t in named for c in t["conditions"]]
     programs = {cmake_reading.test_program(t["arguments"]) for t in named}
     program = programs.pop() if len(programs) == 1 else None
+    several = [] if program else _test_programs(reading, named)
+    if several:
+        program = several[0]
     built = reading.executables.get(program) if program else None
     # Only when the build files name no single program outright. A project that does name one keeps
     # it: Thermal Drift's tests run a small checking program, yet the product is thermal_drift.
     if program and built and not chosen_target and len(literal_targets) != 1:
         folder = built["folder"]
         result["program"] = {"target": program, "executable": (folder + "/" if folder else "") + program}
-        result["notes"].append(
-            "The project's tests run through its test program, %s; that is what is checked." % program
-        )
-    if program and built and set(built["conditions"]) & set(conditions):
-        # Built only when the tests are: a test runner, not the project's product.
+        if several:
+            result["programs"] = several
+            result["notes"].append(
+                "The project's tests run through %d test programs (%s). Each is built and run on every machine its "
+                "build files build it for; %s is the one kept for analysis."
+                % (len(several), ", ".join(several[:8]), program)
+            )
+        else:
+            result["notes"].append(
+                "The project's tests run through its test program, %s; that is what is checked." % program
+            )
+    if program and built and (several or set(built["conditions"]) & set(conditions)):
+        # Built only when the tests are, or one of several programs the tests run: a test runner,
+        # not the project's product, so it is checked through the tests and not with made-up inputs.
         result["test_program"] = program
     if built:
         conditions += built["conditions"]
