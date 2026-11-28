@@ -1,6 +1,7 @@
 """Freeze actual original-platform observations and complete test inventories."""
 
 import re
+from typing import Any
 
 from mission_control_next.github import wire
 
@@ -13,7 +14,7 @@ RUNTIME_ERROR = re.compile(r"(?:" + LOCATION + r": )?runtime error: \S[^\n]*")
 SANITIZER_SUMMARY = re.compile(r"SUMMARY: \w*Sanitizer: \S+(?: " + LOCATION + r")?[^\n]*")
 
 
-def _texts(stage):
+def _texts(stage: Any) -> list[str]:
     """Everything a stage printed: its own output, and the test output CTest kept in its JUnit record."""
     texts = [stage.get("stderr") or "", stage.get("stdout") or ""]
     junit = stage.get("ctest_junit") or ""
@@ -29,7 +30,7 @@ def _texts(stage):
     return texts
 
 
-def sanitizer_report(stages, configured):
+def sanitizer_report(stages: Any, configured: Any) -> Any:
     """The sanitizer's own first message from a run it stopped, with its file and line, or None.
 
     Only a run built with a sanitizer, and only a step that failed, is read: a program that prints
@@ -55,7 +56,7 @@ def sanitizer_report(stages, configured):
     return None
 
 
-def summarize(request, report, *, protocol=None):
+def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, Any]:
     import xml.etree.ElementTree as ET
 
     stages = report["response"]["stages"]
@@ -87,8 +88,8 @@ def summarize(request, report, *, protocol=None):
     for check in request["capture_plan"]["checks"]:
         if check["command"][0] != "{ctest}":
             continue
-        inventory = next((s for s in stages if s["name"] == check["name"] + "-inventory"), None)
-        observed = next((s for s in stages if s["name"] == check["name"]), None)
+        inventory: Any = next((s for s in stages if s["name"] == check["name"] + "-inventory"), None)
+        observed: Any = next((s for s in stages if s["name"] == check["name"]), None)
         names, junit_names, passed = [], [], False
         try:
             names = [t["name"] for t in wire.decode(inventory["stdout"])["tests"]]
@@ -124,7 +125,7 @@ def summarize(request, report, *, protocol=None):
         suites[check["name"]] = {"names": names, "count": len(names), "junit_names": junit_names, "passed": passed}
     complete = len(stages) == len(expected) and report["response"].get("cleanup_confirmed") is True
     successful = complete and not failed and suite_ok
-    failure_phase = failed[0]["phase"] if failed else None
+    failure_phase: Any = failed[0]["phase"] if failed else None
     outcome = (
         "baseline_captured"
         if successful

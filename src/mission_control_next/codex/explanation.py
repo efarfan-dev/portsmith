@@ -1,5 +1,8 @@
 """Bounded source-linked questions through the shared provider and consent services."""
 
+from typing import Any, Optional
+from pathlib import Path
+
 from copy import deepcopy
 from mission_control_next import application as app
 from mission_control_next.codex.client import CodexConnection
@@ -21,7 +24,7 @@ INSTRUCTIONS = (
 )
 
 
-def schema():
+def schema() -> dict[str, Any]:
     return dict(
         type="object",
         properties=dict(
@@ -35,25 +38,25 @@ def schema():
 
 
 def prepare(
-    workspace,
-    project,
-    question,
-    revision=None,
-    path=None,
-    line=None,
-    memory_snapshot=None,
+    workspace: Path,
+    project: str,
+    question: str,
+    revision: Optional[str] = None,
+    path: Optional[str] = None,
+    line: Optional[int] = None,
+    memory_snapshot: Any = None,
     *,
-    journey_id=None,
-    selection=None,
-    followup=None,
-    greeting=None,
-):
+    journey_id: Optional[str] = None,
+    selection: Any = None,
+    followup: Any = None,
+    greeting: Any = None,
+) -> dict[str, Any]:
     if greeting is not None and (not isinstance(greeting, str) or not 1 <= len(greeting) <= 600):
         raise ValueError("The chat greeting exceeds its text limit.")
     if journey_id:
-        from mission_control_next.workflow.journey_explanation import prepare as guided
+        from mission_control_next.workflow.journey_explanation import prepare as prepare_guided
 
-        return guided(workspace, project, revision, journey_id, question, selection, followup, greeting)
+        return prepare_guided(workspace, project, revision, journey_id, question, selection, followup, greeting)
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2048:
         raise ValueError("Ask a question of at most 2048 characters.")
     model = app.project_workspace(project, revision, workspace)
@@ -164,7 +167,7 @@ def prepare(
     return dict(context=context, source_sharing_sha256=identity(context), model_requested=False)
 
 
-def validate(context, reply):
+def validate(context: Any, reply: Any) -> dict[str, Any]:
     if (
         not isinstance(reply, dict)
         or set(reply) != {"answer", "citations", "limitations"}
@@ -189,20 +192,20 @@ def validate(context, reply):
 
 
 def request(
-    workspace,
-    project,
-    question,
-    approved_source_hash,
-    actor,
-    revision=None,
-    path=None,
-    line=None,
+    workspace: Path,
+    project: str,
+    question: str,
+    approved_source_hash: str,
+    actor: str,
+    revision: Optional[str] = None,
+    path: Optional[str] = None,
+    line: Optional[int] = None,
     *,
-    journey_id=None,
-    selection=None,
-    followup=None,
-    greeting=None,
-):
+    journey_id: Optional[str] = None,
+    selection: Any = None,
+    followup: Any = None,
+    greeting: Any = None,
+) -> dict[str, Any]:
     view = project_store.open_project(workspace, project, revision)
     history = journal.records(workspace, view["revision"]["id"])
     previous = next(
@@ -291,7 +294,7 @@ def request(
     return reopen(workspace, saved["id"])
 
 
-def reopen(workspace, identifier):
+def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
     record = journal.get(workspace, identifier, "explanation-request")
     context = record["document"]["context"]
     # Historical context remains frozen even if a later build/result is added.

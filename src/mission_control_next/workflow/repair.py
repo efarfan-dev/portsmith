@@ -1,5 +1,8 @@
 """Evidence-bound Repair Engineer proposals. No source application or execution."""
 
+from typing import Any, Optional, cast
+from pathlib import Path
+
 import mission_control_next.codex.connection as codex_connection
 
 import ast
@@ -27,11 +30,11 @@ When the contract is sufficient, return decision patch with the smallest exact e
 Inspect the supplied actual comparison rules. Keep all meaningful existing assertions and frozen observations. Explain nondeterministic observations where relevant. Any proposed test/comparison-policy change belongs ONLY in the separate comparison proposal for explicit review, never in the source edits or an automatic policy change. comparison.state unchanged means no policy change; review_required must explain the exact requested change, why it is needed, retained assertions and risks. Include known limitations, expected behavioral effects and a future validation plan. No target repair build or test will run in this operation. Return only the supplied schema."""
 
 
-def schema():
+def schema() -> dict[str, Any]:
     string = {"type": "string"}
     strings = {"type": "array", "items": string}
 
-    def obj(fields):
+    def obj(fields: Any) -> dict[str, Any]:
         return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
     return obj(
@@ -77,7 +80,7 @@ def schema():
     )
 
 
-def _texts(value, name, *, maximum=24, nonempty=False):
+def _texts(value: Any, name: str, *, maximum: int = 24, nonempty: bool = False) -> None:
     if (
         not isinstance(value, list)
         or len(value) > maximum
@@ -88,17 +91,17 @@ def _texts(value, name, *, maximum=24, nonempty=False):
         raise ValueError(name + " must be a bounded list of nonempty text.")
 
 
-def _functions(raw, names):
+def _functions(raw: bytes, names: Any) -> str:
     text = raw.decode()
     tree = ast.parse(text)
     return "\n\n".join(
-        ast.get_source_segment(text, node)
+        cast(str, ast.get_source_segment(text, node))
         for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name in names
     )
 
 
-def comparison_policy(binding):
+def comparison_policy(binding: Any) -> dict[str, Any]:
     """Inspect the same bundled implementation authenticated for this producer."""
     bundle = worker_setup.bundle(binding["repository"]["full_name"])
     if any(binding["worker"]["files"].get(name) != sha256(raw) for name, raw in bundle.items()):
@@ -136,16 +139,16 @@ def comparison_policy(binding):
 
 
 def prepare(
-    workspace,
-    project,
+    workspace: Path,
+    project: str,
     *,
-    analysis_plan,
-    revision=None,
-    requirements=None,
-    editable_paths=None,
-    documentation_ids=None,
-    memory_snapshot=None,
-):
+    analysis_plan: str,
+    revision: Optional[str] = None,
+    requirements: Any = None,
+    editable_paths: Any = None,
+    documentation_ids: Any = None,
+    memory_snapshot: Any = None,
+) -> dict[str, Any]:
     requirements = [] if requirements is None else deepcopy(requirements)
     _texts(requirements, "User requirements", maximum=16)
     view, files, _ = project_store._load(workspace, project, revision)
@@ -254,7 +257,7 @@ def prepare(
     }
 
 
-def _patch(path, old, new):
+def _patch(path: str, old: str, new: str) -> str:
     result = []
     for line in difflib.unified_diff(
         old.splitlines(keepends=True),
@@ -269,7 +272,7 @@ def _patch(path, old, new):
     return "".join(result)
 
 
-def _reviewed_paths(context, entries):
+def _reviewed_paths(context: Any, entries: Any) -> Any:
     # Read exact supplied paths, allowing explicit annotation separators.
     # These references do not permit edits.
     known = (
@@ -332,12 +335,12 @@ _DEFINITION_BLOCK = re.compile(
 _CODE_ROLES = {"source", "header", "included_implementation", "module"}
 
 
-def definition_blocks(source):
+def definition_blocks(source: str) -> list[str]:
     """Every system-guarded definition block in a build file, as it is written."""
     return [match[0].strip() for match in _DEFINITION_BLOCK.finditer(source)]
 
 
-def added_definitions(original, edited, *, system, code):
+def added_definitions(original: str, edited: str, *, system: str, code: Any) -> list[str]:
     """The compiler definitions an edit adds for the target system; raises unless each is allowed.
 
     `code` is the text of the project's own source, headers and tests.
@@ -355,7 +358,7 @@ def added_definitions(original, edited, *, system, code):
     # The block must be three commands of the build file itself. Written inside another command's
     # brackets, or inside a comment block, it would read the same here and mean something else.
     top = {line: name for name, _, line in commands(edited)}
-    names = []
+    names: list[str] = []
     for match in _DEFINITION_BLOCK.finditer(edited):
         line = line_at(edited, match.start())
         if (top.get(line), top.get(line + 2)) != ("if", "endif") or top.get(line + 1) not in (
@@ -380,7 +383,7 @@ def added_definitions(original, edited, *, system, code):
     return names
 
 
-def portable_build_contract(source, definitions=False):
+def portable_build_contract(source: str, definitions: bool = False) -> list[str]:
     """Compare the CMake contract after removing only CPU-specific compiler flags.
 
     With `definitions`, system-guarded definition blocks are set aside too; `added_definitions`
@@ -416,7 +419,7 @@ def portable_build_contract(source, definitions=False):
     ]
 
 
-def _proposal(context, reply):
+def _proposal(context: Any, reply: Any) -> dict[str, Any]:
     if not isinstance(reply, dict) or set(reply) != set(schema()["properties"]):
         raise ValueError("Repair reply must match the exact schema.")
     if reply["decision"] not in ("patch", "no_change", "needs_information"):
@@ -560,7 +563,7 @@ def _proposal(context, reply):
 
 
 class RepairEngineer(CodexConnection):
-    def propose(self, context):
+    def propose(self, context: Any) -> tuple[Any, dict[str, Any]]:
         return self.request(
             context,
             instructions=context["context"]["instructions"],
@@ -570,7 +573,7 @@ class RepairEngineer(CodexConnection):
         )
 
 
-def _finish(workspace, request, response):
+def _finish(workspace: Path, request: Any, response: Any) -> dict[str, Any]:
     doc = request["document"]
     try:
         proposal = _proposal(doc["context"], response["document"]["reply"])
@@ -604,18 +607,18 @@ def _finish(workspace, request, response):
 
 
 def request(
-    workspace,
-    project,
+    workspace: Path,
+    project: str,
     *,
-    analysis_plan,
-    approved_source_hash,
-    actor,
-    revision=None,
-    requirements=None,
-    editable_paths=None,
-    answers=None,
-    provider=None,
-):
+    analysis_plan: str,
+    approved_source_hash: str,
+    actor: str,
+    revision: Optional[str] = None,
+    requirements: Any = None,
+    editable_paths: Any = None,
+    answers: Any = None,
+    provider: Any = None,
+) -> dict[str, Any]:
     current = project_store.open_project(workspace, project, revision)
     history = store.records(workspace, current["revision"]["id"])
     approved = next(
@@ -707,7 +710,7 @@ def request(
     return _invoke(workspace, saved, provider)
 
 
-def _invoke(workspace, saved, provider):
+def _invoke(workspace: Path, saved: Any, provider: Any) -> dict[str, Any]:
     document = saved["document"]
     selected = document["codex_connection"]
     try:
@@ -738,7 +741,9 @@ def _invoke(workspace, saved, provider):
     return reopen(workspace, saved["id"])
 
 
-def revise(workspace, identifier, approved_source_hash, *, actor, provider=None):
+def revise(
+    workspace: Path, identifier: str, approved_source_hash: str, *, actor: str, provider: Any = None
+) -> dict[str, Any]:
     """Use recorded requested changes; never invent feedback or edit model code."""
     previous = reopen(workspace, identifier)
     review = previous["review"]
@@ -783,7 +788,7 @@ def revise(workspace, identifier, approved_source_hash, *, actor, provider=None)
     return _invoke(workspace, saved, provider) if created else reopen(workspace, saved["id"])
 
 
-def reopen(workspace, identifier):
+def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
     record = store.get(workspace, identifier)
     if record["kind"].startswith("translation-"):
         from mission_control_next.codex.translation import reopen as open_translation
@@ -929,7 +934,7 @@ def reopen(workspace, identifier):
     }
 
 
-def validate_saved_response(workspace, identifier):
+def validate_saved_response(workspace: Path, identifier: str) -> dict[str, Any]:
     saved = reopen(workspace, identifier)
     if saved["proposal"] and (saved["request"]["kind"] != "translation-request" or saved["review"]):
         return saved
@@ -948,7 +953,9 @@ def validate_saved_response(workspace, identifier):
     return reopen(workspace, saved["request"]["id"])
 
 
-def review(workspace, identifier, approved_hash, decision, *, actor, feedback=""):
+def review(
+    workspace: Path, identifier: str, approved_hash: str, decision: str, *, actor: str, feedback: str = ""
+) -> dict[str, Any]:
     saved = reopen(workspace, identifier)
     proposal = saved["proposal"]
     if saved.get("journey_id"):
@@ -990,7 +997,7 @@ def review(workspace, identifier, approved_hash, decision, *, actor, feedback=""
     return reopen(workspace, saved["request"]["id"])
 
 
-def project_repairs(workspace, revision):
+def project_repairs(workspace: Path, revision: str) -> list[dict[str, Any]]:
     return [
         reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

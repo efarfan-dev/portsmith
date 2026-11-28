@@ -1,5 +1,8 @@
 """Durable one-use model attempts and request-local cancellation/progress."""
 
+from typing import Any, Callable, Iterator
+from pathlib import Path
+
 from contextlib import contextmanager
 from threading import Event, Lock
 import time
@@ -9,11 +12,11 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.codex.context_memory import request_bytes
 from mission_control_next.workflow import journal, events
 
-_running = {}
+_running: dict[tuple[str, str], Event] = {}
 _lock = Lock()
 
 
-def cancel(workspace, identifier):
+def cancel(workspace: Path, identifier: str) -> dict[str, Any]:
     saved = journal.get(workspace, identifier)
     if saved["kind"] not in (
         "repair-request",
@@ -53,7 +56,7 @@ def cancel(workspace, identifier):
 
 
 @contextmanager
-def attempt(workspace, document):
+def attempt(workspace: Path, document: Any) -> Iterator[tuple[Event, Callable[..., None]]]:
     context = document.get("context", document)
     revision = context.get("revision_id")
     matches = [
@@ -110,9 +113,9 @@ def attempt(workspace, document):
         _running[(str(workspace), identifier)] = token
     journey_id = document.get("journey_id") or context.get("journey_id")
     observation = {}
-    last_status = [None, started]
+    last_status: list[Any] = [None, started]
 
-    def progress(state, **fields):
+    def progress(state: str, **fields: Any) -> None:
         events.progress(identifier, state)
         if not journey_id:
             return

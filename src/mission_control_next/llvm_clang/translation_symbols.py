@@ -1,5 +1,7 @@
 """Bounded native syntax/binding checks for translation, never a build or run."""
 
+from typing import Any, Optional
+
 from functools import lru_cache
 import hashlib
 import json
@@ -48,7 +50,7 @@ OBSERVERS = {
 
 
 @lru_cache(maxsize=4)
-def _library_hash(name, size, modified):
+def _library_hash(name: str, size: int, modified: int) -> str:
     digest = hashlib.sha256()
     with open(name, "rb") as stream:
         for block in iter(lambda: stream.read(1048576), b""):
@@ -56,7 +58,7 @@ def _library_hash(name, size, modified):
     return digest.hexdigest()
 
 
-def _linux_libclang(resource):
+def _linux_libclang(resource: Path) -> Optional[Path]:
     """The libclang library that belongs to the compiler whose resource folder is given, or None.
 
     Only the compiler's own folder and the system library folders are searched, and only for the
@@ -69,7 +71,7 @@ def _linux_libclang(resource):
     return next((found for found in candidates if found.is_file()), None)
 
 
-def _toolchain():
+def _toolchain() -> tuple[Path, list[str]]:
     library = Path("/Library/Developer/CommandLineTools/usr/lib/libclang.dylib")
     if sys.platform.startswith("linux"):
         compiler = shutil.which("clang++")
@@ -150,7 +152,7 @@ def _toolchain():
     return library, flags
 
 
-def analyze(files):
+def analyze(files: dict[str, bytes]) -> dict[str, Any]:
     """Return a source-linked symbol catalogue or an explicit unavailable reason."""
     try:
         if len(files) > 512 or sum(len(raw) for raw in files.values()) > 2 * 1048576:
@@ -176,9 +178,9 @@ def analyze(files):
         with tempfile.TemporaryDirectory(prefix="mc-translation-syntax-") as temporary:
             root = Path(temporary)
             for name, raw in files.items():
-                path = root / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(raw)
+                local_path = root / name
+                local_path.parent.mkdir(parents=True, exist_ok=True)
+                local_path.write_bytes(raw)
             for folder in sorted({str((root / n).parent) for n in files}):
                 flags += ["-I", folder]
             data = dict(library=str(library), root=str(root), units=units, flags=flags)
@@ -215,10 +217,10 @@ def analyze(files):
         )
 
 
-def _macro_arguments(files, expansions):
+def _macro_arguments(files: dict[str, bytes], expansions: list[dict[str, Any]]) -> set[tuple[str, int]]:
     # Protect the invocation and all arguments. Stringification and token-pasting
     # can observe a spelling even when the ordinary C++ bindings look identical.
-    offsets = {}
+    offsets: dict[str, set[int]] = {}
     for macro in expansions:
         offsets.setdefault(macro["path"], set()).add(macro["offset"])
     spans = set()
@@ -239,22 +241,22 @@ def _macro_arguments(files, expansions):
     return spans
 
 
-def catalogue(files, eligible, *, reading_copy=False):
+def catalogue(files: dict[str, bytes], eligible: Any, *, reading_copy: bool = False) -> dict[str, Any]:
     index = analyze(files)
     if not index["available"]:
         return dict(index, symbols=[], protected=[])
     if not reading_copy and any(m["path"] in eligible for m in index.get("macro_expansions", [])):
-        reason = "Project macro expansions may expose names or source positions (including dependency macros); translation requires explicit clarification of that scope."
+        blocker = "Project macro expansions may expose names or source positions (including dependency macros); translation requires explicit clarification of that scope."
         return dict(
             index,
             symbols=[],
-            protected=[dict(name=d["name"], target=d["target"], reason=reason) for d in index["declarations"]],
-            translation_blockers=[reason],
+            protected=[dict(name=d["name"], target=d["target"], reason=blocker) for d in index["declarations"]],
+            translation_blockers=[blocker],
         )
     macro_tokens = _macro_arguments(files, index.get("macro_expansions", [])) if reading_copy else set()
     by_token = {(name, t["start"]): t for name, raw in files.items() for t in tokens(raw) if t["kind"] == "identifier"}
-    groups = {}
-    known = {}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    known: dict[tuple[str, int], set[str]] = {}
     for d in index["declarations"]:
         groups.setdefault(d["target"], []).append(d)
         known.setdefault((d["path"], d["offset"]), set()).add(d["target"])
@@ -267,7 +269,7 @@ def catalogue(files, eligible, *, reading_copy=False):
     for target, decls in sorted(groups.items()):
         first = decls[0]
         name = first["name"]
-        reason = None
+        reason: Optional[str] = None
         occurrences = [*decls, *[r for r in index["references"] if r["target"] == target]]
         if not name or not target.startswith("project:"):
             continue
@@ -351,7 +353,13 @@ def catalogue(files, eligible, *, reading_copy=False):
     return dict(index, symbols=symbols, protected=protected)
 
 
-def validate_renames(files, candidate, index, renames, edits):
+def validate_renames(
+    files: dict[str, bytes],
+    candidate: dict[str, bytes],
+    index: dict[str, Any],
+    renames: Any,
+    edits: dict[str, list[dict[str, Any]]],
+) -> dict[str, Any]:
     if not renames:
         return dict(
             syntax_only=True,
@@ -367,21 +375,21 @@ def validate_renames(files, candidate, index, renames, edits):
     selected = {r["symbol_id"]: r["english_name"] for r in renames}
     symbol_by_id = {s["id"]: s for s in index["symbols"]}
     targets = {symbol_by_id[k]["target"]: v for k, v in selected.items()}
-    original = {}
-    occupied = {}
+    original: dict[tuple[str, str], set[str]] = {}
+    occupied: dict[tuple[str, str], set[str]] = {}
     for d in index["declarations"]:
         original.setdefault((d["parent"], d["name"]), set()).add(d["target"])
         name = targets.get(d["target"], d["name"])
-        key = (d["parent"], name)
-        occupied.setdefault(key, set()).add(d["target"])
-    for key, values in occupied.items():
-        if len(values) > 1 and not values <= original.get(key, set()):
-            raise ValueError("English identifier collision/shadowing in a shared scope: " + key[1])
+        slot = (d["parent"], name)
+        occupied.setdefault(slot, set()).add(d["target"])
+    for slot, values in occupied.items():
+        if len(values) > 1 and not values <= original.get(slot, set()):
+            raise ValueError("English identifier collision/shadowing in a shared scope: " + slot[1])
     after = analyze(candidate)
     if not after["available"]:
         raise ValueError("Candidate syntax/bindings refused: " + after["reason"])
 
-    def original_offset(path, offset):
+    def original_offset(path: str, offset: int) -> int:
         delta = 0
         for edit in sorted(edits.get(path, []), key=lambda x: x["start"]):
             new_start = edit["start"] + delta
@@ -395,13 +403,13 @@ def validate_renames(files, candidate, index, renames, edits):
             delta += len(edit["replacement"]) - (edit["end"] - edit["start"])
         return offset - delta
 
-    def key(value, remap):
+    def key(value: str, remap: bool) -> str:
         if not value.startswith("project:"):
             return value
         path, offset, kind = value[len("project:") :].rsplit(":", 2)
         return "project:" + path + ":" + str(original_offset(path, int(offset)) if remap else int(offset)) + ":" + kind
 
-    def bindings(value, remap):
+    def bindings(value: dict[str, Any], remap: bool) -> dict[str, Any]:
         decls = sorted(
             (
                 d["path"],

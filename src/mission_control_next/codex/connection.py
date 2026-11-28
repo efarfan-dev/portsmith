@@ -1,5 +1,7 @@
 """User-owned Codex account and supported sign-in operations."""
 
+from typing import Any, BinaryIO, Optional, Union, cast
+
 import json
 import os
 from pathlib import Path
@@ -24,7 +26,7 @@ from mission_control_next.storage.settings import credential_home
 CLI_VERSION = "codex-cli 0.167.1"
 
 
-def prepare_signin(workspace, change=False):
+def prepare_signin(workspace: Path, change: bool = False) -> dict[str, Any]:
     if type(change) is not bool:
         raise ValueError("Choose whether to change the Codex account.")
     value = load(workspace)
@@ -52,7 +54,7 @@ def prepare_signin(workspace, change=False):
     return dict(command=command, id=pending["id"])
 
 
-def finish_signin(workspace, identifier):
+def finish_signin(workspace: Path, identifier: str) -> dict[str, Any]:
     pending = load(workspace).get("codex_signin")
     if not pending or pending["id"] != identifier:
         raise ValueError("This sign-in request changed. Open Settings and use the current sign-in step.")
@@ -68,7 +70,7 @@ def finish_signin(workspace, identifier):
     return result
 
 
-def run_prepared_signin(workspace, identifier):
+def run_prepared_signin(workspace: Path, identifier: str) -> dict[str, Any]:
     """Terminal-owned official login; opaque request keeps credential paths private."""
     pending = load(workspace).get("codex_signin")
     if not pending or pending["id"] != identifier:
@@ -90,19 +92,20 @@ def run_prepared_signin(workspace, identifier):
     )
 
 
-def codex_environment(home):
+def codex_environment(home: Union[str, Path]) -> dict[str, str]:
     env = provider_environment()
     env["CODEX_HOME"] = str(home)
     return env
 
 
-def runtime_configuration(directory):
+def runtime_configuration(directory: Union[str, Path]) -> list[str]:
     """Disposable CLI state, using supported config; credentials stay selected."""
     root = Path(directory)
     return ["sqlite_home=" + json.dumps(str(root / "state")), "log_dir=" + json.dumps(str(root / "log"))]
 
 
 def codex_account(home, refresh=False, *, models=False, usage_threads=None, expected_key=None):
+    # type: (Union[str, Path], bool, bool, Optional[list[str]], Optional[str]) -> dict[str, Any]
     """Read the selected account and requested catalog or usage data without starting a turn."""
     executable = shutil.which("codex")
     if not executable:
@@ -126,13 +129,13 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
             start_new_session=os.name != "nt",
         )
         buffer = b""
-        chunks = queue.Queue(maxsize=5)
+        chunks: queue.Queue[bytes] = queue.Queue(maxsize=5)
         stopped = threading.Event()
 
-        def read_pipe():
+        def read_pipe() -> None:
             while not stopped.is_set():
                 try:
-                    chunk = os.read(process.stdout.fileno(), 65536)
+                    chunk = os.read(cast(BinaryIO, process.stdout).fileno(), 65536)
                 except (OSError, ValueError):
                     chunk = b""
                 while not stopped.is_set():
@@ -147,7 +150,7 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
         reader = threading.Thread(target=read_pipe, daemon=True)
         reader.start()
 
-        def unavailable():
+        def unavailable() -> ValueError:
             # Keep raw CLI diagnostics private; only classify known startup failures.
             errors.seek(0)
             diagnostic = errors.read(65536)
@@ -161,14 +164,14 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
             )
             return ValueError(detail + " Diagnostic SHA256: " + sha256(diagnostic))
 
-        def send(value):
+        def send(value: Any) -> None:
             try:
-                process.stdin.write(encoded(value))
-                process.stdin.flush()
+                cast(BinaryIO, process.stdin).write(encoded(value))
+                cast(BinaryIO, process.stdin).flush()
             except BrokenPipeError:
                 raise unavailable() from None
 
-        def response(identifier, timeout=20):
+        def response(identifier: int, timeout: float = 20) -> Any:
             nonlocal buffer
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
@@ -200,7 +203,7 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
             raise ValueError("Codex account status timed out; local inspection remains available.")
 
         try:
-            init = {"clientInfo": {"name": "mission_control_next", "version": "0.1.0"}}
+            init: dict[str, Any] = {"clientInfo": {"name": "mission_control_next", "version": "0.1.0"}}
             if usage_threads is not None:
                 init["capabilities"] = {"experimentalApi": True}
             send({"id": 1, "method": "initialize", "params": init})
@@ -240,6 +243,7 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
                         receipts[thread] = credits
                 return dict(authenticated=True, allowance=limits, receipts=receipts)
             if models:
+                catalog: list[dict[str, Any]]
                 catalog, cursor = [], None
                 while True:
                     send({"id": 3, "method": "model/list", "params": {"limit": 100, "cursor": cursor}})
@@ -291,20 +295,22 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
                 process.wait()
             reader.join(timeout=1)
             try:
-                process.stdin.close()
+                cast(BinaryIO, process.stdin).close()
             except BrokenPipeError:
                 pass
-            process.stdout.close()
+            cast(BinaryIO, process.stdout).close()
 
 
-def account_key(status):
+def account_key(status: Any) -> str:
     a = status.get("account") or {}
     return identity({k: a.get(k) for k in ("type", "email", "workspaceName")})
 
 
-def connect_codex(workspace, home, label, *, expected_email=None):
+def connect_codex(
+    workspace: Path, home: Union[str, Path], label: str, *, expected_email: Optional[str] = None
+) -> dict[str, Any]:
     home = credential_home(home, workspace)
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cast(Path, home).mkdir(mode=0o700, parents=True, exist_ok=True)
     status = codex_account(home)
     if expected_email is not None and (
         not status["authenticated"] or (status.get("account") or {}).get("email") != expected_email
@@ -325,7 +331,7 @@ def connect_codex(workspace, home, label, *, expected_email=None):
     return codex_status(workspace)
 
 
-def codex_status(workspace, refresh=False):
+def codex_status(workspace: Path, refresh: bool = False) -> dict[str, Any]:
     selected = load(workspace).get("codex")
     if not selected or not selected.get("active"):
         return {
@@ -357,7 +363,7 @@ def codex_status(workspace, refresh=False):
         return {"connected": False, "state": str(error), "selection": selected}
 
 
-def codex_binding(workspace):
+def codex_binding(workspace: Path) -> dict[str, Any]:
     # Legacy field name is retained; new branch bindings identify their provider.
     from mission_control_next.storage import workflow_scope
 
@@ -389,14 +395,14 @@ def codex_binding(workspace):
     return status["selection"]
 
 
-def require_codex(workspace, snapshot):
+def require_codex(workspace: Path, snapshot: Any) -> dict[str, Any]:
     current = codex_binding(workspace)
     if current["id"] != snapshot["id"] or current["account_key"] != snapshot["account_key"]:
         raise ValueError("The model request belongs to a different Codex connection; no account was substituted.")
     return current
 
 
-def codex_login(workspace, logout=False):
+def codex_login(workspace: Path, logout: bool = False) -> dict[str, Any]:
     selected = load(workspace)["codex"]
     if not selected:
         raise ValueError("Select/create an explicit Codex credential home first.")

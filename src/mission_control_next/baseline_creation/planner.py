@@ -1,5 +1,8 @@
 """Saved inspection → reviewable original-platform commands. No subprocesses."""
 
+from typing import Any, Optional
+from pathlib import Path
+
 from copy import deepcopy
 from pathlib import PurePosixPath
 import re
@@ -14,7 +17,7 @@ from mission_control_next.baseline_creation import real_projects
 from mission_control_next.storage.identities import identity
 
 
-def _root(report, files, selected):
+def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
     if selected is not None:
         wire.path(selected, True)
         return selected
@@ -29,7 +32,7 @@ def _root(report, files, selected):
     # A real repository usually has more than one CMakeLists.txt: the project's own at the top and
     # others below it for a demo, examples or tests. The one that contains all the others is the
     # project. Two that sit side by side are two projects, and choosing between them is not ours.
-    def contains(outer, inner):
+    def contains(outer: str, inner: str) -> bool:
         return outer == "." or inner == outer or inner.startswith(outer + "/")
 
     outermost = [c for c in candidates if all(contains(c, other) for other in candidates)]
@@ -38,7 +41,7 @@ def _root(report, files, selected):
     raise ValueError("Several build roots exist. Select build_root explicitly; none was preferred.")
 
 
-def _make_bridge(files, report, root, selected):
+def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any) -> Any:
     """Invoke the original Make graph in a disposable copy, through the worker."""
     targets = [
         t["name"]
@@ -90,7 +93,15 @@ def _make_bridge(files, report, root, selected):
     return "\n".join(bridge) + "\n", tests
 
 
-def proposal(workspace, project, *, platform, revision=None, options=None, use_saved_advice=True):
+def proposal(
+    workspace: Path,
+    project: str,
+    *,
+    platform: str,
+    revision: Optional[str] = None,
+    options: Any = None,
+    use_saved_advice: bool = True,
+) -> tuple[dict[str, Any], dict[str, bytes]]:
     if options is not None and not isinstance(options, dict):
         raise ValueError("Plan configuration must be a JSON object.")
     options = deepcopy(options or {})
@@ -130,7 +141,11 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         detected = {"config": None, "dependencies": report["dependencies"]}
         missing.append(str(error))
     config = deepcopy(detected["config"])
+    checks: list[dict[str, Any]]
+    generated: dict[str, str]
     checks, generated, advice_id = [], {}, None
+    test_assumptions: list[str]
+    test_questions: list[dict[str, Any]]
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
     library = (
@@ -239,8 +254,20 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
 
 
 def _note_missing_build_details(
-    config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
-):
+    config: Any,
+    has_cmake: Any,
+    detected: Any,
+    options: Any,
+    missing: Any,
+    report: Any,
+    make: Any,
+    files: Any,
+    root: Any,
+    generated: Any,
+    warnings: Any,
+    ctest: Any,
+    checks: Any,
+) -> list[dict[str, Any]]:
     """Fill in the build settings the project's own files state, and list what a person still has to choose."""
     if config:
         if (
@@ -300,20 +327,20 @@ def _note_missing_build_details(
 
 
 def _checks_from_saved_advice(
-    checks,
-    existing_test_files,
-    workspace,
-    view,
-    use_saved_advice,
-    root,
-    config,
-    platform,
-    missing,
-    generated,
-    test_assumptions,
-    test_questions,
-    advice_id,
-):
+    checks: Any,
+    existing_test_files: Any,
+    workspace: Path,
+    view: Any,
+    use_saved_advice: Any,
+    root: Any,
+    config: Any,
+    platform: str,
+    missing: Any,
+    generated: Any,
+    test_assumptions: Any,
+    test_questions: Any,
+    advice_id: Any,
+) -> Any:
     """When a project has no tests of its own, use the checks a model suggested earlier and a person saved."""
     if not checks and not existing_test_files:
         saved_advice = [
@@ -353,8 +380,17 @@ def _checks_from_saved_advice(
 
 
 def _apply_requested_checks(
-    options, checks, ctest, make, missing, existing_test_files, config, prefix, generated, files
-):
+    options: Any,
+    checks: Any,
+    ctest: Any,
+    make: Any,
+    missing: Any,
+    existing_test_files: Any,
+    config: Any,
+    prefix: Any,
+    generated: Any,
+    files: Any,
+) -> Any:
     """Apply checks a person asked for. A project's own test suite can be added to, never cut down."""
     if "checks" in options:
         replacement = options["checks"]
@@ -382,18 +418,26 @@ def _apply_requested_checks(
     return missing, checks
 
 
-def prepare(workspace, project, *, platform, revision=None, options=None, renew=False):
+def prepare(
+    workspace: Path,
+    project: str,
+    *,
+    platform: str,
+    revision: Optional[str] = None,
+    options: Any = None,
+    renew: bool = False,
+) -> dict[str, Any]:
     value, files = proposal(workspace, project, platform=platform, revision=revision, options=options)
     return prepare_proposal(workspace, value, files, renew=renew)
 
 
-def prepare_proposal(workspace, value, files, *, renew=False):
+def prepare_proposal(workspace: Path, value: Any, files: dict[str, bytes], *, renew: bool = False) -> dict[str, Any]:
     if value["missing_configuration"]:
         return value
     records = store.records(workspace, value["revision_id"])
     plans = [r for r in records if r["kind"] == "plan"]
 
-    def same_proposal(old):
+    def same_proposal(old: Any) -> bool:
         return all(
             old["document"].get(k, [] if k in ("test_assumptions", "test_questions") else None) == v
             for k, v in value.items()

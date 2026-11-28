@@ -1,5 +1,7 @@
 """Check the actual host protection for private app and account files."""
 
+from typing import Any, Iterator, TextIO, Union, cast
+
 from contextlib import contextmanager
 from functools import lru_cache
 import csv
@@ -10,7 +12,7 @@ import stat
 
 
 @lru_cache(maxsize=1)
-def windows_sid():
+def windows_sid() -> str:
     whoami = Path(os.environ["SystemRoot"]) / "System32/whoami.exe"
     result = subprocess.run(
         [str(whoami), "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True, timeout=5
@@ -18,7 +20,7 @@ def windows_sid():
     return next(csv.reader(result.stdout.splitlines()))[-1]
 
 
-def protect(path):
+def protect(path: Union[str, Path]) -> None:
     path = Path(path)
     if os.name != "nt":
         path.chmod(0o700 if path.is_dir() else 0o600)
@@ -40,7 +42,7 @@ def protect(path):
     )
 
 
-def is_private(path):
+def is_private(path: Path) -> bool:
     if os.name != "nt":
         return not bool(path.stat().st_mode & 0o077)
     # Evaluate SIDs, independent of the Windows display/language settings.
@@ -62,7 +64,7 @@ def is_private(path):
     return result.returncode == 0
 
 
-def lock_exclusive(handle):
+def lock_exclusive(handle: TextIO) -> None:
     if os.name == "nt":
         import msvcrt
 
@@ -71,7 +73,7 @@ def lock_exclusive(handle):
             handle.write(" ")
             handle.flush()
         handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        cast(Any, msvcrt).locking(handle.fileno(), cast(Any, msvcrt).LK_NBLCK, 1)
     else:
         import fcntl
 
@@ -79,7 +81,7 @@ def lock_exclusive(handle):
 
 
 @contextmanager
-def workspace_owner(workspace):
+def workspace_owner(workspace: Union[str, Path]) -> Iterator[None]:
     """Hold one OS-backed writer lease for the lifetime of a serving app."""
     local = Path(workspace) / ".local"
     if local.is_symlink():
