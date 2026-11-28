@@ -189,6 +189,21 @@ class World:
             return run
 
         self.failed = failed_run("Thermal Drift failed")
+
+        # A failed target run with no model in it, as a real library ran (mio, Linux to Windows): the
+        # original is built, the person keeps the source after the local inspection, and the target's
+        # tests fail. The local inspection of the same source had stopped at a header this computer
+        # does not have, so both things are true at once.
+        def failed_without_a_model(name):
+            run = start(name)
+            decide(run, "baseline_capture", {"inspect_only": True})
+            advance(run)
+            decide(run, "keep_after_analysis")
+            decide(run, "test")
+            advance(run, failing=FAILING)
+            return run
+
+        self.failed_unread = failed_without_a_model("Thermal Drift failed unread")
         self.failed_review = failed_run("Thermal Drift failed review")
         decide(self.failed_review, "keep_after_analysis")
 
