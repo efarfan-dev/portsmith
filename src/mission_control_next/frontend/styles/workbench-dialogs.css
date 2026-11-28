@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Recorded executions, run plans, and command explanations share the evidence typography. */
 .guided-app dialog :is(.history-reader,.baseline-review .dialog-body,.target-build-review .dialog-body) h3 {
   margin:0 0 8px;
@@ -120,4 +123,5 @@ body[data-page] dialog.mc-dialog.evidence-dialog:is(.guided-explainer,.question-
   .dialog-body>form {display:grid;gap:12px;margin:16px 0 0;padding:0;border:0;}
   .dialog-body textarea {box-sizing:border-box;width:100%;min-height:66px;resize:vertical;padding:9px 11px;border-radius:6px;color:#edf5ee;background:#0c1712;border:1px solid #4a6152;font:450 .93rem/1.5 var(--console-sans);caret-color:var(--evidence-accent);}
   .dialog-body textarea:focus-visible {outline:2px solid var(--evidence-accent);outline-offset:1px;}
+}
 }

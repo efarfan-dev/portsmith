@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* The work area follows the available window. Each branch owns its scrollable evidence. */
 :root, body {
   --bg:#0a0c0b; --panel:#121613; --inset:#0c0f0d; --line:#303730; --hair:#262c27;
@@ -92,7 +95,6 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 .guided-setup .setup-intro h1,.settings-main h1,.library-main h1 {font:600 clamp(34px,4vw,52px)/1.07 var(--heading);margin:0 0 8px;}
 .guided-setup form,.guided-setup .platform-pair {min-width:0;}
 .guided-setup fieldset {min-width:0;}.guided-setup legend small {font:11px var(--mono);color:var(--muted);}
-
 
 #recent-work {margin-top:15px;border-top:1px solid var(--line);padding-top:8px;}#recent-work a {display:inline-block;margin-right:16px;}
 .library-nav {display:flex;gap:16px;border-bottom:1px solid var(--line);margin:16px 0;}
@@ -220,7 +222,6 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 .guided-app .split-result span {color:var(--text)}
 .guided-app .keep-reason {margin:.25rem 0 .45rem;color:var(--muted)}
 .guided-app .keep-reason summary {cursor:pointer;width:fit-content}
-
 
 /* Keep decisions in document flow. Only evidence readers own a scroll position. */
 body.guided-app, body.guided-app:has(.journey-layout-compare) {
@@ -483,7 +484,10 @@ body #app-shell,body #app-shell .app-rail {background:#0c1714;}
 #app-shell .app-rail nav a[data-section=drafts],#app-shell .app-rail nav a[data-section=history] {display:none;}
 #app-shell .app-rail nav a[aria-current=page] {background:#1a3025;color:var(--green);border-color:#385540;box-shadow:inset 2px 0 var(--signal);}
 #app-shell svg {display:block;}
+}
+
 @media (min-width:1280px) {
+@layer base {
   body[data-page] {--rail-width:178px;box-sizing:border-box;padding-left:var(--rail-width);}
   body[data-page] #app-shell {position:fixed;inset:0 auto 0 0;width:var(--rail-width);height:100dvh;border:0;border-right:1px solid var(--hair);z-index:6;}
   body[data-page] #app-shell .app-rail {height:100%;max-width:none;flex-flow:column nowrap;align-items:stretch;gap:0;padding:29px 12px 16px;}
@@ -495,6 +499,8 @@ body #app-shell,body #app-shell .app-rail {background:#0c1714;}
   #app-shell .app-rail .rail-bottom {position:static;display:flex;align-items:center;gap:8px;padding:16px 3px 0;margin:12px 0 0;border-top:1px solid var(--hair);color:var(--muted);font:400 11px/14px var(--heading);}
   #app-shell .rail-bottom svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;}
 }
+}
+@layer base {
 @media(max-width:1279px) {
   #app-shell .app-rail:is([data-section=drafts],[data-section=history]) a[data-section=saved] {color:var(--green);border-color:#455638;background:#2a3523;}
 }
@@ -537,4 +543,5 @@ body[data-page] :is(pre,.patch-lines,.check-scroll,.source-lines) {scrollbar-col
   body[data-page] :is(.delete-project,.disconnect,.delete-confirm):not(:disabled):hover {
     color:#ffd3c8;border-color:#bf877c;background:#392824;
   }
+}
 }

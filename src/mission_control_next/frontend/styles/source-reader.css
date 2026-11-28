@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 .guided-app .journey-secondary:not([hidden]):has(.source-browser) {
   container: source-pane / inline-size;
 }
@@ -201,4 +204,5 @@ body[data-page] .file-search input:focus-visible { outline: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .source-browser[data-browsing] .source-explorer { animation: source-reveal 140ms ease-out; }
   @keyframes source-reveal { from { opacity: .8; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+}
 }

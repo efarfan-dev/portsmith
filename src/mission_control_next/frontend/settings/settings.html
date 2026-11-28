@@ -41,14 +41,14 @@
       <div class="connections-layout account-inspector">
         <nav class="connection-directory" aria-label="Connection directory">
           <h2>Accounts</h2>
-          <div class="connection-signals" aria-label="Provider connection status" hidden></div>
+          <div class="connection-signals" role="group" aria-label="Provider connection status" hidden></div>
         </nav>
         <section class="account-detail" aria-label="Selected connection">
           <div class="inspector-switch" aria-label="Account information" role="group" hidden>
             <button type="button" data-inspect="connection" aria-pressed="true">Connection</button>
             <button type="button" data-inspect="access" aria-pressed="false">Access</button>
           </div>
-        <div id="connection-settings" aria-label="Provider connections">
+        <div id="connection-settings" role="group" aria-label="Provider connections">
           <p>Loading connections…</p>
         </div>
         <section id="repository-settings"></section>

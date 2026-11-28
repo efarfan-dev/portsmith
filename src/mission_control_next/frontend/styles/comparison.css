@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* A host reading belongs to the workspace. Its value stays in place during refresh. */
 .local-ram .ram-value {font-variant-numeric:tabular-nums;white-space:nowrap;}
 .local-ram dt svg,.local-ram .ram-scan-mark svg {fill:none;stroke:currentColor;stroke-width:1.6;}
@@ -223,4 +226,5 @@ body.guided-app dialog.mc-dialog.evidence-dialog:is(.comparison-picker,.comparis
 }
 @media(max-width:430px) {
   body.guided-app dialog.mc-dialog.evidence-dialog.comparison-picker[open] .model-fields {grid-template-columns:minmax(0,1fr);gap:8px;}
+}
 }

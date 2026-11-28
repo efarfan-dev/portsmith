@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* The two receivers share transcript colors. Their hardware keeps the run accent. */
 #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane {
   --log-signal: #7bffdf;
@@ -83,4 +86,5 @@
 }
 @media (forced-colors: active) {
   .terminal-pane .terminal-output :is([data-status], .exit-ok, .exit-error) {outline: 1px solid CanvasText;}
+}
 }

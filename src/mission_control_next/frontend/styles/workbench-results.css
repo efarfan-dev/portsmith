@@ -1,3 +1,6 @@
+/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
+   lifts its overriding declarations above it; see the note at the top of that file. */
+@layer base {
 /* Reflect the same glass finish from the overview and each run. */
 #main-content.workbench-workspace :is(.comparison-verdict,.comparison-sheet,.branch-shell) {
   --workbench-surface:
@@ -526,3 +529,4 @@ body.guided-app .history-reader .history-stage-list {display:flex;flex-direction
 body.guided-app .history-reader:has(.history-records > :only-child .history-empty) {grid-template-columns:minmax(0,1fr);gap:12px;}
 .history-reader .history-records:has(> :only-child .history-empty) {border-left:0;border-top:1px solid #304638;padding:12px 0 0;}
 .history-reader .history-records .history-empty {margin:4px 0;}
+}
