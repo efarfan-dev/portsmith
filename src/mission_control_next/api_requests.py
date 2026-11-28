@@ -95,6 +95,13 @@ class MemorySource(Asked):
     record: str
 
 
+class MachineDifferences(Asked):
+    """Two of the platforms Portsmith knows, to be compared as the local Clang describes them."""
+
+    original: str
+    target: str
+
+
 class ModelRequestContext(Asked):
     project: str
     request: str

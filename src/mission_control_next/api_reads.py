@@ -32,6 +32,7 @@ from mission_control_next.api_requests import (
     Evidence,
     Explanations,
     Export,
+    MachineDifferences,
     Memory,
     MemorySource,
     ModelRequestContext,
@@ -103,6 +104,14 @@ def weather_now(workspace: Path, asked: Asked) -> Json:
 @page("/api/system-info")
 def system_information(asked: SystemInfo) -> Json:
     return system_info.local_memory(asked.detect == "true")
+
+
+@page("/api/machine-differences")
+def machine_differences(asked: MachineDifferences) -> Json:
+    """How the target machine differs from the original, as this computer's Clang states it. Nothing is built."""
+    from mission_control_next.llvm_clang import machine_facts
+
+    return machine_facts.differences(asked.original, asked.target)
 
 
 @page("/api/reviews")

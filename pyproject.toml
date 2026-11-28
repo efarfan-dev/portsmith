@@ -110,6 +110,7 @@ files = [
     "src/mission_control_next/__main__.py",
     "src/mission_control_next/baseline_creation/__init__.py",
     "src/mission_control_next/baseline_creation/cmake_reading.py",
+    "src/mission_control_next/llvm_clang/machine_facts.py",
     "src/mission_control_next/baseline_creation/real_projects.py",
     "src/mission_control_next/baseline_creation/dependencies.py",
     "src/mission_control_next/baseline_creation/guided_checks.py",
