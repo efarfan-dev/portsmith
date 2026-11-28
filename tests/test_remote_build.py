@@ -715,7 +715,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-windows-msvc-mode-v16")
+        self.assertEqual(environment["worker_release"], "native-compiler-short-names-v17")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -774,7 +774,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-windows-msvc-mode-v16")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-compiler-short-names-v17")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):
@@ -859,6 +859,53 @@ class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
         for name in ("C:\\VS\\bin\\cl.exe", "/usr/bin/gcc", "clang-cl-evil.exe"):
             with self.subTest(name), self.assertRaises(ValueError):
                 self.ir_command([name, "-c", "a.c"])
+
+    def test_a_compiler_written_by_its_windows_short_name_is_recognised_by_the_file_itself(self):
+        """Helper v17. With the pinned CMake, a real Windows build of a vcpkg project wrote the
+        compiler as C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE ('+' cannot appear in a short name), and
+        helper v16, which went by the name, stopped the build. The file is now compared instead."""
+        short = "C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE"
+        real = {
+            "clang++": "C:/Program Files/LLVM/bin/clang++.exe",
+            "clang-cl": "C:/Program Files/LLVM/bin/clang-cl.exe",
+        }
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            with (
+                patch.object(module.shutil, "which", side_effect=real.get),
+                patch.object(module.os.path, "samefile", side_effect=lambda a, b: (a, b) == (real["clang++"], short)),
+            ):
+                self.assertEqual(module.clang_driver(short), "clang++")
+                command = module.ir_command([short, "-O2", "-o", "main.obj", "-c", "main.cpp"], "unit-0.ll")
+                self.assertEqual(
+                    command, [short, "-O2", "main.cpp", "-S", "-emit-llvm", "-O0", "-g", "-o", "unit-0.ll"]
+                )
+                with self.assertRaises(ValueError):
+                    module.ir_command(["C:\\PROGRA~1\\Other\\CLANG_~1.EXE", "-c", "main.cpp"], "unit-0.ll")
+            # A short name that is the clang-cl driver gets clang-cl's own rewrite.
+            with (
+                patch.object(module.shutil, "which", side_effect=real.get),
+                patch.object(module.os.path, "samefile", side_effect=lambda a, b: a == real["clang-cl"]),
+            ):
+                self.assertEqual(module.clang_driver("C:\\X\\CLANG-~1.EXE"), "clang-cl")
+                self.assertIn(
+                    "/clang:-emit-llvm", module.ir_command(["C:\\X\\CLANG-~1.EXE", "/c", "--", "a.c"], "u.ll")
+                )
+            # A file that cannot be examined is not Clang; the name still decides when it says so.
+            with (
+                patch.object(module.shutil, "which", side_effect=real.get),
+                patch.object(module.os.path, "samefile", side_effect=OSError("no such file")),
+            ):
+                self.assertIsNone(module.clang_driver(short))
+                self.assertEqual(module.clang_driver("/usr/bin/clang++-18"), "clang++")
+            # Only a name of the short form is settled by the file. Elsewhere a file called gcc can be
+            # the very same file as clang (it is on a Mac), and it must still be refused.
+            with (
+                patch.object(module.shutil, "which", side_effect=real.get),
+                patch.object(module.os.path, "samefile", return_value=True),
+            ):
+                for other in ("/usr/bin/gcc", "C:\\VS\\bin\\cl.exe", "C:\\X\\compiler.exe", "C:\\X\\TOOLONGNAME~1.EXE"):
+                    with self.subTest(other):
+                        self.assertIsNone(module.clang_driver(other))
 
     def test_only_this_runners_runtime_folder_is_put_on_the_linker_path(self):
         with tempfile.TemporaryDirectory() as folder, github._worker(github.REPOSITORY["full_name"]) as (module, _):
