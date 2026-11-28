@@ -1,6 +1,6 @@
 """Read a branch outcome from the selected revision and its observed checks."""
 
-from typing import Any
+from typing import Any, Optional
 from xml.etree import ElementTree
 
 PLATFORMS = {
@@ -57,8 +57,22 @@ def check_statuses(doc: dict) -> list:
     return checks
 
 
-def case_outputs(stages: list) -> dict:
-    """An observed empty output is comparable. Missing or truncated output is unknown."""
+# What CTest writes where it kept only part of a test's output. The last one is what the CMake that
+# Portsmith pins really writes; a real check of tinyxml2 from Linux to Windows showed that it was not
+# recognised, so two outputs cut off at 1,024 bytes were compared and called different.
+_PART_KEPT_BEFORE = ("output truncated", "output has been truncated")
+_PART_KEPT = _PART_KEPT_BEFORE + ("test output was removed since it exceeds the threshold",)
+# Saved with a result made under these rules. A result without it is read as it was made.
+OUTPUT_RULES = "output-kept-in-part-is-not-compared-v2"
+
+
+def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[set] = None) -> dict:
+    """An observed empty output is comparable. Missing or truncated output is unknown.
+
+    With `rules` and `not_kept`, the names of tests whose output CTest kept only in part are added
+    to `not_kept`: their output cannot be compared, which is not the same as it being absent.
+    """
+    markers = _PART_KEPT if rules == OUTPUT_RULES else _PART_KEPT_BEFORE
     values = {}
     for stage in stages:
         if stage.get("phase") != "check" or stage.get("reason"):
@@ -77,7 +91,11 @@ def case_outputs(stages: list) -> dict:
         for case in cases:
             node = case.find("system-out")
             output = (node.text or "") if node is not None else None
-            if output is None or "output truncated" in output.lower() or "output has been truncated" in output.lower():
+            if output is None:
+                continue
+            if any(marker in output.lower() for marker in markers):
+                if not_kept is not None:
+                    not_kept.add(case.get("name"))
                 continue
             error = case.findtext("system-err") or ""
             passed = case.get("status") == "run" and all(
@@ -87,10 +105,20 @@ def case_outputs(stages: list) -> dict:
     return values
 
 
-def compare_outputs(left: dict, right: dict, names: list) -> dict:
-    missing = [name for name in names if name not in left or name not in right]
+def compare_outputs(left: dict, right: dict, names: list, not_kept: Optional[set] = None) -> dict:
+    """Which checks printed something different, and which could not be compared.
+
+    `not_kept` names tests whose output was kept only in part on either machine. They are listed
+    as such: whether each passed is still compared, what it printed is not, and they do not count
+    as missing. The key appears only when there are any.
+    """
+    partly = [name for name in names if name in (not_kept or ())]
+    missing = [name for name in names if (name not in left or name not in right) and name not in partly]
     different = [name for name in names if name in left and name in right and left[name] != right[name]]
-    return dict(complete=bool(names) and not missing, different=different, missing=missing)
+    result = dict(complete=bool(names) and not missing, different=different, missing=missing)
+    if partly:
+        result["not_kept"] = partly
+    return result
 
 
 def describe(
@@ -164,7 +192,10 @@ def describe(
             ) + target_name
             status = "Failed" if failed else "Unconfirmed"
         else:
-            left = case_outputs(original.get("stages", [])) if original else {}
+            # Read the outputs by the rules the result was made under, so a saved run reads as it did.
+            rules = (target.get("output_comparison") or {}).get("rules")
+            partly: Optional[set] = set() if rules else None
+            left = case_outputs(original.get("stages", []), rules, partly) if original else {}
             if imported:
                 left.update(
                     {
@@ -173,8 +204,10 @@ def describe(
                         if "stdout" in c
                     }
                 )
-            right = case_outputs(target.get("stages", []))
-            proof = compare_outputs(left, right, names)
+            right = case_outputs(target.get("stages", []), rules, partly)
+            proof = compare_outputs(left, right, names, partly)
+            if rules:
+                proof["rules"] = rules
             comparison = target.get("comparison") or {}
             if (
                 checks_passed

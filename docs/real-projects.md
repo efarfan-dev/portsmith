@@ -85,7 +85,8 @@ Two honest notes on this:
 Separately from the three libraries, we built a small program of our own that needs two outside
 libraries (fmt and nlohmann-json) fetched by vcpkg, on a Windows machine. vcpkg installed both at
 the versions the project pins, the program built with Clang, and its test passed. Until now this
-had only been tried on Linux, with one library. Conan on Windows is still untried.
+had only been tried on Linux, with one library. Conan on Windows was tried the next night; see
+"Outside libraries, Linux then Windows" below.
 
 ## A wider trial, 28 November 2026
 
@@ -159,7 +160,137 @@ compatibility option.
 | cwalk on Windows: deprecated `strcpy` under warnings-as-errors | Codex | Asked first; after a yes, proposed a three-line definition for Windows only | Built on Windows, 10 of 10 match |
 | tinyxml2 (2019) on Windows: build file too old for the Windows machine's CMake | Codex | Declined to change what it may not change, and asked | Not fixed: Portsmith cannot yet act on the answer |
 
-Two failures, three requests, one model. Claude has not been run on a real library.
+Two failures, three requests, one model. Claude was run on both the next night; see "The AI step,
+continued" below.
+
+## The night of 28 November 2026
+
+Twenty more builds on GitHub's machines and seven more AI requests. This is what they showed.
+
+### Windows projects are now built the way Windows projects are built
+
+Until this night Portsmith built with the same Clang command on every system. On Windows that is
+not how most projects are built: they are written for Microsoft's compiler. cwalk showed the cost:
+it failed on Windows for a reason its own users never see.
+
+Now, on Windows, a CMake project that needs no outside libraries is built with `clang-cl`: Clang
+in the mode that accepts Microsoft's options and reports itself as Microsoft-compatible, so a
+project's `if(MSVC)` branch is the one that runs. We also install one CMake version (3.31.10) on
+every machine, so the same build file is read the same way everywhere.
+
+| Case, Linux x64 then Windows x64 | Before | Now |
+| --- | --- | --- |
+| cwalk as published | Did not build on Windows until a definition was added | **Builds, 10 of 10 match, nothing added** |
+| tinyxml2 as it was in 2019 | Stopped at CMake's first step on Windows | Configures, builds, and its test passes on both. See the next section |
+| libhydrogen | Matched | Matches |
+| Our Thermal Drift example, with Windows as the original | Not tried | Its 6 tests pass on Windows; the ARM Linux target fails the checks we planted a bug for, as designed |
+| A program needing a library through vcpkg | Passed | Broke, then fixed the same night. See below |
+
+A project that uses vcpkg or Conan on Windows is still built with plain Clang, as before.
+
+**A fault of ours, found by the last build.** The newer CMake writes the compiler's path on
+Windows in its short form (`CLANG_~1.EXE`). Our helper no longer recognised that as Clang, and the
+vcpkg project stopped at the step that collects Clang's own evidence. We fixed the helper and ran
+it again: every step passes.
+
+### tinyxml2 from 2019: the same output, cut short
+
+With the CMake version settled, this old version builds on Windows and its one test passes on
+both systems. Portsmith still called the two runs "different". The cause was ours: CTest keeps
+only the first 1,024 bytes of what a passing test prints, and ends it with a note saying how much
+was removed. The note is not the same on the two systems, so the comparison saw a difference in
+text the program never printed.
+
+Portsmith now recognises output that was kept only in part, does not compare it, and says so in
+the result: "what 1 test printed was kept only in part and not compared". The test's pass or fail
+is still compared. This is self-tested with the real text from that run. We have not built the
+library again since.
+
+### pugixml: a sanitizer report in the project's own test code
+
+Portsmith builds with a sanitizer that stops a program at the first undefined behaviour. On
+pugixml, today's version, it stops in the baseline:
+
+```
+src/pugixml.cpp:9400:28: runtime error: constructor call on misaligned address
+```
+
+The cause is pugixml's own test allocator, which places blocks against a guard page on purpose.
+It is not a fault in the library and it is the same on every system. Portsmith used to say only
+that the baseline did not pass. It now quotes the sanitizer's message with its file and line, and
+offers **Skip sanitizer**, which builds this one check again without it and records that choice
+in the result.
+
+With the sanitizer off, 991 of pugixml's 992 tests pass on Linux. The one that fails is our doing:
+it reads a file whose name is in Cyrillic (`tests/data/тест.xml`), and Portsmith leaves out files
+whose names are not plain ASCII. It lists the file as left out. Not fixed yet.
+
+The Skip sanitizer button is self-tested. The run above was made by changing the setting by hand;
+the button itself has not yet been pressed on a real library.
+
+### Outside libraries, Linux then Windows
+
+Two small programs of ours, one needing a library through Conan and one through vcpkg, built on
+Linux and then on Windows. Both build and pass on both, and the project's own test matches. This
+is the first time Conan ran on Windows.
+
+Four of the extra input checks were called different, and the only difference was the line
+ending: Windows wrote `hello\r\n` where Linux wrote `hello\n`. Portsmith still reports that as
+different, because it is, and now says what kind of difference it is: "The target's output
+differed from the original only in line endings". Treating the two as the same is a choice we have
+not offered yet.
+
+### The AI step, continued
+
+| Real failure | Model | What it did | Outcome |
+| --- | --- | --- | --- |
+| cwalk on Windows, on a fresh copy of the project | Codex | Proposed the three-line Windows definition directly | Passed Portsmith's checks |
+| The same | Claude (Sonnet) | Proposed the identical three lines, in 55 seconds | Passed Portsmith's checks |
+| tinyxml2 (2019) on Windows, build file too old | Claude (Sonnet) | Diagnosed it correctly, and proposed wrapping the version line in a condition | **Refused by Portsmith**: a model may add a compiler definition to a build file and nothing else |
+
+So on the one failure both models could fix, both proposed the same change. On the one neither was
+allowed to fix, Codex asked a question and Claude proposed a change that Portsmith turned down
+before anyone saw it as a diff. The rule held either way. Two failures and two models is still
+not a track record.
+
+**Project memory, tried and not shown to help.** Portsmith keeps an owner's earlier answers with a
+project. We ran a second check of cwalk on the project where the owner had already said yes. The
+model proposed the definition directly and cited that decision. Then we ran the control: the same
+failure on a copy of the project with no memory. The model proposed the same change. So on this
+case memory changed the explanation and not the result. A case where the owner said no is the
+real test, and we have not run it.
+
+### The English reading view on three real projects
+
+We ran the reading view on three small real projects whose comments are in Chinese, Russian and
+Spanish (74 files, one request each, 21 to 86 seconds). We compared every file before and after:
+
+- every line of comment that was not in English was translated;
+- text inside quotes, which a program prints, was left alone;
+- with comments removed, the code was identical in all 74 files.
+
+One limit we found while looking for projects: of twelve real projects with comments in another
+language, six could not be uploaded at all, because their source is not saved as UTF-8 (older
+Chinese and Western European encodings). Portsmith refuses them and says why. That is half of the
+projects this view is for.
+
+### What Clang says before anything is built
+
+Portsmith runs Clang's analysis on your computer before a build. We measured it on the nineteen
+libraries for the first time. Before this night it could read the files of one library in
+nineteen, and everything it reported was noise. After the work described in
+[clang-analysis.md](clang-analysis.md) it reads sixteen of nineteen and makes 73 distinct reports:
+4 are real portability differences, 18 are true on every system, 43 are false alarms from one
+check, and 8 we could not decide. That page lists every one.
+
+### Installing, and other systems
+
+- **One command installs Portsmith.** GitHub's machines ran the install from a clean start on
+  Ubuntu with Python 3.9 and 3.13, on macOS and on Windows: all five steps passed on all four.
+- **Portsmith's own self-tests on other systems.** macOS: all pass. Windows: 39 of 299 fail. The
+  app installs and starts on Windows, but it cannot yet read its own settings there, and the
+  before-build analysis finds nothing. Portsmith checks projects *for* Windows on GitHub's
+  machines; running the app itself *on* a Windows computer does not work yet.
 
 ## What these runs made us fix
 
@@ -199,8 +330,13 @@ them, and each is now fixed and covered by a self-test:
 - **One test program.** A library whose tests are spread over several programs is not supported
   yet.
 - **CMake only**, with tests registered through CTest.
-- **Clang on every platform**, as the cwalk result shows.
-- **Two AI requests on a real project,** both on cwalk. They went well. Two is not a track record.
+- **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
+  Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
+- **Seven AI requests on real libraries, on two failures,** with two models. They went well. That
+  is not a track record.
+- **File names in plain ASCII.** A file whose name has other letters is left out and listed.
+- **Source saved as UTF-8.** A project in another encoding is refused at upload.
+- **Line endings count as a difference.** Portsmith says when that is the only difference.
 - **A project too large to send to a model is cut down, not refused.** If the files a build reads
   do not fit a request, the model gets the build files and the files the failure names, with the
   headers they include. Only when the failure names no file does the model step stop. This is

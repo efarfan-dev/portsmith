@@ -891,6 +891,9 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
           el("p","Clang stopped" + (issue.location ? " at " + issue.location : " with exit " + issue.exit) +
             (issue.missing ? " because the local inspection could not find <" + issue.missing + ">." : ".")));
         controls.append(button("View diagnostic",() => openDiagnostic(issue),"primary"));
+      } else if (value.execution_scope?.retained_failure) {
+        // A failed target run with "review a failed run" ticked stops here too: say what happened, not what step this is.
+        box.append(el("h2","Target checks failed on " + envName(value.root.document.target)), el("p",value.state.message));
       } else box.append(el("h2","Local inspection complete"), el("p",value.state.message));
       if (value.provider_selected) {
         box.append(scope());

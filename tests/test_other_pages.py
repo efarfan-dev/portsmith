@@ -233,14 +233,12 @@ class ProjectsAndSettings(Page, unittest.TestCase):
         self.assertEqual(self.texts("#github-connection .account-trigger"), ["Reconnect"])
         self.assertNoErrors()
 
-    @unittest.expectedFailure
     def test_an_expired_connection_never_also_says_it_is_connected(self):
-        """Known defect, left for the owner: the expired GitHub card also says "GitHub is connected."
+        """The expired GitHub card used to say "GitHub is connected." as well.
 
-        The card's status reads "Expired" with "Sign-in expired or was revoked", yet the
-        "how to connect" block that look/upgrades.js adds under it (howTo) counts an account as set
-        up as soon as it is chosen, so the same card also says "Connected", "GitHub is connected"
-        and "Everything needed is connected." Remove expectedFailure when it is fixed.
+        The "how to connect" block that look/upgrades.js adds under a card (howTo) counted an
+        account as set up as soon as it was chosen. It now goes by the card's own status: an
+        expired, changed or signed-out account is not connected.
         """
         self.open("/settings.html", "document.querySelectorAll('.connection-signals a').length >= 4")
         self.until(self.SIGNALS + "[2]", "GitHub · Expired")

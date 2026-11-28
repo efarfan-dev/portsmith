@@ -228,14 +228,12 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
         )
         self.assertNoErrors()
 
-    @unittest.expectedFailure
     def test_right_after_a_failed_target_run_the_headline_says_so(self):
-        """Known defect, left for the owner: the headline reads "Local inspection complete".
+        """The headline used to read "Local inspection complete" here.
 
-        The run has just failed on the target, and the words under the headline say so, but the
-        headline is the one written for a finished local inspection (journey-page.js, the
-        "attention" stage with resume_stage "provider_selection", which a failed target run with
-        "review a failed run" ticked also reaches). Remove expectedFailure when it is fixed.
+        A failed target run with "review a failed run" ticked stops at the same stage as a finished
+        local inspection (journey-page.js, "attention" with resume_stage "provider_selection"), and
+        was given that stage's headline. It now says the target run failed.
         """
         self.stage("right after a failed target run")
         heading = self.browser.evaluate(HEADING)

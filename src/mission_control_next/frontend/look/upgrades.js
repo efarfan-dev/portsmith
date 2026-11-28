@@ -181,17 +181,21 @@ if (on) {
       if (!howTo.timer) howTo.timer = setInterval(scan, 3500);        // keeps the ticks current while someone works through the steps
     }
     if (!connState) return;
-    const todo = ["codex", "github", "actions"].filter(id => connState[id] < 3);       // Claude is optional, so it never holds anything up
+    // The card's own status wins: an account whose sign-in expired, changed or was signed out is not connected, whatever was chosen.
+    const seen = id => document.querySelector('.connection-signals a[href="#' + id + '-connection"]')?.dataset.state;
+    const broken = id => ["signed_out", "expired", "changed"].includes(seen(id === "actions" ? "github" : id));
+    const reached = id => broken(id) ? 0 : connState[id];
+    const todo = ["codex", "github", "actions"].filter(id => reached(id) < 3);          // Claude is optional, so it never holds anything up
     for (const [id, card] of Object.entries(CARDS)) {
       const row = document.querySelector(id === "actions" ? "#repository-settings" : "#" + id + "-connection");
       if (!row) continue;
-      const done = connState[id], after = todo.find(other => other !== id), key = JSON.stringify([done, after || "", connState.repo]);
+      const done = reached(id), again = broken(id) && id !== "actions", after = todo.find(other => other !== id), key = JSON.stringify([done, after || "", connState.repo, again]);
       let block = row.querySelector(":scope > .up-howto");
       if (block && block.dataset.key === key) continue;
       block?.remove();
       block = h("section", "up-howto"); block.dataset.key = key; block.dataset.done = done;
       block.setAttribute("aria-label", "How to connect " + card.name);
-      const head = h("header"); head.append(h("small", null, done === 3 ? "Connected" : "How to connect"), h("b", null, card.tag));
+      const head = h("header"); head.append(h("small", null, done === 3 ? "Connected" : again ? "Sign in again" : "How to connect"), h("b", null, card.tag));
       const list = h("ol");
       card.steps.forEach((text, i) => {
         const item = h("li", i < done ? "done" : i === done ? "now" : "todo");

@@ -41,7 +41,25 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 - **A README that mentions a package**, or an example inside the project that asks for the
   project's own library, is no longer mistaken for a missing outside library.
 - **RISC-V is labelled "analysis only"** where the target is chosen.
-- We ran three real open-source libraries. See [docs/real-projects.md](docs/real-projects.md).
+- **On Windows, a CMake project is built the way Windows projects are built.** A project that
+  needs no outside libraries is built with `clang-cl`, Clang's Microsoft-compatible mode, so its
+  `if(MSVC)` branch runs. cwalk as published now builds on Windows and matches Linux with nothing
+  added. A project that uses vcpkg or Conan is built with plain Clang, as before.
+- **One CMake version on every machine** (3.31.10). GitHub's Windows and Linux machines came with
+  different ones, and an old build file was accepted by one and refused by the other.
+- **A sanitizer report is quoted, and you can skip the sanitizer.** When the sanitizer stops the
+  original run, Portsmith shows its message with the file and line, and offers "Skip sanitizer"
+  for that check. The choice is written into the result and the report.
+- **A difference that is only line endings is named as one.** The verdict is still "different".
+- **Test output that CTest cut short is not compared.** CTest keeps the first 1,024 bytes of what
+  a passing test prints and adds a note that differs between systems. Portsmith used to call that
+  a difference. It now says the output was kept only in part and compares pass or fail alone.
+  Results saved before this read exactly as they did.
+- **The before-build Clang analysis reads real libraries.** It could read the files of one real
+  library in nineteen; it now reads sixteen, and reports what it could not check instead of
+  reporting noise. See [docs/clang-analysis.md](docs/clang-analysis.md).
+- We ran three real open-source libraries, then a wider trial with two AI models. See
+  [docs/real-projects.md](docs/real-projects.md), including what did not work.
 
 ### Reliability
 
@@ -53,16 +71,24 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### For developers
 
-- The build helper that runs on GitHub is at release `native-build-links-v15`. Everyone approves
-  the update once, in Settings, before their next build. Earlier releases stay recognised, so
-  saved runs open as before.
+- The build helper that runs on GitHub is at release `native-compiler-short-names-v17`.
+  Everyone approves the update once, in Settings, before their next build. Earlier releases stay
+  recognised, so saved runs open as before.
 - New self-tests: libraries from plan to build, layout at three window sizes on five pages, and
-  saved requests under reworded instructions. More than 230 in all.
+  saved requests under reworded instructions, the Workbench and the other pages driven in a real
+  browser at each stage of a run, and Clang's own answers about each machine. More than 400 in all.
+- Portsmith installs with one command (`install/`), checked from a clean start on Ubuntu, macOS
+  and Windows by a run on GitHub. Its own self-tests pass on macOS; on Windows 39 of 299 fail, so
+  the app is not yet usable on a Windows computer.
+- `AGENTS.md` holds the rules for anyone working on Portsmith with an AI coding tool.
 - The self-tests' coverage is measured (49% of the Python code) and printed by the run on GitHub.
 - The chat's weather is also written in words for screen readers.
 
 ### Looks
 
+- After a failed target run, the Workbench headline says the target checks failed. It used to
+  read "Local inspection complete".
+- In Settings, an account whose sign-in expired no longer also says it is connected.
 - Text below 11px was raised to 11px on every page.
 - The Workbench header has two rows; the Projects lists fill the page; the weather panel no longer
   overlaps its temperature.

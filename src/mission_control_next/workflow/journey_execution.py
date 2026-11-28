@@ -420,7 +420,9 @@ def _verify_and_record(
         )
     output_proof = None
     if comparison:
-        from mission_control_next.reports.outcomes import case_outputs, compare_outputs
+        from mission_control_next.reports.outcomes import OUTPUT_RULES, case_outputs, compare_outputs
+
+        partly: set = set()
 
         if doc.get("imported_baseline"):
             left = {
@@ -429,11 +431,12 @@ def _verify_and_record(
                 if "stdout" in c
             }
         else:
-            left = case_outputs(original["document"]["stages"])
-        right = case_outputs(summary["stages"])
+            left = case_outputs(original["document"]["stages"], OUTPUT_RULES, partly)
+        right = case_outputs(summary["stages"], OUTPUT_RULES, partly)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-        output_proof = compare_outputs(left, right, names)
+        output_proof = compare_outputs(left, right, names, partly)
+        output_proof["rules"] = OUTPUT_RULES
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

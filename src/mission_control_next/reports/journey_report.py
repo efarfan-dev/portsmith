@@ -35,6 +35,13 @@ def outcome(value: dict) -> str:
         return "Original unchanged · proposal unavailable · not tested"
     if value["state"].get("verification_unavailable"):
         return ("Changes applied" if value["state"].get("changed") else "Original unchanged") + " · tests unconfirmed"
+    partly = ((tested or {}).get("output_comparison") or {}).get("not_kept") or []
+    if tested and tested.get("matched") and partly:
+        # Whether each test passed was compared. What these printed was kept only in part, so it was not.
+        return (
+            "Recorded baseline and target checks matched · what %s printed was kept only in part and not compared"
+            % ("1 test" if len(partly) == 1 else "%d tests" % len(partly))
+        )
     return (
         "Recorded baseline and target checks matched"
         if tested and tested.get("matched")
