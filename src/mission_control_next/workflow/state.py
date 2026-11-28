@@ -1,6 +1,8 @@
 """Read-only presentation and saved user configuration, shared by every transport."""
 
 from copy import deepcopy
+from pathlib import Path
+from typing import Any, Optional, Protocol
 
 import mission_control_next.workflow.journal as store
 from mission_control_next.storage import project_store
@@ -8,9 +10,21 @@ import mission_control_next.github.wire as worker_wire
 from mission_control_next.storage.identities import identity
 
 
+class _ActionFactory(Protocol):
+    def __call__(self, label: str, kind: str, arguments: dict[str, Any], **extra: Any) -> dict[str, Any]: ...
+
+
 def configure(
-    workspace, project, *, revision=None, original, target, options=None, target_options=None, target_memory_gib=None
-):
+    workspace: Path,
+    project: str,
+    *,
+    revision: Optional[str] = None,
+    original: str,
+    target: str,
+    options: object = None,
+    target_options: object = None,
+    target_memory_gib: Optional[float] = None,
+) -> dict[str, Any]:
     view = project_store.open_project(workspace, project, revision)
     if original not in worker_wire.PLATFORMS or target not in worker_wire.PLATFORMS:
         raise ValueError("Select supported OS and CPU environments; equal CPUs are permitted.")
@@ -31,7 +45,7 @@ def configure(
             raise ValueError(
                 "The original platform is bound to a frozen baseline. Preserve it; another original requires a new submission/revision."
             )
-        prior = next((r["document"] for r in reversed(history) if r["kind"] == "project-settings"), {})
+        prior: dict[str, Any] = next((r["document"] for r in reversed(history) if r["kind"] == "project-settings"), {})
         if (options or {}) != prior.get("options", {}):
             raise ValueError(
                 "Original build/test configuration is frozen. Review target overrides separately; do not replace the baseline."
@@ -52,7 +66,7 @@ def configure(
         from mission_control_next.workflow.execution import project_baselines
 
         reference = comparison_revision(workspace, project, view["revision"]["id"])
-        frozen = next(
+        reference_baseline: Optional[dict[str, Any]] = next(
             (
                 r
                 for r in reversed(project_baselines(workspace, reference))
@@ -60,7 +74,7 @@ def configure(
             ),
             None,
         )
-        if frozen and worker_wire.PLATFORMS[original] != frozen["plan"]["document"]["platform"]:
+        if reference_baseline and worker_wire.PLATFORMS[original] != reference_baseline["plan"]["document"]["platform"]:
             raise ValueError("The translated source must retain its frozen original platform/reference.")
     if target_memory_gib is not None and (
         type(target_memory_gib) not in (int, float) or not 0 < target_memory_gib <= 1048576
@@ -83,7 +97,7 @@ def configure(
     )[0]
 
 
-def present(workspace, view):
+def present(workspace: Path, view: dict[str, Any]) -> dict[str, Any]:
     view = deepcopy(view)
     revision = view["revision"]["id"]
     records = store.records(workspace, revision)
@@ -177,9 +191,9 @@ def present(workspace, view):
         if view.get("translation_promotion")
         else revision
     )
-    primary = None
+    primary: Optional[dict[str, Any]] = None
 
-    def action(label, kind, arguments, **extra):
+    def action(label: str, kind: str, arguments: dict[str, Any], **extra: Any) -> dict[str, Any]:
         return dict(label=label, kind=kind, arguments=arguments, **extra)
 
     pending = next((b for b in reversed(baselines + analyses + targets) if b["claim"] and not b["result"]), None)
@@ -278,23 +292,23 @@ def present(workspace, view):
 
 
 def _next_action(
-    pending,
-    action,
-    settings,
-    frozen,
-    baselines,
-    view,
-    reference_revision,
-    analysis,
-    repair,
-    no_patch,
-    portable,
-    revision,
-    build,
-    verify,
-    cached,
-    primary,
-):
+    pending: Optional[dict[str, Any]],
+    action: _ActionFactory,
+    settings: dict[str, Any],
+    frozen: Optional[dict[str, Any]],
+    baselines: list[dict[str, Any]],
+    view: dict[str, Any],
+    reference_revision: str,
+    analysis: Optional[dict[str, Any]],
+    repair: Optional[dict[str, Any]],
+    no_patch: bool,
+    portable: bool,
+    revision: str,
+    build: Optional[dict[str, Any]],
+    verify: Optional[dict[str, Any]],
+    cached: Optional[dict[str, Any]],
+    primary: Optional[dict[str, Any]],
+) -> Optional[dict[str, Any]]:
     """The one step the older source screen offers next, chosen from what the project has saved so far."""
     if pending:
         primary = action("Resume saved execution", "resume", dict(plan_id=pending["plan"]["id"], timeout_seconds=0))

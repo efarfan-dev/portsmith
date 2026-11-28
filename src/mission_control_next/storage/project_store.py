@@ -9,6 +9,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Iterator, Optional
 import json
 import sqlite3
 from uuid import uuid4
@@ -24,6 +25,9 @@ from mission_control_next.storage.database import database_path, database_connec
 from mission_control_next.storage.database import initialize_database
 from mission_control_next.storage.database import inspect_database
 
+if TYPE_CHECKING:
+    from mission_control_next.file_handling.validation import ValidatedUpload
+
 
 class IntegrityError(ValueError):
     pass
@@ -33,14 +37,14 @@ class IntegrityError(ValueError):
 class ProjectReadSnapshot:
     path: Path
     connection: sqlite3.Connection
-    completed_plans: dict = field(default_factory=dict)
-    journal_children: dict = field(default_factory=dict)
+    completed_plans: dict[str, dict[str, Any]] = field(default_factory=dict)
+    journal_children: dict[str, dict[tuple[Optional[str], str], list[dict[str, Any]]]] = field(default_factory=dict)
 
 
-_snapshot = ContextVar("mission_control_project_read_snapshot", default=None)
+_snapshot: ContextVar[Optional[ProjectReadSnapshot]] = ContextVar("mission_control_project_read_snapshot", default=None)
 
 
-def current_read_snapshot(workspace):
+def current_read_snapshot(workspace: Path) -> Optional[ProjectReadSnapshot]:
     snapshot = _snapshot.get()
     if snapshot is not None and snapshot.path == database_path(workspace):
         return snapshot
@@ -48,7 +52,7 @@ def current_read_snapshot(workspace):
 
 
 @contextmanager
-def read_project_snapshot(workspace):
+def read_project_snapshot(workspace: Path) -> Iterator[None]:
     """Hold one read transaction while assembling a single inventory row."""
     with _read_connection(workspace) as connection:
         token = _snapshot.set(ProjectReadSnapshot(database_path(workspace), connection))
@@ -59,7 +63,7 @@ def read_project_snapshot(workspace):
 
 
 @contextmanager
-def _read_connection(workspace):
+def _read_connection(workspace: Path) -> Iterator[sqlite3.Connection]:
     snapshot = current_read_snapshot(workspace)
     if snapshot is not None:
         yield snapshot.connection
@@ -73,7 +77,7 @@ def _read_connection(workspace):
         yield connection
 
 
-def _put_blob(connection, raw):
+def _put_blob(connection: sqlite3.Connection, raw: bytes) -> str:
     digest = sha256(raw)
     old = connection.execute("SELECT data FROM blobs WHERE sha256=?", (digest,)).fetchone()
     if old is not None and bytes(old[0]) != raw:
@@ -82,7 +86,17 @@ def _put_blob(connection, raw):
     return digest
 
 
-def save_project(workspace, upload, inspection, name=None, *, draft=False, intake_key=None, original="", target=""):
+def save_project(
+    workspace: Path,
+    upload: "ValidatedUpload",
+    inspection: dict[str, Any],
+    name: Optional[str] = None,
+    *,
+    draft: bool = False,
+    intake_key: Optional[str] = None,
+    original: Optional[str] = "",
+    target: Optional[str] = "",
+) -> dict[str, Any]:
     if inspection["tree_sha256"] != upload.tree_sha256:
         raise IntegrityError("Inspection belongs to a different source tree.")
     name = name if name is not None else upload.filename
@@ -150,7 +164,7 @@ def save_project(workspace, upload, inspection, name=None, *, draft=False, intak
     return open_project(workspace, project)
 
 
-def _blob(connection, digest):
+def _blob(connection: sqlite3.Connection, digest: str) -> bytes:
     row = connection.execute("SELECT size,data FROM blobs WHERE sha256=?", (digest,)).fetchone()
     if row is None or len(row[1]) != row[0] or sha256(bytes(row[1])) != digest:
         raise IntegrityError(
@@ -159,7 +173,7 @@ def _blob(connection, digest):
     return bytes(row[1])
 
 
-def _report(row, tree_sha256):
+def _report(row: Optional[sqlite3.Row], tree_sha256: str) -> dict[str, Any]:
     if row is None:
         raise IntegrityError("Saved inspection is missing.")
     try:
@@ -176,7 +190,9 @@ def _report(row, tree_sha256):
     return report
 
 
-def _load(workspace, project_id, revision_id=None):
+def _load(
+    workspace: Path, project_id: str, revision_id: Optional[str] = None
+) -> tuple[dict[str, Any], dict[str, bytes], bytes]:
     with _read_connection(workspace) as connection:
         project = connection.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
         if project is None:
@@ -207,7 +223,7 @@ def _load(workspace, project_id, revision_id=None):
         if upload is None:
             raise IntegrityError("Original upload record is missing.")
         original = _blob(connection, upload["blob_sha256"])
-        view = {
+        view: dict[str, Any] = {
             "project": dict(project),
             "revision": {k: revision[k] for k in revision.keys() if k != "manifest_json"},
             "manifest": tree,
@@ -232,11 +248,11 @@ def _load(workspace, project_id, revision_id=None):
     return view, files, original
 
 
-def open_project(workspace, project_id, revision_id=None):
+def open_project(workspace: Path, project_id: str, revision_id: Optional[str] = None) -> dict[str, Any]:
     return _load(workspace, project_id, revision_id)[0]
 
 
-def rename(workspace, project_id, name):
+def rename(workspace: Path, project_id: str, name: object) -> dict[str, Any]:
     if not isinstance(name, str) or not name.strip() or len(name) > 160 or any(ord(c) < 32 for c in name):
         raise ValueError("Use a readable project name of at most 160 characters.")
     open_project(workspace, project_id)
@@ -246,18 +262,18 @@ def rename(workspace, project_id, name):
     return open_project(workspace, project_id)
 
 
-def read_file(workspace, project_id, path, revision_id=None):
+def read_file(workspace: Path, project_id: str, path: str, revision_id: Optional[str] = None) -> bytes:
     _, files, _ = _load(workspace, project_id, revision_id)
     if path not in files:
         raise ValueError("File is absent from this exact project revision.")
     return files[path]
 
 
-def original_upload(workspace, project_id):
+def original_upload(workspace: Path, project_id: str) -> bytes:
     return _load(workspace, project_id)[2]
 
 
-def list_projects(workspace):
+def list_projects(workspace: Path) -> list[dict[str, Any]]:
     state = inspect_database(workspace)
     if not state["initialized"] or state["schema_version"] < SCHEMA_VERSION:
         return []

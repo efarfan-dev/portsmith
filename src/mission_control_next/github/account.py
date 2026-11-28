@@ -5,6 +5,8 @@ import re
 import shutil
 import shlex
 import subprocess
+from pathlib import Path
+from typing import Any, Optional, Protocol, cast
 from uuid import uuid4
 from mission_control_next.storage.identities import encoded
 from mission_control_next.workflow.process_io import capture
@@ -17,10 +19,28 @@ from mission_control_next.storage.identities import sha256
 USAGE_NOTICE = "GitHub execution usage follows the selected repository owner and their GitHub plan, policies and spending limits. This application does not change billing or promise free/unlimited usage."
 
 
+class _IdentityClient(Protocol):
+    def identity(self) -> dict[str, Any]: ...
+
+
+class _AccountClient(_IdentityClient, Protocol):
+    def command(self, args: list[str], *, data: Optional[dict[str, Any]] = None, limit: int = ...) -> bytes: ...
+
+    def api(
+        self,
+        route: str,
+        data: Optional[dict[str, Any]] = None,
+        *,
+        method: Optional[str] = None,
+        raw: bool = False,
+        limit: int = ...,
+    ) -> Any: ...
+
+
 class GitHubOperationError(ValueError):
     """Classified CLI failure; never expose raw diagnostics or token output."""
 
-    def __init__(self, args, code, diagnostic):
+    def __init__(self, args: list[str], code: int, diagnostic: bytes) -> None:
         lower = diagnostic.lower()
         match = re.search(rb"HTTP (\d{3})", diagnostic)
         status = match.group(1).decode() if match else None
@@ -41,11 +61,12 @@ class GitHubOperationError(ValueError):
                 )
             )
         )
-        reason = {
+        reasons: dict[Optional[str], str] = {
             "401": "sign-in expired or was revoked",
             "403": "required permissions or repository policy denied access",
             "404": "selected repository or resource is unavailable or hidden by permissions",
-        }.get(status)
+        }
+        reason = reasons.get(status)
         if not reason:
             if any(x in lower for x in (b"permission denied", b"operation not permitted", b"read-only file system")):
                 reason = "local filesystem access was denied"
@@ -82,7 +103,7 @@ class GitHubOperationError(ValueError):
         )
 
 
-def signin_instructions(workspace):
+def signin_instructions(workspace: Path) -> dict[str, str]:
     selected = load(workspace)["github"]
     directory = selected.get("config_dir") if selected else None
     prefix = "GH_CONFIG_DIR=" + shlex.quote(str(credential_home(directory, workspace))) + " " if directory else ""
@@ -90,14 +111,14 @@ def signin_instructions(workspace):
 
 
 class GitHubAccount:
-    def __init__(self, config_dir=None):
+    def __init__(self, config_dir: Optional[str] = None) -> None:
         self.executable = shutil.which("gh")
         self.config_dir = config_dir
-        self._token = None
+        self._token: Optional[str] = None
         if not self.executable:
             raise ValueError("GitHub CLI is unavailable; local inspection remains available.")
 
-    def command(self, args, *, data=None, limit=8 * 1048576):
+    def command(self, args: list[str], *, data: Optional[dict[str, Any]] = None, limit: int = 8 * 1048576) -> bytes:
         env = provider_environment()  # Never inherit GH_TOKEN/GITHUB_TOKEN or switch accounts.
         if self.config_dir:
             env["GH_CONFIG_DIR"] = self.config_dir
@@ -114,7 +135,7 @@ class GitHubAccount:
             raise GitHubOperationError(args, code, diagnostic)
         return raw
 
-    def pin(self, login):
+    def pin(self, login: str) -> None:
         # Read credentials through the official CLI.
         # Keep tokens in memory and the child environment only.
         token = (
@@ -124,7 +145,15 @@ class GitHubAccount:
             raise ValueError("The selected GitHub account has no supported CLI credential.")
         self._token = token
 
-    def api(self, route, data=None, *, method=None, raw=False, limit=8 * 1048576):
+    def api(
+        self,
+        route: str,
+        data: Optional[dict[str, Any]] = None,
+        *,
+        method: Optional[str] = None,
+        raw: bool = False,
+        limit: int = 8 * 1048576,
+    ) -> Any:
         args = ["api", "--hostname", "github.com", route]
         if method or data is not None:
             args += ["--method", method or "POST"]
@@ -133,7 +162,7 @@ class GitHubAccount:
         result = self.command(args, data=data, limit=limit)
         return result if raw else json.loads(result)
 
-    def identity(self):
+    def identity(self) -> dict[str, Any]:
         auth = json.loads(self.command(["auth", "status", "--active", "--hostname", "github.com", "--json", "hosts"]))
         rows = auth.get("hosts", {}).get("github.com", [])
         if len(rows) != 1 or rows[0].get("state") != "success" or not rows[0].get("active"):
@@ -152,7 +181,9 @@ class GitHubAccount:
         return result
 
 
-def connect_github(workspace, expected_user, config_dir=None, client=None):
+def connect_github(
+    workspace: Path, expected_user: str, config_dir: Optional[str] = None, client: Optional[_IdentityClient] = None
+) -> dict[str, Any]:
     if config_dir:
         config_dir = str(credential_home(config_dir, workspace))
     client = client or GitHubAccount(config_dir)
@@ -174,7 +205,9 @@ def connect_github(workspace, expected_user, config_dir=None, client=None):
     return selected
 
 
-def github_binding(workspace, snapshot=None, *, client=None):
+def github_binding(
+    workspace: Path, snapshot: Optional[dict[str, Any]] = None, *, client: Optional[_AccountClient] = None
+) -> tuple[dict[str, Any], _AccountClient]:
     selected = load(workspace)["github"]
     if not selected or not selected["active"]:
         raise ValueError("No GitHub connection selected. Connect your own account and private execution repository.")
@@ -207,7 +240,7 @@ def github_binding(workspace, snapshot=None, *, client=None):
     return selected, client
 
 
-def github_status(workspace):
+def github_status(workspace: Path) -> dict[str, Any]:
     selected = load(workspace)["github"]
     if not selected or not selected["active"]:
         return {
@@ -236,7 +269,7 @@ def github_status(workspace):
         }
 
 
-def github_login(workspace):
+def github_login(workspace: Path) -> dict[str, Any]:
     selected = load(workspace)["github"]
     client = GitHubAccount(selected.get("config_dir") if selected else None)
     env = provider_environment()
@@ -244,7 +277,7 @@ def github_login(workspace):
         env["GH_CONFIG_DIR"] = client.config_dir
     result = subprocess.run(
         [
-            client.executable,
+            cast(str, client.executable),  # Construction already checked that the CLI path exists.
             "auth",
             "login",
             "--hostname",

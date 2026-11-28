@@ -9,6 +9,7 @@ import argparse
 import json
 import sqlite3
 from pathlib import Path
+from typing import Any, Callable, Optional, Sequence
 from mission_control_next.file_handling.downloads import save as save_download
 
 from mission_control_next import application
@@ -17,7 +18,7 @@ from mission_control_next.file_handling.validation import UploadError
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def _project_commands(commands):
+def _project_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Setting up, looking at projects, and starting the server."""
     for name in ("init", "status", "policy", "projects", "reviews"):
         commands.add_parser(name)
@@ -54,7 +55,7 @@ def _project_commands(commands):
     read.add_argument("--output", type=Path)
 
 
-def _baseline_commands(commands):
+def _baseline_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Planning the original baseline, and what a model would be shown."""
     for name in ("plan", "prepare-test-advice", "suggest-tests"):
         command = commands.add_parser(name)
@@ -93,7 +94,7 @@ def _baseline_commands(commands):
     context.add_argument("--revision")
 
 
-def _build_and_run_commands(commands):
+def _build_and_run_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Planning, approving and running builds and tests on GitHub."""
     analysis = commands.add_parser("plan-analysis")
     analysis.add_argument("project")
@@ -156,7 +157,7 @@ def _build_and_run_commands(commands):
     saved_analysis.add_argument("plan")
 
 
-def _repair_commands(commands):
+def _repair_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Asking for a repair, and reviewing and accepting it."""
     for name in ("prepare-repair", "request-repair"):
         repair = commands.add_parser(
@@ -212,7 +213,7 @@ def _repair_commands(commands):
     promote.add_argument("--approve", required=True, help="Exact accepted patch review hash.")
 
 
-def _export_and_evidence_commands(commands):
+def _export_and_evidence_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Downloads, reports, saved translations, reading notes, caches and evidence."""
     export = commands.add_parser(
         "prepare-export",
@@ -280,7 +281,7 @@ def _export_and_evidence_commands(commands):
     member.add_argument("--output", type=Path)
 
 
-def _connection_commands(commands):
+def _connection_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Sign-ins, the GitHub repository and its worker."""
     for name in (
         "connections-status",
@@ -329,7 +330,7 @@ def _connection_commands(commands):
     )
 
 
-def _parser():
+def _parser() -> argparse.ArgumentParser:
     """Every command Portsmith accepts on the command line, and the options of each."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -351,13 +352,13 @@ def _parser():
     return parser
 
 
-def _system_info(args):
+def _system_info(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.hardware import local_memory
 
     return local_memory(args.detect)
 
 
-def _configure(args):
+def _configure(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
     options = strict_json(args.config.read_text()) if args.config else None
@@ -374,27 +375,27 @@ def _configure(args):
     )
 
 
-def _connections_status(args):
+def _connections_status(args: argparse.Namespace) -> dict[str, Any]:
     return application.connection_status(args.workspace)
 
 
-def _codex_device_signin(args):
+def _codex_device_signin(args: argparse.Namespace) -> dict[str, Any]:
     return codex_connection.run_prepared_signin(args.workspace, args.request)
 
 
-def _codex_connect(args):
+def _codex_connect(args: argparse.Namespace) -> dict[str, Any]:
     return application.connect_codex(args.home, args.label, args.workspace)
 
 
-def _github_connect(args):
+def _github_connect(args: argparse.Namespace) -> dict[str, Any]:
     return application.connect_github(args.user, args.config_dir, args.workspace)
 
 
-def _github_repository(args):
+def _github_repository(args: argparse.Namespace) -> dict[str, Any]:
     return application.select_execution_repository(args.repository, args.workspace)
 
 
-def _account_command(args):
+def _account_command(args: argparse.Namespace) -> dict[str, Any]:
     if args.command.endswith("disconnect"):
         result = settings.disconnect(args.workspace, args.command.split("-")[0])
     elif args.command == "codex-status":
@@ -402,76 +403,76 @@ def _account_command(args):
     elif args.command in ("codex-login", "codex-logout"):
         result = codex_connection.codex_login(args.workspace, logout=args.command == "codex-logout")
     else:
-        function = {
+        account_commands: dict[str, Callable[[Path], dict[str, Any]]] = {
             "codex-status": codex_connection.codex_status,
             "github-status": github_account.github_status,
             "github-login": github_account.github_login,
-        }[args.command]
-        result = function(args.workspace)
+        }
+        result = account_commands[args.command](args.workspace)
     return result
 
 
-def _preflight(args):
+def _preflight(args: argparse.Namespace) -> dict[str, Any]:
     return application.execution_preflight(args.workspace)
 
 
-def _worker_prepare(args):
+def _worker_prepare(args: argparse.Namespace) -> dict[str, Any]:
     return application.prepare_worker(args.workspace)
 
 
-def _worker_publish(args):
+def _worker_publish(args: argparse.Namespace) -> dict[str, Any]:
     return application.publish_worker(args.approve, args.workspace)
 
 
-def _worker_check(args):
+def _worker_check(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.github.worker import check
 
     return check(args.workspace, args.producer)
 
 
-def _init(args):
+def _init(args: argparse.Namespace) -> dict[str, Any]:
     return application.initialize(args.workspace)
 
 
-def _status(args):
+def _status(args: argparse.Namespace) -> dict[str, Any]:
     return application.status(args.workspace)
 
 
-def _policy(args):
+def _policy(args: argparse.Namespace) -> dict[str, Any]:
     return application.upload_policy()
 
 
-def _inspect(args):
+def _inspect(args: argparse.Namespace) -> dict[str, Any]:
     return application.inspect_path(args.path)
 
 
-def _import(args):
+def _import(args: argparse.Namespace) -> dict[str, Any]:
     return application.import_path(args.path, args.name, args.workspace)
 
 
-def _open(args):
+def _open(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_project(args.project, args.revision, args.workspace)
 
 
-def _projects(args):
+def _projects(args: argparse.Namespace) -> list[dict[str, Any]]:
     return application.projects(args.workspace)
 
 
-def _memory(args):
+def _memory(args: argparse.Namespace) -> dict[str, Any]:
     return application.retrieve_memory(
         args.project, args.revision, args.query, args.max_items, args.max_bytes, args.workspace
     )
 
 
-def _codex_context(args):
+def _codex_context(args: argparse.Namespace) -> dict[str, Any]:
     return application.codex_request_context(args.project, args.request, args.revision, args.workspace)
 
 
-def _reviews(args):
+def _reviews(args: argparse.Namespace) -> dict[str, Any]:
     return application.pending_reviews(args.workspace)
 
 
-def _baseline_planning(args):
+def _baseline_planning(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
     options = strict_json(args.config.read_text()) if args.config else None
@@ -495,7 +496,7 @@ def _baseline_planning(args):
     return result
 
 
-def _plan_analysis(args):
+def _plan_analysis(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
     options = strict_json(args.config.read_text()) if args.config else None
@@ -504,23 +505,23 @@ def _plan_analysis(args):
     )
 
 
-def _plan_target_build(args):
+def _plan_target_build(args: argparse.Namespace) -> dict[str, Any]:
     return application.plan_target_build(args.project, args.analysis, args.revision, args.workspace, renew=args.renew)
 
 
-def _plan_verification(args):
+def _plan_verification(args: argparse.Namespace) -> dict[str, Any]:
     return application.plan_verification(args.build_plan, args.workspace, renew=args.renew)
 
 
-def _review_execution(args):
+def _review_execution(args: argparse.Namespace) -> dict[str, Any]:
     return application.review_execution(args.plan, args.approve, args.actor, args.workspace)
 
 
-def _renew_target_review(args):
+def _renew_target_review(args: argparse.Namespace) -> dict[str, Any]:
     return application.renew_target_review(args.plan, args.workspace)
 
 
-def _execute(args):
+def _execute(args: argparse.Namespace) -> dict[str, Any]:
     function = {
         "execute-baseline": application.execute_baseline,
         "execute-analysis": application.execute_analysis,
@@ -538,19 +539,19 @@ def _execute(args):
     )
 
 
-def _reconcile_baseline(args):
+def _reconcile_baseline(args: argparse.Namespace) -> dict[str, Any]:
     return application.reconcile_baseline(args.plan, args.run, args.workspace)
 
 
-def _open_baseline(args):
+def _open_baseline(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_baseline(args.plan, args.workspace)
 
 
-def _open_analysis(args):
+def _open_analysis(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_analysis(args.plan, args.workspace)
 
 
-def _open_target(args):
+def _open_target(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.workflow.journal import get
 
     if get(args.workspace, args.plan)["kind"] not in ("build-plan", "verification-plan"):
@@ -558,7 +559,7 @@ def _open_target(args):
     return application.open_baseline(args.plan, args.workspace)
 
 
-def _repair_request(args):
+def _repair_request(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
     requirements = strict_json(args.requirements.read_text()) if args.requirements else None
@@ -582,33 +583,33 @@ def _repair_request(args):
     return result
 
 
-def _open_repair(args):
+def _open_repair(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_repair(args.request, args.workspace)
 
 
-def _validate_repair(args):
+def _validate_repair(args: argparse.Namespace) -> dict[str, Any]:
     return application.validate_repair(args.request, args.workspace)
 
 
-def _request_repair_revision(args):
+def _request_repair_revision(args: argparse.Namespace) -> dict[str, Any]:
     return application.request_repair_revision(args.request, args.approve_source, args.actor, args.workspace)
 
 
-def _review_repair(args):
+def _review_repair(args: argparse.Namespace) -> dict[str, Any]:
     return application.review_repair(
         args.request, args.approve, args.decision, args.actor, args.feedback, args.workspace
     )
 
 
-def _promote_repair(args):
+def _promote_repair(args: argparse.Namespace) -> dict[str, Any]:
     return application.promote_repair(args.request, args.approve, args.workspace)
 
 
-def _prepare_export(args):
+def _prepare_export(args: argparse.Namespace) -> dict[str, Any]:
     return application.export_source(args.project, args.revision, args.verification_plan, args.workspace)
 
 
-def _download_export(args):
+def _download_export(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.read_export(args.export, args.workspace)
     args.output = save_download(
         raw,
@@ -626,11 +627,11 @@ def _download_export(args):
     return {"export_id": args.export, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
 
 
-def _generate_report(args):
+def _generate_report(args: argparse.Namespace) -> dict[str, Any]:
     return application.generate_report(args.project, args.revision, args.workspace)
 
 
-def _download_report(args):
+def _download_report(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.read_report(args.report, args.workspace)
     args.output = save_download(
         raw,
@@ -648,45 +649,45 @@ def _download_report(args):
     return {"report_id": args.report, "output": str(args.output), "bytes": len(raw), "sha256": sha256(raw)}
 
 
-def _open_translation(args):
+def _open_translation(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_translation(args.request, args.workspace)
 
 
-def _prepare_annotations(args):
+def _prepare_annotations(args: argparse.Namespace) -> dict[str, Any]:
     return application.prepare_annotations(args.project, args.revision, args.path, args.workspace)
 
 
-def _request_annotations(args):
+def _request_annotations(args: argparse.Namespace) -> dict[str, Any]:
     return application.request_annotations(
         args.project, args.approve_source, args.actor, args.revision, args.path, args.workspace
     )
 
 
-def _open_annotations(args):
+def _open_annotations(args: argparse.Namespace) -> dict[str, Any]:
     return application.open_annotations(args.request, args.workspace)
 
 
-def _check_build_cache(args):
+def _check_build_cache(args: argparse.Namespace) -> dict[str, Any]:
     return application.check_build_cache(args.project, args.revision, args.scope, args.workspace)
 
 
-def _cache_build(args):
+def _cache_build(args: argparse.Namespace) -> dict[str, Any]:
     return application.store_build_cache(args.plan, args.workspace)
 
 
-def _lookup_cache(args):
+def _lookup_cache(args: argparse.Namespace) -> dict[str, Any]:
     return application.lookup_build_cache(args.cache, args.key, args.workspace)
 
 
-def _find_build_cache(args):
+def _find_build_cache(args: argparse.Namespace) -> dict[str, Any]:
     return application.find_build_cache(args.plan, args.workspace)
 
 
-def _reuse_build_cache(args):
+def _reuse_build_cache(args: argparse.Namespace) -> dict[str, Any]:
     return application.reuse_build_cache(args.plan, args.cache, args.actor, args.workspace)
 
 
-def _download_cache(args):
+def _download_cache(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.read_build_cache(args.cache, args.workspace)
     args.output = save_download(
         raw,
@@ -711,15 +712,15 @@ def _download_cache(args):
     }
 
 
-def _dependency_context(args):
+def _dependency_context(args: argparse.Namespace) -> dict[str, Any]:
     return application.dependency_context(args.project, args.revision, args.workspace)
 
 
-def _dependency_documents(args):
+def _dependency_documents(args: argparse.Namespace) -> dict[str, Any]:
     return application.dependency_documents(args.project, args.revision, args.renew, args.workspace)
 
 
-def _repair_diff(args):
+def _repair_diff(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.repair_diff(args.request, args.workspace)
     args.output = save_download(
         raw,
@@ -743,15 +744,15 @@ def _repair_diff(args):
     }
 
 
-def _resume(args):
+def _resume(args: argparse.Namespace) -> dict[str, Any]:
     return application.resume_execution(args.plan, args.workspace, timeout_seconds=args.timeout)
 
 
-def _evidence(args):
+def _evidence(args: argparse.Namespace) -> list[dict[str, Any]]:
     return application.execution_evidence(args.plan, args.workspace)
 
 
-def _read_evidence(args):
+def _read_evidence(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.read_execution_evidence(args.plan, args.path, args.workspace)
     args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
     return {
@@ -763,7 +764,7 @@ def _read_evidence(args):
     }
 
 
-def _read_file(args):
+def _read_file(args: argparse.Namespace) -> dict[str, Any]:
     raw = application.read_file(args.project, args.path, args.revision, args.workspace)
     args.output = save_download(raw, args.workspace, Path(args.path).name, args.output)
     return {
@@ -777,7 +778,7 @@ def _read_file(args):
 
 
 # Every command and the function that carries it out. "serve" is started by main itself.
-COMMANDS = {
+COMMANDS: dict[str, Callable[[argparse.Namespace], object]] = {
     "system-info": _system_info,
     "configure": _configure,
     "connections-status": _connections_status,
@@ -853,12 +854,12 @@ COMMANDS = {
 }
 
 
-def _run(args):
+def _run(args: argparse.Namespace) -> object:
     """Carry out one command and return its result. Each command hands over to an application service."""
     return COMMANDS[args.command](args)
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:

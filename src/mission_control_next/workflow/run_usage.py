@@ -2,6 +2,9 @@
 
 from datetime import datetime, timezone
 import json
+from pathlib import Path
+import sqlite3
+from typing import Any, Optional, Sequence, cast
 
 from mission_control_next.providers.pricing import token_cost
 from mission_control_next.providers.usage import amount, count, token_counts
@@ -9,7 +12,7 @@ from mission_control_next.storage import settings
 from mission_control_next.storage.project_store import _read_connection
 
 
-def _requests(con, identifier, end):
+def _requests(con: sqlite3.Connection, identifier: str, end: Optional[str]) -> list[Sequence[Any]]:
     # Extract metering fields only. Response documents can contain source or raw model output.
     rows = con.execute(
         """
@@ -56,7 +59,12 @@ def _requests(con, identifier, end):
     return list(rows)
 
 
-def snapshot(con, identifier, *, bindings=None):
+def snapshot(
+    con: sqlite3.Connection,
+    identifier: str,
+    *,
+    bindings: Optional[list[tuple[str, str, Optional[str], Optional[str], str]]] = None,
+) -> dict[str, Any]:
     root = con.execute(
         "SELECT created_at_utc,json_extract(document_json,'$.provider') "
         "FROM baseline_records WHERE id=? AND kind='journey'",
@@ -115,8 +123,10 @@ def snapshot(con, identifier, *, bindings=None):
             and (not complete or counts["input_tokens"] is None or counts["output_tokens"] is None)
         )
         if partial and counts["tokens"] is None:
+            # Partial usage requires a saved metering object.
+            partial_metering = cast(dict[str, Any], metering)
             parts = [
-                count(metering.get(k))
+                count(partial_metering.get(k))
                 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens")
             ]
             if any(v is not None for v in parts):
@@ -155,16 +165,16 @@ def snapshot(con, identifier, *, bindings=None):
     )
 
 
-def local(workspace, identifier):
+def local(workspace: Path, identifier: str) -> dict[str, Any]:
     with _read_connection(workspace) as con:
         return snapshot(con, identifier)
 
 
-def read_provider(workspace, provider, journey_id=None):
+def read_provider(workspace: Path, provider: str, journey_id: Optional[str] = None) -> dict[str, Any]:
     if provider not in ("codex", "claude"):
         raise ValueError("Select a supported provider.")
     selected = settings.load(workspace).get(provider) or {}
-    pending = []
+    pending: list[tuple[str, str, Optional[str], Optional[str], str]] = []
     metrics = None
     if journey_id:
         from mission_control_next.workflow import journal
@@ -172,7 +182,7 @@ def read_provider(workspace, provider, journey_id=None):
         journal.get(workspace, journey_id, "journey")
         with _read_connection(workspace) as con:
             metrics = snapshot(con, journey_id, bindings=pending)
-    result = dict(provider=provider, allowance=None, run_metrics=metrics, checked_at=None)
+    result: dict[str, Any] = dict(provider=provider, allowance=None, run_metrics=metrics, checked_at=None)
     if not selected.get("active"):
         return dict(result, state="disconnected")
     try:
@@ -208,7 +218,8 @@ def read_provider(workspace, provider, journey_id=None):
                         key="provider-credit-receipt:" + rid,
                     )
             if matches and response["receipts"]:
-                result["run_metrics"] = local(workspace, journey_id)
+                # Matches can only come from the snapshot of a selected journey.
+                result["run_metrics"] = local(workspace, cast(str, journey_id))
         if settings.load(workspace).get(provider) != selected:
             return dict(result, state="disconnected", allowance=None)
     except (ValueError, OSError, TimeoutError):
