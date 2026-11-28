@@ -104,6 +104,27 @@ def clang_runtime_libpath(env,triple):
 CLANG_NAMES=('clang','clang++','clang-17','clang++-17','clang-18','clang++-18','clang-20','clang++-20','clang.exe','clang++.exe')
 
 
+def clang_driver(program):
+    """Which Clang driver a compile command runs: 'clang', 'clang++' or 'clang-cl'; None for anything else.
+
+    Usually the file name says so. On Windows, CMake can write the compiler by its short name: a
+    real build recorded C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE for clang++.exe, because '+' cannot
+    appear in a short name. So a name of that short form, and only such a name, is settled by
+    comparing the file itself with the Clang drivers this runner has. Any other name that does not
+    say Clang is refused: on some machines a file called gcc is the very same file as clang.
+    """
+    name=re.split(r'[\\/]',program)[-1]
+    found=re.fullmatch(r'(clang(?:\+\+|-cl)?)(?:-\d+)?(?:\.exe)?',name,re.I)
+    if found:return found[1].lower()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,6}~[0-9]{1,2}(?:\.exe)?',name,re.I):return None
+    for kind in ('clang++','clang-cl','clang'):
+        driver=shutil.which(kind)
+        try:
+            if driver and os.path.samefile(driver,program):return kind
+        except OSError:pass
+    return None
+
+
 def ir_command(argv,output):
     """A compile command from CMake's database, changed to write LLVM IR to `output` instead of an object.
 
@@ -111,9 +132,9 @@ def ir_command(argv,output):
     CMake writes its object and debug-file options as /Fo and /Fd. So for clang-cl those are dropped,
     the IR options go through /clang:, and all of them come before a `--` that ends the options.
     """
-    name=re.split(r'[\\/]',argv[0])[-1]
-    ci.require(re.fullmatch(r'clang(?:\+\+|-cl)?(?:-\d+)?(?:\.exe)?',name,re.I) or name in CLANG_NAMES, 'Compile database does not identify Clang/LLVM.')
-    if re.fullmatch(r'clang-cl(?:\.exe)?',name,re.I):
+    kind=clang_driver(argv[0])
+    ci.require(kind, 'Compile database does not identify Clang/LLVM.')
+    if kind=='clang-cl':
         args=[a for a in argv[1:] if a not in ('/c','-c','/FS','-FS','/showIncludes','-showIncludes') and not a.startswith(('/Fo','-Fo','/Fd','-Fd'))]
         at=args.index('--') if '--' in args else len(args)
         return [argv[0],*args[:at],'/clang:-S','/clang:-emit-llvm','/Od','/Z7','/clang:-o','/clang:'+str(output),*args[at:]]
