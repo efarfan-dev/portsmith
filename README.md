@@ -96,7 +96,7 @@ Portsmith works, but it's still a prototype.
 - **What kind of project:** a CMake project whose tests are registered with CTest, up to 2,000 files and 4 MB. It can be a program, or a library whose tests run through one test program. A run checks up to ten of its tests.
 - **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux is analysis only: Portsmith finds and compiles a fix, but has no machine to run the tests on.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
-- **Not a download yet:** for now you start it from the project folder. The steps are in [For developers](#for-developers), below.
+- **Install:** one command, run from a copy of this project: `sh install/install.sh` on macOS and Linux, `install\install.ps1` on Windows. It is not on PyPI or a download page yet. We have tried it from scratch on a Mac; Linux and Windows have a ready-made test that nobody has run yet. The steps are in [For developers](#for-developers), below.
 - **Licence:** MIT. You may use, change and share Portsmith; the terms are in [LICENSE](LICENSE). The fonts that come with it keep their own licence, which sits beside the font files.
 
 For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
@@ -116,6 +116,36 @@ For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, C
 ## For developers
 
 Everything below is for people working on Portsmith's own code.
+
+### Install it
+
+You need Python 3.9 or newer and a copy of this project. In a terminal, in the project folder:
+
+```sh
+sh install/install.sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install\install.ps1
+```
+
+It puts Portsmith and its pinned packages in an environment of its own, never in your system Python, and writes one command, `portsmith`. It needs internet access to download those packages.
+
+| To… | macOS and Linux | Windows |
+| --- | --- | --- |
+| Start it and open it in your browser | `~/.local/bin/portsmith` | `& "$env:LOCALAPPDATA\Programs\Portsmith\portsmith.cmd"` |
+| Stop it | `~/.local/bin/portsmith stop` | the same, with `stop` after it |
+| Remove it | `sh install/uninstall.sh` | `powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` |
+
+If `~/.local/bin` is on your PATH, `portsmith` alone is enough; the install tells you if it isn't. Portsmith opens at http://127.0.0.1:8765/, and `portsmith start --port 9000` picks another port.
+
+- **What you bring.** At the end, the install says which of these it found: Clang, which reads your code before anything is built; the GitHub CLI, which signs you in to GitHub to build and test on real machines; and Codex or Claude Code, the AI sign-in for the Repair step. Portsmith starts without any of them; a missing one only turns off its own step. The install never installs them and signs in to nothing. To ask again later: `python3 install/portsmith_setup.py check`.
+- **Where your checks are kept.** In your own user folder: `~/Library/Application Support/Mission Control Next` on macOS, `~/.local/share/mission-control-next` on Linux, `%LOCALAPPDATA%\Mission Control Next` on Windows. Saved checks are in `projects` inside it (or in `~/.mission-control-next`, if an older copy of Portsmith made that folder). The environment sits in the same folder, under `environment`; `python3 mission_control.py install` uses that one too.
+- **Upgrading.** Get the new source and run the install again. It replaces Portsmith in the environment and touches nothing else, so your saved checks stay as they are. Stop Portsmith first: the install refuses while it runs.
+- **Uninstalling** removes the `portsmith` command, the environment, the install's own record, and any folder the install made that is now empty. Your checks, settings and sign-ins stay; delete the folder yourself if you want them gone.
+- **What we have tried.** On a Mac, from scratch, with Python 3.9 and 3.13: install, start, every page, font and example served from the installed copy, an install refused while it runs, an upgrade over a saved check, and uninstall. The script that does all of that is `install/try_install.py`. Linux and Windows are not tried yet: `.github/workflows/install.yml` runs the same script on Ubuntu, macOS and Windows when someone starts it by hand from the Actions tab, and a shorter version of it when an install work branch is pushed.
 
 ### Start it from source
 
