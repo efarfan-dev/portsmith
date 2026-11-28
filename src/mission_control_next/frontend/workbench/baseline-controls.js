@@ -139,8 +139,9 @@ export function checkList(value, {removeCase, explain, cases = checkRows(value.p
     if (removeCase) {
       const remove = button("Remove", () => removeCase(item.id),"quiet delete-project");
       remove.setAttribute("aria-label","Remove "+item.name);
-      remove.disabled = cases.length <= 5;
-      if (remove.disabled) remove.title = "A baseline needs at least five checks.";
+      const ownTests = Boolean(value.plan.own_tests_only);
+      remove.disabled = cases.length <= (ownTests ? 1 : 5);
+      if (remove.disabled) remove.title = ownTests ? "Keep at least one of the project's tests." : "A baseline needs at least five checks.";
       actions.append(remove);
     }
     if (actions.children.length) row.append(actions);
@@ -223,13 +224,13 @@ function reviewChecks(opener, value, controls, run) {
     },"quiet edit-checks"));
     const checklist = el("section",null,"review-checks");
     if (editing) {
-      const generate = button("Generate a check",() => change("baseline_generate",{}),"secondary generate-check");
+      const generate = button(value.plan.own_tests_only ? "Add next test" : "Generate a check",() => change("baseline_generate",{}),"secondary generate-check");
       generate.prepend(icon("plus"));
       generate.disabled = count >= 10;
       toolbar.append(generate);
     }
     checklist.append(toolbar);
-    if (editing) checklist.append(el("p","Keep 5–10 checks. Adding or removing a check updates this baseline immediately.","helper"));
+    if (editing) checklist.append(el("p",(value.plan.own_tests_only ? "These checks are the project's own tests. Keep 1–10." : "Keep 5–10 checks.") + " Adding or removing a check updates this baseline immediately.","helper"));
     checklist.append(checkList(value,{cases,selected:true,removeCase:editing ? id=>change("baseline_delete",{id}) : null,explain}));
     modal.body.replaceChildren();
     footer.replaceChildren();

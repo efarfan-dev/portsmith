@@ -77,6 +77,8 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-library-tests-v13",
+            "native-large-source-v12",
             "native-longer-limits-v11",
             "native-selected-checks-v10",
             "native-platforms-v9",
@@ -374,7 +376,13 @@ def _verify_and_record(
             for name in summary["suites"].get(row["name"], {}).get("names", [row["name"]])
         ]
         try:
-            validate_case_names(value["plan"]["baseline_cases"], names)
+            if value["plan"].get("own_tests_only"):
+                # A library's checks are its own tests, one to ten of them, and nothing else ran.
+                reviewed = sorted(case["name"] for case in value["plan"]["baseline_cases"])
+                if not 1 <= len(names) <= 10 or sorted(names) != reviewed:
+                    raise ValueError("The project's tests that ran differ from the reviewed checks.")
+            else:
+                validate_case_names(value["plan"]["baseline_cases"], names)
         except ValueError as error:
             membership_error = str(error)
             summary["frozen"] = False

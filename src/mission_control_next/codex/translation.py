@@ -17,7 +17,7 @@ import re
 
 import mission_control_next.github.wire as wire
 from mission_control_next.codex.client import CodexConnection, MODEL, CLI_VERSION
-from mission_control_next.codex.context_memory import attach, request_bytes
+from mission_control_next.codex.context_memory import attach, request_bytes, same_source
 from mission_control_next.llvm_clang.translation_tokens import tokens, comment_editable, KEYWORDS
 from mission_control_next.llvm_clang.translation_symbols import catalogue, validate_renames, SOURCE_SUFFIXES
 from mission_control_next.storage import project_store
@@ -423,7 +423,10 @@ def reopen(workspace: Path, identifier: Any) -> Any:
         memory_snapshot=context["memory"],
         frozen_index=context["symbol_index"],
     )
-    if current["context"] != context or current["source_sharing_sha256"] != doc["source_sharing_sha256"]:
+    if not same_source(context, current["context"]) or doc["source_sharing_sha256"] not in (
+        current["source_sharing_sha256"],
+        identity(context),
+    ):
         raise project_store.IntegrityError(
             "Saved translation context differs from its immutable source/memory snapshot."
         )

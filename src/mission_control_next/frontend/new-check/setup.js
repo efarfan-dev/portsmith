@@ -2,7 +2,7 @@ import { projectRow, historyRow } from "../projects/library-rows.js";
 import * as api from "../shared/api-client.js";
 import { $, el, link, notice, dialog, platforms, run } from "../shared/ui.js";
 import { mountShell, rememberProject } from "../shared/app-shell.js";
-import { mountEnvironment, platformId } from "../shared/environments.js";
+import { mountEnvironment, platformId, setAnalysisOnly, isAnalysisOnly } from "../shared/environments.js";
 
 import { createCPU } from "../shared/cpu.js";
 import { icon } from "../shared/icons.js";
@@ -30,6 +30,7 @@ function showPrerequisites() {
   $("#choose-caption").textContent = uploading ? "Loading…" : draft ? "Change file" : "Choose file";
   $("#inspect-hint span").textContent = opening ? "Opening the workbench…" : uploading ? "" : !draft ? (target ? "Choose a project to inspect." : $("#inspect-hint").dataset.restingText)
     : !target ? "Choose the target OS and CPU." : partial ? "Choose the original CPU or clear the original OS."
+    : isAnalysisOnly(target) ? "Analysis only: no machine runs tests for this target."
     : "";
 }
 function chooseExample() {
@@ -162,7 +163,9 @@ async function start(){
   $("#upload-area").prepend(icon("upload"));
   $("#example-source").append(icon("arrow"));
   if(location.hash==="#saved"){location.replace("/projects.html");return;}
-  profiles=(await api.state()).execution_platforms;
+  const capabilities=await api.state();
+  profiles=capabilities.execution_platforms;
+  setAnalysisOnly(capabilities.analysis_only_platforms);
   for(const prefix of ["original","target"]) {
     platforms($("#"+prefix),profiles);
     $("#"+prefix).addEventListener("input",rememberRoute);

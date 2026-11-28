@@ -15,7 +15,7 @@ import mission_control_next.github.wire as wire
 from mission_control_next.codex.client import CodexConnection
 from mission_control_next.codex.client import MODEL
 from mission_control_next.codex.client import CLI_VERSION
-from mission_control_next.codex.context_memory import attach, base, request_bytes
+from mission_control_next.codex.context_memory import attach, base, request_bytes, same_source
 from mission_control_next.storage.identities import identity
 from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.identities import source_tree
@@ -433,6 +433,11 @@ def _proposal(context, reply):
     if len(patch.encode()) > 65536:
         raise ValueError("Proposed diff exceeds 64 KiB.")
     candidate = source_tree(files, context["source_manifest"]["directories"])
+    if context.get("source_scope"):
+        # Only the files a build reads were sent. The rest of the project is unchanged, and is part
+        # of the result by the fingerprints the request already carries.
+        unsent = [entry for entry in context["source_manifest"]["files"] if entry["path"] not in files]
+        candidate["files"] = sorted(candidate["files"] + unsent, key=lambda entry: entry["path"])
     return {
         "response": deepcopy(reply),
         "diff": patch,
@@ -714,7 +719,10 @@ def reopen(workspace, identifier):
         documentation_ids=context.get("dependency_documentation_ids", []),
         memory_snapshot=context.get("memory", False),
     )
-    if draft["context"] != context or doc["source_sharing_sha256"] != draft["source_sharing_sha256"]:
+    if not same_source(context, draft["context"]) or doc["source_sharing_sha256"] not in (
+        draft["source_sharing_sha256"],
+        identity(context),
+    ):
         raise IntegrityError("Repair source/analysis/baseline/comparison context changed.")
     response = store.child(workspace, record, "repair-response")
     proposal = store.child(workspace, record, "repair-result")

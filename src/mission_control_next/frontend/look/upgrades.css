@@ -1520,6 +1520,8 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from
    words the light simply thins out, with soft edges. One sheet of scan lines lies over words and
    picture alike, and the flicker and the tear take both together. */
 .up-veil {display: none;}
+/* Words for a screen reader only: on the page, not on the screen. */
+.up-sr {position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil {display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 4px);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil.dim {background-color: rgba(0,0,0,.2);}

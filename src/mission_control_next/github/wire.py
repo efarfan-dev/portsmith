@@ -53,7 +53,7 @@ LIMITS = dict(
     build_seconds=900,
     dependency_seconds=600,
     check_seconds=300,
-    output_bytes=16384,
+    output_bytes=262144,
     source_bytes=4 * 1048576,
     artifact_bytes=32 * 1048576,
     retries=0,
@@ -64,6 +64,9 @@ SOURCE_FILE_BYTES = 1048576
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
 # it; a larger one is uploaded to the build repository first and fetched by its fingerprint
 # (github/jobs.py: GitHub.dispatch; worker: tools/ci/project_execution.py: reviewed_request).
+# C/C++ files a build may name, and how long their list may be as one command argument.
+SOURCE_UNITS = 256
+SOURCE_UNITS_TEXT = 20000
 INLINE_REQUEST = 60000
 REFERENCE_BYTES = 8 * 1048576
 REQUEST_BYTES = 16 * 1048576
@@ -80,7 +83,10 @@ _UP_TO_V11 = dict(
     artifact_bytes=32 * 1048576,
     retries=0,
 )
-EARLIER_LIMITS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15))
+# Workers v12 and v13 already took projects of real size, but cut any command off once it had
+# printed 16 KiB. A verbose build of a few dozen files prints more than that.
+_UP_TO_V13 = dict(_UP_TO_V11, build_seconds=900, check_seconds=300, source_bytes=4 * 1048576)
+EARLIER_LIMITS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -88,9 +94,29 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-large-source-v12"
+WORKER_RELEASE = "native-longer-logs-v14"
 SOURCE = {".c", ".cc", ".cpp", ".cxx"}
 HEADERS = {".h", ".hh", ".hpp", ".hxx"}
+# Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the
+# project's data (an image, a binary test input) and travels as the bytes it is.
+TEXT_SUFFIXES = SOURCE | HEADERS | {".cmake", ".mk", ".inc", ".inl", ".ipp", ".tpp", ".ixx", ".cppm"}
+TEXT_NAMES = {
+    "CMakeLists.txt",
+    "CMakePresets.json",
+    "CMakeUserPresets.json",
+    "Makefile",
+    "makefile",
+    "GNUmakefile",
+    "conanfile.txt",
+    "conanfile.py",
+    "conan.lock",
+    "vcpkg.json",
+    "vcpkg-configuration.json",
+}
+
+
+def read_as_text(name):
+    return PurePosixPath(name).suffix.lower() in TEXT_SUFFIXES or PurePosixPath(name).name in TEXT_NAMES
 
 
 def require(ok, reason):
@@ -118,7 +144,7 @@ def source_files(files):
         and 0 < len(files) <= SOURCE_FILES
         and all(isinstance(v, bytes) and len(v) <= SOURCE_FILE_BYTES for v in files.values())
         and sum(len(v) for v in files.values()) <= LIMITS["source_bytes"],
-        "GitHub execution supports at most 2000 UTF-8 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.",
+        "GitHub execution supports at most 2000 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.",
     )
     require(
         len({n.casefold() for n in files}) == len(files),
@@ -126,8 +152,9 @@ def source_files(files):
     )
     for name, raw in files.items():
         path(name)
-        require(isinstance(raw, bytes) and b"\0" not in raw, "Execution source must be UTF-8 text without NULs.")
-        raw.decode("utf-8")
+        if read_as_text(name):
+            require(b"\0" not in raw, "Source and build files must be UTF-8 text without NULs.")
+            raw.decode("utf-8")
         require(
             not any(p in (".git", ".github", ".ssh", ".codex", ".claude") for p in PurePosixPath(name).parts)
             and PurePosixPath(name).name not in (".env", "auth.json"),
@@ -256,10 +283,22 @@ def dependency_metadata(files, manager=None):
         ]
     result["cmake_packages"] = [
         dict(name=m[0], declaration=m[1].strip())
-        for raw in files.values()
+        for name, raw in files.items()
+        # Only CMake's own files declare a package. A README that shows `find_package(...)` does not.
+        if PurePosixPath(name).name == "CMakeLists.txt" or PurePosixPath(name).suffix.lower() == ".cmake"
         for m in re.findall(r"\bfind_package\s*\(\s*([A-Za-z0-9_+-]+)([^)]{0,200})\)", raw.decode(), re.I)
     ]
-    result["external_packages"] = [p for p in result["cmake_packages"] if p["name"] not in ("Threads",)]
+    # A project does not depend on itself: an example or install test inside it that asks for the
+    # project's own library by name is not an outside package.
+    own = {
+        name.casefold()
+        for name in re.findall(
+            r"\b(?:project|add_library)\s*\(\s*([A-Za-z0-9_+-]+)", files.get("CMakeLists.txt", b"").decode(), re.I
+        )
+    }
+    result["external_packages"] = [
+        p for p in result["cmake_packages"] if p["name"] not in ("Threads",) and p["name"].casefold() not in own
+    ]
     if not managers and result["external_packages"]:
         result["missing"].append(
             "CMake declares libraries without a managed resolution. Review dependency configuration; documentation lookup does not install them."
@@ -343,9 +382,26 @@ def configuration(files, value):
     )
     b, d = value["build"], value["dependencies"]
     require(
-        set(b)
+        set(b) - {"options"}
         == {"system", "target", "executable", "sources", "include_dirs", "c_standard", "cxx_standard", "definitions"},
         "Unknown build configuration fields.",
+    )
+    # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
+    require(
+        "options" not in b
+        or (
+            b["system"] == "cmake"
+            and isinstance(b["options"], list)
+            and 0 < len(b["options"]) <= 16
+            and len(set(b["options"])) == len(b["options"])
+            and all(
+                isinstance(v, str)
+                and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)", v)
+                and not v.startswith(("CMAKE_", "VCPKG_", "CONAN_"))
+                for v in b["options"]
+            )
+        ),
+        "Build switches must be the project's own ON/OFF options of its root CMake project.",
     )
     require(
         b["system"] in ("direct", "cmake") and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,79}", b["target"]),
@@ -358,9 +414,10 @@ def configuration(files, value):
     )
     require(
         isinstance(b["sources"], list)
-        and 0 < len(b["sources"]) <= 24
+        and 0 < len(b["sources"]) <= SOURCE_UNITS
         and len(set(b["sources"])) == len(b["sources"])
-        and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b["sources"]),
+        and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b["sources"])
+        and len(json.dumps(b["sources"], separators=(",", ":"))) <= SOURCE_UNITS_TEXT,
         "Select existing C/C++ translation units without duplicates.",
     )
     require(isinstance(b["include_dirs"], list) and len(b["include_dirs"]) <= 16, "Too many include directories.")
@@ -728,6 +785,7 @@ def _configure_steps(b, src, build, windows, flags, d, root, platform, files, co
             ]
         if cacheable_packages(files, config, platform):
             argv += ["-DVCPKG_INSTALLED_DIR=" + root + "/packages-installed", "-DVCPKG_MANIFEST_INSTALL=OFF"]
+        argv += ["-D" + v for v in b.get("options", [])]
         add("configure", argv)
         add(
             "build",
@@ -1259,6 +1317,18 @@ def verify_response(request, report, files):
                 files.get("retained/source/" + entry["path"]) == source[entry["path"]],
                 "Retained source differs from accepted source.",
             )
+    # Files the project's own build wrote into its source folder (a generated header, say). Every
+    # submitted file is unchanged, as checked above; these are extra, and each one is retained.
+    added = response.get("source_added")
+    if added is not None:
+        prefix = "retained/source/"
+        extra = {
+            n[len(prefix) :]: raw for n, raw in files.items() if n.startswith(prefix) and n[len(prefix) :] not in source
+        }
+        require(
+            isinstance(added, list) and bool(added) and added == manifest(extra),
+            "Files added to the source folder differ from the retained ones.",
+        )
     require(
         (
             report.get("build_input") == "source"

@@ -259,6 +259,40 @@ class WholeCheck(unittest.TestCase):
         self.assertIn("This is a read-only conversation", said)
         self.assertIn("Never provide an executable command", said)
 
+    def test_changing_the_wording_sent_to_models_never_stops_a_saved_run_from_opening(self):
+        """A saved request holds the words that were sent. Opening it again never depends on today's words."""
+        from contextlib import ExitStack
+
+        from mission_control_next.codex import context_memory, explanation
+        from mission_control_next.workflow import journey_explanation, repair
+
+        value = self.start_and_propose(StandInModel(the_real_fix))
+        saved = journey.status(self.workspace, self.run_id)
+        texts = [
+            (repair, "INSTRUCTIONS"),
+            (journey, "USER_TEXT_SCOPE"),
+            (journey, "OWNER_DECISIONS"),
+            (journey, "EXACT_FILE_NAMES"),
+            (journey, "SOURCE_SCOPE"),
+            (context_memory, "MEMORY_INSTRUCTIONS"),
+            (explanation, "INSTRUCTIONS"),
+            (journey_explanation, "FOR_DEVELOPERS"),
+        ]
+        with ExitStack() as reworded:
+            for module, name in texts:
+                reworded.enter_context(patch.object(module, name, getattr(module, name) + " Reworded since."))
+            again = journey.status(self.workspace, self.run_id)
+            self.assertEqual(again["proposal"], saved["proposal"], "the saved proposal opens exactly as it was")
+            self.assertEqual(again["decision_hash"], saved["decision_hash"])
+            accepted = self.decide(again, "apply")
+            self.assertEqual(accepted["state"]["stage"], "tests", "and it can still be accepted")
+            # A new check of the same project still recalls the earlier one, under the new wording.
+            later = StandInModel(the_real_fix)
+            self.start_and_propose(later, target="linux-riscv64")
+            self.assertIn("Reworded since.", later.requests[0]["context"]["instructions"])
+            self.assertTrue(later.requests[0]["context"]["memory"]["items"])
+        self.assertEqual(value["proposal"]["diff"], saved["proposal"]["diff"])
+
     def test_an_edit_outside_the_project_is_refused(self):
         def escape(context):
             return answer(
@@ -277,6 +311,29 @@ class WholeCheck(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.start_and_propose(StandInModel(escape))
         self.assertIsNone(journey.status(self.workspace, self.run_id)["proposal"])
+
+
+class SavedRequestsAndWording(unittest.TestCase):
+    """An earlier request is checked against the saved source, never against today's wording."""
+
+    SAVED = {
+        "source_files": {"src/a.c": "int a;\n"},
+        "instructions": "Fix it. As worded last month.",
+        "prompt_version": "repair-engineer-v1",
+        "response_schema": {"type": "object"},
+    }
+
+    def test_new_wording_a_new_version_or_a_new_answer_form_leave_an_earlier_request_valid(self):
+        from mission_control_next.codex.context_memory import same_source
+
+        today = dict(self.SAVED, instructions="Fix it. As worded today.", prompt_version="v2", response_schema={})
+        self.assertTrue(same_source(self.SAVED, today))
+
+    def test_changed_source_does_not(self):
+        from mission_control_next.codex.context_memory import same_source
+
+        self.assertFalse(same_source(self.SAVED, dict(self.SAVED, source_files={"src/a.c": "int b;\n"})))
+        self.assertFalse(same_source(self.SAVED, dict(self.SAVED, target_analysis={"findings": []})))
 
 
 if __name__ == "__main__":

@@ -28,6 +28,16 @@ def files(root, maximum=ci.LIMITS['artifact_bytes']):
     return result
 
 
+def source_now(root,submitted):
+    """The source folder as it is now: the submitted files, and any the project's own build added.
+
+    A build may write new files beside its source (a generated header). It may never change or
+    remove a submitted one; the caller compares the first part with the reviewed manifest.
+    """
+    present=files(root/'source')
+    return {n:raw for n,raw in present.items() if n in submitted},{n:raw for n,raw in present.items() if n not in submitted}
+
+
 def environment(root):
     """No user authentication or GitHub token is inherited by project commands."""
     keep=('PATH','LANG','LC_ALL','SYSTEMROOT','TMPDIR','SDKROOT','DEVELOPER_DIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE','WINDIR','INCLUDE','LIB','LIBPATH','WindowsSdkDir','WindowsSDKVersion','VCToolsInstallDir','VCToolsVersion','VSCMD_ARG_TGT_ARCH','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','VSINSTALLDIR','VCINSTALLDIR','UCRTVersion','UniversalCRTSdkDir')
@@ -238,7 +248,7 @@ def run(request,retained,original=None):
                 p=root/'build'/(prefix+name);result[prefix+name]=ci.sha(p.read_bytes())
         return result
     for step in ci.approved_steps(request):
-        ci.require(ci.manifest(files(root/'source',ci.LIMITS['source_bytes']))==p['manifest'],'Source changed before an approved command.')
+        ci.require(ci.manifest(source_now(root,source)[0])==p['manifest'],'Source changed before an approved command.')
         if step['phase']=='check':
             if binary_before is None:binary_before=binaries()
             ci.require(binaries()==binary_before,'A retained executable changed before check execution.')
@@ -283,8 +293,10 @@ def run(request,retained,original=None):
     if phase=='target-verify' and previous:
         dependency_result=dict(previous['dependencies'],state='Retained build; no dependency reinstall',setup_run=request['build']['run_id'],configuration_sha256=runner['config_sha256'])
     if cache is not None:dependency_result['package_cache']=cache
+    kept,added=source_now(root,source)
     report=dict(profile=ci.PROFILE,request=request,build_input='retained-binary' if phase=='target-verify' else 'source',dependencies=dependency_result,
-        response=dict(source_sha256=p['source_sha256'],source_manifest_after=ci.manifest(files(root/'source')),plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE))
+        response=dict(source_sha256=p['source_sha256'],source_manifest_after=ci.manifest(kept),plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE))
+    if added:report['response']['source_added']=ci.manifest(added)
     if original_report:report['comparison']=ci.compare_original(request,report,original_report)
     remove_workspace(root)
     ci.require(not root.exists(),'Disposable workspace removal is unconfirmed; no completed cleanup receipt is written.')

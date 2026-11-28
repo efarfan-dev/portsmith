@@ -10,6 +10,7 @@ import mission_control_next.workflow.journal as store
 import mission_control_next.file_handling.policy as file_policy
 from mission_control_next.storage import project_store
 import mission_control_next.github.wire as wire
+from mission_control_next.baseline_creation import real_projects
 from mission_control_next.storage.identities import identity
 
 
@@ -120,6 +121,9 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         missing.append(
             "Selected build root excludes saved files. Repackage the complete project or choose a root retaining every file."
         )
+    left_out = real_projects.leave_out(files, mapping)
+    # What Portsmith decided for a real repository; the run's log says each one to the person.
+    notes = [real_projects.left_out_note(left_out)] if left_out else []
     try:
         detected = wire.inspect(files)
     except (ValueError, UnicodeError) as error:
@@ -129,6 +133,23 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
     checks, generated, advice_id = [], {}, None
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
+    library = (
+        real_projects.library_tests(
+            files, declarations, detected["detected"]["executable_targets"], options.get("build", {}).get("target")
+        )
+        if config and "CMakeLists.txt" in files
+        else {}
+    )
+    if library:
+        # What reading the build files adds goes through the same doors a person's choices do.
+        declarations = declarations + library.get("declarations", [])
+        build = options.setdefault("build", {})
+        for key, value in library.get("program", {}).items():
+            build.setdefault(key, value)
+        if library.get("options"):
+            build.setdefault("options", library["options"])
+        notes.extend(library["notes"])
+    warnings.extend(notes)
     ctest = [d for d in declarations if d["system"] == "ctest"]
     make = [
         b for b in report["build"]["files"] if b["system"] == "make" and str(PurePosixPath(b["path"]).parent) == root
@@ -193,7 +214,10 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         "build_root": root,
         "source_mapping": mapping,
         "generated_files": generated,
-        "inspection": {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
+        "inspection": dict(
+            {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
+            **({"tests": dict(report["tests"], declarations=declarations)} if library.get("declarations") else {}),
+        ),
         "existing_test_files": existing_test_files,
         "configuration": config,
         "checks": checks,
@@ -208,6 +232,9 @@ def proposal(workspace, project, *, platform, revision=None, options=None, use_s
         "source_sharing_sha256": identity(
             {"revision": view["revision"]["id"], "tree": view["revision"]["tree_sha256"], "root": root}
         ),
+        **({"left_out": left_out} if left_out else {}),
+        **({"test_program": library["test_program"]} if library.get("test_program") else {}),
+        **({"notes": notes} if notes else {}),
     }, files
 
 

@@ -25,6 +25,12 @@ export function environmentName(id, profiles) {
   const p = profiles[id];
   return p ? osName(p.os) + " " + cpuName(p.cpu, p.os) : id === "unknown" ? "Original unspecified" : id;
 }
+// Targets that can be analysed and compiled for but have no machine to run the tests on.
+let analysisOnly = [];
+export function setAnalysisOnly(ids) {
+  analysisOnly = ids || [];
+}
+export const isAnalysisOnly = (id) => analysisOnly.includes(id);
 function options(select, values, title, name) {
   select.replaceChildren(
     new Option(title, ""),
@@ -58,17 +64,27 @@ export function mountEnvironment(
     osName,
   );
   os.value = selection.os || "";
-  const refresh = () =>
-    options(
-      cpu,
-      cpuChoices(profiles, os.value),
-      "Choose CPU",
-      (value) => cpuName(value, os.value),
-    );
+  // A target with no machine to run its tests says so in the list. The chosen one shows its plain
+  // name, which fits the closed box; the page says "analysis only" beside it instead.
+  const label = () => {
+    for (const option of cpu.options)
+      if (option.value)
+        option.textContent =
+          cpuName(option.value, os.value) +
+          (prefix === "target" && !option.selected && isAnalysisOnly(platformId(profiles, os.value, option.value))
+            ? " · analysis only"
+            : "");
+  };
+  const refresh = () => {
+    options(cpu, cpuChoices(profiles, os.value), "Choose CPU", (value) => cpuName(value, os.value));
+    label();
+  };
   refresh();
   cpu.value = selection.cpu || "";
+  label();
   value.value = platformId(profiles, os.value, cpu.value);
   const sync = () => {
+    label();
     value.value = platformId(profiles, os.value, cpu.value);
     lockEnvironment(prefix, value.disabled, find);
     value.dispatchEvent(new Event("input", { bubbles: true }));

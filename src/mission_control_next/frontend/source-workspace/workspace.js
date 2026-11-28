@@ -31,7 +31,7 @@ import {
 } from "../workbench/reviews.js";
 import { renderTranslations } from "./translation.js";
 import { mountMemory } from "./memory.js";
-import { mountEnvironment, lockEnvironment } from "../shared/environments.js";
+import { mountEnvironment, lockEnvironment, setAnalysisOnly } from "../shared/environments.js";
 export function createWorkflow(
   root,
   {
@@ -1216,6 +1216,7 @@ export function createWorkflow(
     }
     mountMemory(project, () => model, { $, api });
     capabilities = await api.state();
+    setAnalysisOnly(capabilities.analysis_only_platforms);
     $("#configuration-form").oninput = () => {
       configurationDirty = true;
       $("#configuration-status").textContent =

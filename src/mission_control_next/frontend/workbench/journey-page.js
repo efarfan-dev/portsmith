@@ -299,6 +299,12 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
     stepReading.replaceChildren(heading);
     const event = value.events.findLast(e => eventStages[label].includes(e.document.stage));
     if (event?.document.message) stepReading.append(el("p", event.document.message));
+    // What Portsmith decided for a real repository: files left out, tests read, switches turned on.
+    if (label === "Baseline" && value.plan?.notes?.length) {
+      const notes = el("ul", null, "history-notes");
+      for (const note of value.plan.notes) notes.append(el("li", note));
+      stepReading.append(notes);
+    }
     if (step.seen && !step.current) stepReading.append(button("Inspect recorded step", () => {
       showSurface("stage", true);
       inspectStep(label);

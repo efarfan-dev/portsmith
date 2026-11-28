@@ -7,6 +7,7 @@ Old projects are never enrolled or authorized by opening them.
 from copy import deepcopy
 from contextvars import copy_context
 from pathlib import Path
+import re
 from threading import Event, Lock, RLock, Thread
 
 from mission_control_next.workflow import journal
@@ -274,6 +275,8 @@ def start(
             parent=root["id"],
             key="journey-plan:" + root["id"] + ":initial",
         )
+        for note in plan.get("notes", []):
+            _event(workspace, root, "baseline", note)
         _event(workspace, root, "baseline", "I inspected the source. Choose how to use its baseline plan.")
     return status(workspace, root["id"])
 
@@ -1126,24 +1129,101 @@ def initial_failure(workspace, root):
     return journal.get(workspace, record_id, "journey-execution-result") if record_id else None
 
 
+WHOLE_PROJECT_BYTES = 131072  # a project up to this size, all of it text, is sent to a model whole
+# The most a repair request may hold. A small project sent whole keeps the limit it always had; a
+# real repository, sent as the files a build reads, may use the larger one.
+REQUEST_BYTES = 196608
+SCOPED_REQUEST_BYTES = 327680
+BUILD_READS = {"source", "header", "module", "included_implementation", "build_file", "dependency_manifest"}
+SOURCE_SCOPE = (
+    " Only the files a build reads are supplied (source, headers, build files and dependency manifests)."
+    " The project's other files, listed under source_scope, were not sent and cannot be read or edited."
+)
+
+
+def _files_for_the_model(view, files):
+    """The project's files as text for a model, and what was left out of them.
+
+    A project made only of text goes whole, as it always has. A real repository also holds files a
+    model cannot read (a logo) and files a repair does not need (the documentation); for those
+    projects the model is sent the files a build reads, and is told the names of the rest.
+    """
+    try:
+        if sum(len(raw) for raw in files.values()) <= WHOLE_PROJECT_BYTES:
+            return {n: raw.decode() for n, raw in files.items()}, None
+    except UnicodeDecodeError:
+        pass
+    kinds = {r["path"]: set(r["roles"]) for r in view["inspection"]["files"]}
+    sent, not_sent = {}, []
+    for name, raw in files.items():
+        hidden = any(part.startswith(".") for part in Path(name).parts)
+        try:
+            text = raw.decode() if kinds.get(name, set()) & BUILD_READS and not hidden else None
+        except UnicodeDecodeError:
+            text = None
+        if text is None:
+            not_sent.append(name)
+        else:
+            sent[name] = text
+    scope = dict(policy="files-a-build-reads-v1", sent=len(sent), not_sent=sorted(not_sent)[:400], total=len(files))
+    return sent, scope
+
+
+def _for_the_files_sent(context):
+    """Cut the request's lists down to the files that were sent.
+
+    The inspection and the plan describe every file of the project, and the plan carries its own
+    copy of the inspection. In a real repository that is as much text as the source itself, most
+    of it about files the model was not given.
+    """
+    sent = set(context["source_files"])
+    inspection = context["inspection"]
+    context["inspection"] = dict(
+        inspection,
+        files=[row for row in inspection["files"] if row["path"] in sent],
+        includes=[row for row in inspection["includes"] if row.get("path") in sent],
+    )
+    plan = context["original_baseline"]["accepted_plan"]
+    context["original_baseline"]["accepted_plan"] = {
+        key: value for key, value in plan.items() if key not in ("inspection", "source_mapping")
+    }
+
+
+def _excerpt(text, limit):
+    """The part of a command's output that says what went wrong: its error lines, then its end."""
+    if len(text) <= limit:
+        return text
+    lines = text.splitlines()
+    wanted = []
+    for index, line in enumerate(lines):
+        if re.search(r"\berror\b|\bFAILED\b|\*\*\*Failed", line):
+            wanted.extend(lines[index : index + 3])
+        if sum(len(row) + 1 for row in wanted) > limit // 2:
+            break
+    head = "\n".join(wanted)[: limit // 2]
+    return head + "\n[…]\n" + text[-(limit - len(head) - 5) :]
+
+
 def _context(workspace, root, value):
     from mission_control_next.workflow import repair
     from mission_control_next.codex.context_memory import attach
 
     doc = root["document"]
     view, files, _ = project_store._load(workspace, doc["project_id"], value["candidate_revision"])
+    texts, scope = _files_for_the_model(view, files)
     editable = [
         r["path"]
         for r in view["inspection"]["files"]
         if "test" not in r["roles"]
         and set(r["roles"]) & {"source", "header", "included_implementation", "documentation"}
         and not set(r["roles"]) & {"build_file", "dependency_manifest", "prebuilt_artifact"}
+        and r["path"] in texts
     ]
     context = dict(
         project_id=doc["project_id"],
         revision_id=view["revision"]["id"],
         source_tree_sha256=view["revision"]["tree_sha256"],
-        source_files={n: raw.decode() for n, raw in files.items()},
+        source_files=texts,
         source_manifest=view["manifest"],
         inspection=view["inspection"],
         editable_paths=editable,
@@ -1186,8 +1266,12 @@ def _context(workspace, root, value):
     # no tools and its answer is checked in code, so typed text cannot reach outside the project;
     # this keeps it from steering the model off the repair or around the rules above.
     context["instructions"] += USER_TEXT_SCOPE + OWNER_DECISIONS + EXACT_FILE_NAMES
+    if scope:
+        context["source_scope"] = scope
+        context["instructions"] += SOURCE_SCOPE
+        _for_the_files_sent(context)
     build_files = [
-        n for n, raw in files.items() if Path(n).name == "CMakeLists.txt" and "target_compile_options(" in raw.decode()
+        n for n, text in texts.items() if Path(n).name == "CMakeLists.txt" and "target_compile_options(" in text
     ]
     context["editable_paths"].extend(build_files)
     context["compiler_option_files"] = build_files
@@ -1255,8 +1339,8 @@ def _context(workspace, root, value):
                     name=s["name"],
                     argv=s["argv"],
                     exit_code=s["exit_code"],
-                    stdout=s.get("stdout", "")[:2048],
-                    stderr=s.get("stderr", "")[:4096],
+                    stdout=_excerpt(s.get("stdout", ""), 4096),
+                    stderr=_excerpt(s.get("stderr", ""), 4096),
                     stdout_sha256=s.get("stdout_sha256"),
                     stderr_sha256=s.get("stderr_sha256"),
                     excerpt=True,
@@ -1274,16 +1358,17 @@ def _context(workspace, root, value):
                 record_id=failed["id"],
             )
         )
+    limit = SCOPED_REQUEST_BYTES if scope else REQUEST_BYTES
     if value["candidate_revision"] != root["revision_id"]:
         context["memory"] = deepcopy(doc["memory"])
         context["memory_revision_id"] = root["revision_id"]
         from mission_control_next.codex.context_memory import MEMORY_INSTRUCTIONS
 
         context["instructions"] += MEMORY_INSTRUCTIONS
-        if len(wire.encode(context)) > 196608:
+        if len(wire.encode(context)) > limit:
             raise ValueError("Source and exact retained context exceed the request limit; no source was omitted.")
         return context
-    return attach(workspace, doc["project_id"], root["revision_id"], context, maximum=196608, snapshot=doc["memory"])
+    return attach(workspace, doc["project_id"], root["revision_id"], context, maximum=limit, snapshot=doc["memory"])
 
 
 def _proposal(workspace, root, value, token, provider=None):
@@ -2075,10 +2160,17 @@ def open_request(workspace, record):
     context = doc["context"]
     root = journal.get(workspace, doc["journey_id"], "journey")
     view, files, _ = project_store._load(workspace, context["project_id"], record["revision_id"])
+    if context.get("source_scope"):
+        # Only some of the project's files were sent; each one sent must still be the saved file.
+        same_files = all(n in files and files[n] == text.encode() for n, text in context["source_files"].items())
+    else:
+        same_files = set(context["source_files"]) == set(files) and all(
+            files[n] == text.encode() for n, text in context["source_files"].items()
+        )
     if (
         root["document"]["project_id"] != context["project_id"]
         or context["source_tree_sha256"] != view["revision"]["tree_sha256"]
-        or context["source_files"] != {n: b.decode() for n, b in files.items()}
+        or not same_files
     ):
         raise project_store.IntegrityError("Guided request source association changed.")
     saved_request(workspace, context["project_id"], record["id"], record["revision_id"])

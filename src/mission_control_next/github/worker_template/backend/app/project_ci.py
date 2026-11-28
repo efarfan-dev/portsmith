@@ -34,21 +34,32 @@ TRIPLES = {'linux-x64': 'x86_64-linux-gnu', 'linux-arm64': 'aarch64-linux-gnu',
            'macos-arm64': 'arm64-apple-darwin', 'windows-x64': 'x86_64-pc-windows-msvc',
            'windows-arm64': 'aarch64-pc-windows-msvc'}
 LIMITS = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
-              check_seconds=300, output_bytes=16384, source_bytes=4*1048576,
+              check_seconds=300, output_bytes=262144, source_bytes=4*1048576,
               artifact_bytes=32*1048576, retries=0)
 # A project of real size: up to 2000 files, 1 MiB a file, 4 MiB in all (LIMITS['source_bytes']).
 SOURCE_FILES = 2000
 SOURCE_FILE_BYTES = 1048576
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
 # it; a larger one is uploaded to this repository first and fetched by its fingerprint.
+SOURCE_UNITS = 256
+SOURCE_UNITS_TEXT = 20000
 INLINE_REQUEST = 60000
 REFERENCE_BYTES = 8*1048576
 REQUEST_BYTES = 16*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-large-source-v12'
+WORKER_RELEASE = 'native-longer-logs-v14'
 SOURCE = {'.c', '.cc', '.cpp', '.cxx'}
 HEADERS = {'.h', '.hh', '.hpp', '.hxx'}
+# Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the
+# project's data (an image, a binary test input) and travels as the bytes it is.
+TEXT_SUFFIXES = SOURCE | HEADERS | {'.cmake', '.mk', '.inc', '.inl', '.ipp', '.tpp', '.ixx', '.cppm'}
+TEXT_NAMES = {'CMakeLists.txt', 'CMakePresets.json', 'CMakeUserPresets.json', 'Makefile', 'makefile', 'GNUmakefile',
+              'conanfile.txt', 'conanfile.py', 'conan.lock', 'vcpkg.json', 'vcpkg-configuration.json'}
+
+
+def read_as_text(name):
+    return PurePosixPath(name).suffix.lower() in TEXT_SUFFIXES or PurePosixPath(name).name in TEXT_NAMES
 
 
 def require(ok, reason):
@@ -71,12 +82,13 @@ def source_files(files):
     require(isinstance(files, dict) and 0 < len(files) <= SOURCE_FILES and
             all(isinstance(v, bytes) and len(v) <= SOURCE_FILE_BYTES for v in files.values()) and
             sum(len(v) for v in files.values()) <= LIMITS['source_bytes'],
-            'GitHub execution supports at most 2000 UTF-8 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.')
+            'GitHub execution supports at most 2000 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.')
     require(len({n.casefold() for n in files})==len(files),'Source paths conflict on the selected case-insensitive platform.')
     for name, raw in files.items():
         path(name)
-        require(isinstance(raw, bytes) and b'\0' not in raw, 'Execution source must be UTF-8 text without NULs.')
-        raw.decode('utf-8')
+        if read_as_text(name):
+            require(b'\0' not in raw, 'Source and build files must be UTF-8 text without NULs.')
+            raw.decode('utf-8')
         require(not any(p in ('.git', '.github', '.ssh', '.codex', '.claude') for p in PurePosixPath(name).parts)
                 and PurePosixPath(name).name not in ('.env', 'auth.json'), 'Authentication and CI configuration are outside project execution source.')
     return files
@@ -137,9 +149,14 @@ def dependency_metadata(files, manager=None):
         if not result['pinned']:
             result['missing'].append('vcpkg execution needs the existing builtin-baseline commit pinned in vcpkg.json. Review adding a baseline; versions are not selected silently.')
         result['documentation'] += ['https://learn.microsoft.com/vcpkg/consume/manifest-mode', 'https://learn.microsoft.com/vcpkg/reference/vcpkg-json']
-    result['cmake_packages'] = [dict(name=m[0], declaration=m[1].strip()) for raw in files.values()
+    # Only CMake's own files declare a package. A README that shows `find_package(...)` does not.
+    result['cmake_packages'] = [dict(name=m[0], declaration=m[1].strip()) for name, raw in files.items()
+        if PurePosixPath(name).name=='CMakeLists.txt' or PurePosixPath(name).suffix.lower()=='.cmake'
         for m in re.findall(r'\bfind_package\s*\(\s*([A-Za-z0-9_+-]+)([^)]{0,200})\)', raw.decode(), re.I)]
-    result['external_packages']=[p for p in result['cmake_packages'] if p['name'] not in ('Threads',)]
+    # A project does not depend on itself: an example or install test inside it that asks for the
+    # project's own library by name is not an outside package.
+    own={name.casefold() for name in re.findall(r'\b(?:project|add_library)\s*\(\s*([A-Za-z0-9_+-]+)',files.get('CMakeLists.txt',b'').decode(),re.I)}
+    result['external_packages']=[p for p in result['cmake_packages'] if p['name'] not in ('Threads',) and p['name'].casefold() not in own]
     if not managers and result['external_packages']:
         result['missing'].append('CMake declares libraries without a managed resolution. Review dependency configuration; documentation lookup does not install them.')
     return result
@@ -177,11 +194,13 @@ def configuration(files, value):
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
     b, d = value['build'], value['dependencies']
-    require(set(b)=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(set(b)-{'options'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
+    require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
     path(b['executable'])
     require(b['c_standard'] in ('c99','c11','c17') and b['cxx_standard'] in ('c++11','c++14','c++17','c++20'), 'Unsupported language standard.')
-    require(isinstance(b['sources'],list) and 0<len(b['sources'])<=24 and len(set(b['sources']))==len(b['sources']) and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b['sources']), 'Select existing C/C++ translation units without duplicates.')
+    require(isinstance(b['sources'],list) and 0<len(b['sources'])<=SOURCE_UNITS and len(set(b['sources']))==len(b['sources']) and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b['sources']) and len(json.dumps(b['sources'],separators=(',',':')))<=SOURCE_UNITS_TEXT, 'Select existing C/C++ translation units without duplicates.')
     require(isinstance(b['include_dirs'],list) and len(b['include_dirs'])<=16, 'Too many include directories.')
     for directory in b['include_dirs']:
         path(directory, True)
@@ -322,6 +341,7 @@ def _steps(files, config, checks, platform, phase):
             elif d['manager']=='vcpkg':argv+=['-DCMAKE_TOOLCHAIN_FILE='+root+'/vcpkg/scripts/buildsystems/vcpkg.cmake','-DVCPKG_TARGET_TRIPLET='+( ('arm64' if platform['cpu']=='arm64' else 'x64') + '-' + {'macos':'osx','windows':'windows-static','linux':'linux'}[platform['os']] )]
             if cacheable_packages(files, config, platform):
                 argv+=['-DVCPKG_INSTALLED_DIR='+root+'/packages-installed','-DVCPKG_MANIFEST_INSTALL=OFF']
+            argv+=['-D'+v for v in b.get('options',[])]
             add('configure',argv)
             add('build',['cmake','--build',build,'--target','all' if phase!='target-analysis' and any(c['command'][0]=='{ctest}' for c in checks) else b['target'],'--parallel','1','--verbose'])
         else:
@@ -491,6 +511,13 @@ def verify_response(request,report,files):
     for entry in p['manifest']:
         if request['phase'] in ('original','target-build','target-analysis','target-check') and any(s['name']=='build' and s['exit_code']==0 for s in stages):
             require(files.get('retained/source/'+entry['path'])==source[entry['path']],'Retained source differs from accepted source.')
+    # Files the project's own build wrote into its source folder (a generated header, say). Every
+    # submitted file is unchanged, as checked above; these are extra, and each one is retained.
+    added=response.get('source_added')
+    if added is not None:
+        prefix='retained/source/'
+        extra={n[len(prefix):]:raw for n,raw in files.items() if n.startswith(prefix) and n[len(prefix):] not in source}
+        require(isinstance(added,list) and bool(added) and added==manifest(extra),'Files added to the source folder differ from the retained ones.')
     require(report.get('build_input')=='source' if request['phase']!='target-verify' else report.get('build_input')=='retained-binary','Build input must accurately identify source or retained binaries.')
     return response
 

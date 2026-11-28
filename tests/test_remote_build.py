@@ -382,6 +382,8 @@ class ProjectsOfRealSize(unittest.TestCase):
                 "LIMITS",
                 "SOURCE_FILES",
                 "SOURCE_FILE_BYTES",
+                "SOURCE_UNITS",
+                "SOURCE_UNITS_TEXT",
                 "INLINE_REQUEST",
                 "REFERENCE_BYTES",
                 "REQUEST_BYTES",
@@ -396,6 +398,16 @@ class ProjectsOfRealSize(unittest.TestCase):
             with self.assertRaises(ValueError) as refused:
                 github.wire.source_files(files)
             self.assertIn("at most 2000", str(refused.exception))
+
+    def test_builds_recorded_before_logs_could_be_longer_keep_their_limits(self):
+        from mission_control_next.github import worker
+
+        for release in ("native-large-source-v12", "native-library-tests-v13"):
+            earlier = worker.bundle("owner/repo", release=release)["backend/app/project_ci.py"].decode()
+            self.assertIn("output_bytes=16384", earlier, release)
+        self.assertEqual(github.wire.EARLIER_LIMITS[-1]["output_bytes"], 16384)
+        self.assertEqual(github.wire.EARLIER_LIMITS[-1]["source_bytes"], 4 * 1048576)
+        self.assertGreater(github.wire.LIMITS["output_bytes"], 16384)
 
     def test_builds_recorded_with_the_earlier_worker_keep_their_limits(self):
         from mission_control_next.github import worker

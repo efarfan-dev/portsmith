@@ -37,6 +37,59 @@ SHOPPING = EXAMPLE.with_name("shopping-total.zip")
 NOT_SIGNED_IN = {"connected": False, "ready": False}
 
 
+# The window sizes the pages are checked at: a narrow side pane, a laptop, a wide pane.
+WINDOWS = ((973, 760), (1180, 800), (1395, 860))
+
+# What a person would call a layout fault, found by measuring the page as it is drawn:
+# the page is wider than its window, a control hangs off the side or is cut by the box it sits in,
+# the words on a button are cut off, or two controls sit on top of each other. Returns one
+# sentence for each fault. test_the_layout_check_notices_a_planted_fault shows it can fail.
+LAYOUT_FAULTS = """(() => {
+  // What part of a control a person can see: its own box, cut down by every box around it that
+  // hides what spills out. Nothing left means it is folded away or scrolled out of sight.
+  const seen = e => {
+    const r = e.getBoundingClientRect();
+    if (r.width <= 1 || r.height <= 1 || e.closest('[hidden], [inert], dialog:not([open])')) return null;
+    if (e.checkVisibility && !e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true})) return null;
+    let box = {left: r.left, top: r.top, right: r.right, bottom: r.bottom, cut: 0};
+    for (let a = e.parentElement; a; a = a.parentElement) {
+      const s = getComputedStyle(a), q = a.getBoundingClientRect();
+      if (s.overflowX !== 'visible') {
+        const left = Math.max(box.left, q.left), right = Math.min(box.right, q.right);
+        if (s.overflowX === 'hidden' || s.overflowX === 'clip') box.cut = Math.max(box.cut, (box.right - box.left) - (right - left));
+        box.left = left; box.right = right;
+      }
+      if (s.overflowY !== 'visible') { box.top = Math.max(box.top, q.top); box.bottom = Math.min(box.bottom, q.bottom); }
+      if (box.right - box.left < 2 || box.bottom - box.top < 2) return null;
+    }
+    return box.bottom <= 0 || box.top >= innerHeight ? null : box;
+  };
+  const name = e => ((e.getAttribute('aria-label') || e.textContent || e.title || e.id || e.tagName) + '')
+    .trim().replace(/\\s+/g, ' ').slice(0, 40);
+  const faults = [];
+  const page = document.documentElement;
+  if (page.scrollWidth > innerWidth + 1) faults.push('the page is ' + (page.scrollWidth - innerWidth) + 'px wider than its window');
+  const controls = [...document.querySelectorAll('button, a.button, a[role=button], [role=tab], select, summary')]
+    .map(e => [e, seen(e)]).filter(pair => pair[1]);
+  for (const [e, box] of controls) {
+    const r = e.getBoundingClientRect();
+    if (r.right > innerWidth + 1 || r.left < -1) faults.push('"' + name(e) + '" hangs off the side of the window');
+    else if (box.cut > 2) faults.push('"' + name(e) + '" is cut off by the box it sits in');
+    // A folded rail shows a sliver of each control on purpose; there are no words to read on it.
+    const sliver = box.right - box.left < 24;
+    if (!sliver && e.tagName !== 'SELECT' && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).textOverflow !== 'ellipsis')
+      faults.push('the words on "' + name(e) + '" are cut off');
+  }
+  for (let i = 0; i < controls.length; i++) for (let j = i + 1; j < controls.length; j++) {
+    const [a, p] = controls[i], [b, q] = controls[j];
+    if (a.contains(b) || b.contains(a)) continue;
+    const across = Math.min(p.right, q.right) - Math.max(p.left, q.left), down = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+    if (across > 3 && down > 3) faults.push('"' + name(a) + '" and "' + name(b) + '" sit on top of each other');
+  }
+  return faults;
+})()"""
+
+
 @unittest.skipUnless(find_chrome(), "needs Chrome or Chromium")
 @unittest.skipUnless(Server and importlib.util.find_spec("reportlab"), "needs the app's installed packages")
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
@@ -239,6 +292,68 @@ class PagesInABrowser(unittest.TestCase):
         buttons = self.texts(page, ".branch-shell button")
         self.assertIn("Accept changes", buttons)
         self.assertIn("Reject", buttons)
+
+    # ----- nothing is cut off, overlapping or off the page, at three window sizes -----
+
+    def layout_pages(self):
+        return {
+            "New check": lambda: self.open("/", "document.querySelector('input[type=file]')"),
+            "Projects": lambda: self.open("/projects.html", "document.body.textContent.includes('Shopping Total')"),
+            "Settings": lambda: self.open("/settings.html", "document.querySelectorAll('h2, h3').length >= 3"),
+            "Workbench, finished": lambda: self.workbench(self.finished_project, self.finished, "complete"),
+            "Workbench, reviewing": lambda: self.workbench(self.waiting_project, self.waiting, "changes"),
+        }
+
+    def test_no_page_has_a_layout_fault_at_any_of_three_window_sizes(self):
+        try:
+            for width, height in WINDOWS:
+                self.browser.resize(width, height)
+                for name, load in self.layout_pages().items():
+                    with self.subTest(page=name, window="%d by %d" % (width, height)):
+                        page = load()
+                        page.settle(1.2)  # entrance movement ends before anything is measured
+                        self.assertEqual(page.evaluate(LAYOUT_FAULTS), [])
+        finally:
+            self.browser.resize(1400, 900)
+
+    def test_the_layout_check_notices_a_planted_fault(self):
+        """A check that cannot fail proves nothing. Each fault is planted in the open page, never in a file."""
+        plant = """(() => { const sheet = [...document.styleSheets].filter(s => { try { return s.cssRules; } catch { return false; } }).at(-1);
+            if (window.__planted != null) sheet.deleteRule(window.__planted);
+            window.__planted = sheet.insertRule(%s, sheet.cssRules.length); })()"""
+        faults = {
+            "are cut off": ".branch-shell [role=tab] {max-width: 46px !important; overflow: hidden !important;}",
+            "sit on top of each other": ".branch-shell [role=tab] + [role=tab] {margin-left: -40px !important;}",
+            "hangs off the side": "#main-content {min-width: 1700px !important;}",
+        }
+        page = self.workbench(self.finished_project, self.finished, "complete")
+        page.settle(1.2)
+        self.assertEqual(page.evaluate(LAYOUT_FAULTS), [], "the page is clean before anything is planted")
+        for expected, rule in faults.items():
+            with self.subTest(fault=expected):
+                page.evaluate(plant % json.dumps(rule))
+                page.settle(0.6)
+                found = page.evaluate(LAYOUT_FAULTS)
+                self.assertTrue(any(expected in fault for fault in found), found)
+
+    def test_the_workbench_never_scrolls_and_its_run_panel_keeps_one_size(self):
+        """The run panel is the same size waiting for review as it is finished, and the page fits its window."""
+        measure = """(() => { const r = document.querySelector('.branch-shell .step-workbench').getBoundingClientRect();
+            return {width: Math.round(r.width), height: Math.round(r.height),
+                    scrolls: document.documentElement.scrollHeight - innerHeight}; })()"""
+        try:
+            for width, height in WINDOWS:
+                self.browser.resize(width, height)
+                with self.subTest(window="%d by %d" % (width, height)):
+                    sizes = {}
+                    for name in ("Workbench, finished", "Workbench, reviewing"):
+                        page = self.layout_pages()[name]()
+                        page.settle(1.2)
+                        sizes[name] = page.evaluate(measure)
+                        self.assertLessEqual(sizes[name].pop("scrolls"), 0, name + " scrolls")
+                    self.assertEqual(sizes["Workbench, finished"], sizes["Workbench, reviewing"])
+        finally:
+            self.browser.resize(1400, 900)
 
     def test_everything_a_person_can_use_has_a_name(self):
         """A button, link or field with no text, label or tooltip cannot be used with a screen reader."""

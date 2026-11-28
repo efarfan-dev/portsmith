@@ -1,0 +1,268 @@
+"""Read a CMake project's tests the way a person would, without running anything.
+
+A library rarely writes `add_test(NAME x ...)` in plain sight. Its tests are declared through a
+helper function (`create_test(option complex)`), named through variables, and switched on by an
+option that is off by default (`if(ENABLE_TESTS)`). This module follows exactly those patterns:
+
+* `set`, `option`, `function`/`macro` and calls to them, `foreach` over a literal list,
+  `include(Name)` of a module shipped with the project, and `add_subdirectory`;
+* every `add_test` and `add_executable` it reaches, with variables filled in and the `if(...)`
+  conditions it sits under written down, not decided.
+
+It is a reader, not CMake. Anything it cannot follow is left as written, and the caller treats a
+name that still contains `${` as unknown. Nothing here is executed and no file is opened: the
+project's files are handed in as bytes.
+"""
+
+import re
+from pathlib import PurePosixPath
+from typing import Any, Iterator, Optional
+
+from mission_control_next.project_analysis.inspection import cmake_tokens, line_at, mask_non_code
+
+COMMANDS = 20000  # a runaway loop or recursion in a hostile build file stops here
+DEPTH = 12
+ITEMS = 512
+VALUE = 65536  # the longest value a variable may hold
+WORK = 16 * 1048576  # characters of variable filling in one reading; a hostile file stops here
+NAME = r"[A-Za-z0-9_.+:-]{1,96}"
+
+
+def commands(text: str) -> Iterator[tuple[str, list[str], int]]:
+    """Every `name(arguments)` in a CMake file, in order, with its line."""
+    masked = mask_non_code(text, cmake=True)
+    position = 0
+    for match in re.finditer(r"(?m)^[ \t]*([A-Za-z_][A-Za-z0-9_]*)[ \t]*\(", masked):
+        if match.start() < position:
+            continue
+        depth, end = 1, match.end()
+        while end < len(masked) and depth:
+            depth += (masked[end] == "(") - (masked[end] == ")")
+            end += 1
+        if depth:
+            return
+        position = end
+        yield match[1].lower(), cmake_tokens(text[match.end() : end - 1]), line_at(text, match.start())
+
+
+class Reading:
+    """What one pass over a project's build files found."""
+
+    def __init__(self, files: dict[str, bytes]) -> None:
+        self.files = files
+        self.variables: dict[str, str] = {}
+        self.options: dict[str, bool] = {}
+        self.functions: dict[str, tuple[list[str], list[tuple[str, list[str], int]]]] = {}
+        self.tests: list[dict[str, Any]] = []
+        self.executables: dict[str, dict[str, Any]] = {}
+        self.included: set[str] = set()
+        self.ctest_module = False
+        self.budget = COMMANDS
+        self.work = WORK
+        self.context: list[str] = []  # the conditions around the call being followed
+
+    def fill(self, token: str) -> str:
+        """Replace `${NAME}` with its value, innermost first. An unknown name is left as written."""
+        if "${" not in token:
+            return token
+        for _ in range(64):
+            self.work -= len(token)
+            if self.work < 0:
+                self.budget = -1  # too much work for one reading: stop following the build files
+                break
+            known = [m for m in re.finditer(r"\$\{([A-Za-z0-9_.+-]+)\}", token) if m[1] in self.variables]
+            if not known or len(token) > VALUE:
+                break
+            match = known[0]
+            token = token[: match.start()] + self.variables[match[1]] + token[match.end() :]
+        return token[:VALUE]
+
+    def values(self, tokens: list[str]) -> list[str]:
+        """Arguments with variables filled in; a variable holding a list becomes several arguments."""
+        result: list[str] = []
+        for token in tokens:
+            filled = self.fill(token)
+            if ";" in filled:
+                result.extend(part for part in filled.split(";") if part)
+            else:
+                result.append(filled)
+        return result
+
+    def run(
+        self, body: list[tuple[str, list[str], int]], folder: str, path: str, site: Optional[int], depth: int
+    ) -> None:
+        """Walk a list of commands. `site` is the line of the call in the file a person would open."""
+        conditions: list[list[str]] = []
+        index = 0
+        while index < len(body):
+            name, tokens, line = body[index]
+            index += 1
+            self.budget -= 1
+            if self.budget < 0 or depth > DEPTH:
+                return
+            if name == "if":
+                conditions.append([" ".join(self.fill(t) for t in tokens)])
+            elif name == "elseif" and conditions:
+                conditions[-1] = ["not (" + conditions[-1][0] + ")", " ".join(self.fill(t) for t in tokens)]
+            elif name == "else" and conditions:
+                conditions[-1] = ["not (" + text + ")" for text in conditions[-1][:1]]
+            elif name == "endif" and conditions:
+                conditions.pop()
+            elif name in ("function", "macro") and tokens:
+                closing = "end" + name
+                stop = next((i for i in range(index, len(body)) if body[i][0] == closing), len(body))
+                self.functions[tokens[0].lower()] = (tokens[1:], body[index:stop])
+                index = stop + 1
+            elif name == "foreach" and tokens:
+                stop, nested = index, 1
+                while stop < len(body) and nested:
+                    nested += (body[stop][0] == "foreach") - (body[stop][0] == "endforeach")
+                    stop += 1
+                self.loop(tokens, body[index : stop - 1], folder, path, site, depth, self.under(conditions))
+                index = stop
+            else:
+                self.command(name, tokens, site or line, folder, path, depth, self.under(conditions))
+
+    def under(self, conditions: list[list[str]]) -> list[str]:
+        return self.context + [text for group in conditions for text in group]
+
+    def within(self, conditions: list[str], action: Any) -> None:
+        """Run `action` with these conditions added to everything it records."""
+        saved, self.context = self.context, conditions
+        try:
+            action()
+        finally:
+            self.context = saved
+
+    def loop(
+        self,
+        tokens: list[str],
+        body: list,
+        folder: str,
+        path: str,
+        site: Optional[int],
+        depth: int,
+        conditions: list[str],
+    ) -> None:
+        variable, rest = tokens[0], tokens[1:]
+        if rest[:1] == ["RANGE"] or (rest[:1] == ["IN"] and rest[1:2] not in (["LISTS"], ["ITEMS"])):
+            return
+        if rest[:2] == ["IN", "LISTS"]:
+            items = [part for name in rest[2:] for part in self.variables.get(name, "").split(";") if part]
+        else:
+            items = self.values(rest[2:] if rest[:2] == ["IN", "ITEMS"] else rest)
+        saved = self.variables.get(variable)
+        for item in items[:ITEMS]:
+            self.variables[variable] = item
+            self.within(conditions, lambda: self.run(body, folder, path, site, depth + 1))
+        if saved is None:
+            self.variables.pop(variable, None)
+        else:
+            self.variables[variable] = saved
+
+    def command(
+        self, name: str, tokens: list[str], line: int, folder: str, path: str, depth: int, conditions: list[str]
+    ) -> None:
+        values = self.values(tokens)
+        if name == "set" and tokens:
+            rest = [v for v in values[1:] if v not in ("PARENT_SCOPE", "FORCE")]
+            if "CACHE" in rest:
+                rest = rest[: rest.index("CACHE")]
+            variable = self.fill(tokens[0])
+            # A name that was not set yet is empty in CMake; left in, it would refer to itself.
+            self.variables[variable] = ";".join(rest).replace("${" + variable + "}", "")[:VALUE]
+        elif name == "project" and values:
+            self.variables.update(PROJECT_NAME=values[0], CMAKE_PROJECT_NAME=values[0])
+        elif name == "option" and values:
+            self.options.setdefault(values[0], len(values) > 2 and values[2].upper() in ("ON", "TRUE", "YES", "1"))
+        elif name == "enable_testing":
+            pass
+        elif name == "include" and values:
+            self.ctest_module = self.ctest_module or values[0] == "CTest"
+            self.include(values[0], folder, depth, conditions)
+        elif name == "add_subdirectory" and values:
+            inner = str(PurePosixPath(folder) / values[0]) if folder else values[0]
+            self.file(inner + "/CMakeLists.txt", inner, depth, conditions)
+        elif name == "add_executable" and values and "IMPORTED" not in values and "ALIAS" not in values:
+            self.executables.setdefault(values[0], dict(folder=folder, conditions=conditions, path=path, line=line))
+        elif name == "add_test" and values:
+            self.tests.append(dict(path=path, line=line, system="ctest", arguments=values, conditions=conditions))
+        elif name in self.functions:
+            parameters, body = self.functions[name]
+            saved = {p: self.variables.get(p) for p in parameters}
+            self.variables.update(dict(zip(parameters, values)))
+            self.within(conditions, lambda: self.run(body, folder, path, line, depth + 1))
+            for parameter, value in saved.items():
+                if value is None:
+                    self.variables.pop(parameter, None)
+                else:
+                    self.variables[parameter] = value
+
+    def include(self, name: str, folder: str, depth: int, conditions: list[str]) -> None:
+        if name.endswith(".cmake"):
+            wanted = [n for n in self.files if n == name or n.endswith("/" + name)]
+        else:
+            wanted = [n for n in self.files if PurePosixPath(n).name == name + ".cmake"]
+        if len(wanted) == 1:
+            self.file(wanted[0], folder, depth, conditions)
+
+    def file(self, path: str, folder: str, depth: int, conditions: list[str]) -> None:
+        raw = self.files.get(path)
+        if raw is None or path in self.included or len(raw) > 1048576:
+            return
+        self.included.add(path)
+        try:
+            text = raw.decode()
+        except UnicodeDecodeError:
+            return
+        self.within(conditions, lambda: self.run(list(commands(text)), folder, path, None, depth + 1))
+
+
+def read(files: dict[str, bytes]) -> Optional[Reading]:
+    """Follow the root CMakeLists.txt of a project. None when there is none."""
+    if "CMakeLists.txt" not in files:
+        return None
+    reading = Reading(files)
+    reading.variables.update(CMAKE_CURRENT_SOURCE_DIR=".", CMAKE_SOURCE_DIR=".", PROJECT_SOURCE_DIR=".")
+    reading.file("CMakeLists.txt", "", 0, [])
+    return reading
+
+
+def test_name(arguments: list[str]) -> Optional[str]:
+    """The name of a declared test when it is a plain one."""
+    index = arguments.index("NAME") + 1 if "NAME" in arguments else 0
+    return arguments[index] if index < len(arguments) and re.fullmatch(NAME, arguments[index]) else None
+
+
+def test_program(arguments: list[str]) -> Optional[str]:
+    """The program a declared test runs."""
+    if "COMMAND" in arguments:
+        command = arguments[arguments.index("COMMAND") + 1 :]
+    else:
+        command = arguments[1:]
+    if not command:
+        return None
+    target = re.fullmatch(r"\$<TARGET_FILE:([A-Za-z0-9_.+-]+)>", command[0])
+    return target[1] if target else command[0]
+
+
+def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[str]]:
+    """The options to turn on so these conditions hold, and the conditions that cannot be met that way.
+
+    Only `if(NAME)` is met by an option. `if(BUILD_TESTING)` already holds when the project includes
+    CMake's CTest module, and an option the project declares ON needs nothing.
+    """
+    on: list[str] = []
+    unread: list[str] = []
+    for condition in dict.fromkeys(conditions):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", condition):
+            unread.append(condition)
+        elif reading.options.get(condition) or (condition == "BUILD_TESTING" and reading.ctest_module):
+            continue
+        elif reading.variables.get(condition, "").upper() in ("ON", "TRUE", "YES", "1"):
+            continue
+        elif condition.startswith(("CMAKE_", "VCPKG_", "CONAN_")) or condition in reading.variables:
+            unread.append(condition)
+        else:
+            on.append(condition + "=ON")
+    return on, unread

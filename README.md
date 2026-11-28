@@ -52,6 +52,15 @@ Only what you connect, plus one small extra:
 - **GitHub and the AI model you sign in to**, when you start a build or ask for a fix. Nothing is sent before you approve it.
 - **The weather in the chat.** When you open the chat, Portsmith asks a public service which city your connection is in, then asks [open-meteo.com](https://open-meteo.com) for that city's weather. Nothing about you or your code is sent. To turn it off, start Portsmith with `PORTSMITH_WEATHER=off`.
 
+### What a check costs
+
+Portsmith itself costs nothing. A check uses two things that are yours:
+
+- **AI requests**, on your own Codex or Claude sign-in. Most checks use one: the request that asks for a fix. Each time you send a fix back for changes it uses one more, up to five in all.
+- **GitHub build minutes**, on your own GitHub account. Most checks use two builds: one on the machine the code was made for, and one on the machine you are moving to. GitHub counts a build in whole minutes, counts a Windows minute as two, and a macOS minute as ten.
+
+We measured this on the 27 finished checks of the two examples saved on our own computers: one AI request and two builds for most of them, and 47 seconds for a typical build (the longest took under three minutes). A bigger project takes longer to build.
+
 ## Try it with the built-in examples
 
 Portsmith comes with two small projects. Each one has a bug planted in it on purpose, so you can watch a whole check from start to finish without bringing your own code.
@@ -65,9 +74,11 @@ Both are on the New check page, under "Start here". Their source is in `examples
 
 ## The checks run by themselves
 
-Every time code is sent to GitHub, more than 100 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
+Every time code is sent to GitHub, more than 200 checks run automatically, on two versions of Linux and two versions of Python. Nobody has to type anything. The badge at the top of this page shows the latest result.
 
-They cover the things that protect people: what uploads get turned away, that reading your code can't be tricked into reading other files, what a suggested fix is allowed to change, what the server refuses, and a brand-new user's first launch. They also play a whole check from upload to finished download, with a stand-in for the AI model and a stand-in for GitHub, so every step is tested without contacting anyone.
+They cover the things that protect people: what uploads get turned away, that reading your code can't be tricked into reading other files, what a suggested fix is allowed to change, what the server refuses, and a brand-new user's first launch. They also play a whole check from upload to finished download, with a stand-in for the AI model and a stand-in for GitHub, so every step is tested without contacting anyone. And they open every page in a hidden browser at three window sizes and look for anything cut off, overlapping or off the page.
+
+Together they run about half of Portsmith's Python code (49% when we last measured). What they don't reach is mostly the older screens, the sign-in steps and the launcher. The run on GitHub prints the figure every time.
 
 Want to run them on your own computer before you send anything? That's optional, and it takes about a minute:
 
@@ -79,8 +90,10 @@ python3 mission_control.py test
 
 Portsmith works, but it's still a prototype.
 
-- **Tested:** more than 100 checks run by themselves every time the code changes. More on that just above.
-- **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux gets built but not run.
+- **Tested:** more than 200 checks run by themselves every time the code changes. More on that just above.
+- **Tried on real code:** three small open-source libraries, exactly as their authors publish them. Two behave the same on ARM Linux as on Linux x64. The third did not build on Windows; an AI model found the reason without touching its tests, and with the one build setting it asked about, its tests pass there too. What happened, and what it taught us, is in [docs/real-projects.md](docs/real-projects.md).
+- **What kind of project:** a CMake project whose tests are registered with CTest, up to 2,000 files and 4 MB. It can be a program, or a library whose tests run through one test program. A run checks up to ten of its tests.
+- **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux is analysis only: Portsmith finds and compiles a fix, but has no machine to run the tests on.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
 - **Not a download yet:** for now you start it from the project folder. The steps are in [For developers](#for-developers), below.
 - **No licence yet:** for now the code is here to read, not to reuse.

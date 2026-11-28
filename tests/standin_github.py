@@ -224,6 +224,12 @@ def _play(argv, step, plan, mapped, script):
         receipt = mapped(argv[-1])
         receipt.parent.mkdir(parents=True, exist_ok=True)
         receipt.write_text(outcome.junit)
+    # Files this step leaves in the runner's work folder, such as a header a build generates
+    # beside its source ("source/test/tests.h"), or a submitted file it overwrites.
+    for name, raw in getattr(outcome, "writes", {}).items():
+        written = mapped(plan["runner"]["workspace"]) / name
+        written.parent.mkdir(parents=True, exist_ok=True)
+        written.write_bytes(raw)
     return outcome
 
 

@@ -229,7 +229,19 @@ export function mountChat(dialog) {
   let zone = "", twelve = false;
   try {twelve = new Intl.DateTimeFormat(undefined, {hour: "numeric"}).resolvedOptions().hour12 === true;} catch {}
   try {zone = new Intl.DateTimeFormat(undefined, {timeZoneName: "short"}).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value || "";} catch {}
-  const readSky = () => {skyAt = performance.now(); fetch("/api/weather").then(r => r.ok ? r.json() : null).then(v => {if (v) sky = v;}).catch(() => {});};
+  /* The side panels are a picture. Run, model and clock repeat what the page already says in words;
+     the weather is only in the picture, so it is also written here for a screen reader. */
+  const skyWords = document.createElement("p");
+  skyWords.className = "up-sr"; skyWords.dataset.role = "weather-in-words";
+  dialog.append(skyWords);
+  const saySky = () => {
+    const deg = v => Math.round(v) + "°";
+    skyWords.textContent = !sky ? "" : sky.off ? "Weather is switched off."
+      : !sky.set ? "" : sky.error ? "Weather for " + sky.name + " is not available right now."
+      : "Weather in " + sky.name + ": " + deg(sky.temp) + ", " + String(sky.label).toLowerCase() + ". Feels like " + deg(sky.feels)
+        + ". Wind " + Math.round(sky.wind) + " " + String(sky.wind_unit).toLowerCase() + ". Today " + deg(sky.low) + " to " + deg(sky.high) + ".";
+  };
+  const readSky = () => {skyAt = performance.now(); fetch("/api/weather").then(r => r.ok ? r.json() : null).then(v => {if (v) {sky = v; saySky();}}).catch(() => {});};
   let pointX = -1e4, pointY = -1e4, fresh = null, lastState = 0, stateAt = -9, typing = 1;
   let activeAt = performance.now(), restful = false;        // when the person last did something here, and whether the picture itself is at rest
   for (const kind of ["pointermove", "pointerdown", "keydown", "input", "wheel"]) dialog.addEventListener(kind, () => {activeAt = performance.now();}, {passive: true, capture: true});

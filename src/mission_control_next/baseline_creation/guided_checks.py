@@ -23,6 +23,38 @@ def declarations(plan: dict) -> dict:
     return result
 
 
+def own_tests_only(plan: dict) -> bool:
+    """True when the program that is built is the project's own test program.
+
+    A library has no program of its own: what is built and run is its test runner, and every
+    declared test runs it. Its checks are then those tests and nothing else. Feeding a test runner
+    made-up input, the way a command-line program is probed, would only add checks that mean nothing.
+    """
+    declared = declarations(plan)
+    target = (plan.get("configuration") or {}).get("build", {}).get("target")
+    # Either the build files say so (the program is only built together with the tests), or the
+    # project keeps its tests in files of their own. A program that is the project's product and is
+    # also run by its tests is neither, and keeps its input checks.
+    if not declared or not target or not (plan.get("test_program") == target or plan.get("existing_test_files")):
+        return False
+    for entry in declared.values():
+        args = entry["arguments"]
+        command = args[args.index("COMMAND") + 1 :] if "COMMAND" in args else args[1:]
+        if not command or command[0] not in (target, "$<TARGET_FILE:" + target + ">"):
+            return False
+    return True
+
+
+def add_own_test(plan: dict) -> None:
+    """Select the next of the project's own tests that is not yet a check."""
+    declared = list(declarations(plan))
+    chosen = {row["name"] for row in cases(plan) if row["id"].startswith("ctest:")}
+    later = next((name for name in declared if name not in chosen), None)
+    if later is None:
+        raise ValueError("Every one of the project's tests is already a check.")
+    select(plan, ["ctest:" + name for name in declared if name in chosen or name == later])
+
+
 def cases(plan: dict) -> list:
     declared = declarations(plan)
     rows = []
@@ -147,20 +179,29 @@ def prepare(original: dict, files: dict, operation: Any = None, identifier: Any 
     rows = cases(plan)
     if not plan.get("check_policy"):
         select(plan, [row["id"] for row in rows[:MAXIMUM]])
-    while len(cases(plan)) < MINIMUM:
+    own = own_tests_only(plan)
+    minimum = 1 if own else MINIMUM
+    while len(cases(plan)) < minimum:
         add_case(plan, files)
     rows = cases(plan)
     if operation == "baseline_generate":
         if len(rows) >= MAXIMUM:
             raise ValueError("A baseline can contain up to ten checks.")
-        add_case(plan, files)
+        if own:
+            add_own_test(plan)
+        else:
+            add_case(plan, files)
     if operation == "baseline_delete":
-        if len(rows) <= MINIMUM:
-            raise ValueError("Keep at least five baseline checks.")
+        if len(rows) <= minimum:
+            raise ValueError(
+                "Keep at least one of the project's tests." if own else "Keep at least five baseline checks."
+            )
         if identifier not in {row["id"] for row in rows}:
             raise ValueError("Choose a check from the current plan.")
         select(plan, [row["id"] for row in rows if row["id"] != identifier])
     plan["check_policy"] = 1
+    if own:
+        plan["own_tests_only"] = True
     plan["baseline_cases"] = cases(plan)
     plan["commands"] = []
     if plan.get("configuration") and plan.get("original") in wire.PLATFORMS:

@@ -181,6 +181,14 @@ class Browser:
             raise RuntimeError(result["exceptionDetails"].get("text", "script failed"))
         return result["result"].get("value")
 
+    def resize(self, width, height):
+        """Give the page a window of this size, as if a person had dragged its edge."""
+        self.width, self.height = width, height
+        self._command(
+            "Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False
+        )
+        self.settle(0.5)
+
     def goto(self, url, ready, seconds=20):
         """Open a page and wait until the JavaScript expression `ready` is true. Clears earlier errors."""
         self.errors = []

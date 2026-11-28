@@ -74,6 +74,16 @@ extend-exclude = [
 [tool.ruff.lint]
 select = ["F", "E9", "B"]
 
+# How much of the Python the self-tests run:  python -m coverage run -m unittest discover -s tests
+# then  python -m coverage report   (coverage 7 or newer; set PYTHONPATH=src first).
+# The worker is left out: it runs on GitHub's machines, and is exercised through the stand-in.
+[tool.coverage.run]
+source = ["src/mission_control_next"]
+omit = ["*/worker_template/*"]
+
+[tool.coverage.report]
+sort = "cover"
+
 # Type check for the server and service files:  mypy   (mypy 1.17 or newer)
 # Every function in the files listed states what it takes and what it returns, and the checker
 # confirms the statements agree with each other. The rest of the code is being brought in file
@@ -97,6 +107,8 @@ files = [
     "src/mission_control_next/__init__.py",
     "src/mission_control_next/__main__.py",
     "src/mission_control_next/baseline_creation/__init__.py",
+    "src/mission_control_next/baseline_creation/cmake_reading.py",
+    "src/mission_control_next/baseline_creation/real_projects.py",
     "src/mission_control_next/baseline_creation/dependencies.py",
     "src/mission_control_next/baseline_creation/guided_checks.py",
     "src/mission_control_next/codex/__init__.py",

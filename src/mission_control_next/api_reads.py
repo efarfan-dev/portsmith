@@ -74,6 +74,8 @@ def state(workspace: Path, asked: Asked, request: Request) -> Json:
         "session_token": request.app.state.session_token,
         "upload_policy": app.upload_policy(),
         "execution_platforms": worker_wire.PLATFORMS,
+        # Targets Portsmith can analyse and compile for, but has no machine to run the tests on.
+        "analysis_only_platforms": sorted(set(worker_wire.PLATFORMS) - set(worker_wire.RUNNERS)),
         "platform_notice": "Guided workflows use source-bound baseline, change and optional-test decisions; legacy exact reviews remain preserved.",
         "frontend_available": True,
         "transport": "Portsmith browser and shared API",
