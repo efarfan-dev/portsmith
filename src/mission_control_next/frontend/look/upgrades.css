@@ -1,13 +1,14 @@
 /* Portsmith's look. Every rule starts with html[data-upgrades="on"], which look/flag.js always sets.
 
-   Two parts, in one cascade layer arrangement:
+   Normal declarations follow this cascade from lowest to highest priority:
    * `@layer base` holds the look's rules together with the app's own style files in frontend/styles/
      (each of those is wrapped in the same layer, and so is the wide-screen sheet made from them).
      Inside the layer, everything competes by specificity and order, exactly as it always has.
-   * "The look's overrides", at the end of this file, sit outside any layer, so they win over
-     everything in it by order alone. They need no !important.
-   The !important markers that remain inside the layer are there for a reason a layer cannot handle:
-   the same property is set inline by a script, is animated, or is forced by one of the app's files.
+   * `@layer look-overrides` holds the normal overrides that win over the base layer.
+   * `@layer look-layout` holds former priority declarations for layout properties that are neither
+     set inline, animated, nor forced by the app's other sheets. They win over both earlier layers.
+   Keep !important where a declaration must beat an inline style, animation, or an app rule
+   that is itself important. Check shorthand and logical equivalents before moving a property.
    44 rules in the layer still carry :not([data-style="clean"]). That mode no longer exists; the extra
    piece stays only because it makes those rules strong enough to beat an older rule they must beat.
    Each one goes when the older rule is merged into this file. Do not add it to new rules. */
@@ -15,6 +16,8 @@
 @property --up-px {syntax: "<number>"; inherits: false; initial-value: 0;}
 @property --up-py {syntax: "<number>"; inherits: false; initial-value: 0;}
 @property --up-beat {syntax: "<length>"; inherits: false; initial-value: 5px;}
+
+@layer base, look-overrides, look-layout;
 
 @layer base {
 /* =========================================================
@@ -261,8 +264,8 @@ html[data-upgrades="on"] .up-edge {
     linear-gradient(115deg, transparent 30%, rgba(220,255,238,.028) 42%, rgba(220,255,238,.01) 50%, transparent 58%);}
 
 /* Logo: the P mark alone at the top of the side panel, no split wordmark */
-html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {width: 44px !important; height: 44px !important; margin: 0 auto 2px !important; padding: 0 !important;
-  align-self: center !important; border: 0 !important; border-radius: 10px !important;
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {width: 44px !important; height: 44px !important;
+  border: 0 !important;
   background: url("/images/portsmith-mark.png") center / 34px auto no-repeat !important;}
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand::before,
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand :is(img, picture, svg, span) {display: none !important;}
@@ -420,8 +423,6 @@ html[data-upgrades="on"] body[data-page="setup"] .up-route {flex: none; min-heig
 html[data-upgrades="on"] body[data-page="setup"] .up-route .chip {width: 28px; height: 28px;}
 html[data-upgrades="on"] body[data-page="setup"] .up-route .end {grid-template-columns: 28px auto;}
 html[data-upgrades="on"] body[data-page="setup"] .up-route .end.target {grid-template-columns: auto 28px;}
-html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero {margin-bottom: 14px !important;}
-html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-grid {row-gap: 14px !important;}
 
 /* Darker glass: panels and the side panel together, so they still match */
 html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty,
@@ -684,7 +685,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-she
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > :is(.step-workbench, .lane-identity, .working-area) {
   border: 1px solid rgba(236,255,247,.13) !important;}
 /* Stage pane, upper part: step, title, target, processor */
-html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {order: 1; flex: none; min-height: 164px; padding: 18px 24px 14px !important; border-bottom: 0 !important; border-radius: 20px 20px 0 0 !important;
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {order: 1; flex: none; min-height: 164px; border-bottom: 0 !important;
   background: linear-gradient(135deg, rgba(236,255,247,.11) 0, rgba(236,255,247,.035) 34%, rgba(236,255,247,.015) 62%, rgba(236,255,247,.02) 100%), rgba(5,13,10,.36) !important;
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.5), inset -1.5px 0 0 -.5px rgba(200,245,225,.22), inset 4px 4px 8px -4px rgba(240,255,249,.28), inset 0 0 26px rgba(225,255,242,.045) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench :is(.decision-scroll, .journey-decision) {height: 100%;}
@@ -701,7 +702,7 @@ html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-die 
 html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-cpu {transform: scale(.8);}
 html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-lock {display: block;}
 /* Stage pane, lower part: the run, this step's actions, the clock */
-html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {order: 2; flex: none; padding: 9px 20px !important; gap: 16px !important; border-top: 1px solid rgba(236,255,247,.1) !important; border-radius: 0 0 20px 20px !important;
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {order: 2; flex: none; border-top: 1px solid rgba(236,255,247,.1) !important;
   background: linear-gradient(180deg, rgba(3,9,7,.2), rgba(3,9,7,.34)), rgba(5,13,10,.36) !important;
   box-shadow: inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.3), inset 1.5px 0 0 -.5px rgba(240,255,249,.3), inset -4px -4px 8px -4px rgba(190,240,218,.16),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
@@ -712,7 +713,7 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-stri
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {background: none !important; border: 0 !important; box-shadow: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {margin-left: auto;}
 /* Work pane */
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #journey-layout .branch-shell > .working-area {order: 3; margin-top: 14px !important; border-radius: 20px !important; overflow: hidden !important;
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #journey-layout .branch-shell > .working-area {order: 3; overflow: hidden !important;
   background: linear-gradient(135deg, rgba(236,255,247,.07) 0, rgba(236,255,247,.02) 30%, transparent 60%), rgba(3,9,7,.62) !important;
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.5), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.3), inset 4px 4px 8px -4px rgba(240,255,249,.22), inset -4px -4px 8px -4px rgba(190,240,218,.12),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
@@ -730,10 +731,9 @@ html[data-upgrades="on"] .up-orb.c {background: radial-gradient(closest-side, rg
 
 /* ---------- Terminal: one control style, calmer rows, a clean dark screen ---------- */
 html[data-upgrades="on"] body[data-page="workspace"] .working-area > .up-edge {background: none !important;}   /* no dot grid over code and log text */
-html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {align-items: center !important; gap: 14px; padding: 10px 16px !important;}
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {gap: 8px !important; align-items: center !important;}
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {box-sizing: border-box; height: 32px !important; min-height: 0 !important; margin: 0 !important; padding: 0 12px !important;
-  border-radius: 9px !important; border: 1px solid rgba(200,238,219,.2) !important; background: rgba(3,9,7,.42) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important;
+html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {gap: 14px; }
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {box-sizing: border-box; height: 32px !important;
+  border: 1px solid rgba(200,238,219,.2) !important; background: rgba(3,9,7,.42) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important;
   color: #dff7ec !important; font: 600 12px/1 "Onest", system-ui, sans-serif !important; white-space: nowrap; transition: border-color .2s, background .2s;}
 html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary) {display: inline-flex !important; align-items: center; gap: 7px; cursor: pointer;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary)[hidden] {display: none !important;}
@@ -742,7 +742,7 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .explanation-trigger {color: #a6e6c9 !important; border-color: rgba(166,230,201,.45) !important;}
 html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar input {width: 150px; cursor: text; font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace !important;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar input::placeholder {color: #8fa89b;}
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar select {font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace !important; padding-right: 28px !important;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar select {font: 500 12px/1 "IBM Plex Mono", ui-monospace, monospace !important; }
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-options > summary {list-style: none;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-options > summary::-webkit-details-marker {display: none;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-options > summary::marker {content: "";}
@@ -751,13 +751,13 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-origin {display: inline-flex; align-items: center; gap: 7px; font: 600 11px/10.5px "Martian Mono", "IBM Plex Mono", monospace !important; letter-spacing: .1em; text-transform: uppercase; color: #a9c5b7 !important;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-origin[hidden] {display: none;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-origin::before {content: ""; width: 6px; height: 6px; border-radius: 50%; background: #81e6a8; box-shadow: 0 0 8px rgba(129,230,168,.8); animation: up-caret 1.6s steps(2, jump-none) infinite;}
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-menu:not([hidden]) {display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px !important; border-top: 1px solid rgba(200,238,219,.08); background: none !important;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-menu:not([hidden]) {display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid rgba(200,238,219,.08); background: none !important;}
 /* The screen */
 html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-output, .terminal-empty) {margin: 8px 12px 12px; padding: 12px 20px 22px; border-radius: 14px; animation: none;
   background: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.4)), linear-gradient(180deg, rgba(1,7,5,.84), rgba(1,4,3,.92));
   box-shadow: inset 0 0 0 1px rgba(200,238,219,.13), inset 0 1px 0 rgba(240,255,249,.09), inset 0 0 60px rgba(0,0,0,.5);}
 /* Rows */
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {grid-template-columns: 12ch 11ch minmax(0, 1fr) !important; column-gap: 2ch !important; padding: 6px 10px !important; margin: 0 -10px; width: calc(100% + 20px); box-sizing: border-box;
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {grid-template-columns: 12ch 11ch minmax(0, 1fr) !important; margin: 0 -10px; width: calc(100% + 20px); box-sizing: border-box;
   border-bottom: 1px solid rgba(200,238,219,.06) !important; border-radius: 7px; transition: background .2s;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event:hover {background: rgba(200,238,219,.05);}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .log-clock {color: #7d978b !important; font-variant-numeric: tabular-nums;}
@@ -833,13 +833,12 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer 
    (who is running and the clock, then the actions), and the stage stacks its title over its target. */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {container-type: inline-size;}
 @container run-lane (max-width: 820px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 10px !important; padding: 12px 18px 14px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: auto;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {order: 3; border-left: 0 !important; border-top: 1px solid rgba(200,238,219,.12); flex-wrap: wrap;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {max-width: 100%; flex: 1 1 100%;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex: 1 1 100%;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {flex: 0 1 auto; height: 32px !important; font-size: 12.5px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {min-height: 150px; padding: 16px 18px 12px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {min-height: 150px; }
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .build-board {grid-template-columns: minmax(0, 1fr) 132px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input {grid-area: inputs;}
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-artifact {grid-area: artifact; padding-left: 0; border-left: 0;}
@@ -1039,9 +1038,7 @@ html[data-upgrades="on"] .up-page .pk.glow {stroke: rgba(130,235,190,.18); strok
    In Compare mode the app gives each run a different layout that outranked the stage-pane rules.
    These carry more weight, so each run keeps the same order (stage, run bar, work pane) and
    measures its own width, which is what switches on the narrow-column layout. */
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout .branch-shell {display: flex !important; flex-direction: column !important; container-type: inline-size !important; container-name: run-lane !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 220px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare {column-gap: 14px !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout .branch-shell {display: flex !important; container-type: inline-size !important; container-name: run-lane !important;}
 
 /* ---------- Side by side, tidied ----------
    In a narrow run: one row for who is running, what the step is about and the clock; one row of
@@ -1053,7 +1050,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: 0;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3; border-top: 1px solid rgba(200,238,219,.12) !important; flex-wrap: wrap;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {height: 32px !important; font-size: 12px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start; row-gap: 10px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start; }
   /* The stage's main line reads the same whether the app writes it as a heading or as plain text */
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input strong {font-family: var(--title-face) !important; font-weight: 800 !important; font-size: clamp(19px, 4.2cqi, 26px) !important; line-height: 1.05 !important;
     background-image: var(--title-foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: .1em; display: block;
@@ -1108,7 +1105,6 @@ html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-she
   html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-cpu {transform: scale(.6);}
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input-caption {font-size: 11.5px;}
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-artifact strong {font-size: 14px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 14px 18px 12px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .journey-decision {row-gap: 10px;}
 }
 
@@ -1136,10 +1132,10 @@ html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {wid
   box-shadow: inset 0 1px 0 rgba(240,255,249,.25) !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .overview-file {font: 600 12px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; letter-spacing: .08em; text-transform: uppercase; color: #a6e6c9 !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .overview-owner {font: 500 12px/1.5 "Martian Mono", "IBM Plex Mono", monospace !important; color: #b9d3c6 !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {margin-top: 6px; height: 40px !important; padding: 0 18px !important; border-radius: 11px !important; font: 600 13.5px/1 "Onest", system-ui, sans-serif !important;
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {margin-top: 6px; height: 40px !important; font: 600 13.5px/1 "Onest", system-ui, sans-serif !important;
   background-color: #8fe0c0 !important; color: #042015 !important; border: 1px solid rgba(225,255,240,.7) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;}
 /* The two run cards */
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run {--ink: #8ee4b5; border-radius: 15px !important; padding: 15px 17px 16px !important; background: linear-gradient(160deg, rgba(236,255,247,.07), rgba(236,255,247,.015)) !important; border: 1px solid rgba(200,238,219,.2) !important;
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run {--ink: #8ee4b5; background: linear-gradient(160deg, rgba(236,255,247,.07), rgba(236,255,247,.015)) !important; border: 1px solid rgba(200,238,219,.2) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.14) !important; transition: transform .25s cubic-bezier(.16,1,.3,1), border-color .25s, background .25s; position: relative; overflow: hidden;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run[data-lane="comparison"] {--ink: #8fe9dd;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run::before {content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--ink); opacity: .9;}
@@ -1148,12 +1144,12 @@ html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verd
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-count {font: 600 14.5px/1.4 "Onest", system-ui, sans-serif !important; color: #effcf5 !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-model {font: 500 12.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; color: #dff7ec !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-effort {font: 500 11px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; color: #9fb8ab !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {height: 4px !important; border-radius: 4px !important; background: rgba(200,238,219,.14) !important; overflow: hidden;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {height: 4px !important; background: rgba(200,238,219,.14) !important; overflow: hidden;}
 /* Section heads inside the two lower panes */
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel h3 {font-family: var(--title-face) !important; font-weight: 800 !important; font-size: 20px !important; line-height: 1.15 !important; color: #effcf5 !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel h3 svg {color: #a6e6c9;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .report-context {font: 500 11.5px/1.5 "Martian Mono", "IBM Plex Mono", monospace !important; color: #a9c5b7 !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {height: 32px; padding: 0 12px !important; border-radius: 9px !important; border: 1px solid rgba(166,230,201,.4) !important; background: rgba(3,9,7,.4) !important; color: #a6e6c9 !important; font: 600 12px/1 "Onest", system-ui, sans-serif !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {height: 32px; border: 1px solid rgba(166,230,201,.4) !important; background: rgba(3,9,7,.4) !important; color: #a6e6c9 !important; font: 600 12px/1 "Onest", system-ui, sans-serif !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover {border-color: #a6e6c9 !important; background: rgba(200,238,219,.07) !important;}
 /* The pending checks list */
 html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li {border-color: rgba(200,238,219,.08) !important; margin-inline: -10px; border-radius: 9px; font: 500 13px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; color: #e6f7ee !important; transition: background .2s, transform .25s cubic-bezier(.16,1,.3,1);}
@@ -1302,7 +1298,7 @@ html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {
    very wide: who is running, the full path and the clock; then the actions, with the "why"
    question set apart at the far end. */
 @container run-lane (min-width: 820.02px) and (max-width: 1500px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 12px !important; padding: 13px 22px 15px !important; align-content: flex-start;}
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices:not([hidden]) {display: contents !important;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity :is(.lane-provider-mark, .lane-name) {order: 0;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {order: 1; min-width: 0; align-self: center; justify-content: flex-start;
@@ -1335,15 +1331,14 @@ html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-works
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.console-channel, .terminal-origin, .console-scale) {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-empty {white-space: normal; overflow-wrap: break-word;}
 @container run-lane (max-width: 820px) {
-  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {padding: 8px 14px 10px !important; row-gap: 8px !important;}
-  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {flex: 1 1 100%; width: 100%; flex-wrap: nowrap !important; gap: 6px !important;}
-  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, a, summary, select, input) {height: 30px !important; padding: 0 10px !important; font-size: 11.5px !important;}
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {flex: 1 1 100%; width: 100%; }
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, a, summary, select, input) {height: 30px !important; font-size: 11.5px !important;}
   html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, .log-options) {flex: 0 0 auto;}
   html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker {flex: 1 1 0; min-width: 64px;}
-  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {width: 100% !important; padding-right: 22px !important; text-overflow: ellipsis;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {width: 100% !important; text-overflow: ellipsis;}
   html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar input {flex: 0 1 92px; width: auto !important; min-width: 54px;}
   html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-output, .terminal-empty) {margin: 6px 10px 10px; padding: 10px 14px 16px;}
-  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {grid-template-columns: 12ch 9ch minmax(0, 1fr) !important; column-gap: 1.2ch !important;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {grid-template-columns: 12ch 9ch minmax(0, 1fr) !important; }
 }
 /* The stray scrollbar under the two runs: the runs' shadow margins made the row 14 pixels wider than its box */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout {overflow-x: clip !important;}
@@ -1381,28 +1376,25 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat::after {content
    for each layout, so it is the same on every step and never jumps as the content changes.
    (How: the stage part is made as tall as the whole panel, and the run bar lies over its lower part.) */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 132px; --lane-h: 62px;
-  height: calc(var(--stage-h) + var(--lane-h)) !important; min-height: 0 !important;
-  padding: 16px 24px calc(var(--lane-h) + 8px) !important; margin-bottom: calc(var(--lane-h) * -1) !important;
-  border: 1px solid rgba(236,255,247,.13) !important; border-radius: 20px !important; overflow: hidden auto !important;
+  height: calc(var(--stage-h) + var(--lane-h)) !important;
+
+  border: 1px solid rgba(236,255,247,.13) !important; overflow: hidden auto !important;
   background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 62px;
-  height: var(--lane-h) !important; min-height: 0 !important; position: relative; z-index: 2; overflow: hidden;
-  background: none !important; border: 0 !important; border-top: 1px solid rgba(236,255,247,.08) !important; border-radius: 0 0 20px 20px !important;
+  height: var(--lane-h) !important; position: relative; z-index: 2; overflow: hidden;
+  background: none !important; border: 0 !important; border-top: 1px solid rgba(236,255,247,.08) !important;
   box-shadow: none !important; animation: none !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 10px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 0 !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 66px !important; overflow: visible !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.74);}
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 126px; --lane-h: 116px;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; padding: 10px 22px 12px !important; row-gap: 8px !important; align-content: flex-start;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; align-content: flex-start;}
 }
 @container run-lane (max-width: 820px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 124px; --lane-h: 114px; padding: 14px 18px calc(var(--lane-h) + 8px) !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 114px; padding: 10px 18px 12px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 124px; --lane-h: 114px; }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 114px; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {width: 104px !important; height: 60px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.6);}
 }
@@ -1465,12 +1457,11 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from
    taller so there is a clear margin under them, the same as the margin at the panel's sides. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 120px; --lane-h: 138px;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 138px; padding: 12px 22px 18px !important; row-gap: 8px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 11px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 138px; }
 }
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 118px; --lane-h: 136px;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 136px; padding: 12px 18px 18px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 136px; }
 }
 
 /* ---------- The chat as one picture ----------
@@ -1668,8 +1659,6 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: translateY(-3px) scale(.68);}
 }
 
-html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .project-record {padding-left: 22px !important; padding-right: 22px !important;}
-html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-columns {padding-left: 22px !important; padding-right: 22px !important;}
 html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list.drafts-list :is(.record-columns, .project-record) {grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, .8fr) 72px !important;}
 html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-stage {min-width: 0; overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"] .board-die .up-label {white-space: nowrap;}
@@ -1698,7 +1687,7 @@ html[data-upgrades="on"] body[data-page="projects"] #library-content .record-lis
 /* in a narrower window the stage keeps its whole label by taking a second line, rather than being cut to one word */
 @media (max-width: 1180px) {
   html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-stage {white-space: normal; overflow: visible;}
-  html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list.drafts-list :is(.record-columns, .project-record) {grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .85fr) 44px !important; column-gap: 14px !important;}
+  html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list.drafts-list :is(.record-columns, .project-record) {grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .85fr) 44px !important; }
 }
 /* the three counters in the Projects header take the room their own labels need, so the labels cannot run into each other */
 html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav {display: flex !important; gap: clamp(12px, 2vw, 30px); min-width: 0;}
@@ -1766,12 +1755,12 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    Each draft is one tidy two-line row of the same height, whatever its name or stage:
    name and draft number above, route and date below, progress and stage at the right.
    That fits six or more drafts where three or four used to. */
-html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record {display: grid !important; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto !important; grid-template-areas: "identity identity stage" "route time stage" !important; align-items: center !important; gap: 1px 8px !important; padding: 7px 8px !important; min-height: 0; flex: none;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record {display: grid !important; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto !important; grid-template-areas: "identity identity stage" "route time stage" !important; min-height: 0; flex: none;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-identity {display: flex; align-items: baseline; gap: 8px; min-width: 0;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-identity > a {font-size: 14.5px; line-height: 20px;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record :is(.record-route, .record-time) {display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 16px; color: #a9c2b6;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-time::before {content: "·"; margin-right: 8px; opacity: .6;}
-html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage {display: flex !important; flex-direction: column; align-items: flex-end !important; justify-content: center; gap: 5px; align-self: center; white-space: nowrap; font-size: 11px; line-height: 14px; text-align: right;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage {display: flex !important; flex-direction: column; justify-content: center; gap: 5px; align-self: center; white-space: nowrap; font-size: 11px; line-height: 14px; text-align: right;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage::before {display: none !important;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage .up-steps {margin: 0;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record.up-over {display: none !important;}
@@ -1784,15 +1773,13 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .r
    their combined height by tightening the gaps, not by shrinking anything you read or press;
    the margin under the action buttons stays. The room goes to the working area below. */
 @container run-lane (max-width: 1500px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 104px; --lane-h: 118px; padding-top: 12px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 118px; padding: 9px 22px 14px !important; row-gap: 6px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 104px; --lane-h: 118px; }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 118px; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {height: 32px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 5px !important;}
 }
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 102px; --lane-h: 116px;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; padding: 9px 18px 14px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; }
 }
 
 /* ---------- Terminal: the screen fills the pane ----------
@@ -1885,7 +1872,7 @@ html[data-upgrades="on"] .terminal-pane > .up-term-bar .up-term-state::before {c
 html[data-upgrades="on"] .terminal-pane[data-signal="waiting"] > .up-term-bar .up-term-state::before {content: "IDLE";}
 html[data-upgrades="on"] .terminal-pane[data-signal="live"] > .up-term-bar .up-term-state::before {content: "LIVE"; color: #79ffb1;}
 html[data-upgrades="on"] .terminal-pane[data-signal="error"] > .up-term-bar .up-term-state::before {content: "ERROR"; color: #ffb398;}
-html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > :is(.terminal-output, .terminal-empty) {margin-top: 42px !important; border-radius: 0 0 12px 12px !important; border: 1px solid rgba(200,238,219,.17); border-top: 0;
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > :is(.terminal-output, .terminal-empty) {border: 1px solid rgba(200,238,219,.17); border-top: 0;
   box-shadow: inset 0 0 0 1px rgba(145,223,192,.06), inset 0 0 70px rgba(0,0,0,.65), 0 14px 30px -18px rgba(0,0,0,.9) !important;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > .terminal-empty {
   background:
@@ -2017,7 +2004,7 @@ html[data-upgrades="on"] body[data-page="settings"] .up-howto[data-done="3"] > f
 /* ---------- New check: "Start here" for everyone ---------- */
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run .up-first-label {display: block; margin: 14px 0 2px; font: 600 11px/13px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #9fd9c0;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run.up-no-last .up-first-label {display: none;}
-html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {border-bottom: 0 !important; border: 1px solid rgba(200,238,219,.14) !important; border-radius: 12px !important; padding: 8px 12px !important; background: rgba(3,9,7,.35);}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {border-bottom: 0 !important; border: 1px solid rgba(200,238,219,.14) !important; background: rgba(3,9,7,.35);}
 
 /* ---------- New check: the Upload control ----------
    Asked for: the wide flat bar "looks ugly". It is now a drop button in the app's glass: a lit
@@ -2045,11 +2032,9 @@ html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker:
    moves to its left so the two never overlap. The same in the narrower side-by-side panels. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 40px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 204px !important;}
 }
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 38px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 138px !important;}
 }
 
 /* ---------- New check: no repeated sentence under the title ----------
@@ -2060,7 +2045,6 @@ html[data-upgrades="on"] body[data-page="setup"] #upload-policy {display: none !
    No "elapsed · last update" line (the work-time clock already counts); Pause and Cancel sit in
    the action row; the stage's content can never be pushed out through the top of its panel. */
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .phase-timing {display: none !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .decision-scroll {align-self: safe center !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .step-workbench > .journey-provider {display: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .lane-identity .up-stage-details {display: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip > .up-run-controls {display: flex; align-items: center; gap: 8px; flex: none;}
@@ -2077,14 +2061,13 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-stri
    The path or platform tag that used to be cut off in line 3 is dropped there: the file is
    already in line 2 and the platform is on the processor and in the page header. */
 @container run-lane (max-width: 820px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 7px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 100px !important; grid-template-rows: auto !important; grid-template-areas: "input artifact die" !important; align-items: center !important; column-gap: 14px !important; row-gap: 0 !important; min-height: 0 !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {grid-area: input !important; min-width: 0; gap: 10px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 100px !important; grid-template-rows: auto !important; grid-template-areas: "input artifact die" !important; }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {grid-area: input !important; min-width: 0; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > .board-stack {flex: none;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {min-width: 0; display: flex; align-items: baseline; gap: 10px; flex-wrap: nowrap;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {display: block !important; min-width: 0; flex: 0 1 auto; font-size: 20px !important; line-height: 1.2 !important; overflow: hidden; text-overflow: ellipsis;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .board-input-caption {flex: none; white-space: nowrap;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact {grid-area: artifact !important; min-width: 0; max-width: 132px; gap: 8px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact {grid-area: artifact !important; min-width: 0; max-width: 132px; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact > div {min-width: 0;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact :is(strong, small) {display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {grid-area: die !important; justify-self: end; width: 100px !important; height: 50px !important; top: 0 !important;}
@@ -2092,7 +2075,6 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-stri
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-label {font-size: 24px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-label.long {font-size: 18px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-context {display: none !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-left: auto !important; margin-right: 0 !important;}
 }
 @container run-lane (max-width: 820px) {
   /* a long title may take two lines here (the row has the height for it); the step line keeps clear of the processor */
@@ -2104,7 +2086,6 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-stri
 }
 @container run-lane (max-width: 820px) {
   /* the step line stays on one line: the row of dots is dropped here (it repeats "step 5 of 7") */
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {column-gap: 10px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-meter {display: none !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-position {flex: none;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-detail {flex: 0 1 auto;}
@@ -2227,7 +2208,6 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run.up-no
    A width limit added with the 50/50 change made each half 28px narrower than its column, which
    left a 42px gap between the halves and 40px at the right. The limit is gone: 12px between the
    halves, 12px at the right, 12px at the left, the same as round the top panel. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] {column-gap: 12px !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] > .branch-shell {overflow: visible !important;}
 
 /* ---------- Page to page (the side panel: New check, Projects, Connections) ----------
@@ -2266,7 +2246,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 /* ---------- Work time is easy to read ----------
    It sat as small text over the processor's pins. It is now on its own solid plate, with the time
    in a larger weight, and the processor keeps to its own row beside the title. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {position: relative; z-index: 3; display: grid !important; justify-items: end; gap: 3px !important; padding: 6px 12px 7px !important; border: 1px solid rgba(200,238,219,.2) !important; border-radius: 10px !important;
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {position: relative; z-index: 3; display: grid !important; justify-items: end; border: 1px solid rgba(200,238,219,.2) !important;
   background: rgba(3,10,8,.88) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.08), 0 8px 18px -10px rgba(0,0,0,.9) !important; text-align: right;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock small {font: 600 11px/9.5px "Martian Mono", "IBM Plex Mono", monospace !important; letter-spacing: .14em; text-transform: uppercase; color: #9fd9c0 !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock strong {font: 650 17px/1 "IBM Plex Mono", ui-monospace, monospace !important; letter-spacing: .01em; color: #f4fff9 !important; font-variant-numeric: tabular-nums;}
@@ -2286,8 +2266,8 @@ html[data-upgrades="on"] body[data-page="settings"] .up-howto {-webkit-backdrop-
    seven steps with the current one lit; what it is waiting for, in the largest type; and the next
    action as a chip. The app's own result count stays once there are results to count. */
 html[data-upgrades="on"] #comparison-overview .verdict-runs {grid-template-rows: auto !important;}
-html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: grid !important; grid-row: auto !important; grid-template-rows: none !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name model" "update update" "count count" "track track"; align-content: start !important; gap: 10px 12px !important; height: auto !important; min-height: 0; padding: 16px 18px 16px !important; text-align: left;
-  border: 1px solid rgba(200,238,219,.16) !important; border-radius: 14px !important; background: linear-gradient(135deg, rgba(236,255,247,.06), rgba(236,255,247,.015) 50%, rgba(236,255,247,.03)), rgba(3,9,7,.5) !important; box-shadow: inset 1px 1px 0 rgba(240,255,249,.14), 0 14px 30px -20px rgba(0,0,0,.9) !important; transition: border-color .2s, background-color .2s;}
+html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: grid !important; grid-row: auto !important; grid-template-rows: none !important; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name model" "update update" "count count" "track track"; height: auto !important; min-height: 0; text-align: left;
+  border: 1px solid rgba(200,238,219,.16) !important; background: linear-gradient(135deg, rgba(236,255,247,.06), rgba(236,255,247,.015) 50%, rgba(236,255,247,.03)), rgba(3,9,7,.5) !important; box-shadow: inset 1px 1px 0 rgba(240,255,249,.14), 0 14px 30px -20px rgba(0,0,0,.9) !important; transition: border-color .2s, background-color .2s;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card:hover {border-color: rgba(200,238,219,.5) !important; background-color: rgba(8,20,16,.6) !important;}
 html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-run-name {grid-area: name; align-self: center; font: 600 11px/12.6px "Martian Mono", "IBM Plex Mono", monospace !important; letter-spacing: .14em; text-transform: uppercase; color: #a6f2cf !important;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .up-run-card > .verdict-model {grid-area: model; justify-self: end; align-self: center; max-width: 100%; padding: 4px 9px; border: 1px solid rgba(200,238,219,.18); border-radius: 7px; background: rgba(3,9,7,.45); font: 550 11.5px/1.2 "IBM Plex Mono", ui-monospace, monospace !important; color: #e6f6ee !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
@@ -2310,7 +2290,7 @@ html[data-upgrades="on"] #comparison-overview .up-run-card.up-no-count > .verdic
 html[data-upgrades="on"] #comparison-overview .up-run-card::after, html[data-upgrades="on"] #comparison-overview .up-run-card::before {display: none !important;}
 /* the two run cards sit side by side in one row, each only as tall as its contents */
 html[data-upgrades="on"] #comparison-overview .verdict-runs {grid-template-rows: none !important;}
-html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {grid-row: 1 !important; align-self: start !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {grid-row: 1 !important; }
 
 /* ---------- Comparison Overview: the run cards hold their shape at any width ----------
    The first version of these cards was laid out on the app's own grid and collapsed into two
@@ -2319,10 +2299,10 @@ html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict
    in a narrower window they move under the headline as one full-width row. */
 html[data-upgrades="on"] #comparison-overview .comparison-verdict {grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) !important;}
 html[data-upgrades="on"] #comparison-overview .verdict-runs {display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: none !important; min-width: 0; width: auto !important;}
-html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: flex !important; flex-direction: column; align-items: stretch !important; justify-content: flex-start; gap: 10px !important; position: relative; grid-row: auto !important; grid-column: auto !important; min-width: 0; width: auto !important; height: auto !important; padding: 15px 16px 16px !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: flex !important; flex-direction: column; justify-content: flex-start; position: relative; grid-row: auto !important; grid-column: auto !important; min-width: 0; width: auto !important; height: auto !important; }
 html[data-upgrades="on"] #comparison-overview .up-run-card > :not(.verdict-run-name, .verdict-model, .up-run-update, .verdict-count, .verdict-run-track) {display: none !important;}
 html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-run-name {display: block; padding-right: 48%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 22px !important;}
-html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .up-run-card > .verdict-model {position: absolute; top: 13px; right: 14px; max-width: 46%; box-sizing: border-box; margin: 0 !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .up-run-card > .verdict-model {position: absolute; top: 13px; right: 14px; max-width: 46%; box-sizing: border-box; }
 html[data-upgrades="on"] #comparison-overview .up-run-card > .up-run-update {display: grid !important; gap: 8px; min-width: 0;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .up-run-card > .up-run-update b {font-size: 18px;}
 @media (max-width: 1180px) {
@@ -2356,15 +2336,15 @@ html[data-upgrades="on"] #comparison-overview .overview-decision > .up-next-labe
 html[data-upgrades="on"] #comparison-overview .overview-decision.up-asks > .up-next-label::before {background: #a6f2cf; box-shadow: 0 0 9px rgba(120,255,200,.9);}
 html[data-upgrades="on"] #comparison-overview .overview-decision > .verdict-headline {grid-area: title; min-width: 0;}
 html[data-upgrades="on"] #comparison-overview .overview-decision .verdict-mark {display: none !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision .verdict-headline h2 {display: block !important; min-width: 0; max-width: 100%; font-size: 22px !important; line-height: 1.2 !important; padding-bottom: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-file {grid-area: file; margin: 0 !important; justify-self: start; padding: 3px 8px; border: 1px solid rgba(200,238,219,.18); border-radius: 6px; background: rgba(3,9,7,.4); font-size: 11px !important; white-space: nowrap;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-owner {grid-area: owner; margin: 0 !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision .verdict-headline h2 {display: block !important; min-width: 0; max-width: 100%; font-size: 22px !important; line-height: 1.2 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-file {grid-area: file; justify-self: start; padding: 3px 8px; border: 1px solid rgba(200,238,219,.18); border-radius: 6px; background: rgba(3,9,7,.4); font-size: 11px !important; white-space: nowrap;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-owner {grid-area: owner; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] #comparison-overview .overview-decision > p:not(.overview-owner) {grid-area: sub; min-width: 0;}
 html[data-upgrades="on"] #comparison-overview .overview-decision > p:empty, html[data-upgrades="on"] #comparison-overview .overview-decision > code:empty {display: none !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {grid-area: action; margin: 0 !important; align-self: center; white-space: nowrap;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {grid-area: action; align-self: center; white-space: nowrap;}
 @media (max-width: 620px) {
   html[data-upgrades="on"] #comparison-overview .overview-decision {grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "label label" "title title" "file owner" "sub sub" "action action";}
-  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {justify-self: start; margin-top: 6px !important;}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {justify-self: start; }
 }
 
 /* ---------- "Review comparison run" pop-up ----------
@@ -2405,10 +2385,9 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review butt
    is too short, at any width, single run or side by side; the run bar grows by one button row for
    each extra row (the page reports how many rows are in use, see runControls). A label longer
    than the whole row is the one case that still shortens, with "…" and the full text on hover. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {overflow: visible !important; row-gap: 6px !important; column-gap: 8px !important; align-content: flex-start; align-items: center;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {overflow: visible !important; align-content: flex-start; align-items: center;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip .decision-actions {display: contents !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {margin: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-run-controls {margin: 0 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start;}
 
 /* ---------- Check results pop-up ("Failed checks" / "Check results" / "Compare check results") ----------
    Brought up to the rest of the app. The flat brown and green bands are gone: the verdict sits on
@@ -2498,12 +2477,10 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-d
    side get the same numbers, so they stay level. Until the first measure, the earlier fixed sizes
    stand in. Inside the run bar the name gives way first (shortening with "…"), so the Work time
    plate keeps its place beside it for as long as there is any room. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {height: auto !important; min-height: calc(var(--up-stage, var(--stage-h)) + var(--up-lane, var(--lane-h))) !important; padding-bottom: calc(var(--up-lane, var(--lane-h)) + 8px) !important; margin-bottom: calc(var(--up-lane, var(--lane-h)) * -1) !important; overflow: hidden !important; align-content: start !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench > .decision-scroll {align-self: start !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {height: auto !important; min-height: var(--up-lane, var(--lane-h)) !important; overflow: visible !important; align-content: flex-start !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {height: auto !important; overflow: hidden !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {height: auto !important; overflow: visible !important; }
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-name > * {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-clock {margin-left: auto !important;}
 }
 
 /* ---------- Terminal header and tools re-flow in a narrow panel ----------
@@ -2511,10 +2488,8 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    boxes to "Tar…" and "Sea". Both rows now wrap: the line count drops under the title when the
    two cannot share a row, and the tools take a second row (search and Log tools) instead of
    shrinking. With room to spare they sit on one row exactly as before. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: wrap !important; row-gap: 2px !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-mast > * {max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {min-width: 0; margin-left: auto;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: wrap !important; row-gap: 6px !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker > select {width: 100%; max-width: 100%;}
 
 /* ---------- Workbench header: the project name is never the first thing to give way ----------
@@ -2533,7 +2508,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
 html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {top: auto !important; right: auto !important; bottom: 76px !important; left: calc(50% + 34px) !important; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, calc(100vw - 120px));
   border: 1px solid rgba(200,238,219,.24) !important; background: linear-gradient(135deg, rgba(236,255,247,.09), rgba(236,255,247,.02) 50%), rgba(6,15,11,.88) !important; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 18px 44px -14px rgba(0,0,0,.85) !important; color: #f1fff8 !important; font: 500 13.5px/1.5 "Onest", system-ui, sans-serif !important; text-align: left; animation: up-notice-in .22s cubic-bezier(.2,.7,.2,1);}
-html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {border-color: rgba(255,179,152,.5) !important; background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.9) !important; box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 18px 44px -14px rgba(0,0,0,.85), 0 0 30px -16px rgba(255,150,115,.8) !important; padding-left: 36px !important;}
+html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {border-color: rgba(255,179,152,.5) !important; background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.9) !important; box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 18px 44px -14px rgba(0,0,0,.85), 0 0 30px -16px rgba(255,150,115,.8) !important; }
 html[data-upgrades="on"] body.guided-app #notice.error:not([hidden])::before {content: ""; position: absolute; left: 16px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
 html[data-upgrades="on"] body.guided-app #notice > button:not(.up-notice-close) {margin-left: 6px; vertical-align: middle;}
 html[data-upgrades="on"] body.guided-app #notice > .up-notice-close {position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: none; color: #b9d3c6; font: 400 20px/1 "Onest", system-ui, sans-serif; cursor: pointer; transition: color .2s, border-color .2s, background .2s;}
@@ -2564,14 +2539,12 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout #codex-shell {--lane-tint: #8ee4b5; --lane-band: rgba(142,228,181,.085); --lane-edge: rgba(142,228,181,.5);}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout #claude-shell {--lane-tint: #76dbf5; --lane-band: rgba(118,219,245,.085); --lane-edge: rgba(118,219,245,.5);}
 @container run-lane (max-width: 1500px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench {padding-top: 74px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {padding-top: 12px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity::before {content: ""; position: absolute; left: 0; right: 0; top: calc(var(--up-stage, 130px) * -1); height: 62px; border-radius: 20px 20px 0 0; border-bottom: 1px solid rgba(236,255,247,.09);
     background: linear-gradient(180deg, var(--lane-band, rgba(236,255,247,.06)), rgba(236,255,247,0)); box-shadow: inset 0 1px 0 var(--lane-edge, rgba(236,255,247,.3)); pointer-events: none;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {left: 18px; top: calc(15px - var(--up-stage, 130px)); margin: 0 !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {left: 62px; right: 132px; top: calc(7px - var(--up-stage, 130px)); margin: 0 !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {left: 18px; top: calc(15px - var(--up-stage, 130px)); }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {left: 62px; right: 132px; top: calc(7px - var(--up-stage, 130px)); }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name > span:first-child {color: var(--lane-tint) !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-clock {right: 18px; top: calc(9px - var(--up-stage, 130px)); margin: 0 !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-clock {right: 18px; top: calc(9px - var(--up-stage, 130px)); }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .build-board {grid-template-columns: fit-content(62%) minmax(0, 1fr) 100px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-artifact {max-width: 190px;}
 }
@@ -2604,13 +2577,11 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content .lane-identit
    below, without moving anything. The stage above it keeps one height too: its row is always as
    tall as the number ring, which is also room for a two-line headline. The panel's size now
    changes only when the window's width does. (The sorting is done by moreActions in the page.) */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {position: relative; height: 32px !important; min-height: 0 !important; overflow: visible !important; align-content: flex-start !important; row-gap: 8px !important; column-gap: 8px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding: 0 !important; margin-top: 2px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-has-more {padding-right: 44px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {height: 32px !important; min-height: 0 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {position: relative; height: 32px !important; overflow: visible !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {height: 32px !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip .up-overflow {visibility: hidden;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-more-open .up-overflow {visibility: visible; position: relative; z-index: 4;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {right: 0; top: 0; z-index: 4; width: 36px !important; height: 32px !important; padding: 0 !important; margin: 0 !important; display: grid !important; place-items: center; border: 1px solid rgba(200,238,219,.2) !important; border-radius: 10px !important; background: rgba(3,9,7,.4) !important; color: #dff7ea !important; cursor: pointer; transition: border-color .2s, background .2s;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {right: 0; top: 0; z-index: 4; width: 36px !important; height: 32px !important; display: grid !important; place-items: center; border: 1px solid rgba(200,238,219,.2) !important; background: rgba(3,9,7,.4) !important; color: #dff7ea !important; cursor: pointer; transition: border-color .2s, background .2s;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more::before {content: ""; width: 16px; height: 4px; border-radius: 2px; background: radial-gradient(circle, currentColor 1.7px, transparent 2.2px) 0 50% / 6px 4px repeat-x;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more:is(:hover, :focus-visible), html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-more-open > .up-more {border-color: rgba(143,233,221,.6) !important; background: rgba(236,255,247,.08) !important; outline: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-more-open::after {content: ""; position: absolute; z-index: 3; left: -10px; right: -10px; top: calc(100% + 4px); height: var(--up-more-h, 48px); border: 1px solid rgba(200,238,219,.24); border-radius: 14px; background: linear-gradient(135deg, rgba(236,255,247,.08), rgba(236,255,247,.02) 50%), rgba(5,13,10,.985);
@@ -2618,7 +2589,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 52px;}
 /* The step line keeps one height in every state (while a run was in progress it stood 8px taller
    and pushed the whole panel down with it). */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {height: 18px !important; min-height: 0 !important; align-items: center !important; overflow: visible !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {height: 18px !important; overflow: visible !important;}
 
 /* ---------- Side by side: the chip picture is labelled "CPU" ----------
    In a half-width panel the chip is small and the processor's name ("ARM64") did not fit on it.
@@ -2637,7 +2608,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    Each half therefore reads the same way as its twin: whose run, the verdict, the step, the
    actions. The single-run views keep their wide arrangement. */
 @container run-lane (max-width: 1500px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; grid-template-columns: minmax(0, 1fr) 100px !important; grid-template-rows: auto auto !important; column-gap: 14px !important; row-gap: 5px !important; align-items: center !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; grid-template-columns: minmax(0, 1fr) 100px !important; grid-template-rows: auto auto !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .build-board {display: contents !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {grid-column: 1 !important; grid-row: 1 !important; min-width: 0; min-height: 52px; align-self: center;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .workflow-readout {grid-column: 1 !important; grid-row: 2 !important; min-width: 0;}
@@ -2659,9 +2630,9 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    Cancel joining the others). The row has one height for a given width, so the panel still
    never changes size. */
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip {display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 44px; height: 44px !important; align-items: stretch !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip {display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 44px; height: 44px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip > .up-run-controls {display: contents !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {width: auto !important; height: 44px !important; padding: 3px 9px !important; overflow: hidden; line-height: 1.2 !important; font-size: 12.5px !important; align-items: center; overflow-wrap: break-word; box-sizing: border-box;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {width: auto !important; height: 44px !important; overflow: hidden; line-height: 1.2 !important; font-size: 12.5px !important; align-items: center; overflow-wrap: break-word; box-sizing: border-box;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip > .up-more {height: 44px !important;}
 }
 
@@ -2672,7 +2643,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content button:not(.p
   /* In the three equal places the count rides on the button's top corner, so the label keeps its
      two lines. */
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {position: relative; overflow: visible !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip button .attempts-left {position: absolute; top: -9px; right: 8px; margin: 0 !important; padding: 1px 7px 2px; border: 1px solid rgba(166,230,201,.5); background: #06130e !important; color: #a6e6c9 !important; box-shadow: 0 2px 8px rgba(0,0,0,.55);}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip button .attempts-left {position: absolute; top: -9px; right: 8px; padding: 1px 7px 2px; border: 1px solid rgba(166,230,201,.5); background: #06130e !important; color: #a6e6c9 !important; box-shadow: 0 2px 8px rgba(0,0,0,.55);}
 }
 
 /* ---------- The terminal's tool row never changes size ----------
@@ -2685,16 +2656,15 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content button:not(.p
      - in a narrow panel it is always two rows with fixed places: Explain and the picker above,
        search, count, arrow and Log tools below.
    (The earlier wrap-when-tight rules for this row are superseded by these.) */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: nowrap !important; row-gap: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 11.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; color: #b9d3c6 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 11.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace !important; color: #b9d3c6 !important;}
 @container run-lane (max-width: 760px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper[data-count] {font-size: 0 !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper[data-count]::after {content: attr(data-count); font: 600 11.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace; color: #dff7ea;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {font-size: 0 !important; width: 32px !important; padding: 0 !important; gap: 0 !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {font-size: 0 !important; width: 32px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest::before {content: "\2193"; font: 600 14px/1 "Onest", system-ui, sans-serif;}
 }
 @container run-lane (max-width: 520px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto auto !important; grid-template-rows: 30px 30px !important; gap: 6px !important; align-items: center !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto auto auto !important; grid-template-rows: 30px 30px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .explanation-trigger {grid-area: 1 / 1 !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker {grid-area: 1 / 2 / 2 / -1 !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {grid-area: 2 / 1 / 3 / 3 !important; width: 100% !important; box-sizing: border-box;}
@@ -2712,29 +2682,25 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
        that ten always fit (the row height is the space left divided by ten, between 22 and 42px);
      - each table's heading, its note and its button share one line.
    Only in a window too short for even 22px rows does a table scroll, inside its own panel. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {overflow: hidden !important; display: flex !important; gap: 12px !important; height: 100% !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 14px 16px !important; row-gap: 10px !important; grid-template-rows: auto auto !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 10px 16px 11px !important; row-gap: 3px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision > p {margin: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-runs {gap: 12px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-rows: auto auto auto !important; column-gap: 16px !important; row-gap: 4px !important; align-items: center; padding: 11px 16px 12px !important; min-height: 0 !important; text-align: left;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {grid-area: 1 / 1 !important; padding: 0 !important; min-width: 0;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {grid-area: 2 / 1 !important; min-width: 0; row-gap: 3px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {grid-area: 1 / 2 / 3 / 3 !important; align-self: end; justify-self: end; padding: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {grid-area: 1 / 1 !important; justify-self: end; align-self: center; margin: 0 !important; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-track {grid-area: 3 / 1 / 4 / 3 !important; margin: 4px 0 0 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {overflow: hidden !important; display: flex !important; height: 100% !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {grid-template-rows: auto auto !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; grid-template-rows: auto auto auto !important; align-items: center; text-align: left;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {grid-area: 1 / 1 !important; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {grid-area: 2 / 1 !important; min-width: 0; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {grid-area: 1 / 2 / 3 / 3 !important; align-self: end; justify-self: end; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {grid-area: 1 / 1 !important; justify-self: end; align-self: center; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-track {grid-area: 3 / 1 / 4 / 3 !important; }
 
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board {grid-template-rows: minmax(0, 1fr) !important; gap: 12px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {container-type: size; min-height: 0 !important; height: auto !important; padding: 14px 20px 14px !important; overflow: hidden auto !important; scrollbar-width: thin; scrollbar-color: rgba(200,238,219,.28) transparent;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {display: flex !important; align-items: center !important; gap: 4px 12px !important; min-height: 32px !important; height: 32px; margin: 0 0 8px !important; flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board {grid-template-rows: minmax(0, 1fr) !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {container-type: size; height: auto !important; overflow: hidden auto !important; scrollbar-width: thin; scrollbar-color: rgba(200,238,219,.28) transparent;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {display: flex !important; height: 32px; flex: none;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .comparison-section-title {display: contents !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head h3 {flex: none; order: 1; margin: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .report-context {order: 2; flex: 1 1 0; min-width: 0; margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head .comparison-checks {order: 3; flex: none; margin-left: auto !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table {margin: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {height: 30px !important; padding-top: 0 !important; padding-bottom: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {height: clamp(22px, calc((100cqh - 138px) / 10), 42px) !important; padding-top: 0 !important; padding-bottom: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {flex: none; margin: 8px 0 0 !important; padding: 6px 11px !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head h3 {flex: none; order: 1; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .report-context {order: 2; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head .comparison-checks {order: 3; flex: none; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {height: 30px !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {height: clamp(22px, calc((100cqh - 138px) / 10), 42px) !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {flex: none; }
 
 /* The memory read-out's icon, a little larger. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #project-ram dt > svg {width: 19px !important; height: 18px !important;}
@@ -2748,7 +2714,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision:not(:has(button:not([hidden]))) > .verdict-headline {max-width: 58%;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision:not(:has(button:not([hidden]))) > p:not(.overview-owner) {grid-area: title !important; justify-self: end; align-self: center; max-width: 40%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 }
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {display: flex !important; flex-wrap: nowrap; align-items: baseline; gap: 10px !important; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {display: flex !important; flex-wrap: nowrap; align-items: baseline; min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > b {order: 1; flex: none; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > small {order: 2; flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > small > span:last-child {overflow: hidden; text-overflow: ellipsis;}
@@ -2767,17 +2733,12 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures thead :is(th, td):not(:first-child) {width: clamp(96px, 29%, 190px);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) > * {white-space: nowrap;}
 @container (max-width: 520px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {padding-left: 6px !important; padding-right: 6px !important; font-size: 12.5px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {font-size: 12.5px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {font-size: 11px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head h3 {font-size: 17px !important;}
 }
 @media (max-height: 860px), (max-width: 999.98px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 10px 14px !important; row-gap: 8px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 7px 14px 8px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision:not(:has(button:not([hidden]))) > p {display: none !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {padding: 8px 14px 9px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {padding: 10px 16px 10px !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {margin-bottom: 4px !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {height: clamp(20px, calc((100cqh - 128px) / 10), 42px) !important;}
 }
 
@@ -2791,7 +2752,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
 }
 /* Run cards: the model's name has its own place at the top right, the matched count under it. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {grid-area: 1 / 2 !important; justify-self: end;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {grid-area: 2 / 2 !important; align-self: center !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {grid-area: 2 / 2 !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {grid-template-columns: minmax(0, 1fr) minmax(0, auto) !important;}
 
@@ -2800,9 +2761,8 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
    The run panels at the top keep their size; the panel underneath (terminal, files, changes,
    checks) takes whatever height is left, however little, and scrolls inside itself as it
    already does for a long log. */
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout {min-height: 0 !important; grid-template-rows: minmax(0, 1fr) !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell {min-height: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 0 !important; height: auto !important; overflow: hidden !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout {grid-template-rows: minmax(0, 1fr) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {height: auto !important; overflow: hidden !important;}
 
 /* ---------- Overview: the measurements fill their panel ----------
    The checks table keeps room for ten rows (the most a project can have). The measurements are a
@@ -2833,7 +2793,6 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
    edge. The shared-baseline line sits at the foot of the checks panel, so the room kept for
    checks a project does not have yet is between the last check and that line. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-checks-table tbody :is(th, td) {height: clamp(20px, calc((100cqh - 122px) / 10), 58px) !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {margin-top: auto !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td) {height: clamp(24px, calc((100cqh - 84px) / 6), 96px) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(4):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 84px) / 4), 96px) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(5):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 84px) / 5), 96px) !important;}
@@ -2862,18 +2821,15 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
        count as a number, "Jump to latest" as an arrow);
      - anything narrower: always two rows, the title above and the tools below. */
 @container run-lane (min-width: 1100.02px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: nowrap !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap !important; max-width: 46%;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {margin-left: 6px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {max-width: 46%;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {width: auto !important;}
 }
 @container run-lane (max-width: 1100px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: wrap !important;}
 }
 @container run-lane (min-width: 1100.02px) and (max-width: 1320px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper[data-count] {font-size: 0 !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper[data-count]::after {content: attr(data-count); font: 600 11.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace; color: #dff7ea;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {font-size: 0 !important; width: 32px !important; padding: 0 !important; gap: 0 !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {font-size: 0 !important; width: 32px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest::before {content: "\2193"; font: 600 14px/1 "Onest", system-ui, sans-serif;}
 }
 
@@ -2882,10 +2838,10 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
    sits on the panel itself: one warm line under the headline, shortened with "…" when the panel
    is narrow (full sentence on hover). It fits inside the stage's fixed row, so the panel keeps
    its size. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {align-content: center; row-gap: 1px !important; min-width: 0;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {display: block !important; order: 5; min-width: 0; max-width: 100%; margin: 0 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px/1.35 "Onest", system-ui, sans-serif !important; color: #ffb398 !important; -webkit-text-fill-color: currentColor;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {align-content: center; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {display: block !important; order: 5; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px/1.35 "Onest", system-ui, sans-serif !important; color: #ffb398 !important; -webkit-text-fill-color: currentColor;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) {max-height: 52px;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {line-height: 1.08 !important; margin: 0 !important; display: block !important; overflow: hidden; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {line-height: 1.08 !important; display: block !important; overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {line-height: 1.25 !important; font-size: 12px !important;}
 
 /* ---------- Every stage is exactly the same height ----------
@@ -2894,11 +2850,11 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    gap, and their headline rows differed (ring, icon, headline plus reason). All three are now
    laid out the same way, with the headline row at one fixed height, so the panel is the same
    size in every state, not only "about" the same. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; grid-template-columns: minmax(0, 1fr); row-gap: 4px !important; align-content: start !important; margin: 0 !important; padding: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {height: 54px !important; min-height: 0 !important; margin: 0 !important; align-items: center !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {max-height: 54px; min-height: 0 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; grid-template-columns: minmax(0, 1fr); }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {height: 54px !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {max-height: 54px; }
 @container run-lane (max-width: 1500px) {
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {height: 54px !important; min-height: 0 !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {height: 54px !important; }
 }
 
 /* ---------- Single-run views: the model on top too ----------
@@ -2907,15 +2863,13 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    is a band across the top of the panel in that run's colour; the stage (step, headline, chip
    picture) sits under it; the actions stay at the foot. Same parts as before, moved; the panel
    keeps the same height. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .step-workbench {padding-top: 74px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity {padding-top: 12px !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity::before {content: ""; position: absolute; left: 0; right: 0; top: calc(var(--up-stage, 130px) * -1); height: 62px; border-radius: 20px 20px 0 0; border-bottom: 1px solid rgba(236,255,247,.09); background: linear-gradient(180deg, var(--lane-band, rgba(236,255,247,.06)), rgba(236,255,247,0)); box-shadow: inset 0 1px 0 var(--lane-edge, rgba(236,255,247,.3)); pointer-events: none;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {left: 22px; top: calc(15px - var(--up-stage, 130px)); margin: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {left: 70px; top: calc(7px - var(--up-stage, 130px)); margin: 0 !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {left: 22px; top: calc(15px - var(--up-stage, 130px)); }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {left: 70px; top: calc(7px - var(--up-stage, 130px)); }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name > * {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name > span:first-child {color: var(--lane-tint) !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {top: calc(9px - var(--up-stage, 130px)); margin: 0 !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {top: calc(16px - var(--up-stage, 130px)); height: 30px; margin: 0 !important; min-width: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {top: calc(9px - var(--up-stage, 130px)); }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {top: calc(16px - var(--up-stage, 130px)); height: 30px; min-width: 0; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 @container run-lane (min-width: 820.02px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {width: min(360px, 32%);}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {right: 226px;}
@@ -2962,13 +2916,12 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    and icon-only buttons are not "buttons" in this sense and are left alone. The (#_) pieces in
    the selectors only add weight, so these rules win over the older per-page ones.
    ==================================================================================== */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {font-family: "Onest", system-ui, sans-serif !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.2 !important; border-radius: 10px !important; cursor: pointer; transition: background .2s, border-color .2s, color .2s, box-shadow .2s, filter .2s;}
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {align-items: center !important; gap: 8px !important; height: 32px !important; min-height: 0 !important; padding: 0 13px !important; white-space: nowrap;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {font-family: "Onest", system-ui, sans-serif !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.2 !important; cursor: pointer; transition: background .2s, border-color .2s, color .2s, box-shadow .2s, filter .2s;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {height: 32px !important; white-space: nowrap;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) {background: linear-gradient(#b4efd4, #6fcaa7) !important; color: #042015 !important; -webkit-text-fill-color: currentColor; border: 1px solid rgba(225,255,240,.7) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 18px -8px rgba(111,202,167,.7) !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):is(:hover, :focus-visible):not(:disabled) {filter: brightness(1.06); box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 22px -8px rgba(111,202,167,.9) !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) svg {color: inherit !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest) {background: none !important; color: #a6e6c9 !important; border: 1px solid transparent !important; box-shadow: none !important;}
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 10px !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):is(:hover, :focus-visible):not(:disabled) {background: rgba(236,255,247,.07) !important; color: #dff7ea !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.secondary, .comparison-checks, .up-empty-jump, .edit-checks, .explanation-trigger):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {background: rgba(236,255,247,.06) !important; color: #effcf5 !important; border: 1px solid rgba(200,238,219,.28) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.secondary, .comparison-checks, .up-empty-jump, .edit-checks, .explanation-trigger):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary):is(:hover, :focus-visible):not(:disabled), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary:is(:hover, :focus-visible), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a:is(:hover, :focus-visible) {border-color: rgba(200,238,219,.55) !important; background: rgba(236,255,247,.1) !important;}
@@ -2976,15 +2929,15 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, 
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):disabled, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *)[aria-disabled="true"] {opacity: .5 !important; cursor: not-allowed; filter: none !important;}
 /* "Jump to latest" keeps its own lettering rule (it turns into an arrow where the row is tight),
    so it takes only the shape and colours here. */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar .jump-latest:not([hidden]) {font-family: "Onest", system-ui, sans-serif !important; font-weight: 600 !important; border-radius: 10px !important; background: rgba(236,255,247,.06) !important; color: #effcf5 !important; border: 1px solid rgba(200,238,219,.28) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar .jump-latest:not([hidden]) {font-family: "Onest", system-ui, sans-serif !important; font-weight: 600 !important; background: rgba(236,255,247,.06) !important; color: #effcf5 !important; border: 1px solid rgba(200,238,219,.28) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
 /* The rules above never set "display": several buttons are kept off screen by older rules, and
    forcing a display value brought one of them back. Links that act as buttons are the exception
    (a link is inline by default and would ignore the height). */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {display: inline-flex !important; align-items: center !important; justify-content: center; height: 32px !important;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {display: inline-flex !important; justify-content: center; height: 32px !important;}
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
   /* In the three equal action places every one is the same height, the Download link included,
      and the attempts tag sits clear of a two-line label. */
-  html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {height: 44px !important; text-align: center; padding: 3px 9px !important; line-height: 1.2 !important;}
+  html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {height: 44px !important; text-align: center; line-height: 1.2 !important;}
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip button .attempts-left {top: -13px !important;}
 }
 
@@ -2994,11 +2947,10 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloa
    action row keeps its place even in a state that has no actions, so the panel stays one size,
    and the note under the headline is quiet rather than warm (a pause or cancel is the user's own
    doing, not a fault). */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(60px, var(--up-lane, var(--lane-h))) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason[data-tone="note"] {color: #b9d3c6 !important;}
 /* Links in the action row are buttons too ("Open Settings", "All projects"): same lettering,
    same height. One without a strength of its own is a plain one. */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {display: inline-flex !important; align-items: center !important; justify-content: center; height: 32px; padding: 0 13px; font-family: "Onest", system-ui, sans-serif !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.2 !important; border-radius: 10px !important; white-space: nowrap;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {display: inline-flex !important; justify-content: center; height: 32px; padding: 0 13px; font-family: "Onest", system-ui, sans-serif !important; font-size: 12.5px !important; font-weight: 600 !important; line-height: 1.2 !important; white-space: nowrap;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not(.primary, .secondary, .primary-download, [hidden]) {padding: 0 10px; background: none !important; color: #a6e6c9 !important; border: 1px solid transparent !important; box-shadow: none !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not(.primary, .secondary, .primary-download):is(:hover, :focus-visible) {background: rgba(236,255,247,.07) !important; color: #dff7ea !important;}
 
@@ -3008,8 +2960,8 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout
    panel down. It is now a glass card laid over the top of the panel (nothing underneath moves),
    in the same warm treatment as other problems, with the standard button. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-area > .working-bar {position: relative;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {left: 10px; right: 10px; top: calc(100% + 6px); z-index: 7; display: flex !important; align-items: center; gap: 12px; margin: 0 !important; padding: 8px 8px 8px 14px !important; box-sizing: border-box;
-  border: 1px solid rgba(255,179,152,.5) !important; border-radius: 12px !important; background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.95) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {left: 10px; right: 10px; top: calc(100% + 6px); z-index: 7; display: flex !important; align-items: center; gap: 12px; box-sizing: border-box;
+  border: 1px solid rgba(255,179,152,.5) !important; background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.95) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 16px 36px -14px rgba(0,0,0,.9) !important; color: #ffdccd !important; font: 500 13px/1.4 "Onest", system-ui, sans-serif !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error > span {flex: 1 1 auto; min-width: 0; color: inherit !important; font: inherit !important; display: flex; align-items: center; gap: 10px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error > span::before {content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
@@ -3102,12 +3054,9 @@ html[data-upgrades="on"]:not(#_) body[data-page="workspace"] .lane-identity .cho
    reads as a row of buttons. The one thing that still differs is the single main action, which
    stays mint so the next step is obvious. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest) {background: rgba(236,255,247,.06) !important; color: #effcf5 !important; -webkit-text-fill-color: currentColor; border: 1px solid rgba(200,238,219,.28) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
-html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 15px !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):is(:hover, :focus-visible):not(:disabled) {border-color: rgba(200,238,219,.55) !important; background: rgba(236,255,247,.1) !important; color: #effcf5 !important;}
 /* Same inner spacing as the buttons beside them, in the wide row and in the tight one. */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 15px !important;}
 @container run-lane (max-width: 820px) {
-  html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 10px !important;}
 }
 
 /* ---- The main button matches the rest ----
@@ -3119,12 +3068,11 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(but
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) :is(svg, small, span) {color: inherit !important;}
 
 /* ---------- Compare switch: the same height and lettering as the buttons beside it ---------- */
-html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {display: inline-flex !important; align-items: center !important; height: 32px !important; min-height: 0 !important; padding: 0 11px !important; font: 600 12.5px/1.2 "Onest", system-ui, sans-serif !important; border-radius: 10px !important;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {display: inline-flex !important; height: 32px !important; font: 600 12.5px/1.2 "Onest", system-ui, sans-serif !important; }
 
 /* ---------- Workbench header: the route sits under the start of the name ----------
    It was centred under the name, which reads as "left" under a short name and as "adrift in the
    middle" under a long one. */
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #journey-environments {align-self: flex-start !important; margin-left: 0 !important;}
 
 /* ---------- Workbench header while two runs are compared: two rows, always ----------
    The header wrapped item by item, so a long project name pushed the buttons to a second row and
@@ -3141,7 +3089,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > .mast-hardware {grid-column: 3; grid-row: 1; justify-self: end;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > #comparison-controls:not([hidden]) {display: contents !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > #comparison-controls:not([hidden]) > .comparison-panes {grid-column: 1 / -1; grid-row: 2; justify-self: start;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > #project-tools {grid-column: 1 / -1; grid-row: 2; justify-self: end; margin: 0 !important; flex-wrap: nowrap !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > #project-tools {grid-column: 1 / -1; grid-row: 2; justify-self: end; }
 }
 @media (min-width: 960px) and (max-width: 1099.98px) {
   /* tabs as wide as their words, so tabs and buttons still share the row in a narrow window */
@@ -3158,22 +3106,17 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
    buttons take a row of their own, and the terminal keeps its older two-row tool grid. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell :is(.console-mast h2, .console-mast .title-ink, .shelf-heading h3) {font-size: 18px !important; line-height: 22px !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-channel {display: none !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap !important; min-height: 0 !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip .console-scale {overflow: visible !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-identity > :is(h3, small) {display: block; overflow: hidden !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important;}
 @container run-lane (max-width: 540px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip .console-scale {overflow: hidden !important;}
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading:has(> .shelf-tools > :nth-child(2)) {flex-wrap: wrap !important;}
 }
 }
 
 /* =========================================================
    The look's overrides
    ========================================================= */
-/* Declarations that must win over everything in the base layer above, in the order they had there.
-   A declaration belongs here only when no script sets its property inline and nothing animates it:
-   a plain declaration loses to both, which is why some !important markers stay in the layer. */
+@layer look-overrides {
 /* 4 · Connections: keyring account list and stacked Access plates */
 html[data-upgrades="on"] .account-inspector .connection-signals {gap: 9px;}
 html[data-upgrades="on"] .account-inspector .inspector-access dl > div {padding: 22px 26px;}
@@ -3565,3 +3508,247 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex: 0 0 auto;}
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip {flex: 0 1 auto;}}
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools:has(> :nth-child(2)) {flex: 1 0 100%; justify-content: flex-start;}}
+}
+
+/* Layout declarations that must also beat look-overrides, kept in their original source order.
+   This layer gives them precedence without the retired Clean mode qualifier. */
+@layer look-layout {
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {margin: 0 auto 2px; padding: 0; align-self: center; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero {margin-bottom: 14px;}
+html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-grid {row-gap: 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 18px 24px 14px; border-radius: 20px 20px 0 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {padding: 9px 20px; gap: 16px; border-radius: 0 0 20px 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .working-area {margin-top: 14px; border-radius: 20px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {align-items: center; padding: 10px 16px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {gap: 8px; align-items: center;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {min-height: 0; margin: 0; padding: 0 12px; border-radius: 9px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar select {padding-right: 28px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-menu:not([hidden]) {padding: 8px 16px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {column-gap: 2ch; padding: 6px 10px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 10px; padding: 12px 18px 14px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 16px 18px 12px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell {flex-direction: column;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 220px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare {column-gap: 14px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 10px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 14px 18px 12px;}
+}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {padding: 0 18px; border-radius: 11px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run {border-radius: 15px; padding: 15px 17px 16px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {border-radius: 4px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {padding: 0 12px; border-radius: 9px;}
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 12px; padding: 13px 22px 15px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {padding: 8px 14px 10px; row-gap: 8px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {flex-wrap: nowrap; gap: 6px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, a, summary, select, input) {padding: 0 10px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {padding-right: 22px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {column-gap: 1.2ch;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {min-height: 0; padding: 16px 24px calc(var(--lane-h) + 8px); margin-bottom: calc(var(--lane-h) * -1); border-radius: 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: 0; border-radius: 0 0 20px 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 0;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 10px 22px 12px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {padding: 14px 18px calc(var(--lane-h) + 8px);}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 10px 18px 12px;}
+}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 12px 22px 18px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 11px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 12px 18px 18px;}
+}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .project-record {padding-left: 22px; padding-right: 22px;}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-columns {padding-left: 22px; padding-right: 22px;}
+@media (max-width: 1180px) {
+  html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list.drafts-list :is(.record-columns, .project-record) {column-gap: 14px;}
+}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record {align-items: center; gap: 1px 8px; padding: 7px 8px;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage {align-items: flex-end;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {padding-top: 12px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 9px 22px 14px; row-gap: 6px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 5px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 9px 18px 14px;}
+}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > :is(.terminal-output, .terminal-empty) {margin-top: 42px; border-radius: 0 0 12px 12px;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {border-radius: 12px; padding: 8px 12px;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 204px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 138px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .decision-scroll {align-self: safe center;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 7px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {align-items: center; column-gap: 14px; row-gap: 0; min-height: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {gap: 10px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact {gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-left: auto; margin-right: 0;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {column-gap: 10px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] {column-gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {gap: 3px; padding: 6px 12px 7px; border-radius: 10px;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-content: start; gap: 10px 12px; padding: 16px 18px 16px; border-radius: 14px;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-self: start;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-items: stretch; gap: 10px; padding: 15px 16px 16px;}
+html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-model {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision .verdict-headline h2 {padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-file {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-owner {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {margin: 0;}
+@media (max-width: 620px) {
+  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {margin-top: 6px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {row-gap: 6px; column-gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-run-controls {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {min-height: calc(var(--up-stage, var(--stage-h)) + var(--up-lane, var(--lane-h))); padding-bottom: calc(var(--up-lane, var(--lane-h)) + 8px); margin-bottom: calc(var(--up-lane, var(--lane-h)) * -1); align-content: start;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench > .decision-scroll {align-self: start;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: var(--up-lane, var(--lane-h)); align-content: flex-start;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-clock {margin-left: auto;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: wrap; row-gap: 2px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: wrap; row-gap: 6px;}
+html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {padding-left: 36px;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench {padding-top: 74px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {padding-top: 12px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {margin: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {margin: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-clock {margin: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {min-height: 0; align-content: flex-start; row-gap: 8px; column-gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding: 0; margin-top: 2px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-has-more {padding-right: 44px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {padding: 0; margin: 0; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {min-height: 0; align-items: center;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench :is(.journey-outcome, .journey-decision) {column-gap: 14px; row-gap: 5px; align-items: center;}
+}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip {align-items: stretch;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {padding: 3px 9px;}
+}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip button .attempts-left {margin: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: nowrap; row-gap: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {margin: 0;}
+@container run-lane (max-width: 760px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {padding: 0; gap: 0;}
+}
+@container run-lane (max-width: 520px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {gap: 6px; align-items: center;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 14px 16px; row-gap: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 10px 16px 11px; row-gap: 3px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision > p {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-runs {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {column-gap: 16px; row-gap: 4px; padding: 11px 16px 12px; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {row-gap: 3px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-track {margin: 4px 0 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {min-height: 0; padding: 14px 20px 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {align-items: center; gap: 4px 12px; min-height: 32px; margin: 0 0 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head h3 {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .report-context {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head .comparison-checks {margin-left: auto;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {padding-top: 0; padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {padding-top: 0; padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {margin: 8px 0 0; padding: 6px 11px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {gap: 10px;}
+@container (max-width: 520px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {padding-left: 6px; padding-right: 6px;}
+}
+@media (max-height: 860px), (max-width: 999.98px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 10px 14px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 7px 14px 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {padding: 8px 14px 9px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {padding: 10px 16px 10px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {margin-bottom: 4px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {align-self: center;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {margin-top: auto;}
+@container run-lane (min-width: 1100.02px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: nowrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {margin-left: 6px;}
+}
+@container run-lane (max-width: 1100px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: wrap;}
+}
+@container run-lane (min-width: 1100.02px) and (max-width: 1320px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {padding: 0; gap: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {row-gap: 1px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench :is(.journey-outcome, .journey-decision) {row-gap: 4px; align-content: start; margin: 0; padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 0; margin: 0; align-items: center;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {min-height: 0;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {min-height: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .step-workbench {padding-top: 74px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity {padding-top: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {margin: 0;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {border-radius: 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {align-items: center; gap: 8px; min-height: 0; padding: 0 13px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar .jump-latest:not([hidden]) {border-radius: 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {align-items: center;}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {padding: 3px 9px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(60px, var(--up-lane, var(--lane-h)));}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {align-items: center; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {margin: 0; padding: 8px 8px 8px 14px; border-radius: 12px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 15px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 15px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 10px;}
+}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {align-items: center; min-height: 0; padding: 0 11px; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #journey-environments {align-self: flex-start; margin-left: 0;}
+@media (min-width: 960px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > #project-tools {margin: 0; flex-wrap: nowrap;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex-wrap: nowrap; align-items: center; gap: 8px;}
+@container run-lane (max-width: 540px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading:has(> .shelf-tools > :nth-child(2)) {flex-wrap: wrap;}
+}
+}
