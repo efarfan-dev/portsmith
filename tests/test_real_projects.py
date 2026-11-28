@@ -750,11 +750,18 @@ class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
 class AProjectTooLargeToSendEvenAsTheFilesABuildReads(AskingAModelAboutALibrary):
     """It used to stop there with nothing to press. Now the model gets the files the failure names."""
 
+    # src/tally.c carries a real finding for linux-arm64: tally_scale's result depends on whether
+    # plain char is signed (a byte of 200 is -56 on x86 and 200 on ARM Linux). Until 2026-11-28 this
+    # test leaned on false findings instead ("'tally.h' file not found", for a header in include/),
+    # which the analysis no longer reports.
     FILES = dict(
         LIBRARY,
         **{
-            "include/unused_%02d.h" % n: b"#pragma once\n" + b"/* a long header nothing includes */\n" * 300
-            for n in range(36)
+            "src/tally.c": LIBRARY["src/tally.c"] + b"int tally_scale(char c) { return c / 4; }\n",
+            **{
+                "include/unused_%02d.h" % n: b"#pragma once\n" + b"/* a long header nothing includes */\n" * 300
+                for n in range(36)
+            },
         },
     )
 
@@ -768,19 +775,20 @@ class AProjectTooLargeToSendEvenAsTheFilesABuildReads(AskingAModelAboutALibrary)
         sent = {name.split("/", 1)[1] for name in context["source_files"]}
         self.assertEqual(
             sent,
-            {
-                "CMakeLists.txt",
-                "cmake/TestList.cmake",
-                "include/tally.h",
-                "src/tally.c",
-                "test/main.c",
-                "test/sum_test.c",
-            },
-            "the build files, the files a finding points at, and the header they include",
+            {"CMakeLists.txt", "cmake/TestList.cmake", "include/tally.h", "src/tally.c"},
+            "the build files, the file the finding points at (src/tally.c), and the header it includes",
+        )
+        self.assertIn(
+            "tally_scale",
+            " ".join(
+                f["message"]
+                for f in context["target_analysis"]["findings"]
+                if f.get("path", "").endswith("src/tally.c")
+            ),
         )
         scope = context["source_scope"]
         self.assertEqual(scope["policy"], "files-the-failure-names-v1")
-        self.assertEqual(scope["sent"], 6)
+        self.assertEqual(scope["sent"], 4)
         self.assertEqual(len([name for name in scope["not_sent"] if "/include/unused_" in name]), 36)
         self.assertIn("ask for that file by its listed name", context["instructions"])
         self.assertNotIn("Only the files a build reads are supplied", context["instructions"])
