@@ -14,6 +14,7 @@ import zipfile
 import zlib
 
 import mission_control_next.file_handling.policy as policy
+from mission_control_next.file_handling import encodings
 from mission_control_next.storage.identities import identity
 from mission_control_next.storage.identities import source_tree
 
@@ -29,6 +30,9 @@ class ValidatedUpload:
     original: bytes
     files: Mapping[str, bytes]
     directories: Tuple[str, ...]
+    # {path: {"from": encoding, "prints": bool}} for source files that arrived in an older encoding and
+    # are kept as UTF-8 copies. `original` is the upload exactly as it arrived.
+    converted: Mapping[str, Any] = MappingProxyType({})
 
     @property
     def tree(self) -> dict:
@@ -99,6 +103,9 @@ def collision_key(name: str) -> Any:
     return unicodedata.normalize("NFC", name).casefold()
 
 
+SOURCE_KINDS = ("source", "header", "module", "included_implementation")
+
+
 def _validate_contents(files: dict) -> Any:
     if not files or not any(policy.project_material(name) for name in files):
         raise UploadError(
@@ -111,7 +118,7 @@ def _validate_contents(files: dict) -> Any:
                 + name.rsplit("/", 1)[-1]
                 + "). Nothing was added. Remove it and upload again."
             )
-        if policy.classify(name)["kind"] in ("source", "header", "module", "included_implementation"):
+        if policy.classify(name)["kind"] in SOURCE_KINDS:
             try:
                 raw.decode("utf-8-sig")
             except UnicodeDecodeError:
@@ -234,8 +241,16 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                 "That ZIP is damaged or could not be read. Nothing was added. Make the ZIP again and try once more."
             ) from None
         upload_kind = "zip"
+    files, converted = encodings.to_utf8(files, lambda name: policy.classify(name)["kind"] in SOURCE_KINDS)
     _validate_contents(files)
-    return ValidatedUpload(filename, upload_kind, raw, MappingProxyType(dict(files)), tuple(sorted(directories)))
+    return ValidatedUpload(
+        filename,
+        upload_kind,
+        raw,
+        MappingProxyType(dict(files)),
+        tuple(sorted(directories)),
+        MappingProxyType(dict(converted)),
+    )
 
 
 def read_upload(path: Any) -> Any:

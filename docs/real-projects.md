@@ -365,6 +365,61 @@ This is one run on one version of mio. We have not reported it to mio's authors 
 - **A test that runs something the project does not build** (CMake itself, a script) is still run
   with the suite, and may need tools the build machine does not have, as xml.c's valgrind tests do.
 
+## 29 November 2026: source saved in an older encoding
+
+Of twelve real projects with comments in another language, six could not be uploaded: their
+source is saved as GBK or as Windows Western European, not UTF-8, and everything in Portsmith
+reads source as UTF-8. Now such a project is converted once, at upload. The upload itself is kept
+as it arrived, and the conversion is written into the file list and into the plan.
+
+**Which encoding a file is in cannot be read off the file.** The same bytes are valid Chinese,
+valid Cyrillic and valid Western European. So the choice is made for the whole project and only
+when exactly one reading looks like a language: the bytes decode with no error in every file, the
+characters that come out are the kind that language writes and are laid out the way it writes
+them, and enough of them are among its commonest. Each file is judged as well as the project as
+a whole. When no reading passes, or two do, nothing is guessed and the upload is refused as
+before. Eight encodings are recognised: GBK, Big5, Shift-JIS, EUC-JP, EUC-KR, Windows-1251,
+KOI8-R and Windows-1252.
+
+| The twelve real projects | Before | After |
+| --- | --- | --- |
+| Accepted | 6 | 11 |
+| Refused | 6 | 1 |
+
+| Converted project | Files converted | Read as | Files where the text is also inside quotes |
+| --- | --- | --- | --- |
+| DataStructure (Chinese) | 122 | GBK | 57 |
+| datastructure_yanweimin (Chinese) | 198 | GBK | 109 |
+| Estrutura-de-Dados-em-C (Portuguese) | 33 | Windows-1252 | 1 |
+| Study-Data-Structures-C (Portuguese) | 2 | Windows-1252 | 0 |
+| estructuras-datos-c (Spanish) | 3 | Windows-1252 | 0 |
+
+The one still refused has a single non-English byte, a decoration inside printed text, which is a
+degree sign in one encoding and a shaded block in another. There is nothing to tell by.
+
+**What conversion changes.** A comment is not part of what a program does, so converting it
+changes nothing. Text inside quotes is: the program built here prints that text as UTF-8, where
+the author's own build printed it in the older encoding. It is the same converted program on the
+original machine and on the target, so the comparison between the two machines still holds. The
+plan says how many files this applies to. In the two Chinese projects it is about half of them.
+
+**A fault our own test found.** The first version judged only the project as a whole. A project
+with one Chinese file and one Portuguese file was accepted, and the Portuguese comments came out
+as Chinese characters: Portuguese text is valid GBK. Each file is now judged too. The figures a
+single file has to reach were set from the real projects: the weakest real Chinese file has 34% of
+its characters among the commonest, and a Portuguese file read as GBK has none.
+
+**What we did not do.**
+
+- We read a sample of the converted comments ourselves, and they are the right words. We did not
+  read all 358 files.
+- We did not build a converted project on a real machine or send one through the reading view.
+- Portsmith never lets a person choose the encoding. When it cannot tell, the only way in is still
+  to save the files as UTF-8.
+- The recognition rules were set from these twelve projects, so the count on them flatters it.
+  Thirteen faults planted in the rules one at a time each make a self-test fail; the first round
+  caught eleven.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
@@ -409,7 +464,10 @@ them, and each is now fixed and covered by a self-test:
 - **Seven AI requests on real libraries, on two failures,** with two models. They went well. That
   is not a track record.
 - **File names in plain ASCII.** A file whose name has other letters is left out and listed.
-- **Source saved as UTF-8.** A project in another encoding is refused at upload.
+- **Source in an older encoding is converted, when Portsmith can tell which.** It recognises
+  eight encodings. A project whose encoding it cannot tell is still refused at upload. Where the
+  text is inside quotes, the program built here prints it as UTF-8; see "Source saved in an
+  older encoding".
 - **Line endings count as a difference.** Portsmith says when that is the only difference.
 - **A project too large to send to a model is cut down, not refused.** If the files a build reads
   do not fit a request, the model gets the build files and the files the failure names, with the

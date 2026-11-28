@@ -441,6 +441,48 @@ class PlanningALibrary(unittest.TestCase):
         self.assertNotIn("test programs", " ".join(plan.get("notes", [])))
         self.assertNotEqual(plan["configuration"]["build"]["target"], "run.sh")
 
+    def test_source_in_an_older_encoding_is_said_in_the_plan_and_on_each_file(self):
+        """Two real Chinese projects and three Portuguese and Spanish ones were refused for being saved as GBK or
+        Windows-1252. They are converted at upload, and that is never silent."""
+        comment = "/* 初始化链表：返回头节点的指针，如果内存不够就返回空指针。 */\n"
+        files = {
+            "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.16)\nproject(list C)\nenable_testing()\n"
+            b"add_executable(list main.c list.c)\nadd_test(NAME runs COMMAND list)\n",
+            "list.c": (comment + "int length(void) { return 0; }\n").encode("gb18030"),
+            "main.c": (
+                comment
+                + '#include <stdio.h>\nint length(void);\nint main(void) { puts("链表的长度"); return length(); }\n'
+            ).encode("gb18030"),
+        }
+        project = app.import_submission("list.zip", archive(files, "list-main"), "List", self.workspace, draft=True)
+        rows = {row["path"].split("/", 1)[1]: row for row in project["inspection"]["files"]}
+        self.assertEqual(rows["list.c"]["converted_from"], "gb18030")
+        self.assertEqual(
+            (rows["list.c"]["prints_converted_text"], rows["main.c"]["prints_converted_text"]), (False, True)
+        )
+        self.assertNotIn("converted_from", rows["CMakeLists.txt"])
+        self.assertEqual(rows["list.c"]["encoding"], "utf-8", "what is kept is UTF-8")
+        kept = [line for line in project["inspection"]["limitations"] if "retained" in line]
+        self.assertEqual(len(kept), 1)
+        self.assertIn("2 source files that arrived in an older encoding are kept as UTF-8 copies", kept[0])
+        plan = app.start_journey(
+            project["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
+        )["plan"]
+        said = [note for note in plan["notes"] if "UTF-8" in note]
+        self.assertEqual(len(said), 1)
+        self.assertIn("2 source files were saved as GBK (Simplified Chinese), not UTF-8", said[0])
+        self.assertIn("In 1 of them that text is also inside quotes", said[0])
+        self.assertIn(said[0], plan["warnings"], "it is shown with the plan's other notes")
+
+    def test_a_project_in_utf8_says_what_it_always_said(self):
+        raw = (EXAMPLES / "shopping-total.zip").read_bytes()
+        project = app.import_submission("shopping-total.zip", raw, "Shopping", self.workspace, draft=True)
+        self.assertIn(
+            "All accepted file bytes and the original upload are retained unchanged.",
+            project["inspection"]["limitations"],
+        )
+        self.assertFalse(any("converted_from" in row for row in project["inspection"]["files"]))
+
     def test_an_example_is_planned_exactly_as_before(self):
         raw = (EXAMPLES / "thermal-drift-cpp.zip").read_bytes()
         project = app.import_submission("thermal-drift-cpp.zip", raw, "Thermal Drift", self.workspace, draft=True)

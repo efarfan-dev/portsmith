@@ -10,6 +10,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+from mission_control_next.file_handling import encodings
 from mission_control_next.file_handling.validation import UploadError, validate_upload
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
@@ -52,6 +53,114 @@ class AcceptedUploads(unittest.TestCase):
         }.items():
             with self.subTest(label):
                 validate_upload("project.zip", data)
+
+
+# One comment in each language, the way a programmer writes one, and the encoding its projects were saved in.
+OLDER = {
+    "gb18030": "/* 初始化链表：返回头节点的指针，如果内存不够就返回空指针。 */\n/* 在表中查找元素，找到返回它的位置，没有找到返回零。 */\n",
+    "big5": "/* 初始化鏈表：返回頭節點的指針，如果記憶體不夠就返回空指針。 */\n/* 在表中查找元素，找到返回它的位置，沒有找到返回零。 */\n",
+    "shift_jis": "/* リストを初期化して、先頭ノードへのポインタを返します。 */\n/* 要素を検索して、見つかった位置を返します。 */\n",
+    "euc_jp": "/* リストを初期化して、先頭ノードへのポインタを返します。 */\n/* 要素を検索して、見つかった位置を返します。 */\n",
+    "euc_kr": "/* 리스트를 초기화하고 첫 노드의 포인터를 돌려준다. */\n/* 원소를 찾아서 그 위치를 돌려주고, 없으면 영을 돌려준다. */\n",
+    "cp1251": "/* Создаёт пустой список и возвращает указатель на его голову. */\n/* Ищет элемент в списке и возвращает его позицию. */\n",
+    "koi8_r": "/* Создаёт пустой список и возвращает указатель на его голову. */\n/* Ищет элемент в списке и возвращает его позицию. */\n",
+    "cp1252": "/* Função que aloca um espaço na memória e devolve o ponteiro para a célula. */\n/* Búsqueda del nodo según su posición. */\n",
+}
+CODE = "int find(const int *list, int n, int x) { for (int i = 0; i < n; i++) if (list[i] == x) return i + 1; return 0; }\n"
+
+
+class SourceInAnOlderEncoding(unittest.TestCase):
+    """Half the real projects with comments in another language were refused: saved as GBK or Windows-1252."""
+
+    def test_each_encoding_is_read_as_itself_and_no_other(self):
+        for encoding, comment in OLDER.items():
+            with self.subTest(encoding):
+                raw = (comment + CODE).encode(encoding)
+                self.assertFalse(encodings.is_utf8(raw), "the fixture must not be UTF-8 already")
+                self.assertEqual(encodings.recognise([raw]), (encoding, [encoding]))
+
+    def test_the_project_is_kept_as_utf8_copies_and_the_upload_as_it_arrived(self):
+        comment = OLDER["gb18030"]
+        packed = project_zip(
+            ("project/list.c", (comment + CODE).encode("gb18030")), ("project/logo.png", b"\x89PNG\xff\xfe")
+        )
+        upload = validate_upload("project.zip", packed)
+        self.assertEqual(upload.files["project/list.c"].decode(), comment + CODE)
+        self.assertEqual(dict(upload.converted), {"project/list.c": {"from": "gb18030", "prints": False}})
+        self.assertEqual(upload.original, packed, "the upload itself is not rewritten")
+        self.assertEqual(upload.files["project/main.c"], GOOD_C)
+        self.assertEqual(upload.files["project/logo.png"], b"\x89PNG\xff\xfe", "a data file is never converted")
+
+    def test_text_the_program_prints_is_told_apart_from_comments(self):
+        printing = 'int main(void) { puts("初始化链表的指针和节点"); return 0; }\n'
+        upload = validate_upload(
+            "project.zip",
+            project_zip(
+                ("project/quiet.c", (OLDER["gb18030"] + CODE).encode("gb18030")),
+                ("project/loud.c", (OLDER["gb18030"] + printing).encode("gb18030")),
+            ),
+        )
+        self.assertEqual(
+            {name: entry["prints"] for name, entry in upload.converted.items()},
+            {"project/quiet.c": False, "project/loud.c": True},
+        )
+        said = encodings.note(dict(upload.converted))
+        self.assertIn("2 source files were saved as GBK (Simplified Chinese)", said)
+        self.assertIn("In 1 of them that text is also inside quotes", said)
+        quiet = encodings.note({"project/quiet.c": upload.converted["project/quiet.c"]})
+        self.assertIn("1 source file was saved as", quiet)
+        self.assertIn("all in comments, so nothing the program does changes", quiet)
+        self.assertIsNone(encodings.note({}))
+
+    def test_a_project_already_in_utf8_is_not_touched(self):
+        chinese = (OLDER["gb18030"] + CODE).encode()
+        upload = validate_upload("project.zip", project_zip(("project/list.c", chinese)))
+        self.assertEqual(upload.files["project/list.c"], chinese)
+        self.assertEqual(dict(upload.converted), {})
+        self.assertEqual(dict(validate_upload("main.c", GOOD_C).converted), {})
+
+    def refused(self, *entries):
+        with self.assertRaises(UploadError) as caught:
+            validate_upload("project.zip", project_zip(*entries))
+        self.assertIn("cannot read the text", str(caught.exception))
+
+    def test_nothing_is_guessed_when_the_encoding_cannot_be_told(self):
+        """Refused exactly as before, with the same words."""
+        # One decoration character, 0xB0: a degree sign in Windows-1252, a shaded block in the DOS encodings.
+        self.refused(("project/menu.c", b'int main(void) { puts("| \xb0 COLA \xb0 |"); return 0; }\n'))
+        # Too little to go on: two accented letters, each sitting in a word exactly as Spanish writes them.
+        self.refused(("project/tiny.c", "/* está aquí */\nint x;\n".encode("cp1252")))
+        # Two encodings in one project: no one reading fits every file.
+        self.refused(
+            ("project/a.c", (OLDER["gb18030"] + CODE).encode("gb18030")),
+            ("project/b.c", (OLDER["cp1252"] + CODE).encode("cp1252")),
+        )
+        # Bytes that are no text at all.
+        self.refused(("project/noise.c", bytes(range(128, 256)) * 4))
+
+    def test_when_two_readings_fit_neither_is_taken(self):
+        """The same bytes can be good text in two encodings. Then there is nothing to choose by, and no guess."""
+        from unittest.mock import patch
+
+        fits = lambda text, alone: True  # noqa: E731
+        raw = (OLDER["cp1252"] + CODE).encode("cp1252")
+        with patch.object(encodings, "READINGS", (("cp1252", "one", fits), ("latin-1", "another", fits))):
+            self.assertEqual(encodings.recognise([raw]), (None, ["cp1252", "latin-1"]))
+            unchanged, converted = encodings.to_utf8({"a.c": raw}, lambda name: True)
+        self.assertEqual((unchanged, converted), ({"a.c": raw}, {}))
+
+    def test_each_language_is_refused_when_laid_out_like_another(self):
+        """What keeps one language from being read as another: each near miss must pass no reading."""
+        # Accented letters with no plain letter beside them are not a Western European word.
+        self.assertEqual(encodings.recognise(["/* é é é é é é é é */".encode("cp1252")]), (None, []))
+        # Cyrillic letters one at a time inside plain words are accented letters misread: the same bytes
+        # are an ordinary Western European comment, and that is the only reading that passes.
+        mixed = "/* funci\u043en b\u0443squeda posici\u043en m\u0435moria c\u0435lula */".encode("cp1251")
+        self.assertEqual(encodings.recognise([mixed]), ("cp1252", ["cp1252"]))
+        self.assertEqual(mixed.decode("cp1252"), "/* funciîn bósqueda posiciîn måmoria cålula */")
+        # Hanzi that are not the common ones: pairs of bytes that merely decode.
+        rare = "/* 龘靐齉爩鱻麤龗灪吁嚱囖纞 */".encode("gb18030")
+        self.assertEqual(encodings.recognise([rare]), (None, []))
 
 
 class RefusedUploads(unittest.TestCase):

@@ -229,15 +229,37 @@ def inspect_project(upload: Any) -> Any:
         "limitations": [
             "Lexical/static hints only; not a compiler or a complete CMake/Make interpreter.",
             "Macros, conditional branches, generated files and dynamic build logic require explicit configuration.",
-            "All accepted file bytes and the original upload are retained unchanged.",
+            _what_is_kept(upload),
         ],
     }
 
 
+def _what_is_kept(upload: Any) -> str:
+    """Said as it always was, unless source arrived in an older encoding: then the copies are not the bytes sent."""
+    converted = getattr(upload, "converted", None) or {}
+    if not converted:
+        return "All accepted file bytes and the original upload are retained unchanged."
+    return (
+        "The original upload is retained unchanged. %d source file%s that arrived in an older encoding %s kept as "
+        "UTF-8 %s; every other accepted file is retained byte for byte."
+        % (
+            len(converted),
+            "" if len(converted) == 1 else "s",
+            "is" if len(converted) == 1 else "are",
+            "a copy" if len(converted) == 1 else "copies",
+        )
+    )
+
+
 def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -> Any:
     """Record each file's encoding, keep the text of the readable ones, and flag what cannot be built."""
+    # A source file that arrived in an older encoding is kept as a UTF-8 copy; the row says what it was.
+    converted = getattr(upload, "converted", None) or {}
     for name, raw in upload.files.items():
         row = files[name]
+        if name in converted:
+            row["converted_from"] = converted[name]["from"]
+            row["prints_converted_text"] = bool(converted[name]["prints"])
         try:
             text = raw.decode("utf-8-sig")
             row["encoding"] = "utf-8-bom" if raw.startswith(b"\xef\xbb\xbf") else "utf-8"

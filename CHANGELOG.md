@@ -13,6 +13,12 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   in the plan. It also follows a tests folder reached through `${CMAKE_CURRENT_LIST_DIR}`. On real
   machines xml.c behaves the same on ARM Linux, and mio's test is stopped on Windows by the
   sanitizer at a value the library never set. See [docs/real-projects.md](docs/real-projects.md).
+- **Source saved in an older encoding is accepted.** A project saved as GBK, Big5, Shift-JIS,
+  EUC-JP, EUC-KR, Windows-1251, KOI8-R or Windows-1252 is converted to UTF-8 at upload, when
+  Portsmith can tell which it is; otherwise it is refused as before. The upload is kept as it
+  arrived, and the plan says what was converted and in how many files the text is inside quotes,
+  where the program now prints it as UTF-8. Of twelve real projects with comments in another
+  language, eleven can now be uploaded; six could before.
 - **Libraries can be checked.** A library has no program of its own, so Portsmith now builds and
   runs its test program. It reads tests declared through the project's own helper functions, and
   turns on the project's own switch (such as `ENABLE_TESTS`) when the tests are only built with it.

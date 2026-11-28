@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import mission_control_next.workflow.journal as store
 import mission_control_next.file_handling.policy as file_policy
+from mission_control_next.file_handling import encodings
 from mission_control_next.storage import project_store
 import mission_control_next.github.wire as wire
 from mission_control_next.baseline_creation import real_projects
@@ -135,6 +136,15 @@ def proposal(
     left_out = real_projects.leave_out(files, mapping)
     # What Portsmith decided for a real repository; the run's log says each one to the person.
     notes = [real_projects.left_out_note(left_out)] if left_out else []
+    recoded = encodings.note(
+        {
+            row["path"]: {"from": row["converted_from"], "prints": row.get("prints_converted_text", False)}
+            for row in report["files"]
+            if row.get("converted_from")
+        }
+    )
+    if recoded:
+        notes.append(recoded)
     try:
         detected = wire.inspect(files)
     except (ValueError, UnicodeError) as error:
