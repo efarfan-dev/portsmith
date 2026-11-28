@@ -90,6 +90,14 @@ STAGES = {
         actions=["Review target build"],
         decisions=["keep_after_analysis"],
     ),
+    "right after a failed target run, where the local inspection had stopped too": dict(
+        run="failed_unread",
+        stage="attention",
+        step="Step 3 of 7 · Analyze",
+        heading=None,
+        actions=["View diagnostic", "Review target build"],
+        decisions=["keep_after_analysis"],
+    ),
     "reviewing a failed target run": dict(
         run="failed_review",
         stage="tests",
@@ -239,6 +247,15 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
         self.stage("right after a failed target run")
         heading = self.browser.evaluate(HEADING)
         self.assertIn("fail", heading.lower(), "the headline says the target run failed")
+
+    def test_a_failed_target_run_is_the_headline_also_when_the_local_inspection_stopped(self):
+        """mio on Windows: this computer could not read <windows.h>, and the target's test was stopped by the
+        sanitizer. The headline read "Local inspection incomplete", which hid the result."""
+        self.stage("right after a failed target run, where the local inspection had stopped too")
+        heading = self.browser.evaluate(HEADING)
+        self.assertIn("fail", heading.lower(), "the headline says the target run failed")
+        self.assertNotIn("inspection", heading.lower())
+        self.assertNoErrors()
 
     def test_reviewing_a_failed_target_run(self):
         self.check_stage("reviewing a failed target run")
