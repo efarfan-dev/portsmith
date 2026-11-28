@@ -81,10 +81,19 @@ WAITING = {"baseline", "changes", "tests", "complete", "attention", "paused", "c
 def roots(workspace, project):
     with project_store._read_connection(workspace) as connection:
         rows = connection.execute(
-            "SELECT b.* FROM baseline_records b JOIN source_revisions s ON s.id=b.revision_id WHERE s.project_id=? AND b.kind='journey' ORDER BY b.rowid",
+            "SELECT b.* FROM baseline_records b JOIN source_revisions s ON s.id=b.revision_id WHERE s.project_id=? AND b.kind='journey'"
+            + _PLANNED
+            + " ORDER BY b.rowid",
             (project,),
         ).fetchall()
     return [journal._record(row) for row in rows]
+
+
+# Only a run that has its plan is a run. Before the plan was made ahead of the run's own record
+# (see start), a project whose build could not be planned left a bare record behind; reading it
+# failed, and because every run is read when the app starts, the app would not start. Such
+# leftovers are passed over everywhere runs are listed.
+_PLANNED = " AND EXISTS (SELECT 1 FROM baseline_records p WHERE p.parent_id=b.id AND p.kind='journey-plan')"
 
 
 def history(workspace, root):
@@ -253,9 +262,10 @@ def start(
         if comparison_parent
         else retrieve(workspace, project, revision=view["revision"]["id"], query=task[:1024] or None)
     )
+    # The plan comes first: a project whose build cannot be planned must leave no run behind.
+    plan = baseline_plan(workspace, project, original, view["revision"]["id"], options, target)
     root = journal.append(workspace, view["revision"]["id"], "journey", doc, key="journey:" + signature)[0]
     if not _saved(workspace, root, "journey-plan"):
-        plan = baseline_plan(workspace, project, original, view["revision"]["id"], options, target)
         journal.append(
             workspace,
             root["revision_id"],
@@ -288,6 +298,10 @@ def _status(workspace, identifier):
     states = [r for r in records if r["kind"] == "journey-state"]
     current = states[-1]["document"] if states else dict(stage="baseline", message="Preparing baseline")
     plans = [r for r in records if r["kind"] == "journey-plan"]
+    if not plans:
+        raise ValueError(
+            "This check was never planned, so there is nothing to open. Start a new check for the project."
+        )
     executions = [r for r in records if r["kind"] == "journey-execution-result"]
     for shared in [r for r in records if r["kind"] == "journey-shared-baseline"]:
         reference = journal.get(workspace, shared["document"]["record"], "journey-execution-result")
@@ -2023,11 +2037,20 @@ def recover(workspace):
         return []
     with project_store._read_connection(workspace) as connection:
         ids = [
-            row[0] for row in connection.execute("SELECT id FROM baseline_records WHERE kind='journey' ORDER BY rowid")
+            row[0]
+            for row in connection.execute(
+                "SELECT b.id FROM baseline_records b WHERE b.kind='journey'" + _PLANNED + " ORDER BY b.rowid"
+            )
         ]
     resumed = []
     for identifier in ids:
-        value = schedule(workspace, identifier)
+        try:
+            value = schedule(workspace, identifier)
+        except Exception as error:  # one run that cannot be read must never stop the app from starting
+            import logging
+
+            logging.getLogger(__name__).warning("Run %s could not be reopened at start: %s", identifier, error)
+            continue
         if value["active"]:
             resumed.append(identifier)
     return resumed

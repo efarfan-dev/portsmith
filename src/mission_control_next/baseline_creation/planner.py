@@ -24,6 +24,16 @@ def _root(report, files, selected):
         # Preserve a common archive folder, including supporting files.
         parents = {str(PurePosixPath(n).parent) for n in files}
         return parents.pop() if len(parents) == 1 else "."
+
+    # A real repository usually has more than one CMakeLists.txt: the project's own at the top and
+    # others below it for a demo, examples or tests. The one that contains all the others is the
+    # project. Two that sit side by side are two projects, and choosing between them is not ours.
+    def contains(outer, inner):
+        return outer == "." or inner == outer or inner.startswith(outer + "/")
+
+    outermost = [c for c in candidates if all(contains(c, other) for other in candidates)]
+    if len(outermost) == 1:
+        return outermost[0]
     raise ValueError("Several build roots exist. Select build_root explicitly; none was preferred.")
 
 

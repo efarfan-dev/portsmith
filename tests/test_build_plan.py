@@ -141,6 +141,60 @@ class CMakeNinjaCTest(PlannedCommands):
 
 
 class LibrariesThroughVcpkgAndConan(PlannedCommands):
+    def test_the_top_level_build_is_the_project_when_others_sit_inside_it(self):
+        # A real repository (cargs) has its own CMakeLists.txt and another under demo/.
+        def repository(*folders):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                for folder in folders:
+                    archive.writestr(
+                        folder + "CMakeLists.txt",
+                        "cmake_minimum_required(VERSION 3.20)\nproject(p C)\nadd_executable(p main.c)\n",
+                    )
+                    archive.writestr(folder + "main.c", "int main(void) { return 0; }\n")
+            return buffer.getvalue()
+
+        plan, _ = self.plan("Nested builds", "nested.zip", repository("lib/", "lib/demo/", "lib/tests/unit/"))
+        self.assertEqual(plan["build_root"], "lib")
+        with self.assertRaises(ValueError) as refused:
+            self.plan("Side by side", "two.zip", repository("one/", "two/"))
+        self.assertIn("Several build roots", str(refused.exception))
+
+    def test_a_project_that_cannot_be_planned_leaves_no_run_behind(self):
+        from mission_control_next.workflow import journal, journey
+
+        def two_projects():
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                for folder in ("one/", "two/"):
+                    archive.writestr(
+                        folder + "CMakeLists.txt",
+                        "cmake_minimum_required(VERSION 3.20)\nproject(p C)\nadd_executable(p main.c)\n",
+                    )
+                    archive.writestr(folder + "main.c", "int main(void) { return 0; }\n")
+            return buffer.getvalue()
+
+        project = app.import_submission("two.zip", two_projects(), "Unplannable", self.workspace, draft=True)["project"]
+        with self.assertRaises(ValueError):
+            app.start_journey(project["id"], "unknown", "linux-arm64", "", "codex", None, None, self.workspace)
+        self.assertEqual(journey.roots(self.workspace, project["id"]), [])
+        # A bare record left by an earlier version is passed over: it is in no list, the app
+        # still starts with it there, and opening it gives a plain reason.
+        _, _, _ = project_store._load(self.workspace, project["id"], None)
+        revision = project_store.open_project(self.workspace, project["id"], None)["revision"]["id"]
+        leftover = journal.append(
+            self.workspace,
+            revision,
+            "journey",
+            {"project_id": project["id"], "original": "unknown", "target": "linux-arm64", "provider": "codex"},
+            key="journey:leftover",
+        )[0]
+        self.assertEqual(journey.roots(self.workspace, project["id"]), [])
+        self.assertIsInstance(journey.recover(self.workspace), list)
+        with self.assertRaises(ValueError) as refused:
+            journey.status(self.workspace, leftover["id"])
+        self.assertIn("never planned", str(refused.exception))
+
     def test_a_project_without_a_manifest_fetches_nothing(self):
         plan, files = self.example("thermal-drift-cpp.zip")
         self.assertEqual(plan["configuration"]["dependencies"]["manager"], "none")
