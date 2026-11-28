@@ -102,6 +102,7 @@ def proposal(
     revision: Optional[str] = None,
     options: Any = None,
     use_saved_advice: bool = True,
+    target: Optional[str] = None,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
     if options is not None and not isinstance(options, dict):
         raise ValueError("Plan configuration must be a JSON object.")
@@ -165,6 +166,7 @@ def proposal(
             detected["detected"]["executable_targets"],
             options.get("build", {}).get("target"),
             wire.PLATFORMS[platform]["os"],
+            wire.PLATFORMS[target]["os"] if target in wire.PLATFORMS else None,
         )
         if config and "CMakeLists.txt" in files
         else {}

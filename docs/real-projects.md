@@ -360,10 +360,12 @@ This is one run on one version of mio. We have not reported it to mio's authors 
 
 - **mio's three Windows-only tests were not run at all.** There is nothing on Linux to compare
   them with, so they are left out. Running them and reporting what they do would be worth having.
-- **The other direction is not handled.** A test that exists on the original machine and not on
-  the target still stops the comparison, because the plan is written before the target is known.
-- **A test that runs something the project does not build** (CMake itself, a script) is still run
-  with the suite, and may need tools the build machine does not have, as xml.c's valgrind tests do.
+- **The other direction is now handled the same way, but not proven on a real machine.** A test
+  the target's system does not build is left out too and named, so checking mio from Windows
+  against Linux compares the one test both have. We have only run mio from Linux to Windows.
+- **A test that runs something the project does not build** is still run with the suite. When it
+  is a plain program such as valgrind, the plan now names the tests and the program, so a person
+  can take them out; Portsmith does not take them out itself.
 
 ## 29 November 2026: source saved in an older encoding
 
@@ -456,8 +458,8 @@ them, and each is now fixed and covered by a self-test:
 - **Ten tests at most.** Portsmith checks up to ten of a project's tests per run: the first ten
   by default, and you can swap others in. cwalk has 180; we ran ten.
 - **Tests for one system only are not checked.** A library's tests can run through several
-  programs, but a test its build files build only for another system is left out, and a test
-  that exists only on the original machine still stops the comparison.
+  programs, but a test its build files build for only one of the two systems is left out and
+  named in the plan.
 - **CMake only**, with tests registered through CTest.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.

@@ -260,7 +260,13 @@ def baseline_plan(
     known = original in wire.PLATFORMS
     planning_platform = original if known else target or "linux-arm64"
     value, execution_files = planner.proposal(
-        workspace, project, platform=planning_platform, revision=revision, options=options, use_saved_advice=False
+        workspace,
+        project,
+        platform=planning_platform,
+        revision=revision,
+        options=options,
+        use_saved_advice=False,
+        target=target,
     )
     if not value["checks"] and any(d["system"] == "ctest" for d in value["inspection"]["tests"]["declarations"]):
         value["checks"] = [

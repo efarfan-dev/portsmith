@@ -365,7 +365,7 @@ class PlanningALibrary(unittest.TestCase):
             b"add_test(NAME kit-everywhere COMMAND kit-everywhere)\n",
             "fewest",
             original="windows-x64",
-            target="linux-x64",
+            target="windows-arm64",
         )
         self.assertEqual(plan["missing_configuration"], [])
         self.assertEqual(plan["configuration"]["build"]["target"], "kit-everywhere")
@@ -382,21 +382,45 @@ class PlanningALibrary(unittest.TestCase):
     def test_a_test_built_only_for_another_system_is_not_a_check_here(self):
         """mio has one test on Linux and four on Windows. On a real Linux machine its one test passed, and the
         run stopped because the plan had listed all four as checks."""
-        plan = self.several(self.WINDOWS_ONLY, "elsewhere")
+        plan = self.several(self.WINDOWS_ONLY, "elsewhere")  # checked from Linux against Windows
         self.assertEqual(plan["missing_configuration"], [])
-        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere", "kit-not-windows"])
-        self.assertEqual(plan["tests_elsewhere"], ["kit-windows"])
+        # kit-windows does not exist here; kit-not-windows exists here and not on the Windows target.
+        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere"])
+        self.assertEqual(plan["tests_elsewhere"], ["kit-windows", "kit-not-windows"])
         said = [note for note in plan["notes"] if "another system" in note]
         self.assertEqual(len(said), 1)
         self.assertIn("1 test is built only for another system (kit-windows)", said[0])
         # The tests both machines have are named, so the other machine runs these and not its extra one.
-        self.assertEqual(sorted(plan["checks"][0]["command"]), ["kit-everywhere", "kit-not-windows", "{ctest}"])
+        self.assertEqual(plan["checks"][0]["command"], ["{ctest}", "kit-everywhere"])
         self.assertNotIn("test_programs", plan, "one program is left, so it is the test program as before")
 
-    def test_the_same_library_planned_from_the_other_system(self):
+    def test_without_a_target_only_this_system_decides(self):
+        """A plan asked for with no target named, as the older pages ask: nothing is left out for a machine unknown."""
+        files = {"CMakeLists.txt": b"project(kit C)\nenable_testing()\n" + self.WINDOWS_ONLY}
+        kept = real_projects.library_tests(files, [], [], None, "linux")
+        self.assertEqual(kept["elsewhere"], ["kit-windows"])
+        both = real_projects.library_tests(files, [], [], None, "linux", "windows")
+        self.assertEqual(both["elsewhere"], ["kit-windows", "kit-not-windows"])
+        same = real_projects.library_tests(files, [], [], None, "linux", "linux")
+        self.assertEqual(same["elsewhere"], ["kit-windows"])
+
+    def test_a_test_the_target_does_not_build_is_not_a_check_either(self):
+        """The other way round: checked from Windows against Linux, the Windows-only test exists on the original
+        and the target has nothing to compare it with. Left in, it stopped the comparison."""
         plan = self.several(self.WINDOWS_ONLY, "elsewhere2", original="windows-x64", target="linux-x64")
+        self.assertEqual(plan["missing_configuration"], [])
+        self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere"])
+        self.assertEqual(plan["tests_elsewhere"], ["kit-not-windows", "kit-windows"])
+        notes = " ".join(plan["notes"])
+        self.assertIn("1 test is built only for another system (kit-not-windows)", notes)
+        self.assertIn("1 test is built for this system and not for the one being checked against (kit-windows)", notes)
+        self.assertEqual(plan["checks"][0]["command"], ["{ctest}", "kit-everywhere"])
+
+    def test_between_two_machines_of_one_system_every_test_of_that_system_is_a_check(self):
+        plan = self.several(self.WINDOWS_ONLY, "elsewhere3", original="windows-x64", target="windows-arm64")
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere", "kit-windows"])
         self.assertEqual(plan["tests_elsewhere"], ["kit-not-windows"])
+        self.assertNotIn("checked against", " ".join(plan["notes"]))
 
     def test_only_cmakes_own_names_for_the_system_decide_where_a_test_is_built(self):
         built = real_projects.built_for
@@ -429,6 +453,29 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(plan["existing_test_files"], [], "the fixture must not lean on a folder called test")
         self.assertTrue(plan["own_tests_only"])
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["first", "second"])
+
+    def test_a_test_that_needs_a_tool_the_build_machine_may_not_have_is_said(self):
+        """xml.c runs two tests under valgrind. On a real build machine they failed the baseline; nothing said why
+        until the build files were read by hand."""
+        plan = self.several(
+            b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
+            b"add_test(NAME kit-one COMMAND kit-one)\n"
+            b"add_test(NAME kit-one-checked COMMAND valgrind --quiet $<TARGET_FILE:kit-one>)\n"
+            b"add_test(NAME kit-one-again COMMAND valgrind --leak-check=full kit-one)\n"
+            b'add_test(NAME script COMMAND "${CMAKE_CURRENT_LIST_DIR}/run.sh")\n'
+            b"add_test(NAME unknown COMMAND ${SOME_TOOL} kit-one)\n",
+            "tool",
+        )
+        said = [note for note in plan["notes"] if "do not show being built" in note]
+        self.assertEqual(len(said), 1)
+        self.assertIn("2 tests run a program the build files do not show being built (valgrind)", said[0])
+        self.assertIn("kit-one-checked, kit-one-again", said[0])
+        # A script in the project and a name that could not be read are not named as missing tools.
+        self.assertNotIn("run.sh", said[0])
+        self.assertNotIn("SOME_TOOL", said[0])
+
+    def test_tests_that_run_only_what_the_project_builds_get_no_such_note(self):
+        self.assertFalse(any("do not show being built" in note for note in self.plan["notes"]))
 
     def test_a_test_that_runs_something_the_project_does_not_build_names_no_program(self):
         """One built program and one script: that is one test program, said as it always was."""
