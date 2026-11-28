@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import plistlib
 import shlex
 import shutil
 import stat
@@ -44,6 +45,8 @@ from mission_control_next import __version__  # noqa: E402
 from mission_control_next.launcher import default_home, running, workspace_for  # noqa: E402
 
 MARKER = "Portsmith start command, written by install/portsmith_setup.py"
+APP_MARKER = "Portsmith app, written by install/portsmith_setup.py"
+ICON = Path("src/mission_control_next/frontend/images/portsmith-mark.png")
 RECORD = "install-record.json"
 
 
@@ -51,9 +54,21 @@ class Layout(NamedTuple):
     home: Path  # the data folder: saved checks, settings, sign-ins, and the environment
     environment: Path
     command: Path  # the start command
+    # What a person double-clicks: Portsmith.app on a Mac, an entry in the applications menu on Linux.
+    # None where there is none (Windows) or when install is asked for the start command alone.
+    app: Optional[Path] = None
 
 
-def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None) -> Layout:
+def default_app() -> Optional[Path]:
+    """Where the thing a person double-clicks goes on this system, in their own folders. None on Windows."""
+    if sys.platform == "darwin":
+        return Path.home() / "Applications" / "Portsmith.app"
+    if os.name != "nt":
+        return Path.home() / ".local" / "share" / "applications" / "portsmith.desktop"
+    return None
+
+
+def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None, app: Optional[Path] = None) -> Layout:
     home = Path(home) if home else default_home()
     if bin_dir is None:
         if os.name == "nt":
@@ -61,7 +76,7 @@ def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None) -> Layou
         else:
             bin_dir = Path.home() / ".local" / "bin"
     name = "portsmith.cmd" if os.name == "nt" else "portsmith"
-    return Layout(home, home / "environment", Path(bin_dir) / name)
+    return Layout(home, home / "environment", Path(bin_dir) / name, Path(app) if app else None)
 
 
 def environment_python(environment: Path) -> Path:
@@ -93,6 +108,98 @@ def is_our_command(path: Path) -> bool:
         return MARKER in path.read_text(errors="replace")[:1000]
     except OSError:
         return False
+
+
+def is_our_app(path: Path) -> bool:
+    """True for a Portsmith.app or a menu entry that install wrote, and for nothing else of that name."""
+    if path.is_symlink():
+        return False
+    try:
+        if path.suffix == ".app":
+            with (path / "Contents" / "Info.plist").open("rb") as stream:
+                return plistlib.load(stream).get("PortsmithWrittenBy") == APP_MARKER
+        return path.is_file() and APP_MARKER in path.read_text(errors="replace")[:1000]
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return False
+
+
+def make_icon(picture: Path, icon: Path) -> bool:
+    """The app's icon, made from the Portsmith mark with the Mac's own tools. False when it could not be made:
+    the app then shows the system's plain icon and works the same."""
+    if not picture.is_file() or not all(Path(tool).is_file() for tool in ("/usr/bin/sips", "/usr/bin/iconutil")):
+        return False
+    sizes = [(16, "16x16"), (32, "16x16@2x"), (32, "32x32"), (64, "32x32@2x"), (128, "128x128")]
+    sizes += [(256, "128x128@2x"), (256, "256x256"), (512, "256x256@2x"), (512, "512x512")]
+    with tempfile.TemporaryDirectory() as folder:
+        pictures = Path(folder) / "Portsmith.iconset"
+        pictures.mkdir()
+        try:
+            for size, name in sizes:
+                made = pictures / ("icon_%s.png" % name)
+                subprocess.run(
+                    ["/usr/bin/sips", "-z", str(size), str(size), str(picture), "--out", str(made)],
+                    check=True,
+                    capture_output=True,
+                    timeout=60,
+                )
+            subprocess.run(
+                ["/usr/bin/iconutil", "-c", "icns", str(pictures), "-o", str(icon)],
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return icon.is_file()
+
+
+def write_app(lay: Layout, source: Path) -> None:
+    """Write what a person double-clicks. It starts Portsmith exactly as the start command does.
+
+    It is made here, on this computer, so the system has no reason to warn about where it came from.
+    """
+    if lay.app is None:
+        return
+    python = environment_python(lay.environment)
+    lay.app.parent.mkdir(parents=True, exist_ok=True)
+    if lay.app.suffix != ".app":
+        entry = (
+            "[Desktop Entry]\n# %s. Remove it with install/uninstall.sh.\nType=Application\nName=Portsmith\n"
+            "Comment=Check that a C or C++ project behaves the same on another system\n"
+            "Exec=%s start\nTerminal=false\nCategories=Development;\n"
+        ) % (APP_MARKER, shlex.quote(str(lay.command)))
+        temporary = lay.app.with_name(lay.app.name + ".new")
+        temporary.write_text(entry)
+        os.replace(temporary, lay.app)
+        return
+    building = lay.app.with_name(lay.app.name + ".new")
+    remove_tree(building)
+    (building / "Contents" / "MacOS").mkdir(parents=True)
+    (building / "Contents" / "Resources").mkdir()
+    has_icon = make_icon(source / ICON, building / "Contents" / "Resources" / "Portsmith.icns")
+    details = dict(
+        CFBundleName="Portsmith",
+        CFBundleDisplayName="Portsmith",
+        CFBundleIdentifier="local.portsmith.launcher",
+        CFBundleExecutable="Portsmith",
+        CFBundlePackageType="APPL",
+        CFBundleShortVersionString=__version__,
+        CFBundleVersion=__version__,
+        LSMinimumSystemVersion="11.0",
+        PortsmithWrittenBy=APP_MARKER,
+    )
+    if has_icon:
+        details["CFBundleIconFile"] = "Portsmith"
+    with (building / "Contents" / "Info.plist").open("wb") as stream:
+        plistlib.dump(details, stream)
+    program = building / "Contents" / "MacOS" / "Portsmith"
+    program.write_text(
+        "#!/bin/sh\n# %s. Remove it with install/uninstall.sh.\nexec %s -I -m mission_control_next.launcher start\n"
+        % (APP_MARKER, shlex.quote(str(python)))
+    )
+    program.chmod(0o755)
+    remove_tree(lay.app)  # only ever one that install wrote: install has checked
+    os.replace(building, lay.app)
 
 
 def is_environment(path: Path) -> bool:
@@ -184,6 +291,11 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
         )
     if lay.environment.exists() and not is_environment(lay.environment):
         raise SystemExit("%s exists but is not a Python environment. We leave it alone." % lay.environment)
+    if lay.app is not None and (lay.app.exists() or lay.app.is_symlink()) and not is_our_app(lay.app):
+        raise SystemExit(
+            "There is already a %s at %s that we did not write. We leave it alone.\n"
+            "Move it away, then run the install again." % (lay.app.name, lay.app.parent)
+        )
     busy = running_ports(lay.home) if lay.home.is_dir() else []
     if busy:
         raise SystemExit(
@@ -192,7 +304,7 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
         )
     previous = read_record(lay.home) or {}
     created = list(previous.get("created_folders", []))
-    for folder in (lay.home, lay.command.parent):
+    for folder in (lay.home, lay.command.parent, *([lay.app.parent] if lay.app else [])):
         while not folder.exists():  # this folder and any parents that are made along with it
             created.append(str(folder))
             folder = folder.parent
@@ -205,6 +317,7 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
     if os.name != "nt":
         temporary.chmod(0o755)
     os.replace(temporary, lay.command)
+    write_app(lay, source)
     write_record(
         lay.home,
         dict(
@@ -214,6 +327,8 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
             environment_created=environment_created,
             command=str(lay.command),
             created_folders=sorted(set(created)),
+            # Named only when there is one, so a record from before reads as it did.
+            **({"app": str(lay.app)} if lay.app else {}),
         ),
     )
     return lay
@@ -261,6 +376,15 @@ def uninstall(lay: Layout) -> List[Path]:
         removed.append(command)
     elif command.exists():
         print("Left %s in place: it is not the start command we wrote." % command)
+    app = Path(record["app"]) if record.get("app") else None
+    if app is not None and is_our_app(app):
+        if app.suffix == ".app":
+            remove_tree(app)
+        else:
+            app.unlink()
+        removed.append(app)
+    elif app is not None and (app.exists() or app.is_symlink()):
+        print("Left %s in place: it is not the one we wrote." % app)
     environment = Path(record.get("environment", ""))
     # Only ever the environment inside this data folder, whatever the record says.
     if environment == lay.environment and is_environment(environment):
@@ -270,7 +394,7 @@ def uninstall(lay: Layout) -> List[Path]:
         print("Left %s in place: it is not Portsmith's environment in %s." % (environment, lay.home))
     (lay.home / RECORD).unlink()
     removed.append(lay.home / RECORD)
-    ours = (lay.home, command.parent)
+    ours = (lay.home, command.parent, *([app.parent] if app else []))
     for folder in sorted(map(Path, record.get("created_folders", [])), key=lambda p: len(p.parts), reverse=True):
         # Only the two folders install needed, or parents made with them, and only when empty.
         related = any(folder == place or folder in place.parents for place in ours)
@@ -363,10 +487,22 @@ def where_lines(lay: Layout) -> List[str]:
         "Saved checks: %s" % workspace_for(lay.home),
         "Environment: %s" % lay.environment,
         "Start command: %s" % lay.command,
+        *(["Portsmith to double-click: %s" % lay.app] if lay.app else []),
     ]
 
 
 def start_advice(lay: Layout) -> List[str]:
+    if lay.app is not None and is_our_app(lay.app):
+        opened = (
+            "Open Portsmith from %s, or" % lay.app.parent
+            if lay.app.suffix == ".app"
+            else "Open Portsmith from your applications menu, or"
+        )
+        return [opened, *_command_advice(lay)]
+    return _command_advice(lay)
+
+
+def _command_advice(lay: Layout) -> List[str]:
     on_path = str(lay.command.parent) in os.environ.get("PATH", "").split(os.pathsep)
     if on_path:
         return ["Start it:  portsmith        Stop it:  portsmith stop"]
@@ -386,7 +522,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     if sys.version_info < (3, 9):
         raise SystemExit("Portsmith needs Python 3.9 or newer.")
-    lay = layout()
+    lay = layout(app=default_app())
     if args.action == "where":
         print("\n".join(where_lines(lay)))
     elif args.action == "check":

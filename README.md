@@ -133,9 +133,11 @@ powershell -ExecutionPolicy Bypass -File install\install.ps1
 
 It puts Portsmith and its pinned packages in an environment of its own, never in your system Python, and writes one command, `portsmith`. It needs internet access to download those packages.
 
+On a Mac it also puts **Portsmith** in the Applications folder inside your home folder, and on Linux in your applications menu. Opening it does what the `portsmith` command does: it starts Portsmith and opens it in your browser. It is written on your own computer, so macOS does not warn about where it came from. Portsmith keeps running after you close the page; `portsmith stop` stops it.
+
 | To… | macOS and Linux | Windows |
 | --- | --- | --- |
-| Start it and open it in your browser | `~/.local/bin/portsmith` | `& "$env:LOCALAPPDATA\Programs\Portsmith\portsmith.cmd"` |
+| Start it and open it in your browser | open Portsmith from Applications or the menu, or `~/.local/bin/portsmith` | `& "$env:LOCALAPPDATA\Programs\Portsmith\portsmith.cmd"` |
 | Stop it | `~/.local/bin/portsmith stop` | the same, with `stop` after it |
 | Remove it | `sh install/uninstall.sh` | `powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` |
 
