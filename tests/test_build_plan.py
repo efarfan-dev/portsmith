@@ -92,8 +92,14 @@ class CMakeNinjaCTest(PlannedCommands):
 
                     configure = by_name["configure"]
                     self.assertEqual(configure[:5], ["cmake", "-S", root + "/source", "-B", root + "/build"])
-                    self.assertIn("-DCMAKE_C_COMPILER=clang", configure)
-                    self.assertIn("-DCMAKE_CXX_COMPILER=clang++", configure)
+                    # On Windows a CMake project with no vcpkg or Conan is built with clang-cl, Clang's
+                    # Microsoft-compatible driver, so CMake sets MSVC as it does for the project's own users.
+                    if platform.startswith("windows"):
+                        self.assertIn("-DCMAKE_C_COMPILER=clang-cl", configure)
+                        self.assertIn("-DCMAKE_CXX_COMPILER=clang-cl", configure)
+                    else:
+                        self.assertIn("-DCMAKE_C_COMPILER=clang", configure)
+                        self.assertIn("-DCMAKE_CXX_COMPILER=clang++", configure)
                     generator = configure[configure.index("-G") + 1]
                     self.assertEqual(generator, "Ninja" if platform.startswith("windows") else "Unix Makefiles")
 
@@ -223,6 +229,9 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
                     phases.index("build"),
                     "the library is fetched before the project is configured",
                 )
+                # A project whose libraries come through vcpkg keeps clang, on Windows too.
+                self.assertIn("-DCMAKE_C_COMPILER=clang", by_name["configure"])
+                self.assertIn("-DCMAKE_CXX_COMPILER=clang++", by_name["configure"])
         windows = {step["name"]: step["argv"] for step in self.steps(plan, files, "windows-x64")}
         self.assertIn("--triplet=x64-windows-static", windows["dependency-package-install"])
 
@@ -240,6 +249,9 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
                 install = by_name["dependencies"]
                 self.assertEqual(install[1:3], ["install", root + "/source/conanfile.txt"])
                 self.assertEqual(install[install.index("--profile:host") + 1], root + "/conan-profile")
+                # The Conan profile names clang, so the project keeps clang, on Windows too.
+                self.assertIn("-DCMAKE_C_COMPILER=clang", by_name["configure"])
+                self.assertIn("-DCMAKE_CXX_COMPILER=clang++", by_name["configure"])
 
     def test_the_conan_settings_name_each_platforms_own_compiler_and_cpu(self):
         plan, _ = self.plan("Greeter with Conan", "greeter.zip", greeter(**{"conanfile.txt": CONAN_MANIFEST}))

@@ -416,3 +416,460 @@ class ProjectsOfRealSize(unittest.TestCase):
         self.assertIn("source_bytes=24576", earlier)
         self.assertEqual(github.wire.EARLIER_LIMITS[0]["source_bytes"], 24576)
         self.assertEqual(github.wire.EARLIER_LIMITS[0]["build_seconds"], 180)
+
+
+# ----- build helper v16: clang-cl for Windows CMake projects, and one pinned CMake everywhere -----
+
+ENABLE_WARNINGS = """function(enable_warnings target)
+  if(MSVC)
+    target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(${target} PRIVATE /W4)
+  elseif("${CMAKE_C_COMPILER_ID}" STREQUAL "Clang")
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  endif()
+endfunction()
+"""
+# Shaped like cwalk: its own Windows settings sit behind if(MSVC), its Unix ones turn warnings into errors.
+LIKE_CWALK = {
+    "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.9.2)\nproject(cwalk C)\n"
+    b"include(cmake/EnableWarnings.cmake)\nadd_executable(cwalk_demo src/cwalk.c src/demo.c)\n"
+    b"enable_warnings(cwalk_demo)\nenable_testing()\nadd_test(NAME demo COMMAND cwalk_demo)\n",
+    "cmake/EnableWarnings.cmake": ENABLE_WARNINGS.encode(),
+    "src/cwalk.c": b"#include <string.h>\nvoid copy(char *to, const char *from) { strcpy(to, from); }\n",
+    "src/demo.c": b"int main(void) { return 0; }\n",
+}
+LIKE_CPP = {
+    "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.20)\nproject(t CXX)\nadd_executable(t src/main.cpp src/lib.cpp)\n",
+    "src/main.cpp": b"int main() { return 0; }\n",
+    "src/lib.cpp": b"int f() { return 1; }\n",
+}
+WITH_VCPKG = {
+    "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.20)\nproject(greeter CXX)\n"
+    b"find_package(fmt CONFIG REQUIRED)\nadd_executable(greeter src/main.cpp)\n",
+    "src/main.cpp": b"int main() { return 0; }\n",
+    "vcpkg.json": json.dumps({"name": "greeter", "dependencies": ["fmt"], "builtin-baseline": "a" * 40}).encode(),
+}
+WITH_CONAN = {
+    "CMakeLists.txt": WITH_VCPKG["CMakeLists.txt"],
+    "src/main.cpp": b"int main() { return 0; }\n",
+    "conanfile.txt": b"[requires]\nfmt/10.2.1\n\n[generators]\nCMakeDeps\nCMakeToolchain\n",
+}
+DIRECT = {"main.c": b"int main(void) { return 0; }\n", "util.c": b"int u(void) { return 0; }\n"}
+RUN = [{"name": "run", "command": ["{program}", "--x"], "inputs": {"stdin": "hi"}, "behavior": "runs"}]
+SUITE = [{"name": "suite", "command": ["{ctest}"], "inputs": {"stdin": ""}, "behavior": "the project's tests"}]
+V15 = "native-build-links-v15"
+# The fingerprints build helper v15 was published with (worker_provenance.json before v16).
+V15_FINGERPRINTS = {
+    "backend/app/project_ci.py": "22191b4ade7924e54d8c45c1914153960765ffb5c1094e8a5989832123ea4b4e",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "d99907f6631025f82fc1b7f3445749ac86e166ea348820d4970bc36f55de1f0f",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "6b6055be97b83ff2ee3b8a7f1001b629d8ca20f401698e8084f36928c5f270b8",
+    ".github/workflows/byteorder-repaired-build.yml": "90a3d3593e68a5587a9a64a3dac33a96946d24b23003f5abede7868381806c1a",
+    "tools/ci/project_process.py": "67abfdab31eb04757d107fa3e3c33b1da9e4774a8f845a25f623356fa2a6f1d9",
+}
+
+
+def config_for(files, **changes):
+    value = github.wire.inspect(files)["config"]
+    value["build"].update(changes.pop("build", {}))
+    value.update(changes)
+    return value
+
+
+def fixtures():
+    """(label, files, configuration, checks): the kinds of project a plan can hold."""
+    import base64
+
+    harness = {
+        "name": "h1",
+        "files": {"t/h.c": base64.b64encode(b"int main(void) { return 0; }\n").decode()},
+        "sources": ["src/cwalk.c"],
+        "include_dirs": ["."],
+    }
+    modes = [
+        {"name": "debug", "optimization": "O0", "sanitizers": ["undefined"]},
+        {"name": "fast", "optimization": "O2", "sanitizers": []},
+    ]
+    by_mode = [dict(RUN[0], mode="debug"), dict(RUN[0], name="run2", mode="fast")]
+    return [
+        ("cmake-c-ctest", LIKE_CWALK, config_for(LIKE_CWALK), SUITE + RUN),
+        (
+            "cmake-c-harness",
+            LIKE_CWALK,
+            config_for(
+                LIKE_CWALK,
+                build={"definitions": ["FOO=1"], "options": ["WALK_TESTS=ON"]},
+                test_harnesses=[harness],
+            ),
+            RUN + [{"name": "h", "command": ["{harness:h1}"], "inputs": {"stdin": ""}, "behavior": "h"}],
+        ),
+        ("cmake-cpp-modes", LIKE_CPP, config_for(LIKE_CPP, test_harnesses=[], build_modes=modes), by_mode),
+        ("cmake-cpp-plain", LIKE_CPP, config_for(LIKE_CPP, sanitizers=[]), RUN),
+        ("vcpkg", WITH_VCPKG, config_for(WITH_VCPKG), RUN),
+        ("conan", WITH_CONAN, config_for(WITH_CONAN), RUN),
+        ("direct", DIRECT, config_for(DIRECT, build={"sources": ["main.c", "util.c"]}), RUN),
+    ]
+
+
+def released(name):
+    """The shipped protocol of an archived build helper, loaded the way a saved run is checked."""
+    from mission_control_next.github import worker
+    from mission_control_next.storage.identities import sha256
+
+    files = worker.bundle(github.REPOSITORY["full_name"], release=name)
+    binding = {"repository": dict(github.REPOSITORY), "worker": {"files": {n: sha256(r) for n, r in files.items()}}}
+    return worker.protocol(binding)
+
+
+def a_request(protocol, files, config, checks, platform):
+    """An original-platform request as journey_execution makes one, from a given helper's protocol."""
+    import time
+    from uuid import uuid4
+
+    wire = github.wire
+    now, revision = int(time.time()), uuid4().hex
+    source = wire.identity(wire.manifest(files))
+    plan = dict(
+        id=uuid4().hex,
+        revision=revision,
+        execution_source_revision=revision,
+        original_revision=revision,
+        source_sha256=source,
+        current_source_sha256=source,
+        original_source_sha256=source,
+        manifest=wire.manifest(files),
+        checks=checks,
+        platform=platform,
+        nonce=uuid4().hex,
+        mode="original",
+        created_at=now,
+        expires_at=now + 900,
+    )
+    plan["runner"] = protocol.describe(files, checks, platform, plan["nonce"], config)
+    return protocol.request(plan, github.WORKER_COMMIT, "original", repository=github.REPOSITORY["full_name"])
+
+
+def by_name(commands):
+    return {step["name"]: step["argv"] for step in commands}
+
+
+class WindowsBuildsWithClangCl(unittest.TestCase):
+    """Build helper v16: a Windows CMake project is configured with clang-cl, so CMake sets MSVC."""
+
+    wire = github.wire
+
+    def test_a_windows_cmake_project_is_configured_with_clang_cl(self):
+        for key in ("windows-x64", "windows-arm64"):
+            for label, files, config, checks in fixtures()[:4]:
+                with self.subTest(platform=key, project=label):
+                    platform = self.wire.PLATFORMS[key]
+                    commands = self.wire.steps(files, config, checks, platform, "original")
+                    configure = next(s["argv"] for s in commands if s["name"].endswith("configure"))
+                    self.assertIn("-DCMAKE_C_COMPILER=clang-cl", configure)
+                    self.assertIn("-DCMAKE_CXX_COMPILER=clang-cl", configure)
+                    flags = [a for a in configure if a.startswith("-DCMAKE_") and "_FLAGS" in a]
+                    self.assertTrue(flags and all(a.split("=", 1)[0].endswith("_FLAGS_INIT") for a in flags), flags)
+                    words = " ".join(flags).split()
+                    # clang-cl reads -Wall as -Weverything; with a project's /WX that would break its build.
+                    self.assertNotIn("-Wall", words)
+                    self.assertIn("/W4", words)
+                    self.assertFalse({"-O0", "-O2"} & set(words), "clang-cl ignores -O0; it takes /Od and /O2")
+                    if config.get("build_modes") is None and config["sanitizers"]:
+                        self.assertIn("-fsanitize=undefined", words)
+                        self.assertIn("-fno-sanitize-recover=all", words)
+                    self.assertIn("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded", configure)
+                    for step in commands:
+                        if step["name"].startswith("harness-build-"):
+                            self.assertEqual(step["argv"][0], "clang", "a harness is a direct compile, as before")
+                    toolchain = self.wire.describe(files, checks, platform, "0" * 32, config)["toolchain"]
+                    self.assertEqual(toolchain["driver"], "clang-cl")
+                    self.assertIn(["clang-cl", "--version"], toolchain["commands"])
+
+    def test_build_modes_under_clang_cl_use_its_own_optimization_words(self):
+        _, files, config, checks = fixtures()[2]
+        commands = self.wire.steps(files, config, checks, self.wire.PLATFORMS["windows-x64"], "original")
+        named = by_name(commands)
+        self.assertTrue(any(a.startswith("-DCMAKE_CXX_FLAGS_INIT=/Od ") for a in named["debug-configure"]))
+        self.assertTrue(any(a.startswith("-DCMAKE_CXX_FLAGS_INIT=/O2 ") for a in named["fast-configure"]))
+
+    def test_linux_and_macos_steps_are_exactly_those_of_v15(self):
+        earlier = released(V15)
+        self.assertEqual(earlier.WORKER_RELEASE, V15)
+        for label, files, config, checks in fixtures():
+            for key, platform in self.wire.PLATFORMS.items():
+                # Projects with vcpkg or Conan, and direct builds, keep clang on Windows too.
+                if key.startswith("windows") and label.startswith("cmake-"):
+                    continue
+                for phase in self.wire.PHASES:
+                    with self.subTest(project=label, platform=key, phase=phase):
+                        self.assertEqual(
+                            self.wire.steps(files, config, checks, platform, phase),
+                            earlier.steps(files, config, checks, platform, phase),
+                        )
+
+    def test_windows_projects_with_vcpkg_or_conan_keep_clang(self):
+        for label, files, config, checks in fixtures()[4:6]:
+            for key in ("windows-x64", "windows-arm64"):
+                with self.subTest(project=label, platform=key):
+                    platform = self.wire.PLATFORMS[key]
+                    configure = by_name(self.wire.steps(files, config, checks, platform, "original"))["configure"]
+                    self.assertIn("-DCMAKE_C_COMPILER=clang", configure)
+                    self.assertIn("-DCMAKE_CXX_COMPILER=clang++", configure)
+                    self.assertNotIn("-DCMAKE_C_COMPILER=clang-cl", configure)
+                    toolchain = self.wire.describe(files, checks, platform, "0" * 32, config)["toolchain"]
+                    self.assertEqual(toolchain["driver"], "clang")
+                    self.assertNotIn(["clang-cl", "--version"], toolchain["commands"])
+        profile = self.wire.conan_profile(self.wire.PLATFORMS["windows-x64"], fixtures()[5][2], 20)
+        self.assertIn('{"c":"clang","cpp":"clang++"}', profile, "the Conan profile still names clang")
+
+    def test_the_app_and_the_worker_plan_the_same_commands(self):
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            worker_side = module.ci
+            self.assertEqual(worker_side.CMAKE_VERSION, self.wire.CMAKE_VERSION)
+            for label, files, config, checks in fixtures():
+                for key, platform in self.wire.PLATFORMS.items():
+                    for phase in self.wire.PHASES:
+                        with self.subTest(project=label, platform=key, phase=phase):
+                            self.assertEqual(
+                                self.wire.steps(files, config, checks, platform, phase),
+                                worker_side.steps(files, config, checks, platform, phase),
+                            )
+                    if key in self.wire.RUNNERS:
+                        self.assertEqual(
+                            self.wire.describe(files, checks, platform, "0" * 32, config),
+                            worker_side.describe(files, checks, platform, "0" * 32, config),
+                        )
+
+
+class OnePinnedCMake(unittest.TestCase):
+    wire = github.wire
+
+    def test_every_platform_names_the_pinned_cmake(self):
+        self.assertRegex(self.wire.CMAKE_VERSION, r"^3\.31\.\d+$", "CMake 4 refuses projects older than CMake 3.5")
+        for label, files, config, checks in fixtures():
+            for key in self.wire.RUNNERS:
+                with self.subTest(project=label, platform=key):
+                    toolchain = self.wire.describe(files, checks, self.wire.PLATFORMS[key], "0" * 32, config)[
+                        "toolchain"
+                    ]
+                    self.assertEqual(toolchain["cmake"], self.wire.CMAKE_VERSION)
+                    self.assertIn(["cmake", "--version"], toolchain["commands"])
+                    self.assertIn(["ctest", "--version"], toolchain["commands"])
+
+    def test_the_build_helper_installs_that_cmake_on_every_runner_before_the_build(self):
+        from mission_control_next.github import worker
+
+        text = worker.bundle(github.REPOSITORY["full_name"])[self.wire.WORKFLOW].decode()
+        pin = "cmake==" + self.wire.CMAKE_VERSION + " --hash=sha256:"
+        installs = [m.start() for m in re.finditer(r"- name: Install the pinned CMake", text)]
+        runs = [m.start() for m in re.finditer(r"project_execution\.py run", text)]
+        self.assertEqual(len(installs), 2, "one install for Windows runners, one for the others")
+        conditions = re.findall(r"- name: Install the pinned CMake\n +if: (.+)\n", text)
+        self.assertEqual(sorted(conditions), ["runner.os != 'Windows'", "runner.os == 'Windows'"], "every runner")
+        for start, end in zip(installs, installs[1:] + [min(runs)]):
+            self.assertIn(pin, text[start:end], "each install takes the pinned CMake, checked by fingerprint")
+            self.assertIn("GITHUB_PATH", text[start:end], "and puts it on PATH")
+        self.assertLess(max(installs), min(runs), "CMake is installed before the build")
+        self.assertLess(text.index("Configure native Windows SDK and LLVM"), min(installs), "and after the SDK")
+        self.assertEqual(text.count(pin), 2)
+        self.assertEqual(text.count("--require-hashes"), 2)
+        line = text[text.index(pin) :].split("'", 1)[0]
+        self.assertEqual(len(re.findall(r"--hash=sha256:[0-9a-f]{64}\b", line)), 6, "one per wheel the runners use")
+
+    def test_the_worker_refuses_a_cmake_other_than_the_pinned_one(self):
+        _, files, config, checks = fixtures()[3]
+        request = a_request(self.wire, files, config, checks, self.wire.PLATFORMS["linux-x64"])
+        real = github._tool_answer
+
+        def unpinned(argv, plan):
+            if argv[0] == "cmake":
+                return github.Outcome(stdout=b"cmake version 4.1.2\n")
+            return real(argv, plan)
+
+        with patch.object(github, "_tool_answer", unpinned), self.assertRaises(ValueError) as refused:
+            github.produce(request, 46000000001, github.tests([]), {})
+        self.assertIn("pinned CMake", str(refused.exception))
+
+
+class AWindowsRunThroughTheRealWorker(unittest.TestCase):
+    """The real v16 worker carries out a Windows clang-cl request, with GitHub and the tools played."""
+
+    wire = github.wire
+
+    def run_windows(self, files, config, checks):
+        import io
+        import zipfile
+
+        request = a_request(self.wire, files, config, checks, self.wire.PLATFORMS["windows-x64"])
+        archive, _ = github.produce(request, 46000000002, github.tests([]), {})
+        with zipfile.ZipFile(io.BytesIO(archive)) as package:
+            files_back = {name: package.read(name) for name in package.namelist()}
+        report = json.loads(files_back["comparison.json"])
+        self.wire.verify_response(request, report, files_back)
+        return request, report
+
+    def test_the_worker_builds_with_clang_cl_and_records_the_tools_it_used(self):
+        _, files, config, checks = fixtures()[0]
+        request, report = self.run_windows(files, config, [RUN[0]])
+        stages = by_name(report["response"]["stages"])
+        self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
+        environment = report["environment"]
+        self.assertEqual(environment["worker_release"], "native-windows-msvc-mode-v16")
+        self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
+        for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
+            self.assertIn(tool, environment["tools"])
+        self.assertTrue(environment["tools"]["cmake"]["version"].startswith("cmake version " + self.wire.CMAKE_VERSION))
+
+    def test_a_project_with_vcpkg_on_windows_is_run_with_clang(self):
+        _, files, config, _ = fixtures()[4]
+        request, report = self.run_windows(files, config, RUN)
+        self.assertIn("-DCMAKE_C_COMPILER=clang", by_name(report["response"]["stages"])["configure"])
+        environment = report["environment"]
+        self.assertEqual((environment["driver"], environment["clang_runtime_libpath"]), ("clang", []))
+        self.assertNotIn("clang-cl", environment["tools"])
+
+
+class SavedRunsFromEarlierHelpers(unittest.TestCase):
+    """A request made for an earlier helper keeps its own commands and is checked against that helper's code."""
+
+    wire = github.wire
+
+    def test_the_v15_archive_is_exactly_what_v15_was_published_as(self):
+        from mission_control_next.github import worker
+        from mission_control_next.storage.identities import sha256
+
+        self.assertEqual(worker.ARCHIVES[V15], "worker_build_links_v15.zip")
+        files = worker.bundle("owner/repo", release=V15)
+        self.assertIn(b"WORKER_RELEASE = 'native-build-links-v15'", files["backend/app/project_ci.py"])
+        rendered = files["backend/app/project_ci.py"].replace(b"owner/repo", b"__EXECUTION_REPOSITORY__")
+        self.assertEqual(sha256(rendered), V15_FINGERPRINTS["backend/app/project_ci.py"])
+        for name, digest in V15_FINGERPRINTS.items():
+            if name != "backend/app/project_ci.py":
+                self.assertEqual(sha256(files[name]), digest, name)
+
+    def test_the_recorded_fingerprints_are_those_of_the_current_helper_files(self):
+        from mission_control_next.github import worker
+        from mission_control_next.storage.identities import sha256
+
+        folder = Path(worker.__file__).parent
+        recorded = json.loads((folder / "worker_provenance.json").read_text())
+        for name, digest in recorded.items():
+            on_disk = self.wire.WORKFLOW if name == "tools/ci/project_execution.workflow.yml" else name
+            with self.subTest(name):
+                self.assertEqual(sha256((folder / "worker_template" / on_disk).read_bytes()), digest)
+        self.assertNotEqual(recorded["backend/app/project_ci.py"], V15_FINGERPRINTS["backend/app/project_ci.py"])
+
+    def test_every_earlier_release_is_still_accepted(self):
+        import inspect
+
+        from mission_control_next.github import worker
+
+        allowed = set(re.findall(r'"(native-[a-z0-9-]+-v\d+)"', inspect.getsource(journey_execution.prepare)))
+        self.assertIn(V15, allowed)
+        for release in worker.ARCHIVES:
+            with self.subTest(release):
+                protocol = released(release)
+                number = int(re.search(r"-v(\d+)$", release)[1])
+                if number >= 8:
+                    self.assertEqual(protocol.WORKER_RELEASE, release)
+                    self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-windows-msvc-mode-v16")
+        self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
+
+    def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):
+        earlier = released(V15)
+        _, files, config, checks = fixtures()[0]
+        request = a_request(earlier, files, config, checks, self.wire.PLATFORMS["windows-x64"])
+        self.assertNotIn("cmake", request["capture_plan"]["runner"]["toolchain"])
+        self.assertEqual(self.wire.validate(request), files, "the current app still reads it")
+        commands = self.wire.approved_steps(request)
+        self.assertEqual(commands, earlier.approved_steps(request))
+        self.assertIn("-DCMAKE_C_COMPILER=clang", by_name(commands)["configure"])
+
+    def test_the_new_helper_does_not_run_a_request_made_for_an_earlier_one(self):
+        earlier = released(V15)
+        _, files, config, checks = fixtures()[3]
+        request = a_request(earlier, files, config, checks, self.wire.PLATFORMS["linux-x64"])
+        with self.assertRaises(ValueError) as refused:
+            github.produce(request, 46000000003, github.tests([]), {})
+        self.assertIn("earlier build helper", str(refused.exception))
+
+    def test_a_request_cannot_claim_the_earlier_form_with_a_new_toolchain_mixed_in(self):
+        _, files, config, checks = fixtures()[0]
+        request = a_request(self.wire, files, config, checks, self.wire.PLATFORMS["windows-x64"])
+        forged = copy.deepcopy(request)
+        forged["capture_plan"]["runner"]["toolchain"]["driver"] = "clang"
+        with self.assertRaises(ValueError):
+            self.wire.validate(forged)
+
+
+class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
+    """The worker replays CMake's compile commands to write LLVM IR; clang-cl needs its own words."""
+
+    def ir_command(self, argv):
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            return module.ir_command(argv, "C:\\mission-control-project\\ir\\unit-0.ll")
+
+    def test_a_clang_cl_command_writes_ir_and_keeps_the_projects_own_options(self):
+        argv = [
+            "C:\\PROGRA~1\\LLVM\\bin\\clang-cl.exe",
+            "/nologo",
+            "-DFOO",
+            "/DWIN32",
+            "-MT",
+            "/O2",
+            "/FoCMakeFiles\\cwalk.dir\\src\\cwalk.c.obj",
+            "/FdCMakeFiles\\cwalk.dir\\",
+            "/FS",
+            "-c",
+            "--",
+            "C:\\mission-control-project\\source\\src\\cwalk.c",
+        ]
+        command = self.ir_command(argv)
+        self.assertEqual(
+            command,
+            [
+                argv[0],
+                "/nologo",
+                "-DFOO",
+                "/DWIN32",
+                "-MT",
+                "/O2",
+                "/clang:-S",
+                "/clang:-emit-llvm",
+                "/Od",
+                "/Z7",
+                "/clang:-o",
+                "/clang:C:\\mission-control-project\\ir\\unit-0.ll",
+                "--",
+                "C:\\mission-control-project\\source\\src\\cwalk.c",
+            ],
+        )
+
+    def test_a_clang_command_is_changed_as_before(self):
+        argv = ["/usr/bin/clang", "-DFOO", "-O3", "-MD", "-MT", "x.o", "-MF", "x.d", "-o", "x.o", "-c", "a.c"]
+        self.assertEqual(
+            self.ir_command(argv),
+            ["/usr/bin/clang", "-DFOO", "-O3", "a.c", "-S", "-emit-llvm", "-O0", "-g", "-o"]
+            + ["C:\\mission-control-project\\ir\\unit-0.ll"],
+        )
+
+    def test_a_compiler_that_is_not_clang_is_refused(self):
+        for name in ("C:\\VS\\bin\\cl.exe", "/usr/bin/gcc", "clang-cl-evil.exe"):
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.ir_command([name, "-c", "a.c"])
+
+    def test_only_this_runners_runtime_folder_is_put_on_the_linker_path(self):
+        with tempfile.TemporaryDirectory() as folder, github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            resource = Path(folder) / "clang" / "20"
+            for name in ("windows", "x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"):
+                (resource / "lib" / name).mkdir(parents=True)
+
+            def answer(argv, env, stdin="", seconds=180):
+                self.assertEqual(argv, ["clang", "-print-resource-dir"])
+                return dict(exit_code=0, reason=None, stdout=(str(resource) + "\n").encode(), stderr=b"")
+
+            module.invoke = answer
+            found = module.clang_runtime_libpath({}, "x86_64-pc-windows-msvc")
+        self.assertEqual(found, [str(resource / "lib/x86_64-pc-windows-msvc"), str(resource / "lib/windows")])

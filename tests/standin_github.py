@@ -199,13 +199,21 @@ def produce(request, run_id, script, artifacts):
 
 
 def _tool_answer(argv, plan):
-    """What the runner's own tools print when asked for their version."""
-    major = plan["runner"]["toolchain"]["clang_major"]
+    """What the runner's own tools print when asked for their version (or, for Clang, its folder).
+
+    The build helper installs the CMake its requests name; an earlier request named none.
+    """
+    toolchain = plan["runner"]["toolchain"]
+    major = toolchain["clang_major"]
+    cmake = toolchain.get("cmake", "3.31.0")
+    if argv[1:] == ["-print-resource-dir"]:
+        return Outcome(stdout=b"C:/Program Files/LLVM/lib/clang/%d\n" % major)
     names = {
         "clang": "clang version %d.1.0" % major,
         "clang++": "clang version %d.1.0" % major,
-        "cmake": "cmake version 3.31.0",
-        "ctest": "ctest version 3.31.0",
+        "clang-cl": "clang version %d.1.0" % major,
+        "cmake": "cmake version " + cmake,
+        "ctest": "ctest version " + cmake,
     }
     return Outcome(stdout=(names.get(argv[0], argv[0] + " 1.0") + "\n").encode())
 

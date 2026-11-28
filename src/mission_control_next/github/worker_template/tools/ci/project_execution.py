@@ -51,11 +51,15 @@ def source_now(root,submitted):
     return {n:raw for n,raw in present.items() if n in submitted},{n:raw for n,raw in present.items() if n not in submitted}
 
 
-def environment(root):
-    """No user authentication or GitHub token is inherited by project commands."""
+def environment(root,driver='clang'):
+    """No user authentication or GitHub token is inherited by project commands.
+
+    CC and CXX name the reviewed driver, so a build the project starts itself (an external project)
+    is configured the same way as the project.
+    """
     keep=('PATH','LANG','LC_ALL','SYSTEMROOT','TMPDIR','SDKROOT','DEVELOPER_DIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE','WINDIR','INCLUDE','LIB','LIBPATH','WindowsSdkDir','WindowsSDKVersion','VCToolsInstallDir','VCToolsVersion','VSCMD_ARG_TGT_ARCH','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','VSINSTALLDIR','VCINSTALLDIR','UCRTVersion','UniversalCRTSdkDir')
     env={k:os.environ[k] for k in keep if k in os.environ}
-    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC='clang',CXX='clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
+    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC='clang-cl' if driver=='clang-cl' else 'clang',CXX='clang-cl' if driver=='clang-cl' else 'clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     if os.name == 'nt':
         for key, folder in [('USERPROFILE',root/'home'),('LOCALAPPDATA',root/'home/AppData/Local'),('APPDATA',root/'home/AppData/Roaming')]:
             folder.mkdir(parents=True,exist_ok=True)
@@ -82,6 +86,46 @@ def command_arguments(command):
     finally:kernel.LocalFree(argv)
 
 
+def clang_runtime_libpath(env,triple):
+    """The folders of Clang's own runtime libraries (UBSan's among them), for a link CMake runs itself.
+
+    Under clang-cl each object names the runtime it needs, and LLVM's manual says the linker
+    (link.exe or lld-link) must then be helped to find Clang's resource folder; both read LIB.
+    The clang and clang++ drivers add that folder themselves, which is why only clang-cl needs it.
+    LLVM keeps them in lib/windows (names end in the CPU) or, in newer layouts, in lib/<triple>; only
+    this runner's own triple is named, so a library of the same name for another CPU is never found.
+    """
+    observed=invoke(['clang','-print-resource-dir'],env,seconds=15)
+    ci.require(observed['exit_code']==0 and not observed['reason'],'Clang did not report its resource folder.')
+    base=Path(observed['stdout'].decode().strip())/'lib'
+    return [str(d) for d in (base/triple,base/'windows') if d.is_dir()]
+
+
+CLANG_NAMES=('clang','clang++','clang-17','clang++-17','clang-18','clang++-18','clang-20','clang++-20','clang.exe','clang++.exe')
+
+
+def ir_command(argv,output):
+    """A compile command from CMake's database, changed to write LLVM IR to `output` instead of an object.
+
+    clang-cl reads -S, -emit-llvm, -O0 and -o in its own way (it writes an object and links it), and
+    CMake writes its object and debug-file options as /Fo and /Fd. So for clang-cl those are dropped,
+    the IR options go through /clang:, and all of them come before a `--` that ends the options.
+    """
+    name=re.split(r'[\\/]',argv[0])[-1]
+    ci.require(re.fullmatch(r'clang(?:\+\+|-cl)?(?:-\d+)?(?:\.exe)?',name,re.I) or name in CLANG_NAMES, 'Compile database does not identify Clang/LLVM.')
+    if re.fullmatch(r'clang-cl(?:\.exe)?',name,re.I):
+        args=[a for a in argv[1:] if a not in ('/c','-c','/FS','-FS','/showIncludes','-showIncludes') and not a.startswith(('/Fo','-Fo','/Fd','-Fd'))]
+        at=args.index('--') if '--' in args else len(args)
+        return [argv[0],*args[:at],'/clang:-S','/clang:-emit-llvm','/Od','/Z7','/clang:-o','/clang:'+str(output),*args[at:]]
+    args=[];skip=False
+    for arg in argv[1:]:
+        if skip:skip=False;continue
+        if arg in ('-o','-MF','-MT','-MQ'):skip=True;continue
+        if arg in ('-c','-MD','-MMD','-MP'):continue
+        args.append(arg)
+    return [argv[0],*args,'-S','-emit-llvm','-O0','-g','-o',str(output)]
+
+
 def emit_ir(root,mode=None,allowed=None):
     """Replay actual CMake compile database with Clang -S -emit-llvm.
 
@@ -100,15 +144,8 @@ def emit_ir(root,mode=None,allowed=None):
             continue
         if allowed is not None and source.relative_to((root/'source').resolve()).as_posix() not in allowed:continue
         argv=item.get('arguments') or command_arguments(item['command'])
-        ci.require(re.fullmatch(r'clang(?:\+\+)?(?:-\d+)?(?:\.exe)?',Path(argv[0]).name,re.I) or Path(argv[0]).name in ('clang','clang++','clang-17','clang++-17','clang-18','clang++-18','clang-20','clang++-20','clang.exe','clang++.exe'), 'Compile database does not identify Clang/LLVM.')
-        args=[];skip=False
-        for arg in argv[1:]:
-            if skip:skip=False;continue
-            if arg in ('-o','-MF','-MT','-MQ'):skip=True;continue
-            if arg in ('-c','-MD','-MMD','-MP'):continue
-            args.append(arg)
         output=ir/('unit-'+str(i)+'.ll')
-        command=[argv[0],*args,'-S','-emit-llvm','-O0','-g','-o',str(output)]
+        command=ir_command(argv,output)
         result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'])
         record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(),stderr=result['stderr'].decode(),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
         records.append(record)
@@ -215,7 +252,10 @@ def run(request,retained,original=None):
         for name,raw in h['files'].items():
             dest=root/'harnesses'/h['name']/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(base64.b64decode(raw,validate=True))
     if p.get('dependency_lock'):(root/'frozen-conan.lock').write_bytes(base64.b64decode(p['dependency_lock']['data_base64'],validate=True))
-    env=environment(root)
+    # Only requests reviewed for this helper run here: they name the pinned CMake and the driver.
+    ci.require(runner['toolchain'].get('cmake')==ci.CMAKE_VERSION and runner['toolchain'].get('driver') in ('clang','clang-cl'),'This request was reviewed for an earlier build helper; review it again.')
+    driver=runner['toolchain']['driver']
+    env=environment(root,driver)
     if phase=='target-verify':
         previous_files=files(retained);previous=ci.decode(previous_files['comparison.json']);binding=request['build']
         ci.require(ci.identity(ci.manifest(previous_files))==binding['artifact_sha256'],'Retained build artifact differs from its imported receipt.')
@@ -234,6 +274,14 @@ def run(request,retained,original=None):
         tools[argv[0]]=dict(path=shutil.which(argv[0]),version=observed['stdout'].decode())
     major=re.search(r'clang version (\d+)',tools['clang']['version'])
     ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual Clang major differs from the reviewed toolchain.')
+    for name in ('cmake','ctest'):
+        found=re.match(name+r' version (\S+)',tools[name]['version'])
+        ci.require(found and found[1]==ci.CMAKE_VERSION,'Actual '+name+' differs from the pinned CMake '+ci.CMAKE_VERSION+'.')
+    if driver=='clang-cl':
+        major=re.search(r'clang version (\d+)',tools['clang-cl']['version'])
+        ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual clang-cl major differs from the reviewed toolchain.')
+    runtime=clang_runtime_libpath(env,ci.TRIPLES[ci.platform_id(actual)]) if driver=='clang-cl' else []
+    if runtime:env['LIB']=';'.join([*runtime,*([env['LIB']] if env.get('LIB') else [])])
     original_files = files(original) if phase in ('target-verify','target-check') and p.get('baseline_reference') else {}
     original_report = ci.baseline_report(request,original_files) if original_files else None
     cache = package_cache(root,request,source,tools,original_files,original_report)
@@ -313,7 +361,7 @@ def run(request,retained,original=None):
     if cache is not None:dependency_result['package_cache']=cache
     kept,added=source_now(root,source)
     report=dict(profile=ci.PROFILE,request=request,build_input='retained-binary' if phase=='target-verify' else 'source',dependencies=dependency_result,
-        response=dict(source_sha256=p['source_sha256'],source_manifest_after=ci.manifest(kept),plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE))
+        response=dict(source_sha256=p['source_sha256'],source_manifest_after=ci.manifest(kept),plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime))
     if added:report['response']['source_added']=ci.manifest(added)
     if original_report:report['comparison']=ci.compare_original(request,report,original_report)
     remove_workspace(root)
