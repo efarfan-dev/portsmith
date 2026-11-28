@@ -1,0 +1,49 @@
+# Installs Portsmith from scratch on Linux, macOS and Windows with the one-command install, starts
+# it, checks it answers and serves every page, font and example from the installed copy, refuses an
+# install while it runs, upgrades it over a saved check, and uninstalls it. The steps are all in
+# install/try_install.py, the same script we ran on our own Mac.
+#
+# It runs in two cases only, so merging this file to main costs nothing:
+#  - started by hand (Actions > Install > Run workflow): the whole proof above;
+#  - a push to an install work branch (claude/lane-f-install-*): the short version, which installs,
+#    starts, checks it answers and serves every file, stops and uninstalls.
+# One run is four short jobs; the macOS one counts ten times and the Windows one twice against the
+# account's minutes. It builds nobody's project and makes no AI request; the only things it
+# downloads are Python and Portsmith's pinned packages.
+name: Install
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "claude/lane-f-install-*"
+permissions:
+  contents: read
+jobs:
+  install:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Python Portsmith supports, and the newest, on each kind of machine.
+          - os: ubuntu-24.04
+            python: "3.9"
+          - os: ubuntu-latest
+            python: "3.13"
+          - os: macos-latest
+            python: "3.13"
+          - os: windows-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install, start, check, stop and uninstall
+        if: github.event_name == 'push'
+        run: python install/try_install.py --scratch --quick --port 8799
+      - name: Install, start, check, upgrade and uninstall
+        if: github.event_name != 'push'
+        run: python install/try_install.py --scratch --port 8799
