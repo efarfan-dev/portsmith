@@ -87,6 +87,61 @@ def sanitizer_stopped(result, where):
     return SANITIZER_STOPPED.format(where=where, message=report["message"]) if report else None
 
 
+# Windows adds a carriage return to every line a program prints in text mode: a real "hello"
+# program printed "hello\n" on Linux and "hello\r\n" on Windows. The exact comparison stays the
+# verdict; the run says, for the checks concerned, that their line endings are all that differ.
+LINE_ENDINGS = "The target's output differed from the original only in line endings (\\r\\n against \\n), in {checks}."
+LINE_ENDINGS_RESULT = (
+    "Only the line endings differ (\\r\\n against \\n) in {checks}; everything else about "
+    "{them} is the same as on the original."
+)
+
+
+def line_ending_checks(target):
+    """The compared program checks whose output differs from the original's only in its line endings.
+
+    Exit status equal, no stop, and standard output and error the same once every "\\r\\n" is read as
+    "\\n", while not the same as they are.
+    """
+
+    def plain(text):
+        return text.replace("\r\n", "\n") if isinstance(text, str) else text
+
+    names = []
+    for row in ((target or {}).get("comparison") or {}).get("checks", []):
+        expected, actual = row.get("expected"), row.get("actual")
+        if row.get("matched") or "stdout" not in (row.get("fields") or {}) or not expected or not actual:
+            continue
+        if (
+            actual.get("child_reaped") is True
+            and not actual.get("reason")
+            and actual.get("exit_code") == expected.get("exit_code")
+            and (actual.get("stdout"), actual.get("stderr")) != (expected.get("stdout"), expected.get("stderr"))
+            and all(plain(actual.get(k)) == plain(expected.get(k)) for k in ("stdout", "stderr"))
+        ):
+            names.append(row["name"])
+    return names
+
+
+def _only_line_endings(workspace, root, result):
+    """For a failed target run whose every difference is in line endings: its record and those checks."""
+    names = line_ending_checks(result)
+    comparison = result.get("comparison") or {}
+    unmatched = {row["name"] for row in comparison.get("checks", []) if not row.get("matched")}
+    different = set((result.get("output_comparison") or {}).get("different", []))
+    if not names or not unmatched | different <= set(names):
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(record=record, checks=names) if record else None
+
+
 _worker_limits = {}
 
 
@@ -484,6 +539,14 @@ def _status(workspace, identifier):
         value["sanitizer_off"] = dict(
             record=chosen["id"], actor=chosen["document"]["actor"], report=chosen["document"]["sanitizer_report"]
         )
+    # Present only for runs whose target output differed from the original only in line endings.
+    endings = {
+        e["document"]["line_endings"]["record"]: e["document"]["line_endings"]["checks"]
+        for e in states
+        if e["document"].get("line_endings")
+    }
+    if endings:
+        value["line_endings"] = endings
     _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
     return value
 
@@ -726,6 +789,20 @@ def _add_target_decision_and_downloads(value, records, proposal, root, current, 
             value["target_decision"],
             candidate != root["revision_id"],
         )
+        target = next(
+            (
+                r
+                for r in reversed(executions)
+                if r["document"]["label"] == "Target tests"
+                and r["document"].get("authenticated")
+                and r["document"].get("source_revision") == candidate
+            ),
+            None,
+        )
+        endings = (value.get("line_endings") or {}).get(target["id"]) if target else None
+        if endings:
+            said = LINE_ENDINGS_RESULT.format(checks=", ".join(endings), them="it" if len(endings) == 1 else "them")
+            value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
             value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
@@ -1754,6 +1831,27 @@ def finish_proposal(workspace, request, response):
     )[0]
 
 
+def _baseline_failure_words(result):
+    """Why a failed original run stopped the check: the sanitizer, named as such, or the words it always had."""
+    stopped = sanitizer_stopped(result, "original")
+    return (
+        result.get("membership_error")
+        or (stopped + SANITIZER_CHOICE if stopped else None)
+        or "Original baseline did not pass. Review the recorded evidence before continuing."
+    )
+
+
+def _target_failure_words(workspace, root, result):
+    """What a failed target run is called when the sanitizer stopped it or its line endings are all that
+    differ (None otherwise), and the values kept with the state in the second case only, so other runs
+    read as before."""
+    stopped = sanitizer_stopped(result, "target")
+    endings = None if stopped else _only_line_endings(workspace, root, result)
+    if endings:
+        return LINE_ENDINGS.format(checks=", ".join(endings["checks"])), dict(line_endings=endings)
+    return stopped, {}
+
+
 def _pause_for_a_model_choice(workspace, root, value):
     """Stop a check that has no model chosen, and say why it stopped.
 
@@ -1772,6 +1870,9 @@ def _pause_for_a_model_choice(workspace, root, value):
         None,
     )
     stopped = sanitizer_stopped(target, "target") if target and not target["passed"] else None
+    endings = (value.get("line_endings") or {}).get(value["state"].get("line_endings", {}).get("record"))
+    if endings and not stopped:
+        stopped = LINE_ENDINGS.format(checks=", ".join(endings))
     _event(
         workspace,
         root,
@@ -1818,12 +1919,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                 )
             elif stage == "baseline_running":
                 if not result["passed"]:
-                    stopped = sanitizer_stopped(result, "original")
-                    raise ValueError(
-                        result.get("membership_error")
-                        or (stopped + SANITIZER_CHOICE if stopped else None)
-                        or "Original baseline did not pass. Review the recorded evidence before continuing."
-                    )
+                    raise ValueError(_baseline_failure_words(result))
                 _event(
                     workspace,
                     root,
@@ -1857,7 +1953,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                         ),
                         {},
                     )
-                    stopped = sanitizer_stopped(result, "target")
+                    stopped, marked = _target_failure_words(workspace, root, result)
                     if latest_test.get("review_failure"):
                         _event(
                             workspace,
@@ -1869,6 +1965,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                             candidate_revision=value["candidate_revision"],
                             changed=value["state"].get("changed", False),
                             previous_downloads=artifacts,
+                            **marked,
                         )
                     else:
                         _event(
@@ -1881,6 +1978,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                             changed=value["state"].get("changed", False),
                             round=len(_saved(workspace, root, "repair-request")),
                             previous_downloads=artifacts,
+                            **marked,
                         )
         elif stage in ("analyzing", "inspecting_candidate"):
             from mission_control_next.llvm_clang.local_analysis import analyze
