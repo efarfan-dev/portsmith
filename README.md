@@ -47,10 +47,11 @@ And this is what a suggested fix looks like before you accept it:
 
 ### What it contacts on the internet
 
-Only what you connect, plus one small extra:
+Only what you connect, plus two small extras:
 
 - **GitHub and the AI model you sign in to**, when you start a build or ask for a fix. Nothing is sent before you approve it.
 - **The weather in the chat.** When you open the chat, Portsmith asks a public service which city your connection is in, then asks [open-meteo.com](https://open-meteo.com) for that city's weather. Nothing about you or your code is sent. To turn it off, start Portsmith with `PORTSMITH_WEATHER=off`.
+- **A package tool's documentation, only when you ask.** For a project that uses Conan or vcpkg, the "Get official documentation" button on a saved project's page fetches a few pages from that tool's own site ([docs.conan.io](https://docs.conan.io) or [learn.microsoft.com](https://learn.microsoft.com)). Nothing about you or your code is sent, and nothing is installed.
 
 ### What a check costs
 
@@ -91,12 +92,12 @@ python3 mission_control.py test
 Portsmith works, but it's still a prototype.
 
 - **Tested:** more than 200 checks run by themselves every time the code changes. More on that just above.
-- **Tried on real code:** three small open-source libraries, exactly as their authors publish them. Two behave the same on ARM Linux as on Linux x64. The third did not build on Windows; an AI model found the reason without touching its tests, and with the one build setting it asked about, its tests pass there too. What happened, and what it taught us, is in [docs/real-projects.md](docs/real-projects.md).
+- **Tried on real code:** four small open-source libraries, exactly as their authors publish them. Three behave the same on a second machine (ARM Linux for two, Windows for one). The fourth did not build on Windows; an AI model found the reason without touching its tests, asked first, and then proposed a three-line change that builds and passes there. Of nineteen libraries we tried, Portsmith can plan five as published. What happened, including what did not work, is in [docs/real-projects.md](docs/real-projects.md).
 - **What kind of project:** a CMake project whose tests are registered with CTest, up to 2,000 files and 4 MB. It can be a program, or a library whose tests run through one test program. A run checks up to ten of its tests.
 - **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux is analysis only: Portsmith finds and compiles a fix, but has no machine to run the tests on.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
 - **Not a download yet:** for now you start it from the project folder. The steps are in [For developers](#for-developers), below.
-- **No licence yet:** for now the code is here to read, not to reuse.
+- **Licence:** MIT. You may use, change and share Portsmith; the terms are in [LICENSE](LICENSE). The fonts that come with it keep their own licence, which sits beside the font files.
 
 For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
 

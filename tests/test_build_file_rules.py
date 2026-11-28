@@ -1,12 +1,14 @@
 """What a model's proposed repair may change in a project's build file.
 
-A repair may adjust processor-specific compiler options and nothing else. If these rules slip,
-a proposal could switch off a project's tests or make the build run a command.
+A repair may adjust processor-specific compiler options. A repair between two systems may also
+add a compiler definition for the target system alone, when the name is one the project's own code
+never mentions. Nothing else. If these rules slip, a proposal could switch off a project's tests
+or make the build run a command.
 """
 
 import unittest
 
-from mission_control_next.workflow.repair import portable_build_contract
+from mission_control_next.workflow.repair import added_definitions, portable_build_contract
 
 BASE = """cmake_minimum_required(VERSION 3.20)
 project(example C)
@@ -93,6 +95,107 @@ class BuildFileRules(unittest.TestCase):
             ),
             original,
         )
+
+
+BLOCK = "if(WIN32)\n  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\nendif()\n"
+CODE = ["#include <string.h>\n#ifdef SKIP_SLOW\n#endif\nint total(int count) { return count; }\n"]
+
+
+class ADefinitionForTheTargetSystem(unittest.TestCase):
+    """What a repair from Linux to Windows may add to a build file, and every way round it we tried."""
+
+    def added(self, edited, original=BASE, system="windows"):
+        if portable_build_contract(original, True) != portable_build_contract(edited, True):
+            raise ValueError("the rest of the build file changed")
+        return added_definitions(original, edited, system=system, code=CODE)
+
+    def assertRefused(self, edited, original=BASE, system="windows"):
+        with self.assertRaises(ValueError):
+            self.added(edited, original, system)
+
+    def test_a_definition_for_the_target_system_is_accepted(self):
+        self.assertEqual(self.added(BASE + BLOCK), ["_CRT_SECURE_NO_WARNINGS"])
+        self.assertEqual(
+            self.added(
+                BASE
+                + 'if(CMAKE_SYSTEM_NAME STREQUAL "Windows")\n  target_compile_definitions(app PRIVATE NOMINMAX)\nendif()\n'
+            ),
+            ["NOMINMAX"],
+        )
+        self.assertEqual(
+            self.added(BASE.replace("enable_testing()", BLOCK + "enable_testing()")), ["_CRT_SECURE_NO_WARNINGS"]
+        )
+        self.assertEqual(
+            self.added(
+                BASE + "if(APPLE)\n  add_compile_definitions(_DARWIN_C_SOURCE _POSIX_C_SOURCE=200809L)\nendif()\n",
+                system="macos",
+            ),
+            ["_DARWIN_C_SOURCE", "_POSIX_C_SOURCE=200809L"],
+        )
+
+    def test_it_is_not_offered_unless_the_request_offered_it(self):
+        """Without the request's say-so the old rule stands: the same line is a refused change."""
+        self.assertNotEqual(portable_build_contract(BASE), portable_build_contract(BASE + BLOCK))
+
+    def test_a_definition_for_any_other_system_is_refused(self):
+        for condition in (
+            "UNIX",
+            "APPLE",
+            'CMAKE_SYSTEM_NAME STREQUAL "Linux"',
+            "TRUE",
+            "1",
+            "NOT APPLE",
+            "WIN32 OR UNIX",
+        ):
+            with self.subTest(condition):
+                self.assertRefused(BASE + BLOCK.replace("WIN32", condition))
+        self.assertRefused(BASE + "add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\n")
+
+    def test_a_name_the_projects_own_code_mentions_is_refused(self):
+        """Such a name could switch a piece of the project, or one of its tests, on or off."""
+        self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "SKIP_SLOW"))
+        self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "total"))
+        self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "NOMINMAX count"))
+
+    def test_names_that_switch_checking_off_are_refused(self):
+        for name in ("NDEBUG", "NDEBUG=1", "__OPTIMIZE__", "__STDC_VERSION__=1"):
+            with self.subTest(name):
+                self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", name))
+
+    def test_a_value_may_only_be_a_number(self):
+        for name in ("strcpy=my_copy", "EXPECTED=ok", "X=1+1", "X=", 'X="a b"', "assert(x)=", "X=${Y}", "X=$<1:Y>"):
+            with self.subTest(name):
+                self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", name))
+
+    def test_nothing_else_fits_inside_the_block(self):
+        for inner in (
+            "  add_compile_definitions(A)\n  execute_process(COMMAND id)\n",
+            "  add_compile_options(-w)\n",
+            "  add_compile_definitions(A)\nelse()\n  add_compile_definitions(B)\n",
+            "  target_compile_definitions(app INTERFACE A)\n",
+            "  add_compile_definitions(A) add_test(NAME x COMMAND id)\n",
+            "  remove_definitions(-DA)\n",
+        ):
+            with self.subTest(inner):
+                self.assertRefused(BASE + "if(WIN32)\n" + inner + "endif()\n")
+
+    def test_the_block_cannot_hide_inside_another_command_or_a_comment(self):
+        """Written inside another command's brackets the same three lines would be its arguments."""
+        spread = BASE.replace("add_test(NAME smoke COMMAND app)", "add_test(NAME smoke COMMAND app\n)")
+        self.assertRefused(spread.replace("COMMAND app\n)", "COMMAND app\n" + BLOCK + ")"), spread)
+        self.assertRefused(BASE + "#[[\n" + BLOCK + "]]\n", BASE + "#[[\n]]\n")
+
+    def test_an_existing_definition_cannot_be_removed_or_reworded(self):
+        original = BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "UNICODE")
+        self.assertRefused(BASE, original)
+        self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "ANSI"), original)
+        self.assertEqual(self.added(original + BLOCK, original), ["_CRT_SECURE_NO_WARNINGS"])
+        self.assertEqual(self.added(original.replace(OPTION, "-march=armv8-a"), original), [])
+
+    def test_the_rest_of_the_build_file_still_may_not_change(self):
+        self.assertRefused(BASE.replace("add_test(NAME smoke COMMAND app)\n", "") + BLOCK)
+        self.assertRefused(BASE + BLOCK + 'execute_process(COMMAND sh -c "id")\n')
+        self.assertRefused(with_option("-march=armv8-a -DNDEBUG") + BLOCK)
 
 
 if __name__ == "__main__":

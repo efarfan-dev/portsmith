@@ -301,10 +301,95 @@ def _reviewed_paths(context, entries):
     return resolved
 
 
-def portable_build_contract(source):
-    """Compare the CMake contract after removing only CPU-specific compiler flags."""
+# A compiler definition a repair may add for the target system, and nothing wider.
+#
+# A real library (cwalk) would not build on Windows: the project turns warnings into errors, and
+# Clang there warns about strcpy unless _CRT_SECURE_NO_WARNINGS is defined, which the project
+# defines for Microsoft's compiler only. The model named the cause exactly and then could only
+# ask, because it had no way to propose that one line. This is that way, kept narrow:
+#
+#   if(WIN32)
+#     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+#   endif()
+#
+# The condition must select the target's system, so the original build is untouched. The name must
+# not occur anywhere in the project's own code, so it can only reach the toolchain's headers and
+# can never switch a piece of the project or one of its tests on or off.
+SYSTEM_CONDITIONS = {
+    "windows": ("WIN32", 'CMAKE_SYSTEM_NAME STREQUAL "Windows"'),
+    "macos": ("APPLE", 'CMAKE_SYSTEM_NAME STREQUAL "Darwin"'),
+    "linux": ('CMAKE_SYSTEM_NAME STREQUAL "Linux"',),
+}
+DEFINITIONS_PER_REPAIR = 4
+_DEFINITION = r"[A-Za-z_][A-Za-z0-9_]{0,63}(?:=[0-9]{1,12}[LlUu]{0,3})?"
+_DEFINITION_BLOCK = re.compile(
+    r"^[ \t]*if\((?P<condition>[^()\n]{1,64})\)[ \t]*\n"
+    r"[ \t]*(?:add_compile_definitions\(|target_compile_definitions\([A-Za-z0-9_.-]+[ \t]+(?:PRIVATE|PUBLIC)[ \t]+)"
+    r"(?P<names>" + _DEFINITION + r"(?:[ \t]+" + _DEFINITION + r")*)[ \t]*\)[ \t]*\n"
+    r"[ \t]*endif\(\)[ \t]*(?:\n|$)",
+    re.M,
+)
+_CODE_ROLES = {"source", "header", "included_implementation", "module"}
+
+
+def definition_blocks(source):
+    """Every system-guarded definition block in a build file, as it is written."""
+    return [match[0].strip() for match in _DEFINITION_BLOCK.finditer(source)]
+
+
+def added_definitions(original, edited, *, system, code):
+    """The compiler definitions an edit adds for the target system; raises unless each is allowed.
+
+    `code` is the text of the project's own source, headers and tests.
+    """
+    from collections import Counter
+
+    from mission_control_next.baseline_creation.cmake_reading import commands
+    from mission_control_next.project_analysis.inspection import line_at
+
+    before, after = Counter(definition_blocks(original)), Counter(definition_blocks(edited))
+    if before - after:
+        raise ValueError("A repair may add a target-system compiler definition, never remove or reword one.")
+    if after == before:
+        return []
+    # The block must be three commands of the build file itself. Written inside another command's
+    # brackets, or inside a comment block, it would read the same here and mean something else.
+    top = {line: name for name, _, line in commands(edited)}
+    names = []
+    for match in _DEFINITION_BLOCK.finditer(edited):
+        line = line_at(edited, match.start())
+        if (top.get(line), top.get(line + 2)) != ("if", "endif") or top.get(line + 1) not in (
+            "add_compile_definitions",
+            "target_compile_definitions",
+        ):
+            raise ValueError("A compiler definition must stand on its own lines in the build file.")
+        if match[0].strip() in before and before[match[0].strip()] > 0:
+            before[match[0].strip()] -= 1
+            continue
+        if " ".join(match["condition"].split()) not in SYSTEM_CONDITIONS.get(system, ()):
+            raise ValueError("A compiler definition may be added for the target system only.")
+        names.extend(match["names"].split())
+    for name in names:
+        word = name.partition("=")[0]
+        if word == "NDEBUG" or word.startswith("__"):
+            raise ValueError("That compiler definition is not one a repair may add.")
+        if any(re.search(r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])", text) for text in code):
+            raise ValueError(
+                "A repair may only define a name the project's own code never mentions: " + word + " is used by it."
+            )
+    return names
+
+
+def portable_build_contract(source, definitions=False):
+    """Compare the CMake contract after removing only CPU-specific compiler flags.
+
+    With `definitions`, system-guarded definition blocks are set aside too; `added_definitions`
+    decides separately whether the ones an edit adds are allowed.
+    """
     import re
 
+    if definitions:
+        source = _DEFINITION_BLOCK.sub("", source)
     # Lower-case "-m..." only: the capital "-M..." family writes files (-MF, -MJ) and is not a
     # CPU option, and the comparison below is otherwise case-insensitive.
     cpu_option = r"-(?:(?-i:m)[a-zA-Z0-9_+=.-]+|(?-i:fpack-struct)(?:=[124816]+)?)"
@@ -397,6 +482,13 @@ def _proposal(context, reply):
     diff = []
     seen = set()
     finding_ids = {f["id"] for f in context["target_analysis"]["findings"]}
+    # Present only in a request that offered it: a repair across two systems (see SYSTEM_CONDITIONS).
+    allowed, defined = context.get("target_definitions"), []
+    definition_files = allowed["files"] if allowed else []
+    roles = {row["path"]: set(row["roles"]) for row in context["inspection"]["files"]} if allowed else {}
+    project_code = [
+        text for path, text in context["source_files"].items() if roles.get(path, _CODE_ROLES) & _CODE_ROLES
+    ]
     for edit in edits:
         if not isinstance(edit, dict) or set(edit) != {"path", "source_sha256", "content", "reason", "finding_ids"}:
             raise ValueError("Invalid exact-file edit.")
@@ -415,10 +507,25 @@ def _proposal(context, reply):
             raise ValueError("Each edit must reference actual saved findings, not invented diagnostic IDs.")
         if name not in reviewed_paths:
             raise ValueError("Inspect each edited file before proposing changes.")
-        if name in context.get("compiler_option_files", []) and portable_build_contract(
-            files[name].decode()
-        ) != portable_build_contract(edit["content"]):
-            raise ValueError("Only architecture-specific compiler options may change in a reviewed build file.")
+        offered = name in definition_files
+        if name in context.get("compiler_option_files", []):
+            if portable_build_contract(files[name].decode(), offered) != portable_build_contract(
+                edit["content"], offered
+            ):
+                raise ValueError(
+                    "Only architecture-specific compiler options"
+                    + (" and a target-system compiler definition" if offered else "")
+                    + " may change in a reviewed build file."
+                )
+        elif offered and _DEFINITION_BLOCK.sub("", files[name].decode()) != _DEFINITION_BLOCK.sub("", edit["content"]):
+            # A build file with no processor options of its own: the definition and not one character more.
+            raise ValueError("Only a target-system compiler definition may be added to this build file.")
+        if offered:
+            defined += added_definitions(
+                files[name].decode(), edit["content"], system=allowed["system"], code=project_code
+            )
+            if len(defined) > DEFINITIONS_PER_REPAIR:
+                raise ValueError("A repair may add at most four compiler definitions.")
         diff.append(_patch(name, files[name].decode(), edit["content"]))
         files[name] = edit["content"].encode()
         seen.add(name)

@@ -230,6 +230,11 @@ def _play(argv, step, plan, mapped, script):
         written = mapped(plan["runner"]["workspace"]) / name
         written.parent.mkdir(parents=True, exist_ok=True)
         written.write_bytes(raw)
+    # Links this step leaves behind, as a build does for a shared library: libname.so -> libname.so.1
+    for name, target in getattr(outcome, "links", {}).items():
+        link = mapped(plan["runner"]["workspace"]) / name
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(target)
     return outcome
 
 

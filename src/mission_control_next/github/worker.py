@@ -18,6 +18,7 @@ import mission_control_next.github.wire as wire
 
 
 ARCHIVES = {
+    "native-longer-logs-v14": "worker_longer_logs_v14.zip",
     "native-library-tests-v13": "worker_library_tests_v13.zip",
     "native-large-source-v12": "worker_large_source_v12.zip",
     "native-longer-limits-v11": "worker_longer_limits_v11.zip",

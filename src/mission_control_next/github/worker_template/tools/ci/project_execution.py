@@ -17,15 +17,28 @@ from backend.app import project_ci as ci
 from tools.ci.project_process import capture
 
 
-def files(root, maximum=ci.LIMITS['artifact_bytes']):
+def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None):
+    """Every file under root, by name. A link is never followed and never kept.
+
+    A project's own build may make links: a shared library is built as libname.so.1.2 with
+    libname.so pointing at it. Given `links`, each one is written there as "name -> target" and
+    left out. Without it a link is refused, which is the rule for the source folder.
+    """
     result={};total=0
-    for p in sorted(root.rglob('*')):
-        ci.require(not p.is_symlink(),'Symbolic links are not admitted in retained evidence.')
-        if p.is_file():
-            total+=p.stat().st_size
-            ci.require(total<=maximum and len(result)<2048,'Evidence exceeds the reviewed storage bound.')
-            result[p.relative_to(root).as_posix()]=p.read_bytes()
-    return result
+    for folder,folders,names in os.walk(root,followlinks=False):
+        folders.sort()
+        for name in sorted(folders+names):
+            p=Path(folder)/name
+            if p.is_symlink():
+                ci.require(links is not None,'Symbolic links are not admitted in retained evidence.')
+                ci.require(len(links)<2048,'Evidence exceeds the reviewed storage bound.')
+                links.append(p.relative_to(root).as_posix()+' -> '+os.readlink(p)[:512])
+                if name in folders:folders.remove(name)
+            elif name in names and p.is_file():
+                total+=p.stat().st_size
+                ci.require(total<=maximum and len(result)<2048,'Evidence exceeds the reviewed storage bound.')
+                result[p.relative_to(root).as_posix()]=p.read_bytes()
+    return dict(sorted(result.items()))
 
 
 def source_now(root,submitted):
@@ -278,8 +291,13 @@ def run(request,retained,original=None):
     if binary_before is not None:ci.require(binaries()==binary_before,'An executable changed during checks.')
     retained_files={'retained/package-cache/'+n:raw for n,raw in packages.items()}
     # Permanent evidence is copied before temporary directories are removed.
+    left_out=[]
     for folder in ('source','build','ir','harnesses'):
-        for name,raw in files(root/folder).items():retained_files['retained/'+folder+'/'+name]=raw
+        links=[] if folder=='build' else None
+        for name,raw in files(root/folder,links=links).items():retained_files['retained/'+folder+'/'+name]=raw
+        left_out+=[folder+'/'+line for line in links or []]
+    # Links the project's build made in its build folder: named here, not followed, not kept.
+    if left_out:retained_files['retained/links-left-out.txt']=('\n'.join(left_out)+'\n').encode()
     for name in ('resolved.lock','resolved-graph.json','resolved-packages.json','conan-profile'):
         if (root/name).is_file():retained_files['retained/'+name]=(root/name).read_bytes()
     ci.require(sum(map(len,retained_files.values()))<=ci.LIMITS['artifact_bytes'],'Retained deliverables exceed reviewed storage bound.')

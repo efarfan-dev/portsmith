@@ -24,6 +24,20 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   image) used to fail outright. The model is now sent the files a build reads and told the names
   of the rest. Such a request may be up to 320 KB. A long build log is now cut to its error lines
   and its end, not to its first lines.
+- **A model may propose a compiler definition for the target system.** In a check between two
+  systems (Linux to Windows, say) a repair may add three lines to the project's build file:
+  `if(WIN32)`, `add_compile_definitions(NAME)`, `endif()`. You review it like any other change.
+  The name must be one the project's own code never mentions, and nothing else in a build file
+  may change. Tried once for real: on cwalk the model proposed it, and the approved change built
+  and passed on Windows.
+- **A project too large to send to a model is cut down, not refused.** The model gets the build
+  files and the files the failure names, with the headers they include.
+- **A build that makes links no longer stops the build helper.** A shared library on Linux is
+  built as a file with links pointing at it. The helper used to stop without a result; it now
+  leaves a build's links out of what it keeps and lists them. A link in the source folder is
+  still refused.
+- **`if(WIN32)` is no longer mistaken for a project switch.** Portsmith turns on a project's own
+  switch for its tests; it took names that describe the machine, or what a probe found, for one.
 - **A README that mentions a package**, or an example inside the project that asks for the
   project's own library, is no longer mistaken for a missing outside library.
 - **RISC-V is labelled "analysis only"** where the target is chosen.
@@ -39,7 +53,7 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### For developers
 
-- The build helper that runs on GitHub is at release `native-longer-logs-v14`. Everyone approves
+- The build helper that runs on GitHub is at release `native-build-links-v15`. Everyone approves
   the update once, in Settings, before their next build. Earlier releases stay recognised, so
   saved runs open as before.
 - New self-tests: libraries from plan to build, layout at three window sizes on five pages, and

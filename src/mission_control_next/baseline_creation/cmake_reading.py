@@ -246,6 +246,15 @@ def test_program(arguments: list[str]) -> Optional[str]:
     return target[1] if target else command[0]
 
 
+# Names CMake itself sets to describe the machine or the compiler, and the usual names for what a
+# probe or a search found. A project's own switch is none of these.
+NOT_SWITCHES = frozenset(
+    "WIN32 MSVC MSVC_IDE APPLE UNIX LINUX BSD MINGW CYGWIN MSYS ANDROID IOS EMSCRIPTEN XCODE BORLAND WATCOM "
+    "PROJECT_IS_TOP_LEVEL".split()
+)
+NOT_A_SWITCH = re.compile(r"HAVE_.+|.+_(?:FOUND|EXECUTABLE|LIBRARY|LIBRARIES|INCLUDE_DIRS?|COMPILER|VERSION)")
+
+
 def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[str]]:
     """The options to turn on so these conditions hold, and the conditions that cannot be met that way.
 
@@ -262,6 +271,10 @@ def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[s
         elif reading.variables.get(condition, "").upper() in ("ON", "TRUE", "YES", "1"):
             continue
         elif condition.startswith(("CMAKE_", "VCPKG_", "CONAN_")) or condition in reading.variables:
+            unread.append(condition)
+        elif condition in NOT_SWITCHES or NOT_A_SWITCH.fullmatch(condition):
+            # `if(WIN32)` asks what the machine is, and `if(HAVE_OFF64_T)` what a probe found. Turning
+            # those "on" would tell a Linux build it is Windows. (Two real libraries showed this.)
             unread.append(condition)
         else:
             on.append(condition + "=ON")

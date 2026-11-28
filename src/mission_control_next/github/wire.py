@@ -94,7 +94,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-longer-logs-v14"
+WORKER_RELEASE = "native-build-links-v15"
 SOURCE = {".c", ".cc", ".cpp", ".cxx"}
 HEADERS = {".h", ".hh", ".hpp", ".hxx"}
 # Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the

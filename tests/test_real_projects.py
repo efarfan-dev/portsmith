@@ -124,6 +124,12 @@ class ReadingBuildFiles(unittest.TestCase):
         hard = "WITH_TESTS AND NOT WIN32"
         self.assertEqual(switches("project(x)\n", [hard, "CMAKE_CROSSCOMPILING"]), ([], [hard, "CMAKE_CROSSCOMPILING"]))
 
+    def test_what_the_machine_is_or_what_a_probe_found_is_never_turned_on(self):
+        """`if(WIN32)` is not a switch. Two real libraries had Portsmith tell a Linux build it was Windows."""
+        reading = cmake_reading.read({"CMakeLists.txt": b"project(x)\n"})
+        asked = ["WIN32", "MSVC", "APPLE", "UNIX", "HAVE_OFF64_T", "GCOV_EXECUTABLE", "ZLIB_FOUND", "ENABLE_TESTS"]
+        self.assertEqual(cmake_reading.switches(reading, asked), (["ENABLE_TESTS=ON"], asked[:-1]))
+
     def test_loops_and_folders_are_followed(self):
         files = {
             "CMakeLists.txt": b"project(p C)\nenable_testing()\nadd_subdirectory(tests)\n",
@@ -440,8 +446,8 @@ class BuildingALibrary(unittest.TestCase):
         app.initialize(self.workspace)
         self.binding = github.connect(self.workspace)
 
-    def baseline(self, writes):
-        """Build the library on the original platform; the configure step leaves `writes` behind."""
+    def baseline(self, writes, links=None):
+        """Build the library on the original platform; the configure step leaves `writes` and `links` behind."""
         project = app.import_submission("tally.zip", archive(LIBRARY), "Tally", self.workspace, draft=True)
         started = app.start_journey(
             project["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
@@ -462,6 +468,7 @@ class BuildingALibrary(unittest.TestCase):
             outcome = passing(argv, step, plan)
             if step["name"] == "configure":
                 outcome.writes = writes
+                outcome.links = links or {}
             return outcome
 
         client = github.StandInGitHub(self.workspace, self.binding, script)
@@ -484,6 +491,31 @@ class BuildingALibrary(unittest.TestCase):
         sent = request["capture_plan"]["runner"]["source_files"]
         self.assertNotIn(".gitignore", sent)
         self.assertEqual(base64.b64decode(sent["logo.png"]), LIBRARY["logo.png"], "data travels as the bytes it is")
+
+    def test_links_a_build_makes_in_its_build_folder_are_left_out_and_named(self):
+        """A shared library is built as libtally.so.1 with libtally.so pointing at it.
+
+        A real library (tinyxml2 as it was in 2019) does exactly this, and the worker used to stop
+        without a result. A link is never followed and never kept; the run says which were left out.
+        """
+        value, client = self.baseline(
+            {"source/test/tests.h": b"#define UNIT_TESTS(XX)\n", "build/libtally.so.1": b"the library\n"},
+            links={"build/libtally.so": "libtally.so.1", "build/elsewhere": "/etc"},
+        )
+        rows = [row.get("document", row) for row in value["executions"]]
+        self.assertEqual([(row["label"], row["passed"]) for row in rows], [("Original baseline", True)])
+        with zipfile.ZipFile(io.BytesIO(client.artifacts[min(client.artifacts)])) as kept:
+            names = set(kept.namelist())
+            listed = kept.read("retained/links-left-out.txt").decode().splitlines()
+        self.assertEqual(listed, ["build/elsewhere -> /etc", "build/libtally.so -> libtally.so.1"])
+        self.assertIn("retained/build/libtally.so.1", names)
+        self.assertNotIn("retained/build/libtally.so", names)
+        self.assertFalse([name for name in names if name.startswith("retained/build/elsewhere")], "never followed")
+
+    def test_a_link_in_the_source_folder_is_still_refused(self):
+        with self.assertRaises(ValueError) as stopped:
+            self.baseline({"source/test/tests.h": b"\n"}, links={"source/src/alias.c": "tally.c"})
+        self.assertIn("Symbolic links are not admitted", str(stopped.exception))
 
     def test_a_build_that_changes_a_submitted_file_is_stopped(self):
         with self.assertRaises(ValueError) as stopped:
@@ -590,6 +622,240 @@ class AskingAModelAboutALargeProject(AskingAModelAboutALibrary):
             {n.split("/", 1)[1] for n in context["source_scope"]["not_sent"]}, {"README.md", "docs/manual.md"}
         )
         self.assertLess(len(wire.encode(context)), 196608)
+
+
+DEFINITION = "if(WIN32)\n  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\nendif()\n"
+
+
+def project_files(workspace, project, revision):
+    from mission_control_next.storage import project_store
+
+    return project_store._load(workspace, project, revision)[1]
+
+
+def a_definition_for_windows(context, block=DEFINITION):
+    """A stand-in model's answer: the one line the target system's own headers need."""
+    from test_whole_check import answer
+    from mission_control_next.storage.identities import sha256
+
+    path = next(name for name in context["source_files"] if name.endswith("CMakeLists.txt"))
+    original = context["source_files"][path]
+    edit = {
+        "path": path,
+        "source_sha256": sha256(original.encode()),
+        "content": original + block,
+        "reason": "Windows' own headers mark strcpy deprecated unless this is defined; the project builds with warnings as errors.",
+        "finding_ids": (
+            [context["target_analysis"]["findings"][0]["id"]] if context["target_analysis"]["findings"] else []
+        ),
+    }
+    return answer(context, [edit])
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
+    """From Linux to Windows a repair may add one kind of line to a build file, and you review it.
+
+    A real library would not build on Windows until `_CRT_SECURE_NO_WARNINGS` was defined. The
+    model said so and could only ask. The misuse cases are in test_build_file_rules.py; this is the
+    whole path, from the request to the change waiting in Review.
+    """
+
+    def ask(self, respond, original="linux-x64", target="windows-x64"):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        app.initialize(self.workspace)
+        account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        account.start()
+        self.addCleanup(account.stop)
+        project = app.import_submission("tally.zip", archive(LIBRARY), "Tally", self.workspace, draft=True)
+        self.project = project["project"]["id"]
+        run = app.start_journey(self.project, original, target, "", "codex", None, None, self.workspace)
+        self.run_id = run["root"]["id"]
+        journey.decide(self.workspace, self.run_id, run["decision_hash"], "baseline_skip", PERSON, defer=True)
+        self.model = StandInModel(respond)
+        return journey.advance(self.workspace, self.run_id, provider=self.model, token=Event())
+
+    def test_the_request_offers_it_for_the_target_system_only(self):
+        self.ask(a_definition_for_windows)
+        context = self.model.requests[0]["context"]
+        build_file = next(name for name in context["source_files"] if name.endswith("CMakeLists.txt"))
+        self.assertEqual(
+            context["target_definitions"],
+            {
+                "system": "windows",
+                "conditions": ["WIN32", 'CMAKE_SYSTEM_NAME STREQUAL "Windows"'],
+                "files": [build_file],
+            },
+        )
+        self.assertIn(build_file, context["editable_paths"])
+        self.assertEqual(context["prompt_version"], "guided-repair-v3")
+        self.assertIn("for the target system alone", context["instructions"])
+
+    def test_the_change_waits_in_review_as_an_ordinary_diff(self):
+        value = self.ask(a_definition_for_windows)
+        self.assertEqual(value["state"]["stage"], "changes")
+        self.assertIn("+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)", value["proposal"]["diff"])
+        accepted = journey.decide(self.workspace, self.run_id, value["decision_hash"], "apply", PERSON, defer=True)
+        from mission_control_next.storage import project_store
+
+        _, before, _ = project_store._load(self.workspace, self.project, value["candidate_revision"])
+        _, after, _ = project_store._load(self.workspace, self.project, accepted["candidate_revision"])
+        changed = {name.split("/", 1)[1] for name in before if before[name] != after.get(name)}
+        self.assertEqual(changed, {"CMakeLists.txt"})
+        self.assertTrue(after["tally-main/CMakeLists.txt"].decode().endswith(DEFINITION))
+        again = journey.status(self.workspace, self.run_id)
+        self.assertEqual(again["proposal"]["diff"], value["proposal"]["diff"], "the saved request opens again")
+
+    def refused(self, block, why, target="windows-x64"):
+        with self.assertRaisesRegex(ValueError, why):
+            self.ask(lambda context: a_definition_for_windows(context, block), target=target)
+        value = journey.status(self.workspace, self.run_id)
+        self.assertIsNone(value["proposal"])
+        self.assertIn("was not in the form Portsmith requires", value["attempts"][-1]["reason"])
+        build_file = project_files(self.workspace, self.project, value["candidate_revision"])[
+            "tally-main/CMakeLists.txt"
+        ]
+        self.assertEqual(build_file, ROOT.encode(), "the build file is exactly as uploaded")
+
+    def test_a_name_the_projects_own_code_mentions_never_reaches_review(self):
+        self.refused(DEFINITION.replace("_CRT_SECURE_NO_WARNINGS", "tally_sum"), "never mentions: tally_sum")
+
+    def test_more_than_four_names_never_reach_review(self):
+        self.refused(DEFINITION.replace("_CRT_SECURE_NO_WARNINGS", "A1 B2 C3 D4 E5"), "at most four")
+
+    def test_a_definition_for_every_system_never_reaches_review(self):
+        self.refused(
+            "add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\n",
+            "Only a target-system compiler definition may be added",
+        )
+
+    def test_nothing_else_may_change_in_that_build_file(self):
+        """This build file sets no processor options, so not even one of those may be added with it."""
+        only = "Only a target-system compiler definition may be added"
+        self.refused(DEFINITION + "target_compile_options(tally PRIVATE -m32)\n", only)
+        self.refused("# tidy up\n" + DEFINITION, only)
+        self.refused(DEFINITION + "set(ENABLE_TESTS OFF)\n", only)
+
+    def test_between_two_machines_of_one_system_it_is_not_offered(self):
+        """The same line would change the original build too, so the build file stays read-only."""
+        self.refused(DEFINITION, "read-only", target="linux-arm64")
+        context = self.model.requests[0]["context"]
+        self.assertNotIn("target_definitions", context)
+        self.assertEqual(context["prompt_version"], "guided-repair-v2")
+        self.assertFalse([name for name in context["editable_paths"] if name.endswith("CMakeLists.txt")])
+
+
+class AProjectTooLargeToSendEvenAsTheFilesABuildReads(AskingAModelAboutALibrary):
+    """It used to stop there with nothing to press. Now the model gets the files the failure names."""
+
+    FILES = dict(
+        LIBRARY,
+        **{
+            "include/unused_%02d.h" % n: b"#pragma once\n" + b"/* a long header nothing includes */\n" * 300
+            for n in range(36)
+        },
+    )
+
+    def test_the_model_is_sent_the_files_a_build_reads_and_told_which_were_not(self):
+        context = self.model.requests[0]["context"]
+        self.assertGreater(
+            sum(len(raw) for name, raw in self.FILES.items() if name.endswith((".h", ".c", ".txt", ".cmake"))),
+            journey.SCOPED_REQUEST_BYTES,
+            "as the files a build reads, this project does not fit a request",
+        )
+        sent = {name.split("/", 1)[1] for name in context["source_files"]}
+        self.assertEqual(
+            sent,
+            {
+                "CMakeLists.txt",
+                "cmake/TestList.cmake",
+                "include/tally.h",
+                "src/tally.c",
+                "test/main.c",
+                "test/sum_test.c",
+            },
+            "the build files, the files a finding points at, and the header they include",
+        )
+        scope = context["source_scope"]
+        self.assertEqual(scope["policy"], "files-the-failure-names-v1")
+        self.assertEqual(scope["sent"], 6)
+        self.assertEqual(len([name for name in scope["not_sent"] if "/include/unused_" in name]), 36)
+        self.assertIn("ask for that file by its listed name", context["instructions"])
+        self.assertNotIn("Only the files a build reads are supplied", context["instructions"])
+        self.assertTrue(set(context["editable_paths"]) <= set(context["source_files"]))
+        self.assertLess(len(wire.encode(context)), journey.SCOPED_REQUEST_BYTES)
+
+
+class WhichFilesAFailureNames(unittest.TestCase):
+    """The choice itself, on a small made-up project: what is kept, and when nothing can be cut."""
+
+    TEXTS = {
+        "p/CMakeLists.txt": "project(p C)\n",
+        "p/src/a.c": '#include "a.h"\n',
+        "p/src/data.c": '#include "b.h"\n',
+        "p/include/a.h": '#include "base.h"\n',
+        "p/include/base.h": "\n",
+        "p/include/b.h": "\n",
+    }
+    VIEW = {
+        "inspection": {
+            "files": [
+                {"path": name, "roles": ["build_file"] if name.endswith(".txt") else ["source"]} for name in TEXTS
+            ],
+            "includes": [
+                {"path": "p/src/a.c", "form": "quoted", "requested": "a.h", "resolved": None},
+                {"path": "p/include/a.h", "form": "quoted", "requested": "base.h", "resolved": "p/include/base.h"},
+                {"path": "p/src/data.c", "form": "system", "requested": "b.h", "resolved": None},
+                {"path": "p/src/a.c", "form": "system", "requested": "string.h", "resolved": None},
+            ],
+        }
+    }
+    SCOPE = {"policy": "files-a-build-reads-v1", "sent": 6, "not_sent": ["p/README.md"], "total": 7}
+
+    def choose(self, output=None, findings=()):
+        failed = output and {"document": {"stages": [{"exit_code": 1, "stdout": "", "stderr": output}]}}
+        return journey._files_the_failure_names(self.VIEW, self.TEXTS, self.SCOPE, list(findings), failed)
+
+    def test_the_files_a_failed_build_prints_are_kept_with_their_headers_and_the_build_files(self):
+        for output in (
+            "/home/runner/work/x/src/a.c:3:1: error: use of undeclared identifier",
+            "D:\\a\\x\\src\\a.c(3,1): error: 'strcpy' is deprecated",
+        ):
+            with self.subTest(output):
+                sent, scope = self.choose(output)
+                self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/a.c", "p/include/a.h", "p/include/base.h"})
+                self.assertEqual(scope["not_sent"], ["p/README.md", "p/include/b.h", "p/src/data.c"])
+                self.assertEqual((scope["policy"], scope["sent"], scope["total"]), ("files-the-failure-names-v1", 4, 7))
+
+    def test_only_the_files_on_error_lines_count_when_there_are_any(self):
+        """A build prints every file it compiles; the failure is in the ones its errors name."""
+        sent, _ = self.choose(
+            "[1/3] Building C object src/a.c.o\n[2/3] Building C object src/data.c.o\n"
+            "FAILED: CMakeFiles/p.dir/src/data.c.o\nsrc/data.c:9:3: error: 'strcpy' is deprecated\n"
+        )
+        self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/data.c", "p/include/b.h"})
+
+    def test_a_name_is_matched_whole(self):
+        """`src/a.c` is not named by a line about `src/data.c`, nor `a.c` by `data.c`."""
+        sent, _ = self.choose("src/data.c:1:1: error: x")
+        self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/data.c", "p/include/b.h"})
+
+    def test_what_the_build_printed_comes_before_what_inspection_guessed(self):
+        sent, _ = self.choose("src/a.c:3:1: error: x", findings=[{"path": "p/src/data.c"}])
+        self.assertNotIn("p/src/data.c", sent)
+
+    def test_with_no_failed_build_the_files_a_finding_points_at_are_kept(self):
+        sent, _ = self.choose(findings=[{"path": "p/src/data.c"}, {"id": "task-1"}, {"path": "p/gone.c"}])
+        self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/data.c", "p/include/b.h"})
+
+    def test_when_nothing_names_a_file_nothing_is_sent(self):
+        self.assertIsNone(self.choose("ninja: build stopped: subcommand failed."))
+        self.assertIsNone(self.choose())
+
+    def test_when_everything_is_named_there_is_nothing_to_leave_out(self):
+        self.assertIsNone(self.choose("src/a.c:1: error: x\nsrc/data.c:1: error: y"))
 
 
 if __name__ == "__main__":
