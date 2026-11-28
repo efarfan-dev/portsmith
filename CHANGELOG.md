@@ -55,6 +55,11 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   a passing test prints and adds a note that differs between systems. Portsmith used to call that
   a difference. It now says the output was kept only in part and compares pass or fail alone.
   Results saved before this read exactly as they did.
+- **Portsmith says how the two machines differ.** Under Run history, Analyze, a check between two
+  machines lists what your computer's Clang states about them: whether a plain `char` is signed,
+  how many bytes a `long` or a `wchar_t` has, how precise a `long double` is. Linux x64 to
+  Windows x64 differ in five of the fifteen facts asked. These are facts about the machines, not
+  findings about your project. Nothing is built to get them.
 - **The before-build Clang analysis reads real libraries.** It could read the files of one real
   library in nineteen; it now reads sixteen, and reports what it could not check instead of
   reporting noise. See [docs/clang-analysis.md](docs/clang-analysis.md).

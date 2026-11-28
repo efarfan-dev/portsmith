@@ -107,6 +107,9 @@
   .history-step-reading p {max-width:68ch;line-height:1.55;}
   .history-step-reading .history-notes {max-width:68ch;margin:8px 0 0;padding-left:18px;line-height:1.5;}
   .history-step-reading .history-notes li + li {margin-top:4px;}
+  .history-step-reading .history-machines {margin-top:12px;}
+  .history-step-reading .history-machines h5 {margin:0 0 4px;font:inherit;font-weight:600;}
+  .history-step-reading .history-machines small {display:block;max-width:68ch;margin-top:8px;font-size:max(11px,.86em);line-height:1.45;opacity:.74;}
   .step-link {display:flex;align-items:center;gap:7px;font:550 .8rem/1.45 var(--console-sans);}
   button.step-link {padding:3px 0;border:0;background:transparent;text-align:left;color:var(--board-metal);}
   .stage-marker {width:8px;height:8px;border:1px solid var(--board-wire);border-radius:50%;flex:none;}

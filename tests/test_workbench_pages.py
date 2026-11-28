@@ -13,6 +13,7 @@ They skip where Chrome, the app's packages or clang are missing.
 """
 
 import json
+import shutil
 import time
 import unittest
 
@@ -353,6 +354,31 @@ class WorkbenchTabs(WorkbenchPage, unittest.TestCase):
         self.click_text("#codex-shell .history-stage-list button", "Baseline")
         self.until("document.querySelector('#codex-shell .history-step-reading h4')?.textContent", "Baseline")
         self.assertEqual(self.texts("#codex-shell .history-step-reading .history-notes li"), notes)
+        self.assertNoErrors()
+
+    @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+    def test_run_history_analyze_says_how_the_two_machines_differ(self):
+        """Under Run history, Analyze: Clang's own facts about the two machines, and under no other step."""
+        from mission_control_next.llvm_clang import machine_facts
+
+        asked = machine_facts.differences("linux-x64", "linux-arm64")
+        sentences = [item["sentence"].replace("`", "") for item in asked["differences"]]
+        self.assertIn("A plain char is unsigned on ARM64 Linux and signed on Linux x64.", sentences)
+        self.stage("finished with every check matching")
+        self.tab("Run history")
+        self.click_text("#codex-shell .history-stage-list button", "Analyze")
+        self.browser.wait_for("document.querySelector('#codex-shell .history-machines li')", 30)
+        self.assertEqual(self.texts("#codex-shell .history-machines li"), sentences)
+        self.assertEqual(
+            self.texts("#codex-shell .history-machines li code")[0], "char", "a type name is shown as code"
+        )
+        self.assertEqual(self.text("#codex-shell .history-machines p"), asked["summary"])
+        said = self.text("#codex-shell .history-machines small")
+        self.assertIn("not findings about a project", said)
+        self.assertIn(asked["target"]["clang"], said, "which Clang answered")
+        self.click_text("#codex-shell .history-stage-list button", "Baseline")
+        self.until("document.querySelector('#codex-shell .history-step-reading h4')?.textContent", "Baseline")
+        self.assertEqual(self.texts("#codex-shell .history-machines"), [], "only the Analyze step carries it")
         self.assertNoErrors()
 
 

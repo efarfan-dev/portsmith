@@ -288,6 +288,40 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
     Upload:[], Baseline:["baseline","baseline_running"], Analyze:["analyzing","provider_selection"],
     Repair:["proposing"], Review:["changes","tests"], Build:["inspecting_candidate","testing"], Verify:["packaging","complete"],
   };
+  // What this computer's Clang says about the two machines. Facts about the machines, not findings
+  // about the project; asked once per page, and only when the check is between two different ones.
+  let machines, machinesAsked = false;
+  function machineNotes() {
+    const original = value.plan?.original, target = value.root.document.target;
+    if (!original || !target || original === target) return null;
+    if (!machinesAsked) {
+      machinesAsked = true;
+      api.get("/api/machine-differences?" + new URLSearchParams({original, target})).then(answer => {
+        machines = answer;
+        if (selectedHistoryStep === "Analyze") selectHistoryStep("Analyze");
+      }, () => {});
+    }
+    if (!machines) return null;
+    const box = el("div", null, "history-machines");
+    box.append(el("h5", "What Clang says about the two machines"));
+    if (!machines.available) {
+      box.append(el("p", machines.reason));
+      return box;
+    }
+    box.append(el("p", machines.summary));
+    if (machines.differences.length) {
+      const list = el("ul", null, "history-notes");
+      for (const item of machines.differences) {
+        const line = el("li");
+        // A type name arrives between backticks; show it as code.
+        item.sentence.split("`").forEach((part, i) => part && line.append(i % 2 ? el("code", part) : part));
+        list.append(line);
+      }
+      box.append(list);
+    }
+    box.append(el("small", machines.notice + (machines.target.clang ? " Asked of " + machines.target.clang + "." : "")));
+    return box;
+  }
   function selectHistoryStep(label) {
     const step = stages.find(s => s.label === label);
     if (!step) return;
@@ -304,6 +338,10 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
       const notes = el("ul", null, "history-notes");
       for (const note of value.plan.notes) notes.append(el("li", note));
       stepReading.append(notes);
+    }
+    if (label === "Analyze") {
+      const notes = machineNotes();
+      if (notes) stepReading.append(notes);
     }
     if (step.seen && !step.current) stepReading.append(button("Inspect recorded step", () => {
       showSurface("stage", true);
