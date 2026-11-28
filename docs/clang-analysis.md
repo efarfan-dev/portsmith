@@ -325,6 +325,55 @@ five more conditions, and now each of the 23 faults makes a self-test fail.
 on them flatters the check. Another library can have kinds we have not seen. The table rule trusts
 that an index stays inside the table, which C requires of the program anyway.
 
+## Three rules that refused too much
+
+Some libraries are still mostly unread because a check that runs before the compiler refuses
+their files. On 29 November we looked at the three refusals that cost the most and found that each
+was wider than the danger it guards against.
+
+1. **Two question marks.** The compiler rewrites nine three-character sequences before it reads
+   anything else (`??=` becomes `#`, `??/` becomes a backslash), so one can hide an `#include` or
+   a line splice. The check refused any file with `??` in it. cglm has a comment that ends in
+   "???" and utf8.h a test string "A???B"; neither is one of the nine. Now only the nine are
+   refused. A self-test asks the compiler itself which sequences it converts, for every printable
+   character, and requires that list and ours to be the same.
+2. **A long file.** The check borrowed the reading view's limit of 20,000 tokens per file, which
+   exists because the reading view sends tokens to a model. `pugixml.cpp` has 69,698. The check
+   now reads any file a project can hold; the reading view keeps its limit.
+3. **More than 64 source files.** A project over the limit got no analysis at all. Now the first
+   64 are read, the project's own code before its tests and examples, and the rest are listed as
+   not checked here. A project within the limit is read exactly as before.
+
+**What it bought, measured on the nineteen libraries: very little yet.**
+
+| | Before | After |
+| --- | --- | --- |
+| Files the plain-char check reads | 91 | 93 |
+| Files the bug checker reads | 109 | 111 |
+| Libraries with at least one file read by them | 15 | 16 |
+| Plain-char reports | 14 | 14 |
+
+pugixml is read for the first time, but only one file of 69, and zlib gains one. Behind each
+refusal we removed stood another rule, and these are real safety rules:
+
+- **pugixml:** `pugixml.hpp` has `#define PUGIXML_SOURCE "pugixml.cpp"` followed by
+  `#include PUGIXML_SOURCE`. An include written through a macro is refused, because what it
+  names is not known until the compiler has run. 63 files can reach that header.
+- **cglm:** one of its headers has `#include "../common.h"`, and no such file sits there. A real
+  build finds it through its search folders. Here the same search would look one folder above the
+  project, so it is refused. 53 files can reach it.
+- **utf8.h:** its test framework pastes names together in a file that also mentions
+  `__has_include`. A file probe assembled from pasted pieces is refused.
+
+We have not relaxed these three. Each can be done safely only with care, and each needs its own
+attack tests.
+
+**How we tried to break the changes.** For each of the nine sequences: at the start of a line as
+a hidden `#include`, inside a comment, inside a string, and after one or two extra question
+marks. A long file with a bad include, an alternative `%:include`, a trigraph or a file-loading
+pragma after its 30,000th token. Nine faults planted one at a time; the first round caught eight,
+and a test now covers the ninth.
+
 ## What did not work
 
 - **The target syntax check still reads almost nothing to the end.** Without the target's system

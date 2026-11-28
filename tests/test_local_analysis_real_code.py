@@ -104,7 +104,7 @@ class RealFindingsAreKept(unittest.TestCase):
         # itself must still be checked, and the refused part reported as not checked.
         files = {
             "lib.c": "int broken = ;\n",
-            "test/framework.h": "/* what??? */\n#define CHECK(x) (x)\n",
+            "test/framework.h": "/* what??/ */\n#define CHECK(x) (x)\n",  # a real trigraph: still refused
             "test/test.c": '#include "framework.h"\nint main(void){return CHECK(0);}\n',
         }
         result = analyze(files)
@@ -112,6 +112,62 @@ class RealFindingsAreKept(unittest.TestCase):
         refused = [e for e in result["not_checked"] if e["cause"] == "include-check-refused"]
         self.assertEqual([(e["path"], e["file"]) for e in refused], [("test/test.c", "test/framework.h")])
         self.assertNotIn("test/test.c", [s["name"].split(": ", 1)[1] for s in result["stages"]])
+
+    def test_a_project_over_the_file_limit_is_read_up_to_the_limit(self):
+        """pugixml has 69 source files against a limit of 64, and used to get no analysis at all."""
+        files = {"src/part%d.c" % n: "int part%d(void) { return %d; }\n" % (n, n) for n in range(3)}
+        files["src/broken.c"] = "int broken = ;\n"
+        files.update({"tests/t%d.c" % n: "int t%d(void) { return %d; }\n" % (n, n) for n in range(3)})
+        files["examples/demo.c"] = "int also_broken = ;\n"
+        with patch.object(local_analysis, "LOCAL_UNITS", 5):
+            result = analyze(files)
+        self.assertEqual([f["line"] for f in findings_at(result, "src/broken.c")], [1], "its own code is read")
+        over = sorted(e["path"] for e in result["not_checked"] if e["cause"] == "over-the-limit")
+        # Four files of its own and one of the others fit; the product comes before tests and examples.
+        self.assertEqual(over, ["tests/t0.c", "tests/t1.c", "tests/t2.c"])
+        self.assertEqual(findings_at(result, "tests/t0.c"), [])
+        self.assertTrue(any("8 source files; 5 were read here" in line for line in result["limitations"]))
+        self.assertIn("3 are beyond the", result["limitations"][0])
+        self.assertIn("of 8 files", result["limitations"][0])
+        self.assertFalse(result["target_compiled"], "not every file was compiled, so that is not claimed")
+
+    def test_a_project_only_partly_read_is_not_said_to_be_compiled_for_the_target(self):
+        """Only a Linux computer makes the RISC-V object files this claim rests on, so that one step is stood
+        in for: each file that passes the syntax check is given an object file of the right kind."""
+        import struct
+        import sys
+        from types import SimpleNamespace
+
+        real = local_analysis.capture
+        made = b"\x7fELF\x02\x01" + bytes(10) + struct.pack("<HH", 1, 243) + bytes(60)
+
+        def with_objects(argv, **options):
+            if len(argv) > 2 and str(argv[2]).endswith("object_probe.py"):
+                Path(argv[argv.index("-o") + 1]).write_bytes(made)
+                return 0, b"", b""
+            return real(argv, **options)
+
+        files = {"src/part%d.c" % n: "int part%d(void) { return %d; }\n" % (n, n) for n in range(4)}
+        linux = SimpleNamespace(platform="linux", executable=sys.executable)
+        with patch.object(local_analysis, "sys", linux), patch.object(local_analysis, "capture", with_objects):
+            with patch.object(local_analysis, "LOCAL_UNITS", 4):
+                whole = analyze(files, "linux-riscv64")
+            with patch.object(local_analysis, "LOCAL_UNITS", 3):
+                part = analyze(files, "linux-riscv64")
+        self.assertEqual(len(whole["objects"]), 4)
+        self.assertTrue(whole["target_compiled"], "all four compiled: the project is compiled for the target")
+        self.assertEqual(len(part["objects"]), 3)
+        self.assertFalse(part["target_compiled"], "three of four files compiled is not the project compiled")
+
+    def test_a_project_within_the_file_limit_is_read_as_before(self):
+        files = {"tests/t.c": "int t = ;\n", "src/a.c": "int a = ;\n", "b.c": "int b = ;\n"}
+        with patch.object(local_analysis, "LOCAL_UNITS", 3):
+            result = analyze(files)
+        self.assertEqual([e for e in result["not_checked"] if e["cause"] == "over-the-limit"], [])
+        self.assertFalse(any("source files;" in line for line in result["limitations"]))
+        # In the order they were uploaded, tests first here: nothing is reordered when nothing is left out.
+        names = [s["name"].split(": ", 1)[1] for s in result["stages"] if s["name"].startswith("Syntax inspection")]
+        self.assertEqual(names[:3], ["tests/t.c", "src/a.c", "b.c"])
 
     def test_spliced_macros_no_longer_stop_the_analysis(self):
         # 17 of the 19 trial libraries were refused outright for a backslash at the end of a line.

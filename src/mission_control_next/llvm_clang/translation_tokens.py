@@ -16,7 +16,14 @@ CONTROL = re.compile(
 )
 
 
-def tokens(raw: Any) -> Any:
+# The reading view sends a file's tokens to a model, so it takes files of up to this many. The include
+# check only reads them, and a project is at most 4 MiB, so it takes any file a project can hold:
+# pugixml.cpp has 69,698 tokens and was refused by the reading view's limit, with 63 files behind it.
+READING_VIEW_TOKENS = 20000
+INCLUDE_CHECK_TOKENS = 1000000
+
+
+def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
     text = raw.decode("utf-8")
     offsets = [0]
     for char in text:
@@ -100,8 +107,8 @@ def tokens(raw: Any) -> Any:
         )
         i += punct.end() if punct else 1
         emit("punctuation", a, i)
-    if len(out) > 20000:
-        raise ValueError("Translation token count exceeds 20000.")
+    if len(out) > most:
+        raise ValueError("Translation token count exceeds %d." % most)
     return out
 
 
@@ -114,17 +121,26 @@ def comment_editable(token: dict) -> bool:
     )
 
 
+# The nine three-character sequences a C compiler rewrites before it does anything else: ??= is #,
+# ??/ is a backslash, and so on. One can hide an #include or a line splice from a check that reads
+# the text as written, so a file with any of them is refused. Two question marks followed by
+# anything else are just question marks. Refusing those too cost cglm 53 of its 54 files, over one
+# comment that ends in "???", and all of utf8.h, over a test string "A???B".
+TRIGRAPH = re.compile(r"\?\?[=/'()!<>-]")
+
+
 def includes_safe(files: dict) -> Any:
     """Never let submitted preprocessing read outside project/SDK include roots."""
     for name, raw in files.items():
         text = raw.decode()
-        if re.search(r"\\[^\S\r\n]*(?:\r\n|\r|\n)", text) or "??" in text:
+        if re.search(r"\\[^\S\r\n]*(?:\r\n|\r|\n)", text) or TRIGRAPH.search(text):
             raise ValueError("Line splices/trigraphs require explicit review; identifier indexing is unavailable.")
-        if any(t["text"] in ("%:", "%:%:") for t in tokens(raw)):
+        read = tokens(raw, INCLUDE_CHECK_TOKENS)
+        if any(t["text"] in ("%:", "%:%:") for t in read):
             raise ValueError("Alternative preprocessing directives require explicit review.")
         masked = list(text)
         # Preserve directive strings while removing comments, including # tokens in them.
-        for token in tokens(raw):
+        for token in read:
             if token["kind"] == "comment":
                 a = len(raw[: token["start"]].decode())
                 b = len(raw[: token["end"]].decode())

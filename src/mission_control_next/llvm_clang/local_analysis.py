@@ -1382,6 +1382,40 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), rea
     return report
 
 
+def _beside_the_product(name):
+    """True for a file in a folder of tests, examples or benchmarks, or named as one."""
+    words = ("test", "example", "sample", "bench", "demo", "fuzz")
+    return any(part.lower().startswith(words) for part in Path(name).parts)
+
+
+def _within_the_limit(units, result):
+    """The source files that are read here: all of them, or the first LOCAL_UNITS with the rest written down.
+
+    Each file is compiled several times, so their number is what bounds the wait. A project over the
+    limit used to get no analysis at all (pugixml has 69 source files). Now the limit's worth is
+    read, the project's own code before its tests and examples, and the others are listed as not
+    checked here. A project within the limit is read exactly as before, in the same order.
+    """
+    if len(units) <= LOCAL_UNITS:
+        return units
+    kept = set(sorted(units, key=lambda name: (_beside_the_product(name), name))[:LOCAL_UNITS])
+    for name in units:
+        if name not in kept:
+            result["not_checked"].append(
+                dict(
+                    path=name,
+                    stage="all",
+                    cause="over-the-limit",
+                    reason="not compiled here: this computer reads at most %d source files of a project" % LOCAL_UNITS,
+                )
+            )
+    result["limitations"].append(
+        "This project has %d source files; %d were read here, its own code before its tests and examples."
+        % (len(units), LOCAL_UNITS)
+    )
+    return [name for name in units if name in kept]
+
+
 def _admit(units, joined, result):
     """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked."""
     reach = _reachable(units, joined)
@@ -1405,8 +1439,9 @@ def _admit(units, joined, result):
                 + "), and this file could open it",
             )
         )
-    for message in sorted({refused[e["file"]] for e in result["not_checked"]}):
-        count = sum(1 for e in result["not_checked"] if refused[e["file"]] == message)
+    held = [e for e in result["not_checked"] if e["cause"] == "include-check-refused"]
+    for message in sorted({refused[e["file"]] for e in held}):
+        count = sum(1 for e in held if refused[e["file"]] == message)
         result["limitations"].append(message + " (%d of %d files not checked for this reason.)" % (count, len(units)))
     reachable = {name: {_fold(f) for f in reach[name]} for name in admitted}
     return admitted, reachable
@@ -1508,6 +1543,7 @@ _CAUSES = (
     ("included-file", "are written to be included by another file and are read as part of it"),
     ("include-check-refused", "could open a file the include check refused, so they were not compiled"),
     ("compiler-limit", "did not finish within the time or output limit"),
+    ("over-the-limit", "are beyond the %d source files read on this computer" % LOCAL_UNITS),
 )
 
 
@@ -1545,7 +1581,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
         not_checked=[],
     )
     not_checked = result["not_checked"]
-    units = []
+    units = whole = []
     compiler = shutil.which("clang")
     if not compiler:
         result["limitations"].append("Local Clang is unavailable; source inspection only.")
@@ -1555,9 +1591,8 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
             raise ValueError("Local analysis is limited to 2000 files / 4 MiB.")
         files = {name: raw for name, raw in files.items() if Path(name).suffix.lower() in SOURCE_SUFFIXES}
         joined = _as_the_compiler_reads_them(files)
-        units = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
-        if len(units) > LOCAL_UNITS:
-            raise ValueError("Local analysis supports at most %d translation units." % LOCAL_UNITS)
+        units = whole = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
+        units = _within_the_limit(whole, result)
         admitted, reachable = _admit(units, joined, result)
         folders = _include_folders(joined)
         fragments = _included_by(joined, folders)
@@ -1701,13 +1736,13 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
             result["bug_check"] = bugs
             result["findings"].extend(_bug_findings(bugs))
             if cross:
-                result["target_compiled"] = bool(units and len(result.get("objects", [])) == len(units))
+                result["target_compiled"] = bool(units and len(result.get("objects", [])) == len(whole))
                 result["limitations"].append(
                     "Freestanding object evidence covers only the listed translation units. Runtime tests require a matching execution environment."
                 )
     except (ValueError, OSError, UnicodeError) as error:
         result["limitations"].append(str(error))
-    summary = _not_checked_summary(result, len(units), target)
+    summary = _not_checked_summary(result, len(whole), target)
     if summary:
         result["limitations"].insert(0, summary)
     result["limitations"].append(

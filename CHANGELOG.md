@@ -67,6 +67,12 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   how many bytes a `long` or a `wchar_t` has, how precise a `long double` is. Linux x64 to
   Windows x64 differ in five of the fifteen facts asked. These are facts about the machines, not
   findings about your project. Nothing is built to get them.
+- **Three checks that refused too much are narrower.** Before the compiler runs, a file with any
+  two question marks was refused; now only the nine real trigraphs are. A file of more than
+  20,000 tokens was refused; now it is read. A project of more than 64 source files got no
+  analysis; now its first 64 are read and the rest are listed. On the nineteen trial libraries
+  this lets Portsmith read two more files, and pugixml for the first time; each library these
+  rules were holding back is stopped by another rule behind them, which we have not relaxed.
 - **The before-build Clang analysis reads real libraries.** It could read the files of one real
   library in nineteen; it now reads sixteen, and reports what it could not check instead of
   reporting noise. Its plain-char check reported 34 functions across those libraries, most of

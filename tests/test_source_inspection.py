@@ -7,6 +7,7 @@ harmless bait file as the "secret" and try every trick that has worked before.
 
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -15,7 +16,7 @@ from unittest.mock import patch
 
 from mission_control_next.github import wire
 from mission_control_next.llvm_clang import local_analysis
-from mission_control_next.llvm_clang.translation_tokens import includes_safe
+from mission_control_next.llvm_clang.translation_tokens import TRIGRAPH, includes_safe, tokens
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
@@ -55,6 +56,74 @@ class WordRules(unittest.TestCase):
         self.refused('#define P "/etc/passwd"\n#include P\n' + MAIN)
         self.refused("#include <../../etc/passwd>\n" + MAIN)
         self.refused('/* c */ #include "/etc/passwd"\n' + MAIN)
+
+    def test_every_real_trigraph_is_refused_wherever_it_sits(self):
+        """`??=` is `#` and `??/` is a backslash to the compiler, before it reads anything else."""
+        for mark in "=/'()!<>-":
+            with self.subTest(mark):
+                self.refused('??%sinclude "/etc/passwd"\n' % mark + MAIN)
+                self.refused("int a; /* ??%s */\n" % mark + MAIN)
+                self.refused('const char *s = "??%s";\n' % mark + MAIN)
+                self.refused(
+                    "int a; // why???%s\n" % mark + MAIN,
+                )
+                self.refused("int a; // why????%s\n" % mark + MAIN)
+        self.refused("#define H ??=\n" + MAIN)
+        self.refused('??=include "/etc/passwd"\n' + MAIN)
+        self.refused('#include "/etc/passwd??/\n"\n' + MAIN)
+
+    @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+    def test_the_nine_refused_are_every_trigraph_the_compiler_rewrites(self):
+        """Asked of the compiler itself: `??` before each printable character, in a string, and which it converts."""
+        characters = [chr(code) for code in range(32, 127)]
+        lines = [
+            'const char *s%d = "??%s";' % (index, c if c not in '"\\' else "x") for index, c in enumerate(characters)
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "marks.c"
+            source.write_text("\n".join(lines) + "\n")
+            said = subprocess.run(
+                ["clang", "-fsyntax-only", "-std=c17", "-Wtrigraphs", "-x", "c", str(source)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            ).stderr
+        converted = {
+            characters[int(line.split(":")[-4]) - 1] for line in said.splitlines() if "trigraph converted" in line
+        }
+        self.assertEqual(converted, set("=/'()!<>-"))
+        for character in characters:
+            self.assertEqual(bool(TRIGRAPH.search("??" + character)), character in converted, repr(character))
+
+    def test_question_marks_that_are_not_a_trigraph_are_allowed(self):
+        """cglm lost 53 of 54 files to one comment ending in "???", and utf8.h all 12 to a test string."""
+        self.allowed("/* what??? */\n" + MAIN)
+        self.allowed('const char *s = "A???B";\n' + MAIN)
+        self.allowed("// really??\n" + MAIN)
+        self.allowed("int pick(int a, int b, int c) { return a ? b ? 1 : 2 : c; } /* ?? ? ??a ??0 ??? ?? */\n" + MAIN)
+        self.allowed('const char *s = "??" "??x" "??\\n";\n' + MAIN)
+
+    def test_question_marks_do_not_let_an_include_out(self):
+        """What is now allowed is still read by every other rule."""
+        self.refused('/* what??? */\n#include "/etc/passwd"\n' + MAIN)
+        self.refused('const char *s = "A???B";\n#include "../../../etc/passwd"\n' + MAIN)
+
+    def test_a_long_file_is_read_to_its_end(self):
+        """pugixml.cpp has 69,698 tokens. The reading view's limit of 20,000 used to refuse it here too."""
+        long = "".join("int v%d = %d;\n" % (n, n) for n in range(6000))  # 30,000 tokens
+        self.allowed(long + MAIN)
+        self.refused(long + '#include "/etc/passwd"\n' + MAIN)
+        self.refused(long + '/* c */ #include "../../../etc/passwd"\n' + MAIN)
+        self.refused(long + "%:include <stdio.h>\n" + MAIN)
+        self.refused(long + "??=include <stdio.h>\n" + MAIN)
+        self.refused(long + '#pragma include_alias("x.h", "/etc/passwd")\n' + MAIN)
+
+    def test_the_reading_view_keeps_its_own_limit(self):
+        long = ("".join("int v%d = %d;\n" % (n, n) for n in range(6000))).encode()
+        with self.assertRaises(ValueError):
+            tokens(long)
+        self.assertEqual(len(tokens(long, 1000000)), 30000)
+        self.assertEqual(len(tokens(long[: long.index(b"int v3999")])), 19995)
 
     def test_a_hidden_byte_order_mark_does_not_hide_an_include(self):
         self.refused(b"\xef\xbb\xbf" + ('#include "/etc/passwd"\n' + MAIN).encode())
