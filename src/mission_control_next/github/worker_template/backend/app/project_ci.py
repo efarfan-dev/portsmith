@@ -48,7 +48,10 @@ REFERENCE_BYTES = 8*1048576
 REQUEST_BYTES = 16*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-build-links-v15'
+WORKER_RELEASE = 'native-windows-msvc-mode-v16'
+# One CMake on every runner, installed by this helper's workflow from Kitware's published build and
+# checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
+CMAKE_VERSION = '3.31.10'
 SOURCE = {'.c', '.cc', '.cpp', '.cxx'}
 HEADERS = {'.h', '.hh', '.hpp', '.hxx'}
 # Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the
@@ -283,6 +286,31 @@ def conan_profile(platform,config,clang_major):
     return '[settings]\n'+''.join(k+'='+v+'\n' for k,v in values.items())+'[conf]\n'+conf
 
 
+def cmake_driver(config, platform):
+    """clang-cl for a Windows CMake project, so CMake sets MSVC; clang for vcpkg, Conan and direct builds."""
+    if platform['os']=='windows' and config['build']['system']=='cmake' and config['dependencies']['manager']=='none':return 'clang-cl'
+    return 'clang'
+
+
+def toolchain(config, platform, earlier=False):
+    """The reviewed toolchain of a request. `earlier` gives the form helpers up to v15 reviewed (no CMake pin, no driver)."""
+    value=dict(policy='Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.',clang_major=20 if platform['os']=='windows' else 17 if platform['os']=='macos' else 18,sanitizers=config['sanitizers'],commands=[['clang','--version'],['clang++','--version'],['cmake','--version']])
+    if earlier:return value
+    driver=cmake_driver(config,platform)
+    value['policy']='Native preinstalled Clang/LLVM; CMake '+CMAKE_VERSION+' installed by the build helper and checked; reviewed dependency setup only. Binaries built from source, not retained IR.'
+    value['commands']+=[['ctest','--version'],*([['clang-cl','--version']] if driver=='clang-cl' else [])]
+    value.update(cmake=CMAKE_VERSION,driver=driver)
+    return value
+
+
+def clang_cl_flags(b, key, config):
+    """clang-cl reads -Wall as -Weverything and ignores -O0: /W4 is -Wall -Wextra, /O2 and /Od the optimization."""
+    flags=['/O2','/W4','-fno-color-diagnostics',*['-D'+v for v in b['definitions']]]
+    if key=='windows-arm64':flags.append('--target='+TRIPLES[key])
+    if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
+    return flags
+
+
 def cacheable_packages(files, config, platform):
     if platform != PLATFORMS['windows-x64'] or config['dependencies']['manager'] != 'vcpkg':
         return False
@@ -295,7 +323,7 @@ def cacheable_packages(files, config, platform):
                     for n in doc['dependencies']))
 
 
-def _steps(files, config, checks, platform, phase):
+def _steps(files, config, checks, platform, phase, driver='clang'):
     """Deterministic commands; all uploaded build instructions execute remotely."""
     configuration(files,config);normalize(checks)
     require(not any(c['command'][0]=='{ctest}' for c in checks) or config['build']['system']=='cmake','Existing CTest checks require the root CMake project; direct builds cannot invent a suite.')
@@ -335,7 +363,13 @@ def _steps(files, config, checks, platform, phase):
         if windows and b['system']=='direct':flags+=['-fms-runtime-lib=static']
         if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
         if b['system']=='cmake':
-            argv=['cmake','-S',src,'-B',build,'-G','Ninja' if windows else 'Unix Makefiles','-DCMAKE_BUILD_TYPE=Release','-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++','-DCMAKE_EXPORT_COMPILE_COMMANDS=ON','-DCMAKE_C_FLAGS='+' '.join(flags),'-DCMAKE_CXX_FLAGS='+' '.join(flags),'-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF','-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF']
+            if driver=='clang-cl':
+                # _INIT: CMake adds its own Windows defaults (such as /EHsc) to these, as for the project's own users.
+                cl=' '.join(clang_cl_flags(b,key,config))
+                compilers=['-DCMAKE_C_COMPILER=clang-cl','-DCMAKE_CXX_COMPILER=clang-cl'];options=['-DCMAKE_C_FLAGS_INIT='+cl,'-DCMAKE_CXX_FLAGS_INIT='+cl]
+            else:
+                compilers=['-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++'];options=['-DCMAKE_C_FLAGS='+' '.join(flags),'-DCMAKE_CXX_FLAGS='+' '.join(flags)]
+            argv=['cmake','-S',src,'-B',build,'-G','Ninja' if windows else 'Unix Makefiles','-DCMAKE_BUILD_TYPE=Release',*compilers,'-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',*options,'-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF','-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF']
             if windows:argv+=['-DCMAKE_POLICY_DEFAULT_CMP0091=NEW','-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded']
             if d['manager']=='conan':argv+=['-DCMAKE_TOOLCHAIN_FILE='+root+'/dependencies/conan_toolchain.cmake']
             elif d['manager']=='vcpkg':argv+=['-DCMAKE_TOOLCHAIN_FILE='+root+'/vcpkg/scripts/buildsystems/vcpkg.cmake','-DVCPKG_TARGET_TRIPLET='+( ('arm64' if platform['cpu']=='arm64' else 'x64') + '-' + {'macos':'osx','windows':'windows-static','linux':'linux'}[platform['os']] )]
@@ -374,17 +408,19 @@ def _steps(files, config, checks, platform, phase):
     return result
 
 
-def steps(files,config,checks,platform,phase):
+def steps(files,config,checks,platform,phase,*,toolchain=None):
+    """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
     configuration(files,config);normalize(checks)
+    driver=cmake_driver(config,platform) if toolchain is None else toolchain.get('driver','clang')
     if not config.get('build_modes'):
-        return _steps(files,config,checks,platform,phase)
+        return _steps(files,config,checks,platform,phase,driver)
     result=[]
     for mode in config['build_modes']:
         subset=[{k:v for k,v in c.items() if k!='mode'} for c in checks if c.get('mode')==mode['name']]
         require(subset,'Each frozen build mode needs its original reviewed inputs.')
         selected={k:v for k,v in config.items() if k!='build_modes'}
         selected=dict(selected,sanitizers=mode['sanitizers'])
-        for command in _steps(files,selected,subset,platform,phase):
+        for command in _steps(files,selected,subset,platform,phase,driver):
             command=dict(command)
             if command['phase']!='check':command['name']=mode['name']+'-'+command['name']
             command['mode']=mode['name']
@@ -401,6 +437,8 @@ def steps(files,config,checks,platform,phase):
                     if argument=='-O2':return '-'+mode['optimization']
                     for flag in ('-DCMAKE_C_FLAGS=','-DCMAKE_CXX_FLAGS='):
                         if argument.startswith(flag+'-O2 '):return flag+'-'+mode['optimization']+argument[len(flag+'-O2'):]
+                    for flag in ('-DCMAKE_C_FLAGS_INIT=','-DCMAKE_CXX_FLAGS_INIT='):
+                        if argument.startswith(flag+'/O2 '):return flag+{'O0':'/Od','O2':'/O2'}[mode['optimization']]+argument[len(flag+'/O2'):]
                     return argument
                 command['argv']=[optimization(a) for a in command['argv']]
             if command['name'].endswith('llvm-evidence'):command['argv']+=['--mode',mode['name']]
@@ -414,7 +452,7 @@ def describe(files,checks,platform,nonce,config):
     require(key in RUNNERS, 'No matching native runner is configured for this CPU. Target-aware local analysis is available; runtime checks remain untested.')
     return dict(provider=PROFILE,platform=platform,runner=RUNNERS[key],workspace=execution_root(platform),
         source_files={n:base64.b64encode(raw).decode() for n,raw in sorted(files.items())},config=config,config_sha256=identity(config),
-        toolchain=dict(policy='Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.',clang_major=20 if platform['os']=='windows' else 17 if platform['os']=='macos' else 18,sanitizers=config['sanitizers'],commands=[['clang','--version'],['clang++','--version'],['cmake','--version']]),limits=LIMITS)
+        toolchain=toolchain(config,platform),limits=LIMITS)
 
 
 def request(plan, commit, phase, *, build=None):
@@ -437,7 +475,10 @@ def validate(value,*,historical=True):
     require(isinstance(r.get('source_files'),dict) and len(r['source_files'])<=SOURCE_FILES and all(isinstance(s,str) and len(s)<=4*((SOURCE_FILE_BYTES+2)//3) for s in r['source_files'].values()),'Source payload exceeds its bound.')
     files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
     require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
-    require(r==describe(files,p['checks'],p['platform'],p['nonce'],r['config']),'Commands, dependencies, configuration or platform changed.')
+    expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'])
+    # A request reviewed for a helper up to v15 (a retained build verified here) has the earlier toolchain form.
+    if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
+    require(r==expected,'Commands, dependencies, configuration or platform changed.')
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')
@@ -463,7 +504,7 @@ def artifact(value,run):return 'project-execution-'+str(run)+'-'+value['review_s
 
 def approved_steps(request):
     p=request['capture_plan']
-    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'])
+    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'])
     if p.get('dependency_lock'):
         for command in commands:
             if command['name'].endswith('dependencies'):

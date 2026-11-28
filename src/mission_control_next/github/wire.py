@@ -94,7 +94,12 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-build-links-v15"
+WORKER_RELEASE = "native-windows-msvc-mode-v16"
+# One CMake on every runner, installed by the build helper from Kitware's published build and
+# checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
+# still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
+# project's own policy settings stay as it wrote them. The worker refuses to build with any other.
+CMAKE_VERSION = "3.31.10"
 SOURCE = {".c", ".cc", ".cpp", ".cxx"}
 HEADERS = {".h", ".hh", ".hpp", ".hxx"}
 # Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the
@@ -610,6 +615,45 @@ def conan_profile(platform, config, clang_major):
     return "[settings]\n" + "".join(k + "=" + v + "\n" for k, v in values.items()) + "[conf]\n" + conf
 
 
+def cmake_driver(config, platform):
+    """The Clang driver a CMake project is configured with on this platform.
+
+    On Windows that is clang-cl, Clang's Microsoft-compatible driver. CMake then sets MSVC, and the
+    project takes the settings its own Windows users get (cwalk, for one, defines
+    _CRT_SECURE_NO_WARNINGS only when MSVC is set). It is still Clang. A project whose libraries come
+    through vcpkg or Conan keeps clang: the Conan profile and toolchain name clang, and neither setup
+    has been shown to stay consistent under clang-cl. Direct builds are not CMake and keep clang too.
+    """
+    windows = platform["os"] == "windows"
+    if windows and config["build"]["system"] == "cmake" and config["dependencies"]["manager"] == "none":
+        return "clang-cl"
+    return "clang"
+
+
+def toolchain(config, platform, earlier=False):
+    """The reviewed toolchain of a request. `earlier` gives the form helpers up to v15 reviewed.
+
+    That form has no CMake pin and no driver. A request saved with it keeps its own commands
+    (steps(..., toolchain=...)), so a saved run reads as it did when it was made.
+    """
+    value = dict(
+        policy="Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.",
+        clang_major=20 if platform["os"] == "windows" else 17 if platform["os"] == "macos" else 18,
+        sanitizers=config["sanitizers"],
+        commands=[["clang", "--version"], ["clang++", "--version"], ["cmake", "--version"]],
+    )
+    if earlier:
+        return value
+    driver = cmake_driver(config, platform)
+    value["policy"] = (
+        "Native preinstalled Clang/LLVM; CMake " + CMAKE_VERSION + " installed by the build helper and checked;"
+        " reviewed dependency setup only. Binaries built from source, not retained IR."
+    )
+    value["commands"] += [["ctest", "--version"], *([["clang-cl", "--version"]] if driver == "clang-cl" else [])]
+    value.update(cmake=CMAKE_VERSION, driver=driver)
+    return value
+
+
 def cacheable_packages(files, config, platform):
     if platform != PLATFORMS["windows-x64"] or config["dependencies"]["manager"] != "vcpkg":
         return False
@@ -624,7 +668,7 @@ def cacheable_packages(files, config, platform):
     )
 
 
-def _steps(files, config, checks, platform, phase):
+def _steps(files, config, checks, platform, phase, driver="clang"):
     """Deterministic commands; all uploaded build instructions execute remotely."""
     configuration(files, config)
     normalize(checks)
@@ -646,7 +690,9 @@ def _steps(files, config, checks, platform, phase):
     if phase != "target-verify":
         _dependency_steps(d, root, windows, add, src, files, config, platform)
         flags = _compiler_flags(b, key, windows, config)
-        _configure_steps(b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang)
+        _configure_steps(
+            b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver
+        )
         _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform)
         _analysis_steps(phase, windows, b, d, add, src, root)
     _check_steps(phase, checks, add, build, root, b, config, platform)
@@ -749,9 +795,36 @@ def _compiler_flags(b, key, windows, config):
     return flags
 
 
-def _configure_steps(b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang):
+def _clang_cl_flags(b, key, config):
+    """The options of _compiler_flags in clang-cl's spelling, for a CMake project built with clang-cl.
+
+    clang-cl reads -Wall as /Wall, which is -Weverything, and ignores -O0; /W4 is -Wall -Wextra.
+    Definitions, --target, colour and the sanitizer options are the same words (LLVM's clang-cl
+    option list). The UBSan runtime is named in each object, and the build helper puts Clang's
+    runtime folder on the linker's LIB path, since CMake runs the linker itself.
+    """
+    flags = ["/O2", "/W4", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
+    if key == "windows-arm64":
+        flags.append("--target=" + TRIPLES[key])
+    if config["sanitizers"]:
+        flags += ["-fsanitize=" + ",".join(config["sanitizers"]), "-fno-sanitize-recover=all"]
+    return flags
+
+
+def _configure_steps(
+    b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver
+):
     """The steps that configure the build: CMake when the project uses it, a direct compile otherwise."""
     if b["system"] == "cmake":
+        if driver == "clang-cl":
+            # _INIT, not the flags themselves: CMake adds its own Windows defaults to these (such as
+            # /EHsc, without which C++ exceptions are off), exactly as for a project's own users.
+            cl = " ".join(_clang_cl_flags(b, platform_id(platform), config))
+            compilers = ["-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl"]
+            options = ["-DCMAKE_C_FLAGS_INIT=" + cl, "-DCMAKE_CXX_FLAGS_INIT=" + cl]
+        else:
+            compilers = ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+            options = ["-DCMAKE_C_FLAGS=" + " ".join(flags), "-DCMAKE_CXX_FLAGS=" + " ".join(flags)]
         argv = [
             "cmake",
             "-S",
@@ -761,11 +834,9 @@ def _configure_steps(b, src, build, windows, flags, d, root, platform, files, co
             "-G",
             "Ninja" if windows else "Unix Makefiles",
             "-DCMAKE_BUILD_TYPE=Release",
-            "-DCMAKE_C_COMPILER=clang",
-            "-DCMAKE_CXX_COMPILER=clang++",
+            *compilers,
             "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-            "-DCMAKE_C_FLAGS=" + " ".join(flags),
-            "-DCMAKE_CXX_FLAGS=" + " ".join(flags),
+            *options,
             "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
             "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
         ]
@@ -928,18 +999,23 @@ def _check_steps(phase, checks, add, build, root, b, config, platform):
                 )
 
 
-def steps(files, config, checks, platform, phase):
+def steps(files, config, checks, platform, phase, *, toolchain=None):
+    """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
     configuration(files, config)
     normalize(checks)
+    if toolchain is None:
+        driver = cmake_driver(config, platform)
+    else:
+        driver = toolchain.get("driver", "clang")
     if not config.get("build_modes"):
-        return _steps(files, config, checks, platform, phase)
+        return _steps(files, config, checks, platform, phase, driver)
     result = []
     for mode in config["build_modes"]:
         subset = [{k: v for k, v in c.items() if k != "mode"} for c in checks if c.get("mode") == mode["name"]]
         require(subset, "Each frozen build mode needs its original reviewed inputs.")
         selected = {k: v for k, v in config.items() if k != "build_modes"}
         selected = dict(selected, sanitizers=mode["sanitizers"])
-        for command in _steps(files, selected, subset, platform, phase):
+        for command in _steps(files, selected, subset, platform, phase, driver):
             command = dict(command)
             if command["phase"] != "check":
                 command["name"] = mode["name"] + "-" + command["name"]
@@ -971,6 +1047,11 @@ def steps(files, config, checks, platform, phase):
                     for flag in ("-DCMAKE_C_FLAGS=", "-DCMAKE_CXX_FLAGS="):
                         if argument.startswith(flag + "-O2 "):
                             return flag + "-" + mode["optimization"] + argument[len(flag + "-O2") :]
+                    # clang-cl ignores -O0; its words are /Od and /O2.
+                    for flag in ("-DCMAKE_C_FLAGS_INIT=", "-DCMAKE_CXX_FLAGS_INIT="):
+                        if argument.startswith(flag + "/O2 "):
+                            cl = {"O0": "/Od", "O2": "/O2"}[mode["optimization"]]
+                            return flag + cl + argument[len(flag + "/O2") :]
                     return argument
 
                 command["argv"] = [optimization(a) for a in command["argv"]]
@@ -997,12 +1078,7 @@ def describe(files, checks, platform, nonce, config):
         source_files={n: base64.b64encode(raw).decode() for n, raw in sorted(files.items())},
         config=config,
         config_sha256=identity(config),
-        toolchain=dict(
-            policy="Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.",
-            clang_major=20 if platform["os"] == "windows" else 17 if platform["os"] == "macos" else 18,
-            sanitizers=config["sanitizers"],
-            commands=[["clang", "--version"], ["clang++", "--version"], ["cmake", "--version"]],
-        ),
+        toolchain=toolchain(config, platform),
         limits=LIMITS,
     )
 
@@ -1110,6 +1186,9 @@ def validate(value, *, historical=True):
     expected = describe(files, p["checks"], p["platform"], p["nonce"], r["config"])
     if isinstance(r, dict) and r.get("limits") in EARLIER_LIMITS:
         expected = dict(expected, limits=r["limits"])
+    # A request reviewed for a helper up to v15 has its toolchain without the CMake pin or driver.
+    if isinstance(r, dict) and r.get("toolchain") == toolchain(r["config"], p["platform"], earlier=True):
+        expected = dict(expected, toolchain=r["toolchain"])
     require(r == expected, "Commands, dependencies, configuration or platform changed.")
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):
@@ -1216,7 +1295,14 @@ def artifact(value, run):
 
 def approved_steps(request):
     p = request["capture_plan"]
-    commands = steps(validate(request), p["runner"]["config"], p["checks"], p["platform"], request["phase"])
+    commands = steps(
+        validate(request),
+        p["runner"]["config"],
+        p["checks"],
+        p["platform"],
+        request["phase"],
+        toolchain=p["runner"]["toolchain"],
+    )
     if p.get("dependency_lock"):
         for command in commands:
             if command["name"].endswith("dependencies"):

@@ -105,6 +105,29 @@ jobs:
           }
           if ($env:VCToolsVersion -notmatch '^14\.44\.') { throw "Required Clang-20-compatible MSVC 14.44 toolset unavailable; no compiler or sanitizer substitution" }
           'C:/Program Files/LLVM/bin' | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      # One CMake on every runner: cmake==3.31.10, Kitware's build as published on PyPI, accepted only
+      # with one of these fingerprints (macOS universal2, Linux x86_64 and aarch64, Windows x64 and
+      # arm64). Only CMake's own bin folder goes on PATH, ahead of any CMake the image carries. The
+      # worker refuses to build if `cmake --version` or `ctest --version` reports any other version.
+      - name: Install the pinned CMake
+        if: runner.os != 'Windows'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/portsmith-cmake"
+          echo 'cmake==3.31.10 --hash=sha256:ad697643a00d9ba85179590a383c4f7401169b55ebf4b8b2938daf28c6bdeb6d --hash=sha256:3c17bb24dba15f8ecc3fd706afe04264410ef88796f4115c119327c961d5dc57 --hash=sha256:2f766bb46367e5e0559fa33184653754bce044583a06014dcaebf8e6dff8a1f1 --hash=sha256:a4a5615f31f692c9b9aa8b365704e4b76172348af6fa40e16fea3f118bb01194 --hash=sha256:f1ea1fe826355560e8976c3d5794d9357444209bc0e0d56676c71e6a571fd474 --hash=sha256:422a54711aa977af19d59b8f6010354cdda0b72a2e6d702b6d892e3e2cdf98a2' > "$RUNNER_TEMP/portsmith-cmake.txt"
+          "$RUNNER_TEMP/portsmith-cmake/bin/python" -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/portsmith-cmake.txt"
+          "$RUNNER_TEMP/portsmith-cmake/bin/python" -c "import cmake; print(cmake.CMAKE_BIN_DIR)" >> "$GITHUB_PATH"
+      - name: Install the pinned CMake
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP/portsmith-cmake"
+          if ($LASTEXITCODE -ne 0) { throw "No Python environment for the pinned CMake" }
+          Set-Content -Path "$env:RUNNER_TEMP/portsmith-cmake.txt" -Encoding ascii -Value 'cmake==3.31.10 --hash=sha256:ad697643a00d9ba85179590a383c4f7401169b55ebf4b8b2938daf28c6bdeb6d --hash=sha256:3c17bb24dba15f8ecc3fd706afe04264410ef88796f4115c119327c961d5dc57 --hash=sha256:2f766bb46367e5e0559fa33184653754bce044583a06014dcaebf8e6dff8a1f1 --hash=sha256:a4a5615f31f692c9b9aa8b365704e4b76172348af6fa40e16fea3f118bb01194 --hash=sha256:f1ea1fe826355560e8976c3d5794d9357444209bc0e0d56676c71e6a571fd474 --hash=sha256:422a54711aa977af19d59b8f6010354cdda0b72a2e6d702b6d892e3e2cdf98a2'
+          & "$env:RUNNER_TEMP/portsmith-cmake/Scripts/python.exe" -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$env:RUNNER_TEMP/portsmith-cmake.txt"
+          if ($LASTEXITCODE -ne 0) { throw "Pinned CMake install failed" }
+          $bin = & "$env:RUNNER_TEMP/portsmith-cmake/Scripts/python.exe" -c "import cmake; print(cmake.CMAKE_BIN_DIR)"
+          if ($LASTEXITCODE -ne 0 -or !$bin) { throw "Pinned CMake folder not found" }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - if: runner.os == 'Windows'
         shell: pwsh
         run: python tools/ci/project_execution.py run
