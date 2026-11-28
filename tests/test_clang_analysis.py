@@ -66,6 +66,20 @@ class AnalysisPlanning(unittest.TestCase):
         self.assertEqual(analysis.project_analyses(fixture.workspace, fixture.revision), [])
         self.assertEqual(fixture.client.dispatches, 1)
 
+    def test_reopening_refuses_a_baseline_with_a_nonfrozen_result(self):
+        fixture = self.fixture
+        baseline = fixture.run_on_stand_in(fixture.baseline)
+        plan = fixture.prepare()
+        self.assertEqual(analysis.validate_baseline_binding(fixture.workspace, plan), baseline)
+
+        # Keep the result and all its evidence so only the frozen flag can trigger refusal.
+        nonfrozen = deepcopy(baseline)
+        nonfrozen["result"]["document"]["frozen"] = False
+        with patch.object(execution, "reopen", return_value=nonfrozen) as reopen:
+            with self.assertRaisesRegex(IntegrityError, "requires its preserved successful original baseline"):
+                analysis.validate_baseline_binding(fixture.workspace, plan)
+        reopen.assert_called_once_with(fixture.workspace, fixture.baseline["id"])
+
     def test_target_options_cannot_replace_the_frozen_checks_or_sources(self):
         fixture = self.fixture
         fixture.run_on_stand_in(fixture.baseline)
