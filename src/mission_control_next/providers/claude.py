@@ -4,6 +4,9 @@ Official API contract checked 2026-11-22: /v1/models, structured outputs and SSE
 Credentials are read only from an explicitly selected private file outside projects.
 """
 
+from typing import Any, Callable, Iterator, Optional, Union, cast
+from threading import Event
+
 from copy import deepcopy
 import json
 import os
@@ -27,12 +30,12 @@ MAX_OUTPUT = 16384
 
 
 class ProviderError(ValueError):
-    def __init__(self, message, state="unavailable"):
+    def __init__(self, message: str, state: str = "unavailable") -> None:
         super().__init__(message)
         self.state = state
 
 
-def credential(path, workspace):
+def credential(path: Union[str, Path], workspace: Path) -> tuple[str, str]:
     if os.name == "nt":
         raise ValueError("Use the system credential store or Claude Code on Windows.")
     p = Path(path).expanduser()
@@ -55,10 +58,10 @@ def credential(path, workspace):
     return key, sha256(raw)
 
 
-def _open(path, key, body=None, timeout=10):
+def _open(path: str, key: str, body: Optional[bytes] = None, timeout: float = 10) -> Any:
     # Fixed HTTPS origin, no proxy credentials or redirects to another destination.
     class NoRedirect(request.HTTPRedirectHandler):
-        def redirect_request(self, *args, **kwargs):
+        def redirect_request(self, *args: Any, **kwargs: Any) -> None:
             return None
 
     opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
@@ -95,12 +98,12 @@ def _open(path, key, body=None, timeout=10):
         ) from None
 
 
-def inspect_key(path, workspace, model=None):
+def inspect_key(path: Union[str, Path], workspace: Path, model: Optional[str] = None) -> dict[str, Any]:
     key, digest = credential(path, workspace)
     return inspect_secret(key, digest, model)
 
 
-def inspect_secret(key, digest, model=None):
+def inspect_secret(key: str, digest: str, model: Optional[str] = None) -> dict[str, Any]:
     with _open("/models?limit=1000", key) as response:
         raw = response.read(262145)
     if len(raw) > 262144:
@@ -146,7 +149,7 @@ def inspect_secret(key, digest, model=None):
     )
 
 
-def vault():
+def vault() -> Any:
     import sys
 
     if sys.platform == "darwin":
@@ -158,7 +161,7 @@ def vault():
     return Keyring()
 
 
-def stored_credential(selected, workspace):
+def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:
     if selected.get("transport") != "system-vault":
         return credential(selected["credential_file"], workspace)
     try:
@@ -170,7 +173,7 @@ def stored_credential(selected, workspace):
     return key, sha256(key.encode())
 
 
-def select_api_key(workspace, api_key, model, actor):
+def select_api_key(workspace: Path, api_key: str, model: Optional[str], actor: str) -> dict[str, Any]:
     if not isinstance(api_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,4096}", api_key):
         raise ValueError("Enter an Anthropic API key.")
     if not isinstance(actor, str) or not actor.strip() or not model:
@@ -203,7 +206,7 @@ def select_api_key(workspace, api_key, model, actor):
     return dict(provider="claude", ready=True, connected=True, state="connected", model=selection["model"])
 
 
-def check(workspace, credential_file=None, model=None):
+def check(workspace: Path, credential_file: Optional[str] = None, model: Optional[str] = None) -> dict[str, Any]:
     selected = settings.load(workspace).get("claude")
     if not credential_file and selected and selected.get("active") and selected.get("transport") == "official-cli":
         from mission_control_next.providers import claude_code
@@ -260,7 +263,7 @@ def check(workspace, credential_file=None, model=None):
         )
 
 
-def connect(workspace, credential_file, model, actor):
+def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: str) -> dict[str, Any]:
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this Claude connection.")
     if not isinstance(model, str) or not model.strip():
@@ -291,7 +294,7 @@ def connect(workspace, credential_file, model, actor):
     )
 
 
-def binding(workspace, refresh=True):
+def binding(workspace: Path, refresh: bool = True) -> dict[str, Any]:
     selected = settings.load(workspace).get("claude")
     if not selected or not selected.get("active"):
         raise ProviderError("Connect your Anthropic API account first.", "disconnected")
@@ -305,7 +308,7 @@ def binding(workspace, refresh=True):
     return {k: selected[k] for k in ("id", "provider", "model", "client", "auth_method", "capabilities_sha256")}
 
 
-def require(workspace, snapshot):
+def require(workspace: Path, snapshot: Any) -> tuple[dict[str, Any], str]:
     current = binding(workspace)
     if current != snapshot:
         raise ProviderError(
@@ -319,8 +322,8 @@ def require(workspace, snapshot):
     return current, key
 
 
-def envelope(document, instructions, schema, model):
-    body = dict(
+def envelope(document: Any, instructions: str, schema: dict[str, Any], model: str) -> tuple[dict[str, Any], bytes]:
+    body: dict[str, Any] = dict(
         model=model,
         max_tokens=MAX_OUTPUT,
         system=instructions,
@@ -337,15 +340,22 @@ def envelope(document, instructions, schema, model):
     return body, raw
 
 
-def stream_lines(key, raw, cancel, progress, repair, on_request_id=None):
+def stream_lines(
+    key: str,
+    raw: bytes,
+    cancel: Optional[Event],
+    progress: Optional[Callable[..., None]],
+    repair: Any,
+    on_request_id: Optional[Callable[[str], None]] = None,
+) -> Iterator[bytes]:
     """Keep collecting the original SSE response while the UI can cancel or reopen."""
     import queue
     import threading
 
-    packets = queue.Queue(maxsize=16)
+    packets: queue.Queue[Union[bytes, tuple[str, str], Exception, None]] = queue.Queue(maxsize=16)
     done = threading.Event()
 
-    def put(value):
+    def put(value: Any) -> None:
         while not done.is_set():
             try:
                 packets.put(value, timeout=0.25)
@@ -353,7 +363,7 @@ def stream_lines(key, raw, cancel, progress, repair, on_request_id=None):
             except queue.Full:
                 continue
 
-    def receive():
+    def receive() -> None:
         try:
             with _open("/messages", key, raw, timeout=900 if repair else 180) as response:
                 headers = getattr(response, "headers", {})
@@ -409,14 +419,23 @@ def stream_lines(key, raw, cancel, progress, repair, on_request_id=None):
                 raise packet
             last_probe = time.monotonic()
             if isinstance(packet, tuple):
-                on_request_id(packet[1])
+                cast(Callable[[str], None], on_request_id)(packet[1])
                 continue
             yield packet
     finally:
         done.set()
 
 
-def complete(workspace, document, *, instructions, response_schema, prompt_version, cancel=None, progress=None):
+def complete(
+    workspace: Path,
+    document: Any,
+    *,
+    instructions: str,
+    response_schema: dict[str, Any],
+    prompt_version: str,
+    cancel: Optional[Event] = None,
+    progress: Optional[Callable[..., None]] = None,
+) -> tuple[Any, dict[str, Any]]:
     if document["codex_connection"].get("client") == "Anthropic Claude Code":
         from mission_control_next.providers import claude_code
 
@@ -446,8 +465,8 @@ def complete(workspace, document, *, instructions, response_schema, prompt_versi
     rejected = None
     reasoning_blocks = set()
 
-    def record_id(identifier):
-        meter("Claude accepted the API request", provider_request_id=identifier)
+    def record_id(identifier: str) -> None:
+        cast(Callable[..., None], meter)("Claude accepted the API request", provider_request_id=identifier)
 
     for line in stream_lines(key, raw, cancel, progress, "repair" in prompt_version, record_id if meter else None):
         if "repair" not in prompt_version and time.monotonic() - started > MODEL_REQUEST_SECONDS:

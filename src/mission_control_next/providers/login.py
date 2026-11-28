@@ -75,7 +75,7 @@ def _local_directory(workspace: Path, provider: Any) -> Any:
     return None
 
 
-def local_account(workspace, provider: str):
+def local_account(workspace: Path, provider: str) -> dict[str, Any]:
     """Offer a named official-client account without changing any selection."""
     if provider not in _CLIENTS:
         raise ValueError("Choose a supported provider.")
@@ -96,7 +96,7 @@ def local_account(workspace, provider: str):
     return {"installed": installed, "identity": identity}
 
 
-def use_local(workspace, provider: str, expected_identity: str):
+def use_local(workspace: Path, provider: str, expected_identity: str) -> dict[str, Any]:
     if not isinstance(expected_identity, str) or not expected_identity.strip():
         raise ValueError("Choose a signed-in account.")
     directory = _local_directory(workspace, provider)
@@ -221,7 +221,7 @@ def _run(workspace: Path, flow: Any, change: Any) -> None:
                 flow.pop(key, None)
 
 
-def cancel(workspace, provider: str, identifier: str):
+def cancel(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
     """Only stop the attempt displayed in the requesting tab."""
     with _lock:
         flow = _flows.get((str(Path(workspace).resolve()), provider))
@@ -237,7 +237,7 @@ def cancel(workspace, provider: str, identifier: str):
         return _public(flow)
 
 
-def begin(workspace, provider: str, change=False):
+def begin(workspace: Path, provider: str, change: Any = False) -> dict[str, Any]:
     if provider not in ("codex", "github", "claude") or type(change) is not bool:
         raise ValueError("Choose a supported provider.")
     key = (str(Path(workspace).resolve()), provider)
@@ -257,7 +257,7 @@ def begin(workspace, provider: str, change=False):
         return _public(flow)
 
 
-def poll(workspace, provider: str, identifier: str):
+def poll(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
     with _lock:
         flow = _flows.get((str(Path(workspace).resolve()), provider))
         if not flow or flow["id"] != identifier:

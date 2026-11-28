@@ -4,6 +4,9 @@ The operation reservation precedes the owned thread. Each service still saves
 its exact request before invocation. Interrupted attempts are never resubmitted.
 """
 
+from typing import Any, Optional
+from pathlib import Path
+
 from contextvars import ContextVar, copy_context
 from threading import Thread, Event, Lock
 from copy import deepcopy
@@ -19,16 +22,16 @@ OPERATIONS = {
     "request-annotations",
     "request-explanation",
 }
-_context = ContextVar("mission_control_model_operation", default=None)
-_running = {}
+_context: ContextVar[Optional[dict[str, Any]]] = ContextVar("mission_control_model_operation", default=None)
+_running: dict[tuple[str, str], Event] = {}
 _lock = Lock()
 
 
-def current():
+def current() -> Optional[dict[str, Any]]:
     return _context.get()
 
 
-def status(workspace, identifier):
+def status(workspace: Path, identifier: str) -> dict[str, Any]:
     record = journal.get(workspace, identifier, "model-operation")
     outcome = journal.child(workspace, record, "model-operation-outcome")
     canceled = journal.child(workspace, record, "model-operation-cancellation")
@@ -57,7 +60,7 @@ def status(workspace, identifier):
     )
 
 
-def inventory(workspace, project, revision=None):
+def inventory(workspace: Path, project: str, revision: Optional[str] = None) -> list[dict[str, Any]]:
     project_store.open_project(workspace, project, revision)  # refuses a project or revision that is not here
     from mission_control_next.storage import workflow_scope
 
@@ -74,7 +77,7 @@ def inventory(workspace, project, revision=None):
     ]
 
 
-def cancel(workspace, identifier, actor):
+def cancel(workspace: Path, identifier: str, actor: str) -> dict[str, Any]:
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is canceling this exact request.")
     value = status(workspace, identifier)
@@ -98,7 +101,7 @@ def cancel(workspace, identifier, actor):
     return status(workspace, identifier)
 
 
-def schedule(workspace, operation, arguments, actor):
+def schedule(workspace: Path, operation: str, arguments: dict[str, Any], actor: str) -> dict[str, Any]:
     if operation not in OPERATIONS:
         raise ValueError("This operation cannot start an asynchronous model request.")
     if not isinstance(actor, str) or not actor.strip():
@@ -136,7 +139,7 @@ def schedule(workspace, operation, arguments, actor):
     with _lock:
         _running[key] = token
 
-    def run():
+    def run() -> None:
         from mission_control_next import api
 
         marker = _context.set(dict(record=record, cancel=token))

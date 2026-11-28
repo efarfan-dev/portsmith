@@ -4,6 +4,8 @@ C ABI: clang.llvm.org/docs/LibClang.html and clang-c/Index.h. This module runs i
 its own bounded process so a parser crash never terminates the application.
 """
 
+from typing import Any, Optional
+
 import ctypes as C
 import json
 from pathlib import Path
@@ -22,10 +24,10 @@ class String(C.Structure):
     _fields_ = [("data", C.c_void_p), ("flags", C.c_uint)]
 
 
-def run(data):
+def run(data: dict[str, Any]) -> dict[str, Any]:
     lib = C.CDLL(data["library"])
 
-    def fn(name, result, args):
+    def fn(name: str, result: Any, args: list[Any]) -> Any:
         f = getattr(lib, name)
         f.restype = result
         f.argtypes = args
@@ -34,7 +36,7 @@ def run(data):
     string = fn("clang_getCString", C.c_char_p, [String])
     dispose = fn("clang_disposeString", None, [String])
 
-    def text(value):
+    def text(value: String) -> str:
         try:
             return (string(value) or b"").decode("utf-8", "replace")
         finally:
@@ -80,7 +82,7 @@ def run(data):
     nodes = 0
     overflow = False
 
-    def loc(cursor, expand=False):
+    def loc(cursor: Cursor, expand: bool = False) -> Optional[dict[str, Any]]:
         f = C.c_void_p()
         ln = C.c_uint()
         col = C.c_uint()
@@ -95,7 +97,7 @@ def run(data):
             return None
         return dict(path=name, offset=offset.value, line=ln.value)
 
-    def target(cursor):
+    def target(cursor: Cursor) -> str:
         c = canonical(cursor)
         p = loc(c)
         return (
@@ -128,7 +130,7 @@ def run(data):
                     continue
 
                 @visitor_type
-                def visitor(cur, par, _):
+                def visitor(cur: Cursor, par: Cursor, _: Optional[int]) -> int:
                     nonlocal nodes, overflow
                     p = loc(cur)
                     if p is None:

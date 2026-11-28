@@ -6,15 +6,16 @@ from pathlib import Path
 import platform
 import resource
 import sys
+from typing import Any, cast
 
 
-def restrict_files(directory):
+def restrict_files(directory: Path) -> None:
     # Linux UAPI landlock.h. These syscall numbers are shared by the two release architectures.
     if platform.machine().lower() not in ("x86_64", "amd64", "aarch64", "arm64"):
         raise OSError("This host has no supported object-probe sandbox.")
     libc = ctypes.CDLL(None, use_errno=True)
 
-    def checked(result):
+    def checked(result: int) -> int:
         if result < 0:
             error = ctypes.get_errno()
             raise OSError(error, os.strerror(error))
@@ -43,7 +44,7 @@ def restrict_files(directory):
         entries.append((directory / "probe.o", (1 << 1) | (1 << 2) | (1 << 14)))
         for path, access in entries:
             if path.exists():
-                fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+                fd = os.open(path, cast(Any, os).O_PATH | os.O_CLOEXEC)
                 try:
                     checked(libc.syscall(445, ruleset, 1, ctypes.byref(Rule(access, fd)), 0))
                 finally:

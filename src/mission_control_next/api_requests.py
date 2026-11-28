@@ -11,12 +11,13 @@ Three kinds of request reach Portsmith:
 
 from functools import lru_cache
 import inspect
-from typing import Any, Awaitable, Callable, Optional, get_type_hints
+from typing import Any, Awaitable, Callable, Optional, cast, get_type_hints
 from urllib.parse import parse_qs
 
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model, model_validator
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import State
 from starlette.requests import Request
 
 
@@ -171,15 +172,17 @@ def one_value_each(model: type[BaseModel]) -> Callable[[Request], Awaitable[None
             if len(given.get(name, ())) > 1:
                 raise ValueError("Supply one " + name + ".")
         comparison, branch = given.get("comparison"), given.get("branch")
-        request.state.comparison_branch = None
+        cast(State, request.state).comparison_branch = None
         if comparison or branch:
             if not comparison or not branch:
                 raise ValueError("Supply both comparison and provider branch.")
             from mission_control_next.workflow.comparison import scope
 
-            found = await run_in_threadpool(scope, request.app.state.workspace, comparison[0], branch[0])
+            found: dict[str, Any] = await run_in_threadpool(
+                scope, request.app.state.workspace, comparison[0], branch[0]
+            )
             found["allow_history"] = True
-            request.state.comparison_branch = found
+            cast(State, request.state).comparison_branch = found
 
     return check
 

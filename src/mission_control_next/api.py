@@ -20,12 +20,13 @@ import json
 from pathlib import Path
 import secrets
 import socket
-from typing import Annotated, Any, Union, get_type_hints
+from typing import Annotated, Any, Union, cast, get_type_hints
 
 from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import State
 from starlette.requests import ClientDisconnect
 import uvicorn
 
@@ -106,7 +107,7 @@ def _content_type(request: Request) -> str:
 @contextmanager
 def _comparison_branch(request: Request) -> Iterator[None]:
     """While answering, read from the half of a side-by-side comparison the request named, if any."""
-    found = request.state.comparison_branch
+    found = cast(State, request.state).comparison_branch
     if found is None:
         yield
         return
@@ -147,7 +148,7 @@ async def upload(request: Request, asked: Annotated[Upload, Query()]) -> Respons
     if _content_type(request) != "application/octet-stream":
         raise ValueError("Upload file bytes as application/octet-stream.")
     workspace = request.app.state.workspace
-    value = await run_in_threadpool(
+    value: Any = await run_in_threadpool(
         app.import_submission,
         asked.filename,
         raw,

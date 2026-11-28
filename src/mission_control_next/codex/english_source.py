@@ -216,7 +216,7 @@ def _translated_files(files: Any, translate: Any) -> Any:
     return changed
 
 
-def prepare(workspace, project: str, revision: Optional[str]):
+def prepare(workspace: Path, project: str, revision: Optional[str]) -> dict[str, str]:
     view, files, _ = project_store._load(workspace, project, revision)
     revision = view["revision"]["id"]
     with _locks[hash((str(workspace), revision)) % len(_locks)]:

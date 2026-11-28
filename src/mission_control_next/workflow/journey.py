@@ -4,8 +4,10 @@ Authorization and immutable effects live in SQLite, not in browser clicks.
 Old projects are never enrolled or authorized by opening them.
 """
 
+from typing import Any, Optional, cast
+
 from copy import deepcopy
-from contextvars import copy_context
+from contextvars import ContextVar, copy_context
 from pathlib import Path
 import re
 from threading import Event, Lock, RLock, Thread
@@ -69,7 +71,7 @@ EXACT_FILE_NAMES = (
 _worker_limits = {}
 
 
-def connected_limits(github):
+def connected_limits(github: Any) -> dict[str, Any]:
     """Limits enforced by the worker actually published to the selected repository.
 
     A repository still carrying an earlier reviewed worker keeps that worker's limits until its
@@ -96,7 +98,7 @@ _events_lock = RLock()
 WAITING = {"baseline", "changes", "tests", "complete", "attention", "paused", "canceled"}
 
 
-def roots(workspace, project):
+def roots(workspace: Path, project: str) -> list[dict[str, Any]]:
     with project_store._read_connection(workspace) as connection:
         rows = connection.execute(
             "SELECT b.* FROM baseline_records b JOIN source_revisions s ON s.id=b.revision_id WHERE s.project_id=? AND b.kind='journey'"
@@ -114,7 +116,7 @@ def roots(workspace, project):
 _PLANNED = " AND EXISTS (SELECT 1 FROM baseline_records p WHERE p.parent_id=b.id AND p.kind='journey-plan')"
 
 
-def history(workspace, root):
+def history(workspace: Path, root: Any) -> list[dict[str, Any]]:
     memo = journal._read_memo.get()
     key = (str(workspace), root["document"]["project_id"])
     loaded = memo.get(key) if memo is not None else None
@@ -130,11 +132,13 @@ def history(workspace, root):
     return [r for r in loaded if r["id"] == root["id"] or r["document"].get("journey_id") == root["id"]]
 
 
-def latest(workspace, project, provider="codex"):
+def latest(workspace: Path, project: str, provider: Any = "codex") -> Optional[dict[str, Any]]:
     return next((r for r in reversed(roots(workspace, project)) if r["document"]["provider"] == provider), None)
 
 
-def _event(workspace, root, stage, message, *, allow_resume=False, **values):
+def _event(
+    workspace: Path, root: Any, stage: str, message: str, *, allow_resume: bool = False, **values: Any
+) -> dict[str, Any]:
     with _events_lock:
         doc = dict(journey_id=root["id"], stage=stage, message=message, **values)
         prior = _saved(workspace, root, "journey-state")
@@ -159,11 +163,18 @@ def _event(workspace, root, stage, message, *, allow_resume=False, **values):
         )[0]
 
 
-def _saved(workspace, root, kind):
+def _saved(workspace: Path, root: Any, kind: str) -> Any:
     return [r for r in history(workspace, root) if r["kind"] == kind]
 
 
-def baseline_plan(workspace, project, original, revision=None, options=None, target=None):
+def baseline_plan(
+    workspace: Path,
+    project: str,
+    original: str,
+    revision: Optional[str] = None,
+    options: Any = None,
+    target: Optional[str] = None,
+) -> Any:
     if options is not None and not isinstance(options, dict):
         raise ValueError("Baseline options must be an object.")
     options = deepcopy(options or {})
@@ -222,19 +233,19 @@ def baseline_plan(workspace, project, original, revision=None, options=None, tar
 
 
 def start(
-    workspace,
-    project,
-    original,
-    target,
-    task="",
-    provider="codex",
-    revision=None,
-    options=None,
+    workspace: Path,
+    project: str,
+    original: str,
+    target: str,
+    task: str = "",
+    provider: Any = "codex",
+    revision: Optional[str] = None,
+    options: Any = None,
     *,
-    comparison_parent=None,
-    model=None,
-    effort=None,
-):
+    comparison_parent: Optional[dict[str, Any]] = None,
+    model: Optional[str] = None,
+    effort: Optional[str] = None,
+) -> dict[str, Any]:
     original = original or "unknown"
     if original not in (*wire.PLATFORMS, "unknown") or target not in wire.PLATFORMS:
         raise ValueError("Choose supported original and target environments.")
@@ -298,18 +309,19 @@ def start(
     return status(workspace, root["id"])
 
 
-def status(workspace, identifier):
+def status(workspace: Path, identifier: str) -> dict[str, Any]:
     """One answer about a run. The project's records are loaded once for the whole answer."""
     if journal._read_memo.get() is not None:
         return _status(workspace, identifier)
-    token = journal._read_memo.set({})
+    memo = cast(ContextVar[Optional[dict[Any, Any]]], journal._read_memo)
+    token = memo.set({})
     try:
         return _status(workspace, identifier)
     finally:
-        journal._read_memo.reset(token)
+        memo.reset(token)
 
 
-def _status(workspace, identifier):
+def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     root = journal.get(workspace, identifier, "journey")
     records = history(workspace, root)
     selection = next((r for r in reversed(records) if r["kind"] == "journey-model-selection"), None)
@@ -451,7 +463,7 @@ def _status(workspace, identifier):
     return value
 
 
-def _repair_attempts(requests, workspace, records):
+def _repair_attempts(requests: Any, workspace: Path, records: Any) -> Any:
     """Every repair asked for in this run, the proposal now open for review, and the model that answered."""
     attempts = []
     for ordinal, req in enumerate(requests, 1):
@@ -500,9 +512,11 @@ def _repair_attempts(requests, workspace, records):
     return proposal, attempts, actual_model
 
 
-def _execution_scope(github, current, plans, root, executions, states, records, workspace):
+def _execution_scope(
+    github: Any, current: Any, plans: Any, root: Any, executions: Any, states: Any, records: Any, workspace: Path
+) -> tuple[Any, Any, dict[str, Any]]:
     """What a remote run would use right now: repository, runner, limits and the exact commands, and whether an earlier run changes what may be sent."""
-    execution_scope = dict(
+    execution_scope: dict[str, Any] = dict(
         repository=(github.get("repository") or {}).get("full_name"),
         runner=wire.RUNNERS.get(
             (plans[-1]["document"]["plan"].get("original") or root["document"]["original"])
@@ -591,7 +605,7 @@ def _execution_scope(github, current, plans, root, executions, states, records, 
     return pending_upgrade, preview_plan, execution_scope
 
 
-def _baseline_file_state(records, preview_plan, root):
+def _baseline_file_state(records: Any, preview_plan: Any, root: Any) -> Any:
     """A baseline brought in as a file: the one in use, one waiting for approval, and whether it fits this plan."""
     reference = next(
         (
@@ -615,7 +629,9 @@ def _baseline_file_state(records, preview_plan, root):
     return valid_pending, reference, pending, supplemental
 
 
-def _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference):
+def _add_target_decision_and_downloads(
+    value: Any, records: Any, proposal: Any, root: Any, current: Any, workspace: Path, executions: Any, reference: Any
+) -> None:
     """Add the last decision about testing on the target, the comparison with the baseline, and the finished downloads."""
     candidate = value["candidate_revision"]
     value["target_decision"] = next(
@@ -674,7 +690,17 @@ def _add_target_decision_and_downloads(value, records, proposal, root, current, 
 _baseline_lock = RLock()
 
 
-def decide(workspace, identifier, decision_hash, decision, actor, feedback="", options=None, *, defer=False):
+def decide(
+    workspace: Path,
+    identifier: str,
+    decision_hash: str,
+    decision: str,
+    actor: str,
+    feedback: str = "",
+    options: Any = None,
+    *,
+    defer: bool = False,
+) -> dict[str, Any]:
     if not isinstance(decision, str):
         raise ValueError("Choose a guided workflow decision.")
     if not decision.startswith("baseline_") and decision != "authorize_provider":
@@ -683,7 +709,17 @@ def decide(workspace, identifier, decision_hash, decision, actor, feedback="", o
         return _decide(workspace, identifier, decision_hash, decision, actor, feedback, options, defer=defer)
 
 
-def _decide(workspace, identifier, decision_hash, decision, actor, feedback, options, *, defer):
+def _decide(
+    workspace: Path,
+    identifier: str,
+    decision_hash: str,
+    decision: str,
+    actor: str,
+    feedback: str,
+    options: Any,
+    *,
+    defer: Any,
+) -> dict[str, Any]:
     if not isinstance(actor, str) or not actor.strip() or len(actor) > 160:
         raise ValueError("Identify the person making this decision.")
     root = journal.get(workspace, identifier, "journey")
@@ -821,7 +857,7 @@ def _decide(workspace, identifier, decision_hash, decision, actor, feedback, opt
     return status(workspace, identifier)
 
 
-def _decision_fits_this_run(stage, decision, root, workspace, value, feedback):
+def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Path, value: Any, feedback: str) -> None:
     if (
         stage == "baseline"
         and decision in ("baseline_capture", "baseline_skip", "baseline_import")
@@ -866,7 +902,7 @@ def _decision_fits_this_run(stage, decision, root, workspace, value, feedback):
         raise ValueError("Keep feedback within 8192 characters.")
 
 
-def _model_connection_for(decision, value, stage, options, workspace):
+def _model_connection_for(decision: str, value: Any, stage: str, options: Any, workspace: Path) -> Any:
     connection = None
     if decision == "continue_without_baseline" and value["state"].get("resume_stage") != "baseline_running":
         raise ValueError("Only an interrupted original capture can continue without its baseline.")
@@ -901,7 +937,9 @@ def _model_connection_for(decision, value, stage, options, workspace):
     return connection
 
 
-def _execution_binding_for(decision, value, root, workspace, identifier, decision_hash):
+def _execution_binding_for(
+    decision: str, value: Any, root: Any, workspace: Path, identifier: str, decision_hash: str
+) -> Any:
     execution_binding = None
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
         raise ValueError(
@@ -936,7 +974,7 @@ def _execution_binding_for(decision, value, root, workspace, identifier, decisio
     return execution_binding
 
 
-def _transition(workspace, root, value, doc):
+def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
     stage = value["state"]["stage"]
     decision = doc["decision"]
     if decision == "authorize_provider":
@@ -1099,7 +1137,7 @@ def _transition(workspace, root, value, doc):
         )
 
 
-def _plain_reason(failure):
+def _plain_reason(failure: Any) -> str:
     """What the panel shows for a stopped attempt. The saved record keeps its exact wording."""
     message = failure.get("message") or ""
     if failure.get("delivery_state") == "invalid_output":
@@ -1112,7 +1150,7 @@ def _plain_reason(failure):
     return message
 
 
-def initial_failure(workspace, root):
+def initial_failure(workspace: Path, root: Any) -> Any:
     """Freeze the original failure once for all branches, without consulting peer replies."""
     parent_id = root["document"].get("comparison_parent")
     parent = journal.get(workspace, parent_id, "journey") if parent_id else root
@@ -1165,7 +1203,7 @@ NARROW_SCOPE = (
 )
 
 
-def _files_for_the_model(view, files):
+def _files_for_the_model(view: Any, files: Any) -> Any:
     """The project's files as text for a model, and what was left out of them.
 
     A project made only of text goes whole, as it always has. A real repository also holds files a
@@ -1193,7 +1231,7 @@ def _files_for_the_model(view, files):
     return sent, scope
 
 
-def _for_the_files_sent(context):
+def _for_the_files_sent(context: Any) -> None:
     """Cut the request's lists down to the files that were sent.
 
     The inspection and the plan describe every file of the project, and the plan carries its own
@@ -1213,7 +1251,7 @@ def _for_the_files_sent(context):
     }
 
 
-def _excerpt(text, limit):
+def _excerpt(text: str, limit: int) -> str:
     """The part of a command's output that says what went wrong: its error lines, then its end."""
     if len(text) <= limit:
         return text
@@ -1228,7 +1266,7 @@ def _excerpt(text, limit):
     return head + "\n[…]\n" + text[-(limit - len(head) - 5) :]
 
 
-def _failed_target_run(workspace, root, value):
+def _failed_target_run(workspace: Path, root: Any, value: Any) -> Any:
     """The target run a repair is about: the latest failed one on the source as it now stands."""
     failures = [
         r
@@ -1243,7 +1281,7 @@ def _failed_target_run(workspace, root, value):
     return failures[-1] if failures else None
 
 
-def _files_the_failure_names(view, texts, scope, findings, failed):
+def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, failed: Any) -> Any:
     """A smaller request, for a project too large to send even as the files a build reads.
 
     Kept: the build files, the files the failed target run names on its error lines (failing that,
@@ -1260,7 +1298,7 @@ def _files_the_failure_names(view, texts, scope, findings, failed):
         ).replace("\\", "/")
     shared = {name.split("/", 1)[0] for name in texts} if all("/" in name for name in texts) else set()
 
-    def named_in(text):
+    def named_in(text: str) -> Any:
         found = set()
         for name in texts:
             # A build prints a file by its path inside the project, whatever folder the upload was in.
@@ -1274,7 +1312,7 @@ def _files_the_failure_names(view, texts, scope, findings, failed):
     named = named or named_in(output) or {finding["path"] for finding in findings if finding.get("path") in texts}
     if not named:
         return None
-    includes = {}
+    includes: dict[str, set[str]] = {}
     for row in view["inspection"]["includes"]:
         found = row.get("resolved")
         if not found and row.get("requested"):
@@ -1299,7 +1337,7 @@ def _files_the_failure_names(view, texts, scope, findings, failed):
     )
 
 
-def _context(workspace, root, value, narrow=False):
+def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> dict[str, Any]:
     from mission_control_next.workflow import repair
     from mission_control_next.codex.context_memory import attach
 
@@ -1474,7 +1512,7 @@ def _context(workspace, root, value, narrow=False):
     return attach(workspace, doc["project_id"], root["revision_id"], context, maximum=limit, snapshot=doc["memory"])
 
 
-def _proposal(workspace, root, value, token, provider=None):
+def _proposal(workspace: Path, root: Any, value: Any, token: Optional[Event], provider: Any = None) -> dict[str, Any]:
     from mission_control_next.codex.context_memory import request_bytes
 
     round_number = value["state"].get("round", 0)
@@ -1548,7 +1586,7 @@ def _proposal(workspace, root, value, token, provider=None):
     return finish_proposal(workspace, request, response)
 
 
-def deliver_proposal(workspace, request, token, provider):
+def deliver_proposal(workspace: Path, request: Any, token: Optional[Event], provider: Any) -> Any:
     from . import model_operations
 
     document = request["document"]
@@ -1592,7 +1630,7 @@ def deliver_proposal(workspace, request, token, provider):
         model_operations._context.reset(marker)
 
 
-def finish_proposal(workspace, request, response):
+def finish_proposal(workspace: Path, request: Any, response: Any) -> Any:
     from . import repair
 
     identifier = request["document"]["journey_id"]
@@ -1627,7 +1665,7 @@ def finish_proposal(workspace, request, response):
     )[0]
 
 
-def _pause_for_a_model_choice(workspace, root, value):
+def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     """Stop a check that has no model chosen, and say why it stopped.
 
     Such a run comes back here after its target build fails. A real build showed the page then
@@ -1650,7 +1688,9 @@ def _pause_for_a_model_choice(workspace, root, value):
     )
 
 
-def advance(workspace, identifier, *, provider=None, remote=None, token=None):
+def advance(
+    workspace: Path, identifier: str, *, provider: Any = None, remote: Any = None, token: Optional[Event] = None
+) -> dict[str, Any]:
     token = token or Event()
     root = journal.get(workspace, identifier, "journey")
     for _ in range(8):
@@ -1709,7 +1749,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                     failed = deepcopy(status(workspace, identifier))
                     failed["state"]["test_result"] = result
                     artifacts = journey_report.generate(workspace, root, failed)
-                    latest_test = next(
+                    latest_test: dict[str, Any] = next(
                         (
                             r["document"]
                             for r in reversed(_saved(workspace, root, "journey-decision"))
@@ -1750,7 +1790,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
                 if r["document"].get("source_revision", root["revision_id"]) == value["candidate_revision"]
             ]
             if not old:
-                objects = {}
+                objects: dict[str, bytes] = {}
                 analysis = analyze(
                     files, wire.PLATFORMS[root["document"]["target"]], cancel=token, object_blobs=objects
                 )
@@ -1841,7 +1881,7 @@ def advance(workspace, identifier, *, provider=None, remote=None, token=None):
     return status(workspace, identifier)
 
 
-def retryable_failure(workspace, request):
+def retryable_failure(workspace: Path, request: Any) -> Any:
     record = journal.child(workspace, request, "repair-failure")
     if not record:
         return False
@@ -1865,7 +1905,14 @@ def retryable_failure(workspace, request):
     )
 
 
-def select_model(workspace, identifier, decision_hash, provider, model, effort=None):
+def select_model(
+    workspace: Path,
+    identifier: str,
+    decision_hash: str,
+    provider: Any,
+    model: Optional[str],
+    effort: Optional[str] = None,
+) -> dict[str, Any]:
     from mission_control_next.providers.catalog import choose
 
     pair = choose(workspace, provider, model, effort) if effort is not None else choose(workspace, provider, model)
@@ -1890,7 +1937,13 @@ def select_model(workspace, identifier, decision_hash, provider, model, effort=N
         return status(workspace, identifier)
 
 
-def comparison(workspace, identifier, provider="claude", model=None, effort=None):
+def comparison(
+    workspace: Path,
+    identifier: str,
+    provider: Any = "claude",
+    model: Optional[str] = None,
+    effort: Optional[str] = None,
+) -> dict[str, Any]:
     """Layout opt-in creates a waiting branch, never a request or a job."""
     from mission_control_next.providers.claude import binding
 
@@ -1911,7 +1964,9 @@ def comparison(workspace, identifier, provider="claude", model=None, effort=None
         return _prepare_comparison(workspace, identifier, provider, model, effort)
 
 
-def _prepare_comparison(workspace, identifier, provider, model, effort):
+def _prepare_comparison(
+    workspace: Path, identifier: str, provider: Any, model: Optional[str], effort: Optional[str]
+) -> Any:
     root = journal.get(workspace, identifier, "journey")
     doc = root["document"]
     if doc.get("comparison_parent"):
@@ -1946,7 +2001,7 @@ def _prepare_comparison(workspace, identifier, provider, model, effort):
     return status(workspace, child["id"])
 
 
-def _baseline_choice_in(records):
+def _baseline_choice_in(records: Any) -> Any:
     for record in reversed(records):
         if record["kind"] != "journey-decision":
             continue
@@ -1958,11 +2013,13 @@ def _baseline_choice_in(records):
     return None
 
 
-def baseline_choice(workspace, root):
+def baseline_choice(workspace: Path, root: Any) -> Any:
     return _baseline_choice_in(_saved(workspace, root, "journey-decision"))
 
 
-def decide_both(workspace, identifiers, decision_hashes, decision, actor, options=None):
+def decide_both(
+    workspace: Path, identifiers: list[str], decision_hashes: list[str], decision: str, actor: str, options: Any = None
+) -> Any:
     """Explicit two-provider baseline consent; layout itself grants nothing."""
     if (
         not isinstance(identifiers, list)
@@ -2014,7 +2071,7 @@ def decide_both(workspace, identifiers, decision_hashes, decision, actor, option
     return [schedule(workspace, i) for i in identifiers]
 
 
-def schedule(workspace, identifier):
+def schedule(workspace: Path, identifier: str) -> dict[str, Any]:
     value = status(workspace, identifier)
     root = journal.get(workspace, identifier, "journey")
     pending = next(
@@ -2042,7 +2099,7 @@ def schedule(workspace, identifier):
         _active[key] = token
     context = copy_context()
 
-    def run():
+    def run() -> None:
         try:
             advance(workspace, identifier, token=token)
         except Exception as error:
@@ -2070,7 +2127,7 @@ def schedule(workspace, identifier):
     return status(workspace, identifier)
 
 
-def control(workspace, identifier, action, actor):
+def control(workspace: Path, identifier: str, action: str, actor: str) -> dict[str, Any]:
     if not isinstance(actor, str) or not actor.strip() or action not in ("pause", "resume", "cancel", "collect"):
         raise ValueError("Choose pause, resume or cancel and identify the actor.")
     root = journal.get(workspace, identifier, "journey")
@@ -2216,13 +2273,13 @@ def control(workspace, identifier, action, actor):
     return status(workspace, identifier)
 
 
-def apply_candidate(workspace, root, proposal, decision):
+def apply_candidate(workspace: Path, root: Any, proposal: Any, decision: dict[str, Any]) -> Any:
     from mission_control_next.workflow.revisions import save_candidate
 
     return save_candidate(workspace, root, proposal, decision)
 
 
-def recover(workspace):
+def recover(workspace: Path) -> Any:
     """Resume only previously authorized guided work; never create startup data."""
     from mission_control_next.storage.database import database_path
 
@@ -2251,7 +2308,7 @@ def recover(workspace):
     return resumed
 
 
-def shutdown(workspace):
+def shutdown(workspace: Path) -> None:
     """Stop owned local work; remote claims survive for read-only recovery."""
     prefix = str(Path(workspace).resolve())
     with _lock:
@@ -2261,7 +2318,7 @@ def shutdown(workspace):
                 token.set()
 
 
-def open_request(workspace, record):
+def open_request(workspace: Path, record: Any) -> dict[str, Any]:
     """Read exact guided context/proposal without recreating legacy prerequisites."""
     from mission_control_next.codex.context_memory import saved_request, request_bytes
     from mission_control_next.workflow import repair

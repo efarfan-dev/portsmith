@@ -236,7 +236,7 @@ def validate(value: Any, raw: Any) -> Any:
         ) from error
 
 
-def import_file(identifier: str, decision_hash: str, content, workspace):
+def import_file(identifier: str, decision_hash: str, content: Any, workspace: Path) -> dict[str, Any]:
     from mission_control_next.workflow.journey import status
 
     value = status(workspace, identifier)
@@ -320,7 +320,7 @@ def compare_target(original: Any, report: Any, summary: Any) -> Any:
     return comparison
 
 
-def compare_saved(identifier: str, decision_hash: str, baseline, workspace):
+def compare_saved(identifier: str, decision_hash: str, baseline: Any, workspace: Path) -> dict[str, Any]:
     from mission_control_next.workflow.journey import status
 
     v = status(workspace, identifier)
