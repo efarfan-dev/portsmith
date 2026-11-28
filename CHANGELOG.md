@@ -62,7 +62,9 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   findings about your project. Nothing is built to get them.
 - **The before-build Clang analysis reads real libraries.** It could read the files of one real
   library in nineteen; it now reads sixteen, and reports what it could not check instead of
-  reporting noise. See [docs/clang-analysis.md](docs/clang-analysis.md).
+  reporting noise. Its plain-char check reported 34 functions across those libraries, most of
+  them false alarms; it now reports 21, with the same four real differences. See
+  [docs/clang-analysis.md](docs/clang-analysis.md).
 - We ran three real open-source libraries, then a wider trial with two AI models. See
   [docs/real-projects.md](docs/real-projects.md), including what did not work.
 

@@ -340,6 +340,104 @@ def _opened_only_project_files(stderr, root, allowed, reachable=None):
 # and the debug records say on which lines.
 UNSIGNED_CHAR_TARGETS = {("linux", "arm64"), ("linux", "riscv64")}
 _NOISE = re.compile(r",? ![A-Za-z_.]+ !\d+|#\d+\b|\b(?:signext|zeroext|noundef) ")
+_DEBUG_RECORD = re.compile(r"\s*(?:#dbg_|(?:tail )?call void @llvm\.dbg\.)")
+_METADATA = re.compile(r"!\d+")
+_WIDENED = re.compile(r"\s*(%[\w.]+) = (?:sext|zext)(?: nneg)? i8 (%[\w.]+) to (i(?:16|32|64))")
+# Library routines that take a character as an int and convert it straight back to a char, so the
+# sign it was widened with cannot reach a result. {routine: which argument that is, counted from 0}
+_CONVERTS_BACK = {
+    "strchr": 1,
+    "strrchr": 1,
+    "index": 1,
+    "rindex": 1,
+    "memchr": 1,
+    "memrchr": 1,
+    "memset": 1,
+    "memccpy": 2,
+    "fputc": 0,
+    "putc": 0,
+    "putchar": 0,
+    "ungetc": 0,
+}
+
+
+def _kept(body):
+    """A function's lines without its debug records, which carry no behaviour."""
+    return [line for line in body if not _DEBUG_RECORD.match(line)]
+
+
+def _code(body):
+    """A function's lines as they are compared: no debug records, and nothing that differs only on paper.
+
+    The numbering of debug records shifts between the two compilations whenever the debug
+    description of `char` does, so a function whose code is identical used to be reported. On a
+    real library (tinyxml2) eight of ten reports were of that kind.
+    """
+    return [_METADATA.sub("!", _NOISE.sub("", line)) for line in _kept(body)]
+
+
+def _arguments(text):
+    """A call's arguments, split at the commas that are not inside brackets."""
+    parts, depth, start = [], 0, 0
+    for index, character in enumerate(text):
+        depth += (character in "([{<") - (character in ")]}>")
+        if character == "," and depth == 0:
+            parts.append(text[start:index].strip())
+            start = index + 1
+    return parts + [text[start:].strip()]
+
+
+def _same_either_way(text, name, widened, defined):
+    """True when this one use of a widened char gives the same result whichever way it was widened."""
+    compared = re.fullmatch(r"%[\w.]+ = icmp (?:eq|ne) i\d+ (\S+), (\S+)", text)
+    if compared:
+        other = compared[2] if compared[1] == name else compared[1]
+        # Equal to an ASCII constant, or to another char widened the same way: the sign cannot matter.
+        # (A constant of 128 or more, or a negative one such as EOF, is where the two ways disagree.)
+        return (other.isdigit() and int(other) <= 127) or other in widened
+    if re.fullmatch(r"%[\w.]+ = trunc(?: nuw| nsw)* i\d+ " + re.escape(name) + r" to i8", text):
+        return True
+    masked = re.fullmatch(r"%[\w.]+ = and i\d+ (\S+), (\S+)", text)
+    if masked:
+        other = masked[2] if masked[1] == name else masked[1]
+        return other.isdigit() and int(other) <= 255
+    called = re.search(r"\b(?:call|invoke)\b[^@]*@([\w.]+)\((.*)\)", text)
+    if called and called[1] in _CONVERTS_BACK and called[1] not in defined:
+        arguments = _arguments(called[2])
+        position = _CONVERTS_BACK[called[1]]
+        handed = [index for index, argument in enumerate(arguments) if argument.split()[-1:] == [name]]
+        return handed == [position]
+    return False
+
+
+def _sign_cannot_reach_a_result(signed, unsigned, defined):
+    """True when two compilations of a function differ only in how a char is widened to an int,
+    and every use of the widened value gives the same result either way.
+
+    The uses that do: equality with an ASCII constant, narrowing back to a char, keeping the low
+    byte, and handing it to a C library routine that converts it back (`strchr`, `fputc` and the
+    like), provided the project does not define that routine itself. Anything else (an ordered
+    comparison, arithmetic, an array index, `tolower`, a call into the project) keeps the report.
+    """
+    one, other = _code(signed), _code(unsigned)
+    if len(one) != len(other):
+        return False
+    widened = set()
+    for first, second in zip(one, other):
+        if first == second:
+            continue
+        here, there = _WIDENED.fullmatch(first), _WIDENED.fullmatch(second)
+        if not (here and there and here.groups() == there.groups()):
+            return False
+        widened.add(here[1])
+    for name in widened:
+        used = re.compile(re.escape(name) + r"(?![\w.])")
+        for line in one:
+            text = line.strip()
+            if used.search(text) and not text.startswith(name + " = "):
+                if not _same_either_way(text, name, widened, defined):
+                    return False
+    return bool(widened)
 
 
 def _system_include_roots(compiler):
@@ -483,7 +581,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         found = {}
         for function, body in signed.items():
             other = unsigned.get(function)
-            if other is not None and [_NOISE.sub("", l) for l in body] != [_NOISE.sub("", l) for l in other]:
+            if other is not None and _code(body) != _code(other):
                 found[function] = (body, other)
         return found
 
@@ -518,16 +616,15 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             folded_in = not any(
                 "@" + function in line or '@"' + function in line for n in callers for line in signed[n]
             )
-            identical = all(
-                n in unsigned and [_NOISE.sub("", l) for l in signed[n]] == [_NOISE.sub("", l) for l in unsigned[n]]
-                for n in callers
-            )
+            identical = all(n in unsigned and _code(signed[n]) == _code(unsigned[n]) for n in callers)
             if len(callers) == 128 and folded_in and identical:
                 same.append(function)
         return same
 
     def compile_twice(name):
         return name, both_ways(name, "-O0")
+
+    same_in_every_use = 0
 
     for name, versions in _side_by_side(compile_twice, units):
         if len(versions) != 2:
@@ -554,6 +651,12 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
                 report["same_after_optimising"] += 1
             else:
                 unsettled[function] = found
+        # A char that is only handed on to something that converts it back needs no further compiling.
+        if len(optimised) == 2:
+            for function in [f for f in unsettled if f in still]:
+                if _sign_cannot_reach_a_result(*still[function], set(present)):
+                    same_in_every_use += 1
+                    del unsettled[function]
         takes_one_number = {
             function: found[2] for function, found in unsettled.items() if _one_integer_parameter(versions[0], function)
         }
@@ -561,7 +664,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             report["same_for_every_value"] += 1
             del unsettled[function]
         for body, other, display, inside, declared in unsettled.values():
-            plain, plain_other = [_NOISE.sub("", l) for l in body], [_NOISE.sub("", l) for l in other]
+            plain, plain_other, body = _code(body), _code(other), _kept(body)
             where = (
                 sorted(
                     {
@@ -585,6 +688,13 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             )
     report["functions"].sort(key=lambda f: (f["path"], f["line"]))
     del report["functions"][40:]
+    if same_in_every_use:  # written only when it set something aside, so an analysis it did not touch reads as before
+        report["same_in_every_use"] = same_in_every_use
+        report["method"] += (
+            " A function was also set aside when the two versions differed only in how a char is widened and "
+            "every use of the widened value gives the same result either way (equality with an ASCII constant, "
+            "or a C library routine that converts it back to a char)."
+        )
     return report
 
 

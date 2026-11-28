@@ -261,6 +261,109 @@ class CharSignedness(unittest.TestCase):
         self.assertEqual(result["char_signedness"]["skipped_files"], ["main.c"])
         self.assertEqual(result["char_signedness"]["functions"], [])
 
+    def flagged_functions(self, source):
+        result = self.inspect({"main.c": source + b"int main(void) { return 0; }\n"})
+        return [f["function"] for f in result["char_signedness"]["functions"]], result["char_signedness"]
+
+    def test_a_char_handed_to_a_routine_that_converts_it_back_is_not_flagged(self):
+        """`strchr(set, c)` and `fputc(c, f)` widen a char to an int, and the routine narrows it again.
+
+        On real libraries these were reports that a reader had to dismiss one by one (cargs, parson, tinyxml2).
+        """
+        flagged, report = self.flagged_functions(
+            b"#include <stdio.h>\n#include <string.h>\n"
+            b"int has_letter(const char *set, const char *s) { return strchr(set, s[1]) != 0; }\n"
+            b"void put(const char *s, FILE *f) { fputc(s[1], f); }\n"
+            b"int as_number(const char *s) { return s[1]; }\n"
+        )
+        self.assertEqual(flagged, ["as_number"])
+        self.assertEqual(report["same_in_every_use"], 2)
+        self.assertIn("converts it back to a char", report["method"])
+
+    def test_an_analysis_the_new_rule_did_not_touch_reads_as_before(self):
+        _, report = self.flagged_functions(b"int as_number(const char *s) { return s[1]; }\n")
+        self.assertNotIn("same_in_every_use", report)
+        self.assertNotIn("converts it back", report["method"])
+
+    def test_uses_where_the_sign_does_reach_a_result_stay_flagged(self):
+        """Each of these widens a char and then does something with the number. None may be set aside."""
+        cases = {
+            "a table index": b"int look(const int *t, const char *s) { return t[s[1]]; }\n",
+            "tolower, undefined below zero": b"#include <ctype.h>\nint look(const char *s) { return tolower(s[1]); }\n",
+            "an ordered comparison": b"int look(const char *s) { return s[1] < ' '; }\n",
+            "equal to a value above 127": b"int look(const char *s) { return s[1] == 200; }\n",
+            "equal to EOF": b"int look(const char *s) { return s[1] == -1; }\n",
+            "the length, not the byte, of memset": b"#include <string.h>\n"
+            b"void look(char *p, const char *s) { memset(p, 0, s[1]); }\n",
+            "the stream position of ungetc is a char": b"#include <stdio.h>\n"
+            b"long look(const char *s, FILE *f) { return ungetc('a', f) + s[1]; }\n",
+            "a routine of the project's own": b"int keep(int c);\nint look(const char *s) { return keep(s[1]); }\n",
+        }
+        for label, source in cases.items():
+            with self.subTest(label):
+                flagged, report = self.flagged_functions(source)
+                self.assertEqual(flagged, ["look"], label)
+                self.assertNotIn("same_in_every_use", report)
+
+    def test_a_project_that_defines_the_routine_itself_is_not_trusted(self):
+        """A project's own `putchar` may do anything with the number, so handing a char to it stays a report."""
+        flagged, report = self.flagged_functions(
+            b"int putchar(int c) { return c < 0; }\nint look(const char *s) { return putchar(s[1]); }\n"
+        )
+        self.assertIn("look", flagged)
+        self.assertNotIn("same_in_every_use", report)
+
+    def test_debug_records_are_not_code(self):
+        """Two bodies that differ only in debug records and their numbering are the same code.
+
+        The numbering shifts between the two compilations of a real library, and eight of
+        tinyxml2's ten reports were functions whose code was identical.
+        """
+        signed = [
+            "    #dbg_value(i8 %0, !7762, !DIExpression(), !7763)",
+            "  %2 = and i8 %0, -64, !dbg !7764",
+            "  %3 = icmp eq i8 %2, -128, !dbg !7765",
+            "  ret i1 %3, !dbg !7766",
+        ]
+        unsigned = [line.replace("!776", "!777") for line in signed]
+        older = ["  call void @llvm.dbg.value(metadata i8 %0, metadata !12, metadata !DIExpression()), !dbg !13"]
+        self.assertEqual(local_analysis._code(signed), local_analysis._code(unsigned))
+        self.assertEqual(local_analysis._code(older + signed[1:]), local_analysis._code(unsigned))
+        changed = unsigned[:1] + ["  %2 = and i8 %0, -32, !dbg !7774"] + unsigned[2:]
+        self.assertNotEqual(local_analysis._code(signed), local_analysis._code(changed), "a changed instruction")
+        self.assertNotEqual(local_analysis._code(signed), local_analysis._code(signed[:3]), "a missing instruction")
+
+    def test_the_rule_reads_only_what_it_was_written_for(self):
+        """The rule on its own, given compiler text: what it accepts, and near misses it must refuse."""
+        body = lambda widen, use: ["  %3 = load i8, ptr %0", "  %4 = " + widen + " i8 %3 to i32", use, "  ret i32 0"]
+        judge = lambda use, defined=(): local_analysis._sign_cannot_reach_a_result(
+            body("sext", use), body("zext", use), set(defined)
+        )
+        self.assertTrue(judge("  %5 = tail call ptr @strchr(ptr nonnull dereferenceable(1) %1, i32 %4)"))
+        self.assertTrue(judge("  %5 = icmp eq i32 %4, 61"))
+        self.assertTrue(judge("  %5 = and i32 %4, 255"))
+        self.assertTrue(judge("  %5 = trunc i32 %4 to i8"))
+        self.assertFalse(judge("  %5 = tail call ptr @strchr(ptr %1, i32 %4)", defined=["strchr"]), "the project's own")
+        self.assertFalse(judge("  %5 = tail call ptr @memchr(ptr %1, i32 0, i32 %4)"), "the length argument")
+        # `%40` is not a use of `%4`: here `%4` goes to tolower, and the strchr beside it must not excuse that.
+        two = ["  %40 = tail call i32 @tolower(i32 %4)", "  %5 = tail call ptr @strchr(ptr %1, i32 %40)"]
+        widened = lambda widen: ["  %4 = " + widen + " i8 %3 to i32", *two, "  ret i32 0"]
+        self.assertFalse(local_analysis._sign_cannot_reach_a_result(widened("sext"), widened("zext"), set()))
+        self.assertFalse(judge("  %5 = tail call i32 @tolower(i32 %4)"))
+        self.assertFalse(judge("  %5 = icmp eq i32 %4, 128"))
+        self.assertFalse(judge("  %5 = icmp eq i32 %4, -1"))
+        self.assertFalse(judge("  %5 = icmp slt i32 %4, 32"))
+        self.assertFalse(judge("  %5 = and i32 %4, 511"))
+        self.assertFalse(judge("  %5 = getelementptr inbounds i32, ptr %1, i32 %4"))
+        self.assertFalse(judge("  ret i32 %4"))
+        # A second difference that is not a widening is never excused.
+        self.assertFalse(
+            local_analysis._sign_cannot_reach_a_result(
+                body("sext", "  %5 = icmp slt i8 %3, 0"), body("zext", "  %5 = icmp ult i8 %3, 0"), set()
+            )
+        )
+        self.assertFalse(local_analysis._sign_cannot_reach_a_result(["  ret i32 0"], ["  ret i32 0"], set()))
+
 
 BUGGY = b"""#include <stdlib.h>
 int first(const int *p) { return *p; }

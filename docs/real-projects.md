@@ -279,9 +279,9 @@ projects this view is for.
 Portsmith runs Clang's analysis on your computer before a build. We measured it on the nineteen
 libraries for the first time. Before this night it could read the files of one library in
 nineteen, and everything it reported was noise. After the work described in
-[clang-analysis.md](clang-analysis.md) it reads sixteen of nineteen and makes 73 distinct reports:
-4 are real portability differences, 18 are true on every system, 43 are false alarms from one
-check, and 8 we could not decide. That page lists every one.
+[clang-analysis.md](clang-analysis.md) it reads sixteen of nineteen and makes 60 distinct reports:
+4 are real portability differences, 18 are true on every system, and most of the rest are false
+alarms from one check (down by thirteen during the night). That page lists what we found.
 
 ### Installing, and other systems
 

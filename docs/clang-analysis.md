@@ -32,6 +32,9 @@ What this means in plain words:
   109 files.
 - **What remains is mostly false alarms from the plain-char check.** 87 of its 102 reports (29 of
   34 distinct functions) are code that gives the same answer either way. That check needs work next (see "What did not work").
+- **Later the same night we cut those by thirteen.** The plain-char check now reports 21 functions
+  where it reported 34, and the 73 distinct reports are 60. All four real differences are still
+  reported. See "A second pass on the plain-char check".
 
 ## Findings worth showing
 
@@ -207,6 +210,48 @@ include check. We planted twelve faults one at a time (missing headers back as f
 splices not joined, the reachable set too small, capitals ignored, and others) and watched a
 self-test fail for each.
 
+## A second pass on the plain-char check
+
+We ran the check again on the nineteen libraries and looked at the compiler's text behind each of
+its 34 reports. Two causes accounted for thirteen of them.
+
+1. **Debug records were compared as if they were code** (ten reports: eight in tinyxml2, one in
+   zlib's minizip, one in mio). The check compiles each file twice and compares the two results function by
+   function. With the Clang on this computer, each result carries debug records, and their
+   numbering shifts between the two compilations. A function whose code was identical both ways
+   was reported because its records were numbered differently. Debug records are now left out of
+   the comparison. This was a plain fault, not a judgement call.
+2. **A char handed to a routine that converts it straight back** (three reports: cargs, parson,
+   tinyxml2). `strchr(set, c)`, `memchr` and `fputc(c, f)` take the character as an `int` and the C
+   standard has them convert it back to a char. The two compilations differ only in how the char
+   is widened on the way in, and the result cannot depend on it. The check now sets a function
+   aside when that widening is the only difference and every use of the widened value is one of:
+   equality with an ASCII constant, narrowing back to a char, keeping the low byte, or one of
+   twelve C library routines that convert it back, in the argument that is the character. If
+   the project defines such a routine itself, it is not trusted.
+
+| Plain-char check, 19 libraries, one target | Before | After |
+| --- | --- | --- |
+| Functions reported | 34 | 21 |
+| Of which real differences (cwalk, zlib's minizip, xml.c's two test helpers) | 4 | 4 |
+| tinyxml2 | 10 | 1 |
+| zlib | 9 | 8 |
+| cargs | 3 | 2 |
+| mio | 3 | 2 |
+| parson | 1 | 0 |
+
+What it does not do. Seventeen of the 21 are still not real differences, or ones we could not
+settle. The ones we looked at:
+a char passed to a printing function through a pointer (cargs), a char passed to one of the
+project's own functions that only compares it with ASCII (picohttpparser's `decode_hex`, zlib's
+`update_keys` and `bits`), and range checks written as two separate comparisons. Clearing those
+safely means following the value into the project's own functions, which this pass does not do.
+
+Each rule has self-tests that try to get round it: a table index, `tolower`, an ordered
+comparison, equality with 200 and with EOF, the length argument of `memset`, a project that
+defines its own `putchar`. We planted eight faults in the rules one at a time and a self-test
+failed for each.
+
 ## What did not work
 
 - **The target syntax check still reads almost nothing to the end.** Without the target's system
@@ -219,8 +264,8 @@ self-test fail for each.
   which convert it back. Its own "try every value from 128 to 255" step clears such functions
   only when they take a single number, and it did not clear tinyxml2's one-number member
   functions such as `XMLUtil::IsUTF8Continuation`. We think its probe calls them by their bare
-  name and fails to compile; we did not confirm that. We did not change the check tonight, because making it narrower risks
-  hiding the real cases above.
+  name and fails to compile; we did not confirm that. (It turned out to be the debug records;
+  see "A second pass on the plain-char check", which removed thirteen of these reports.)
 - **Some libraries are still mostly refused by the include check.** That check is not ours to
   change tonight (it lives in `translation_tokens.py`).
   - pugixml is not analysed at all: 69 translation units against a limit of 64. Its
