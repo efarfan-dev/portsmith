@@ -129,7 +129,11 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 - The style files force 763 values where they forced 1,334, and the pages measure the same,
   property by property, on stand-in pages in Chrome. See
   [docs/style-cleanup-2.md](docs/style-cleanup-2.md).
-- The build helper that runs on GitHub is at release `native-compiler-short-names-v17`.
+- The build helper that runs on GitHub is at release `native-runtime-evidence-v18b`. A project
+  with an optional outside package, or with up to 20 include folders, can be planned; a test
+  program is found where the project's own build files put it; and a missing program or
+  oversized evidence ends with a sentence saying so. Nine of nineteen trial libraries now plan
+  as published. Tried with six real builds; see [docs/real-projects.md](docs/real-projects.md).
   Everyone approves the update once, in Settings, before their next build. Earlier releases stay
   recognised, so saved runs open as before.
 - New self-tests: libraries from plan to build, layout at three window sizes on five pages, and

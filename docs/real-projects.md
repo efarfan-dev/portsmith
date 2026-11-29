@@ -407,8 +407,32 @@ the real machine, one build each:
   plan looked for it in `test/`, the helper did not find it, and stopped.
 
 In both cases the helper ended with an error of its own where it should have said in a sentence
-what was wrong. The release is not in use; the earlier one is back in place. A plan that fails
-on the real machine is not a library that works.
+what was wrong. That release was held back. A plan that fails on the real machine is not a
+library that works.
+
+### 29 November 2026: the second try, on real machines
+
+A second release fixed all three things: it reads where a project's own build files put a test
+program, it keeps what the evidence needs from a build folder and lists what it leaves, and a
+missing test program or evidence that is too large ends with a report and a sentence. Six real
+builds, one run each:
+
+| Library | Linux x64 | ARM Linux | Outcome |
+| --- | --- | --- | --- |
+| cglm | passes | passes, results match | Behaves the same. Could not be planned before. |
+| cxxopts | passes, 10 tests | all 10 run; 2 print different text | Differs. Could not be planned before. |
+| xml.c | passes, 4 tests | not run | Still works with the new release. |
+
+- **cxxopts differs, and we have not read why.** `pkg-config-default-test` and
+  `pkg-config-relative-test` print different text on ARM Linux. Both build a small project of
+  their own, so the difference may be folder names. Until we read it, it is a difference.
+- **One of the six builds was our own mistake.** xml.c has two tests that need valgrind, which
+  the build machine does not have. The plan says so and offers to take them out; we forgot, and
+  the run came back "did not pass", reported cleanly. The run above is the next one, with the
+  two taken out.
+- **xml.c was not run on ARM Linux with this release.**
+
+Portsmith can now plan nine of the nineteen trial libraries as published, up from seven.
 
 ### What this does not do yet
 
