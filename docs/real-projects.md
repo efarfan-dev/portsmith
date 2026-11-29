@@ -379,14 +379,36 @@ We accepted it, and Portsmith built and ran the test again on Windows with the c
 and the result matches the original run on Linux. The run's history shows all three: Linux
 passing, Windows stopped by the sanitizer, Windows passing with the fix.
 
-Two model requests and one build. What this does not show:
+Later the same day we ran the fixed code on Linux again, with "Recheck on Linux x86-64": the test
+passes there too. The fix is now run on both systems.
 
-- **Linux was not run again with the fix.** The Windows result was compared with the original
-  Linux run of the unchanged code.
+That recheck first showed a fault of our own. Pressing the button saved a plan that failed its
+own file check, because mio has hidden files (`.gitignore`, `.travis.yml`) that a plan leaves
+behind, and the finished check could then not be opened at all. We fixed the check and ran the
+recheck for real.
+
+Two model requests and two builds. What this does not show:
+
 - **The 32 KB limit stopped a correct answer**, and is unchanged. A library that ships an
   all-in-one header larger than that cannot have it fixed by a model here. The person has to tell
   the model to leave it, as we did.
 - **It is one fault in one library.**
+
+### 29 November 2026: a new build helper, tried and held back
+
+We tried a new release of the build helper that lets a project with an optional outside package,
+or with up to 20 include folders, be planned. With it cxxopts and cglm, which could not be
+planned before, both got a complete plan with nothing configured by hand. Both then failed on
+the real machine, one build each:
+
+- **cxxopts** built, and then the helper stopped: the files the build left behind were larger
+  than the helper may keep. No result came back.
+- **cglm** has its test program put in the top of the build folder by its own build files. The
+  plan looked for it in `test/`, the helper did not find it, and stopped.
+
+In both cases the helper ended with an error of its own where it should have said in a sentence
+what was wrong. The release is not in use; the earlier one is back in place. A plan that fails
+on the real machine is not a library that works.
 
 ### What this does not do yet
 

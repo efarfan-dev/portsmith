@@ -8,8 +8,9 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 - **One real fault, found and fixed end to end.** On mio, as published: the test passes on Linux,
   the sanitizer stops it on Windows at a field the library never set, a model proposes a one-line
-  fix, and with it the Windows test passes. The model's first answer was correct and was refused,
-  because it also edited a header larger than the 32 KB a model may replace. See
+  fix, and with it the Windows test passes, and so does the Linux one when run again. The model's
+  first answer was correct and was refused, because it also edited a header larger than the 32 KB
+  a model may replace. See
   [docs/real-projects.md](docs/real-projects.md).
 - **A library's tests can run through several programs.** xml.c has four test programs and mio up
   to four; each used to need a person to pick one. Portsmith now builds and runs all of them and
@@ -111,6 +112,14 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### For developers
 
+- **The code is grouped by what it does, and there is a map.** `ai/` (shared, codex, claude),
+  `web_api/`, `startup/`, `application/`, and `workflow/` split into the guided check, runs and
+  records. [docs/where-things-are.md](docs/where-things-are.md) says what every file is for and
+  where to start a change. Every function and every page file says what it does. The old start
+  command still works, and saved checks read the same.
+- **Page code in readable pieces.** No script is longer than 587 lines, the look stylesheet is
+  ten files, and the style files force 524 values where they forced 763, with every page
+  measuring the same.
 - **A tool that shows saved runs still read the same.** `tests/saved_runs_compare.py` reads every
   saved plan, upload, run page and report with the code before a change and the code after it, and
   lists what differs. It works on copies, offline, and runs nothing. On our own saved data: 1,003
