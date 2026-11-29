@@ -27,6 +27,8 @@ ARITHMETIC_LINE = "const int delta = wire_byte < 128 ? wire_byte : wire_byte - 2
 
 @dataclass(frozen=True)
 class Fixture:
+    """Identify the saved projects, revisions, and requests used in the memory comparison."""
+
     project: str
     revision: str
     refusal: str
@@ -224,6 +226,7 @@ def compare(workspace: Path, request_id: str) -> dict:
 
 
 def main() -> None:
+    """Run the offline memory comparison in a temporary workspace and print the evidence."""
     with tempfile.TemporaryDirectory(prefix="portsmith-memory-bench-") as folder:
         workspace = Path(folder) / "workspace"
         workspace.mkdir()

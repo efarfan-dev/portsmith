@@ -65,10 +65,12 @@ _sky: dict[str, Any] = {"at": 0.0, "key": None, "data": None}
 
 
 def switched_off() -> bool:
+    """Read the environment switch that disables the chat's weather display."""
     return os.environ.get("PORTSMITH_WEATHER", "").strip().lower() in ("off", "0", "no", "false")
 
 
 def place_file(workspace: Path) -> Path:
+    """Locate the workspace's retained weather location."""
     return Path(workspace).resolve() / ".local" / "weather.json"
 
 
@@ -99,6 +101,7 @@ def locate() -> Optional[dict[str, Any]]:
 
 
 def place(workspace: Path) -> Optional[dict[str, Any]]:
+    """Load the location used for the chat forecast, reusing the saved location when available."""
     file = place_file(workspace)
     saved: Optional[dict[str, Any]] = None
     try:

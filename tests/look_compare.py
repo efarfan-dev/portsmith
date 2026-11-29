@@ -281,6 +281,7 @@ def screenshot(browser, file):
 
 
 def rows_by_path(reading):
+    """Index matching visual readings by their DOM path for comparison."""
     return {row["p"]: row for row in reading["rows"]}
 
 
@@ -402,6 +403,7 @@ def against_reference(readings, reference):
 
 
 def write_reference(readings, moving, browser):
+    """Save the element digests and Chrome version used by the appearance checks."""
     agent = browser.evaluate("navigator.userAgent")
     data = {
         "about": "How each page is drawn, one digest per element. Rewrite: see tests/test_look_unchanged.py",
@@ -415,6 +417,7 @@ def write_reference(readings, moving, browser):
 
 
 def read_reference():
+    """Load the recorded appearance digests for comparison."""
     return json.loads(gzip.decompress(REFERENCE.read_bytes()))
 
 
@@ -523,6 +526,7 @@ def frontend_at(commit, into):
 
 
 def main(argv=None):
+    """Record page appearance or compare two source trees under the same fixtures."""
     from mission_control_next import frontend
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -609,6 +613,7 @@ def main(argv=None):
 
 
 def summary(moving):
+    """Group observed appearance differences by page state for the comparison report."""
     return (
         "; ".join(
             "%s: %s" % (key, ", ".join(sorted({w for whats in paths.values() for w in whats}))[:200])

@@ -1,3 +1,4 @@
+/* Draws the floating explanation chat used across Portsmith pages. */
 /* The chat's projection, as one picture, in the manner of a film hologram.
    The conversation sits in the middle of a single field. Behind it hangs the core: a globe of
    points with a glowing nucleus, gyroscope rings and a ring of instruments. The message box is

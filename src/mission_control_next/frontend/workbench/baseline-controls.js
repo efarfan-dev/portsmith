@@ -1,3 +1,4 @@
+/* Shows the baseline commands, case choices, and approval controls in Workbench. */
 import * as api from "../shared/api-client.js";
 import { el, button, link, dialog } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";

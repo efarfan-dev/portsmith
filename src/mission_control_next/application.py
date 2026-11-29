@@ -20,6 +20,7 @@ Json = Any  # plain data (dicts, lists, text, numbers) as it is saved or sent to
 
 
 def status(workspace: Path = WORKSPACE) -> Json:
+    """Describe the local workspace and supported workflow for a caller opening Portsmith."""
     return {
         "application": "mission-control-next",
         "version": __version__,
@@ -40,19 +41,23 @@ def status(workspace: Path = WORKSPACE) -> Json:
 
 
 def initialize(workspace: Path = WORKSPACE) -> Json:
+    """Create or open the workspace database so it is ready for saved projects."""
     initialize_database(workspace)
     return status(workspace)
 
 
 def upload_policy() -> Json:
+    """Give callers the intake limits and file types to show before upload."""
     return file_policy.describe()
 
 
 def inspect_path(path: Json) -> Json:
+    """Read a local upload candidate for a source and build inventory."""
     return project_inspection.inspect_project(upload_validation.read_upload(path))
 
 
 def inspect_submission(filename: str, raw: bytes) -> Json:
+    """Validate the submitted bytes and describe the source they contain."""
     return project_inspection.inspect_project(upload_validation.validate_upload(filename, raw))
 
 
@@ -62,6 +67,7 @@ def _import(upload: Json, name: Json, workspace: Path, **retention: Json) -> Jso
 
 
 def import_path(path: Json, name: Json = None, workspace: Path = WORKSPACE) -> Json:
+    """Retain a local source submission and its inspection as a project."""
     return _import(upload_validation.read_upload(path), name, workspace)
 
 
@@ -73,6 +79,7 @@ def import_submission(
 
 
 def open_project(project_id: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Assemble the selected revision with its retained baseline, analysis, review, and build evidence."""
     view = project_store.open_project(workspace, project_id, revision_id)
     from mission_control_next.workflow.execution import project_baselines
     from mission_control_next.workflow.journal import records
@@ -198,10 +205,12 @@ def open_project(project_id: str, revision_id: Optional[str] = None, workspace: 
 
 
 def projects(workspace: Path = WORKSPACE) -> Json:
+    """List projects in the workspace for callers choosing what to open."""
     return project_store.list_projects(workspace)
 
 
 def project_summaries(workspace: Path = WORKSPACE) -> Json:
+    """Gather the status and outcomes needed to scan the project list."""
     rows = []
     for project in projects(workspace):
         with project_store.read_project_snapshot(workspace):
@@ -310,6 +319,7 @@ def start_journey(
     options: Json = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Create a guided check for the selected source, platform route, and model."""
     from mission_control_next.workflow.journey import start
 
     return start(workspace, project, original, target, task, provider, revision, options)
@@ -324,18 +334,21 @@ def decide_journey(
     options: Json = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Record a person's review decision against the exact guided state they saw."""
     from mission_control_next.workflow.journey import decide
 
     return decide(workspace, identifier, decision_hash, decision, actor, feedback, options)
 
 
 def control_journey(identifier: str, action: str, actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Apply the requested pause, resume, or cancellation to the saved guided check."""
     from mission_control_next.workflow.journey import control
 
     return control(workspace, identifier, action, actor)
 
 
 def prepare_original_recheck(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Prepare a comparison of the accepted source on its original platform."""
     from mission_control_next.workflow import original_recheck
 
     return original_recheck.prepare(workspace, identifier)
@@ -349,6 +362,7 @@ def select_journey_model(
     workspace: Path = WORKSPACE,
     effort: Optional[str] = None,
 ) -> Json:
+    """Record which provider, model, and effort the person chose for this check."""
     from mission_control_next.workflow.journey import select_model
 
     return select_model(workspace, identifier, decision_hash, provider, model, effort)
@@ -361,6 +375,7 @@ def compare_journey(
     model: Optional[str] = None,
     effort: Optional[str] = None,
 ) -> Json:
+    """Open a peer check so a second model can be compared on shared inputs."""
     from mission_control_next.workflow.journey import comparison
 
     return comparison(workspace, identifier, provider, model, effort)
@@ -374,16 +389,19 @@ def decide_journeys(
     workspace: Path = WORKSPACE,
     options: Json = None,
 ) -> Json:
+    """Apply the same reviewed choice to both sides of a guided comparison."""
     from mission_control_next.workflow.journey import decide_both
 
     return decide_both(workspace, identifiers, decision_hashes, decision, actor, options=options)
 
 
 def rename_project(project: str, name: str, workspace: Path = WORKSPACE) -> Json:
+    """Update the display name of an existing project."""
     return project_store.rename(workspace, project, name)
 
 
 def project_workspace(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Assemble the older project page's evidence, next actions, and current downloads."""
     from mission_control_next.workflow.state import present
 
     model = present(workspace, open_project(project, revision, workspace))
@@ -406,6 +424,7 @@ def project_workspace(project: str, revision: Optional[str] = None, workspace: P
 
 
 def pending_reviews(workspace: Path = WORKSPACE) -> Json:
+    """Collect outstanding decisions from saved projects and guided checks."""
     from mission_control_next.workflow.reviews import pending_review
 
     saved = projects(workspace)
@@ -449,6 +468,7 @@ def configure_project(
     *,
     target_options: Json = None,
 ) -> Json:
+    """Retain the selected platform route and build settings for the project revision."""
     from mission_control_next.workflow.state import configure
 
     return configure(
@@ -464,6 +484,7 @@ def configure_project(
 
 
 def disconnect_connection(provider: str, workspace: Path = WORKSPACE) -> Json:
+    """Clear the workspace's active selection for a provider."""
     from mission_control_next.storage.settings import disconnect as disconnect
 
     if provider not in ("codex", "github", "claude"):
@@ -472,12 +493,14 @@ def disconnect_connection(provider: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def check_worker(producer: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Verify that the selected repository has the expected build helper at its producer revision."""
     from mission_control_next.github.worker import check
 
     return check(workspace, producer)
 
 
 def read_file(project_id: str, path: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Return the original bytes of a named file from the chosen retained revision."""
     return project_store.read_file(workspace, project_id, path, revision_id)
 
 
@@ -490,6 +513,7 @@ def plan_baseline(
     *,
     renew: bool = False,
 ) -> Json:
+    """Prepare an original-platform check for review against the saved source."""
     from mission_control_next.baseline_creation.planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options, renew=renew)
@@ -498,6 +522,7 @@ def plan_baseline(
 def prepare_test_advice(
     project: str, platform: Json, revision: Optional[str] = None, options: Json = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Assemble the original-platform evidence that bounds a model's test advice."""
     from mission_control_next.codex.test_planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options)
@@ -511,12 +536,14 @@ def retrieve_memory(
     max_bytes: Json = 12288,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Find relevant retained project decisions and evidence within the requested limits."""
     from mission_control_next.storage.memory import retrieve
 
     return retrieve(workspace, project, revision=revision, query=query, max_items=max_items, max_bytes=max_bytes)
 
 
 def memory_source(project: str, revision: Optional[str], record: Json, workspace: Path = WORKSPACE) -> Json:
+    """Resolve a project memory item to its retained source record."""
     from mission_control_next.storage.memory import source
 
     return source(workspace, project, revision, record)
@@ -525,6 +552,7 @@ def memory_source(project: str, revision: Optional[str], record: Json, workspace
 def codex_request_context(
     project: str, identifier: str, revision: Optional[str] = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Read the exact context preserved with a prior Codex request."""
     from mission_control_next.codex.context_memory import saved_request
 
     return saved_request(workspace, project, identifier, revision)
@@ -540,6 +568,7 @@ def suggest_tests(
     *,
     answers: Json = None,
 ) -> Json:
+    """Ask for test advice using the exact source context approved by the person."""
     from mission_control_next.codex.test_planner import suggest
 
     return suggest(
@@ -562,6 +591,7 @@ def execute_baseline(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
+    """Start the reviewed original-platform check and optionally wait for it to finish."""
     from mission_control_next.workflow.execution import start
     from mission_control_next.workflow.journal import get
 
@@ -570,12 +600,14 @@ def execute_baseline(
 
 
 def reconcile_baseline(plan_id: str, run_id: Json = None, workspace: Path = WORKSPACE) -> Json:
+    """Recover the remote run and its evidence for an already prepared baseline."""
     from mission_control_next.workflow.execution import reconcile
 
     return reconcile(workspace, plan_id, run_id=run_id)
 
 
 def open_baseline(plan_id: str, workspace: Path = WORKSPACE) -> Json:
+    """Reopen an original-platform plan together with its decision and recorded result."""
     from mission_control_next.workflow.execution import reopen
 
     return reopen(workspace, plan_id)
@@ -591,6 +623,7 @@ def plan_analysis(
     *,
     renew: bool = False,
 ) -> Json:
+    """Prepare target compiler analysis bound to a preserved original baseline."""
     from mission_control_next.llvm_clang.analysis import prepare
 
     return prepare(
@@ -607,6 +640,7 @@ def execute_analysis(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
+    """Start the approved unchanged-source analysis on its selected target."""
     from mission_control_next.workflow.execution import start
     from mission_control_next.workflow.journal import get
 
@@ -615,6 +649,7 @@ def execute_analysis(
 
 
 def open_analysis(plan_id: str, workspace: Path = WORKSPACE) -> Json:
+    """Read the retained target analysis and check its original plan association."""
     from mission_control_next.workflow.journal import get
 
     get(workspace, plan_id, "analysis-plan")
@@ -624,12 +659,14 @@ def open_analysis(plan_id: str, workspace: Path = WORKSPACE) -> Json:
 def resume_execution(
     plan_id: str, workspace: Path = WORKSPACE, *, timeout_seconds: int = 4500, poll_seconds: int = 10
 ) -> Json:
+    """Continue monitoring a remote operation whose result is still pending."""
     from mission_control_next.workflow.execution import monitor
 
     return monitor(workspace, plan_id, timeout_seconds=timeout_seconds, poll_seconds=poll_seconds)
 
 
 def execution_evidence(plan_id: str, workspace: Path = WORKSPACE) -> Json:
+    """List retained execution artifacts with the sizes and fingerprints needed to identify them."""
     from mission_control_next.workflow.execution import evidence_files
     from mission_control_next.storage.identities import sha256
 
@@ -640,6 +677,7 @@ def execution_evidence(plan_id: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def read_execution_evidence(plan_id: str, path: Json, workspace: Path = WORKSPACE) -> Json:
+    """Return the bytes of a selected file from a retained execution."""
     from mission_control_next.workflow.execution import read_evidence
 
     return read_evidence(workspace, plan_id, path)
@@ -653,6 +691,7 @@ def prepare_repair(
     editable_paths: Optional[list[str]] = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Assemble the reviewable source and analysis context for a repair request."""
     from mission_control_next.workflow.repair import prepare
 
     return prepare(
@@ -677,6 +716,7 @@ def request_repair(
     *,
     answers: Json = None,
 ) -> Json:
+    """Send the approved repair context to the selected model and retain the response."""
     from mission_control_next.workflow.repair import request
 
     return request(
@@ -693,12 +733,14 @@ def request_repair(
 
 
 def open_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Reopen a saved repair request with its response, proposal, and review evidence."""
     from mission_control_next.workflow.repair import reopen
 
     return reopen(workspace, identifier)
 
 
 def validate_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Check that the retained response still satisfies the original repair contract."""
     from mission_control_next.workflow.repair import validate_saved_response
 
     return validate_saved_response(workspace, identifier)
@@ -707,6 +749,7 @@ def validate_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
 def review_repair(
     identifier: str, approved_hash: str, decision: str, actor: str, feedback: str = "", workspace: Path = WORKSPACE
 ) -> Json:
+    """Record whether the person accepted, rejected, or requested changes to the exact proposal."""
     from mission_control_next.workflow.repair import review
 
     return review(workspace, identifier, approved_hash, decision, actor=actor, feedback=feedback)
@@ -715,12 +758,14 @@ def review_repair(
 def request_repair_revision(
     identifier: str, approved_source_hash: str, actor: str, workspace: Path = WORKSPACE
 ) -> Json:
+    """Request a revised proposal within the approved source and feedback."""
     from mission_control_next.workflow.repair import revise
 
     return revise(workspace, identifier, approved_source_hash, actor=actor)
 
 
 def repair_diff(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Deliver the saved patch for a proposal that contains source changes."""
     saved = open_repair(identifier, workspace)
     if not saved["proposal"] or saved["proposal"]["document"]["response"]["decision"] != "patch":
         raise ValueError("No source patch exists; inspect the saved questions/no-change assessment or failure first.")
@@ -728,6 +773,7 @@ def repair_diff(identifier: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def promote_repair(identifier: str, approved_hash: str, workspace: Path = WORKSPACE) -> Json:
+    """Retain an accepted patch as a child revision of the reviewed source."""
     from mission_control_next.workflow.revisions import promote
 
     return promote(workspace, identifier, approved_hash)
@@ -741,12 +787,14 @@ def plan_target_build(
     *,
     renew: bool = False,
 ) -> Json:
+    """Prepare the build of the chosen source revision on its selected target."""
     from mission_control_next.workflow.target import prepare_build
 
     return prepare_build(workspace, project, analysis_plan=analysis_plan, revision=revision, renew=renew)
 
 
 def plan_verification(build_plan: str, workspace: Path = WORKSPACE, *, renew: bool = False) -> Json:
+    """Prepare checks against the exact retained target build and original expectations."""
     from mission_control_next.workflow.target import prepare_verification
 
     return prepare_verification(workspace, build_plan, renew=renew)
@@ -761,6 +809,7 @@ def execute_target(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
+    """Start an approved target build or verification request."""
     from mission_control_next.workflow.journal import get
     from mission_control_next.workflow.execution import start
 
@@ -770,12 +819,14 @@ def execute_target(
 
 
 def review_execution(plan: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Retain the person's approval of a concrete remote execution request."""
     from mission_control_next.workflow.execution import review
 
     return review(workspace, plan, approved_hash, actor=actor)
 
 
 def renew_target_review(plan: str, workspace: Path = WORKSPACE) -> Json:
+    """Refresh the request window for an approved target scope with the same inputs."""
     from mission_control_next.workflow.reviews import renew_approved_review
 
     return renew_approved_review(workspace, plan)
@@ -784,30 +835,35 @@ def renew_target_review(plan: str, workspace: Path = WORKSPACE) -> Json:
 def export_source(
     project: str, revision: Optional[str] = None, verification_plan: Optional[str] = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Prepare a source ZIP with the assessment evidence appropriate to the selected revision."""
     from mission_control_next.file_handling.source_export import prepare
 
     return prepare(workspace, project, revision=revision, verification_plan=verification_plan)
 
 
 def read_export(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Return the validated source ZIP from a saved export record."""
     from mission_control_next.file_handling.source_export import read
 
     return read(workspace, identifier)
 
 
 def generate_report(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Make a PDF assessment from the selected project's retained evidence."""
     from mission_control_next.reports.pdf import generate
 
     return generate(workspace, project_workspace(project, revision, workspace))
 
 
 def read_report(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Return the validated PDF bytes for a saved assessment."""
     from mission_control_next.reports.pdf import read
 
     return read(workspace, identifier)
 
 
 def open_translation(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Reopen the model's retained proposal for translating source text."""
     from mission_control_next.codex.translation import reopen
 
     return reopen(workspace, identifier)
@@ -816,6 +872,7 @@ def open_translation(identifier: str, workspace: Path = WORKSPACE) -> Json:
 def prepare_annotations(
     project: str, revision: Optional[str] = None, paths: Optional[list[str]] = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Collect a reviewable source context for a model's reading annotations."""
     from mission_control_next.codex.reading_view import prepare
 
     return prepare(workspace, project, revision=revision, paths=paths)
@@ -829,12 +886,14 @@ def request_annotations(
     paths: Optional[list[str]] = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Request annotations for the source context the person reviewed."""
     from mission_control_next.codex.reading_view import request
 
     return request(workspace, project, approved_source_hash, actor=actor, revision=revision, paths=paths)
 
 
 def open_annotations(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Reopen the reading annotations retained for a source revision."""
     from mission_control_next.codex.reading_view import reopen
 
     return reopen(workspace, identifier)
@@ -843,42 +902,49 @@ def open_annotations(identifier: str, workspace: Path = WORKSPACE) -> Json:
 def check_build_cache(
     project: str, revision: Optional[str] = None, scope: str = "target", workspace: Path = WORKSPACE
 ) -> Json:
+    """Explain whether the current target scope can reuse a retained build."""
     from mission_control_next.storage.build_cache import check
 
     return check(workspace, project_workspace(project, revision, workspace), scope)
 
 
 def store_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
+    """Retain a completed target build as evidence available for reuse."""
     from mission_control_next.storage.build_cache import store_build
 
     return store_build(workspace, plan)
 
 
 def lookup_build_cache(identifier: str, expected_key: str, workspace: Path = WORKSPACE) -> Json:
+    """Check a retained cache entry against the exact expected build key."""
     from mission_control_next.storage.build_cache import lookup
 
     return lookup(workspace, identifier, expected_key=expected_key)
 
 
 def read_build_cache(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Return the validated archive for a saved target build cache entry."""
     from mission_control_next.storage.build_cache import read
 
     return read(workspace, identifier)
 
 
 def find_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
+    """Find a retained target build that matches the prepared plan."""
     from mission_control_next.storage.build_cache import find
 
     return find(workspace, plan)
 
 
 def reuse_build_cache(plan: str, identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Record the person's choice to use a verified cached artifact for this plan."""
     from mission_control_next.storage.build_cache import adopt
 
     return adopt(workspace, plan, identifier, actor=actor)
 
 
 def dependency_context(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Describe the project's declared dependencies for review and model context."""
     from mission_control_next.baseline_creation.dependencies import describe
 
     return describe(workspace, project, revision)
@@ -887,16 +953,19 @@ def dependency_context(project: str, revision: Optional[str] = None, workspace: 
 def dependency_documents(
     project: str, revision: Optional[str] = None, renew: bool = False, workspace: Path = WORKSPACE
 ) -> Json:
+    """Retrieve relevant dependency references for the selected source revision."""
     from mission_control_next.baseline_creation.dependencies import refresh
 
     return refresh(workspace, project, revision, renew=renew)
 
 
 def connection_status(workspace: Path = WORKSPACE) -> Json:
+    """Check the state of each provider the workspace can use."""
     return {p: connection_check(p, workspace) for p in ("codex", "github", "claude")}
 
 
 def connection_check(provider: str, workspace: Path = WORKSPACE) -> Json:
+    """Check one provider's selected identity and readiness for this workspace."""
     if provider == "codex":
         value = codex_connection.codex_status(workspace)
     elif provider == "github":
@@ -930,14 +999,17 @@ def connection_check(provider: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def prepare_codex_signin(change: Json = False, workspace: Path = WORKSPACE) -> Json:
+    """Prepare the Codex sign-in session the person will complete."""
     return codex_connection.prepare_signin(workspace, change=change)
 
 
 def finish_codex_signin(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Record the selected Codex account after its sign-in has completed."""
     return codex_connection.finish_signin(workspace, identifier)
 
 
 def discover_github_account(workspace: Path = WORKSPACE) -> Json:
+    """Preview the identity available from the local GitHub client."""
     from mission_control_next.storage.settings import load
 
     selected = load(workspace)["github"]
@@ -946,10 +1018,12 @@ def discover_github_account(workspace: Path = WORKSPACE) -> Json:
 
 
 def github_signin_instructions(workspace: Path = WORKSPACE) -> Json:
+    """Tell the person how to sign in through the GitHub client."""
     return github_account.signin_instructions(workspace)
 
 
 def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace: Path = WORKSPACE) -> Json:
+    """Associate a Codex credential home and display label with the workspace."""
     from uuid import uuid4
 
     chosen = home or Path.home() / ".mission-control-next-accounts" / "codex" / uuid4().hex
@@ -957,48 +1031,56 @@ def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace
 
 
 def connect_github(user: str, config_dir: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
+    """Select the GitHub identity the workspace will use for reviewed builds."""
     from mission_control_next.github.account import connect_github as connect
 
     return connect(workspace, user, config_dir)
 
 
 def eligible_repositories(page: int = 1, workspace: Path = WORKSPACE) -> Json:
+    """List a page of private repositories available to the selected GitHub account."""
     from mission_control_next.github.repository import eligible_repositories as eligible
 
     return eligible(workspace, page)
 
 
 def create_private_repository(name: str, expected_owner: str, workspace: Path = WORKSPACE) -> Json:
+    """Create a private build repository for the confirmed account owner."""
     from mission_control_next.github.repository import create_private_repository as create
 
     return create(workspace, name, expected_owner)
 
 
 def select_claude_api_key(api_key: str, model: Optional[str], actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Save the reviewed Claude API credential choice and model."""
     from mission_control_next.providers.claude import select_api_key
 
     return select_api_key(workspace, api_key, model, actor)
 
 
 def select_execution_repository(repository: str, workspace: Path = WORKSPACE) -> Json:
+    """Choose the repository that will host approved remote executions."""
     from mission_control_next.github.repository import select_repository as select_repository
 
     return select_repository(workspace, repository)
 
 
 def execution_preflight(workspace: Path = WORKSPACE) -> Json:
+    """Check whether the selected GitHub account, repository, and helper are ready."""
     from mission_control_next.github.worker import preflight
 
     return preflight(workspace)
 
 
 def prepare_worker(workspace: Path = WORKSPACE) -> Json:
+    """Prepare the repository changes for a person to review before helper publication."""
     from mission_control_next.github.worker import prepare
 
     return prepare(workspace)
 
 
 def publish_worker(review_sha256: str, workspace: Path = WORKSPACE) -> Json:
+    """Apply the exact approved helper changes to the selected repository."""
     from mission_control_next.github.worker import publish
 
     return publish(workspace, review_sha256)
@@ -1008,6 +1090,7 @@ def publish_worker(review_sha256: str, workspace: Path = WORKSPACE) -> Json:
 def claude_status(
     credential_file: Optional[str] = None, model: Optional[str] = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Check the Anthropic credential and model selected for this workspace."""
     from mission_control_next.providers.claude import check
 
     return check(workspace, credential_file, model)
@@ -1016,12 +1099,14 @@ def claude_status(
 def connect_claude(
     credential_file: Optional[str], model: Optional[str], actor: str, workspace: Path = WORKSPACE
 ) -> Json:
+    """Connect the reviewed Anthropic credential file and model for the workspace."""
     from mission_control_next.providers.claude import connect
 
     return connect(workspace, credential_file, model, actor)
 
 
 def claude_code_account(workspace: Path = WORKSPACE) -> Json:
+    """Preview the local Claude Code identity before the person selects it."""
     from mission_control_next.providers import claude_code
 
     return claude_code.preview(workspace)
@@ -1030,18 +1115,21 @@ def claude_code_account(workspace: Path = WORKSPACE) -> Json:
 def select_claude_code(
     expected_identity: str, actor: str, workspace: Path = WORKSPACE, expected_version: Optional[str] = None
 ) -> Json:
+    """Connect the reviewed local Claude Code identity and client version."""
     from mission_control_next.providers import claude_code
 
     return claude_code.connect(workspace, expected_identity, actor, expected_version=expected_version)
 
 
 def comparison_availability(refresh: Json = False, workspace: Path = WORKSPACE) -> Json:
+    """Report whether the workspace is ready to compare the two model providers."""
     from mission_control_next.workflow.comparison import availability
 
     return availability(workspace, refresh)
 
 
 def comparison_mode(enabled: bool, workspace: Path = WORKSPACE) -> Json:
+    """Record whether the person enabled provider comparisons for this workspace."""
     from mission_control_next.workflow.comparison import set_mode
 
     return set_mode(workspace, enabled)
@@ -1050,6 +1138,7 @@ def comparison_mode(enabled: bool, workspace: Path = WORKSPACE) -> Json:
 def prepare_comparison(
     project: str, revision: Optional[str] = None, attempt: Json = None, workspace: Path = WORKSPACE
 ) -> Json:
+    """Prepare the common evidence and provider choices for review before a comparison."""
     from mission_control_next.workflow.comparison import prepare
 
     return prepare(workspace, project, revision, attempt)
@@ -1063,30 +1152,35 @@ def create_comparison(
     attempt: Json = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
+    """Start a reviewed comparison against the specified project revision and attempt."""
     from mission_control_next.workflow.comparison import create
 
     return create(workspace, project, approved_hash, actor, revision, attempt)
 
 
 def open_comparison(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Read the retained comparison session for the project page."""
     from mission_control_next.workflow.comparison import open_session
 
     return open_session(workspace, identifier)
 
 
 def cancel_model_request(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Stop an active legacy model request by its retained identifier."""
     from mission_control_next.providers.runtime import cancel
 
     return cancel(workspace, identifier)
 
 
 def cancel_model_operation(identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Record who canceled the selected model operation before interrupting it."""
     from mission_control_next.workflow.model_operations import cancel
 
     return cancel(workspace, identifier, actor)
 
 
 def model_operation(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Read the current state of a model operation for callers following its progress."""
     from mission_control_next.workflow.model_operations import status
 
     return status(workspace, identifier)
@@ -1105,6 +1199,7 @@ def prepare_explanation(
     followup: Json = None,
     greeting: Json = None,
 ) -> Json:
+    """Assemble the source selection and retained evidence relevant to the person's question."""
     from mission_control_next.codex.explanation import prepare
 
     return prepare(
@@ -1136,6 +1231,7 @@ def request_explanation(
     followup: Json = None,
     greeting: Json = None,
 ) -> Json:
+    """Send the approved question and context to the model and retain its answer."""
     from mission_control_next.codex.explanation import request
 
     return request(
@@ -1155,24 +1251,28 @@ def request_explanation(
 
 
 def open_explanation(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Reopen the saved answer and evidence links for a source question."""
     from mission_control_next.codex.explanation import reopen
 
     return reopen(workspace, identifier)
 
 
 def export_candidate(identifier: str, workspace: Path = WORKSPACE) -> Json:
+    """Package the exact proposed source so it can be inspected before acceptance."""
     from mission_control_next.file_handling.source_export import prepare_candidate
 
     return prepare_candidate(workspace, identifier)
 
 
 def prepare_execution_cancellation(plan_id: str, workspace: Path = WORKSPACE) -> Json:
+    """Prepare an exact cancellation review for an active remote operation."""
     from mission_control_next.workflow.cancellation import prepare
 
     return prepare(workspace, plan_id)
 
 
 def cancel_execution(identifier: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
+    """Cancel the remote operation identified by the person's approved cancellation review."""
     from mission_control_next.workflow.cancellation import cancel
 
     return cancel(workspace, identifier, approved_hash, actor)

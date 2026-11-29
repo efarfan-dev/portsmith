@@ -1,3 +1,4 @@
+/* Shows current and saved activity in Workbench. */
 import {el} from '../shared/ui.js';
 import {runActivity} from './run-activity.js';
 import {targetRuns} from './workbench-view.js';

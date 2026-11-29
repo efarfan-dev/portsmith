@@ -1,3 +1,4 @@
+/* Opens the older Workspace's saved build and analysis evidence. */
 import * as defaultAPI from "../shared/api-client.js";
 import { el, button, clear, dialog, link, json, details } from "../shared/ui.js";
 import { capturedStages } from "../shared/readable.js";

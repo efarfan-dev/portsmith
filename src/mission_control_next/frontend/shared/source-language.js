@@ -1,3 +1,4 @@
+/* Stores the Workbench source-language choice for later visits. */
 const preferences = new Map();
 function key(journey) { return "portsmith.english-source." + journey; }
 

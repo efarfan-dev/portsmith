@@ -1,3 +1,4 @@
+/* Draws the interactive processor on New Check and processor floors in the Workbench. */
 /* Interactive 3D processor for New check (Upgraded mode only).
    Sits where the flat processor print is. Pointer tilts it, dragging spins it,
    a click (or Enter) separates its layers, and it powers up when a target is chosen.

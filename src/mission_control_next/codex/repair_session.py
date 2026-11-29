@@ -23,6 +23,8 @@ TEXT_ONLY = ("userMessage", "agentMessage", "reasoning")  # the only kinds of it
 
 
 class DeliveryError(ValueError):
+    """Carry the delivery state needed to explain why a repair attempt stopped."""
+
     def __init__(self, state: str, message: str) -> None:
         self.state = state
         super().__init__(message)

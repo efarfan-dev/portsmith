@@ -11,6 +11,7 @@ from mission_control_next.workflow import execution, journal
 
 
 def matching_plan(workspace: Path, value: dict) -> Any:
+    """Find the saved original-platform recheck for the current candidate and baseline."""
     frozen = value["plan"]
     child = value["candidate_revision"]
     for record in reversed(journal.records(workspace, child)):
@@ -30,6 +31,7 @@ def matching_plan(workspace: Path, value: dict) -> Any:
 
 
 def inspect(workspace: Path, value: dict) -> Any:
+    """Show the recorded state of the original-platform recheck."""
     plan = matching_plan(workspace, value)
     if not plan:
         return None
@@ -47,6 +49,7 @@ def inspect(workspace: Path, value: dict) -> Any:
 
 
 def prepare(workspace: Path, identifier: Any) -> Any:
+    """Save the plan needed to verify the candidate on the original platform."""
     from .journey import _baseline_lock, status
 
     with _baseline_lock:

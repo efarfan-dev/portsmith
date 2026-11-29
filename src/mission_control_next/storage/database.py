@@ -15,6 +15,7 @@ SCHEMA_VERSION = 5
 
 
 def database_path(workspace: Path) -> Any:
+    """Locate the development database associated with this workspace."""
     return Path(workspace).resolve() / ".local" / "development.sqlite3"
 
 

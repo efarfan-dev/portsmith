@@ -49,6 +49,7 @@ LIMITS = {
 
 
 def classify(path: str) -> Any:
+    """Assign file roles that determine how inspection and planning treat a project path."""
     p = PurePosixPath(path)
     suffix = p.suffix.lower()
     language = None
@@ -87,6 +88,7 @@ def classify(path: str) -> Any:
 
 
 def project_material(path: str) -> bool:
+    """Identify which paths count as source or build material for an uploaded project."""
     return classify(path)["kind"] in {
         "source",
         "header",
@@ -98,6 +100,7 @@ def project_material(path: str) -> bool:
 
 
 def describe() -> dict:
+    """Expose the file roles and supported extensions used to judge uploaded projects."""
     return {
         "version": VERSION,
         "source_suffixes": SOURCE_SUFFIXES,

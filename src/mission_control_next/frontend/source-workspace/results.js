@@ -1,3 +1,4 @@
+/* Presents completed project results on the older Workspace page. */
 // Completed results are a read-only presentation of the same authenticated model.
 import * as defaultAPI from "../shared/api-client.js";
 import { el, button, clear, details, dialog, link, json, run } from "../shared/ui.js";

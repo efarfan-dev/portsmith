@@ -1,3 +1,4 @@
+/* Mounts the Workbench and coordinates its saved run state and actions. */
 import { openCheckReport } from "./check-report.js";
 import { createComparisonOverview } from "./comparison-overview.js";
 import { pickPrimaryModel, setupComparison } from "./model-picker.js";

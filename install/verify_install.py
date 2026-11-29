@@ -26,12 +26,14 @@ NAMED = re.compile(r'(?:href|src)="(/[^"#?]*)|url\(\s*["\']?(/?[^"\')]+)')
 
 
 def files_under(root):
+    """List deployed files so the installation can be compared with its manifest."""
     return sorted(
         p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts
     )
 
 
 def fetch(port, path):
+    """Read a response from the local installed application under test."""
     opener = request.build_opener(request.ProxyHandler({}))
     try:
         with opener.open("http://127.0.0.1:%d%s" % (port, path), timeout=20) as response:
@@ -41,6 +43,7 @@ def fetch(port, path):
 
 
 def main():
+    """Verify the installed package and supported routes against the expected files."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--python", required=True, help="the installed environment's python")

@@ -1,3 +1,4 @@
+/* Mounts the explanation chat and its controls wherever a page opens the explainer. */
 import { el } from "./ui.js";
 import { icon } from "./icons.js";
 import { mountHologram } from "./chat-hologram.js";

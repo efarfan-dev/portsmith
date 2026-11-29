@@ -104,6 +104,7 @@ def proposal(
     use_saved_advice: bool = True,
     target: Optional[str] = None,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """Describe a candidate baseline and the source it would use for owner review."""
     if options is not None and not isinstance(options, dict):
         raise ValueError("Plan configuration must be a JSON object.")
     options = deepcopy(options or {})
@@ -449,11 +450,13 @@ def prepare(
     options: Any = None,
     renew: bool = False,
 ) -> dict[str, Any]:
+    """Save a reviewable baseline plan for a project revision and target."""
     value, files = proposal(workspace, project, platform=platform, revision=revision, options=options)
     return prepare_proposal(workspace, value, files, renew=renew)
 
 
 def prepare_proposal(workspace: Path, value: Any, files: dict[str, bytes], *, renew: bool = False) -> dict[str, Any]:
+    """Bind a complete proposal to an approval record before any work can run."""
     if value["missing_configuration"]:
         return value
     records = store.records(workspace, value["revision_id"])

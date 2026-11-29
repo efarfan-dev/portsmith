@@ -11,6 +11,8 @@ from .usage import amount, count
 
 
 class Rates(NamedTuple):
+    """Record price rates for the distinct categories of model token usage."""
+
     input: float
     output: float
     read: float
@@ -29,6 +31,7 @@ RATES = {
 
 
 def claude_quote(model: Any, usage: Any, provider_usd: Any, complete: Any) -> Any:
+    """Estimate Claude spend and indicate when usage evidence is incomplete."""
     counts = usage if isinstance(usage, dict) else {}
     partial = not complete or any(count(counts.get(k)) is None for k in ("input_tokens", "output_tokens"))
     return token_cost("claude", model, usage, provider_usd, partial=partial)

@@ -1,3 +1,4 @@
+/* Renders Workbench's provider comparison and per-run evidence. */
 import { commonField, outputField } from "./check-observations.js";
 import { checkPairs } from "./check-tracks.js";
 import { icon } from "../shared/icons.js";

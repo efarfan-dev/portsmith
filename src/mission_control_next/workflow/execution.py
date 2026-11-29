@@ -105,6 +105,7 @@ def _plan(workspace: Path, identifier: str) -> Any:
 
 
 def kinds(plan: Any) -> Any:
+    """Identify the journal record kinds associated with a plan's lifecycle."""
     prefix = {"analysis-plan": "analysis-", "build-plan": "build-", "verification-plan": "verification-"}.get(
         plan["kind"], ""
     )
@@ -114,6 +115,7 @@ def kinds(plan: Any) -> Any:
 def summarize(
     plan: Any, report: Any, files: Any, run: Any, *, projection_version: int = 2, workspace: Any = None
 ) -> Any:
+    """Project verified worker evidence into the result appropriate to the plan's phase."""
     if plan["kind"] in ("build-plan", "verification-plan"):
         if plan["kind"] == "build-plan":
             from mission_control_next.workflow.target import summarize_build
@@ -156,6 +158,7 @@ def summarize(
 
 
 def reopen(workspace: Any, plan_id: Any) -> Any:
+    """Recover a saved plan, approval, execution evidence, and result for review."""
     snapshot = current_read_snapshot(workspace) if workflow_scope.active() is None else None
     if snapshot is not None and plan_id in snapshot.completed_plans:
         return deepcopy(snapshot.completed_plans[plan_id])
@@ -299,6 +302,7 @@ def reopen(workspace: Any, plan_id: Any) -> Any:
 
 
 def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, github: Any = None) -> Any:
+    """Submit the approved execution plan or resume its existing attempt."""
     plan = _plan(workspace, plan_id)
     names = kinds(plan)
     value = plan["document"]
@@ -367,6 +371,7 @@ def review(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any) -> 
 
 
 def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any = None) -> Any:
+    """Recover a remote attempt's outcome and record it against the approved plan."""
     saved = reopen(workspace, plan_id)
     if saved["result"]:
         return saved
@@ -473,6 +478,7 @@ def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any 
 
 
 def project_baselines(workspace: Path, revision: str) -> Any:
+    """Read the saved original-platform baseline runs for a project revision."""
     plans = [r for r in store.records(workspace, revision) if r["kind"] == "plan"]
     return [reopen(workspace, p["id"]) for p in plans]
 
@@ -546,6 +552,7 @@ def monitor(
 
 
 def evidence_files(workspace: Path, plan_id: Any) -> Any:
+    """List the preserved evidence files for a completed execution plan."""
     saved = reopen(workspace, plan_id)
     if saved["result"] is None:
         raise ValueError("No imported execution evidence yet; approve or resume the saved plan.")
@@ -561,6 +568,7 @@ def evidence_files(workspace: Path, plan_id: Any) -> Any:
 
 
 def read_evidence(workspace: Path, plan_id: Any, path: Any) -> Any:
+    """Read a requested file from the execution's preserved evidence."""
     files = evidence_files(workspace, plan_id)
     if path not in files:
         raise ValueError("Evidence member is absent from this exact saved result.")

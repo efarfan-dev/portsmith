@@ -98,6 +98,7 @@ def _package(workspace: Any, project: Any, revision: Any, verification_plan: Any
 
 
 def prepare(workspace: Any, project: Any, *, revision: Any = None, verification_plan: Any = None) -> Any:
+    """Record a downloadable source export tied to its approved project revision."""
     from mission_control_next.storage.workflow_scope import active
 
     scope = active()
@@ -116,6 +117,7 @@ def prepare(workspace: Any, project: Any, *, revision: Any = None, verification_
 
 
 def read(workspace: Path, identifier: str) -> Any:
+    """Read the exact archive bound to a saved source export."""
     record = store.get(workspace, identifier, "source-export")
     doc = record["document"]
     metadata = doc["metadata"]
@@ -176,6 +178,7 @@ def _candidate_package(workspace: Path, identifier: Any, branch: Any = None) -> 
 
 
 def prepare_candidate(workspace: Any, identifier: Any) -> Any:
+    """Record a downloadable archive of a candidate without changing the saved source."""
     from mission_control_next.storage.workflow_scope import active
 
     scope = active()

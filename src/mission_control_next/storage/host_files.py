@@ -13,6 +13,7 @@ import stat
 
 @lru_cache(maxsize=1)
 def windows_sid() -> str:
+    """Identify the current Windows user for private file permissions."""
     whoami = Path(os.environ["SystemRoot"]) / "System32/whoami.exe"
     result = subprocess.run(
         [str(whoami), "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True, timeout=5
@@ -21,6 +22,7 @@ def windows_sid() -> str:
 
 
 def protect(path: Union[str, Path]) -> None:
+    """Restrict a workspace file or directory to the permitted local accounts."""
     path = Path(path)
     if os.name != "nt":
         path.chmod(0o700 if path.is_dir() else 0o600)
@@ -43,6 +45,7 @@ def protect(path: Union[str, Path]) -> None:
 
 
 def is_private(path: Path) -> bool:
+    """Check whether an existing path is protected for its intended local owner."""
     if os.name != "nt":
         return not bool(path.stat().st_mode & 0o077)
     # Evaluate SIDs, independent of the Windows display/language settings.
@@ -65,6 +68,7 @@ def is_private(path: Path) -> bool:
 
 
 def lock_exclusive(handle: TextIO) -> None:
+    """Acquire exclusive access before changing a shared workspace file."""
     if os.name == "nt":
         import msvcrt
 

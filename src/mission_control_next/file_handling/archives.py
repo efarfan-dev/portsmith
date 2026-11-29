@@ -7,6 +7,7 @@ import zipfile
 
 
 def pack(files: dict, directories: Union[list, tuple] = ()) -> Any:
+    """Package a project file tree into ZIP bytes for transfer or download."""
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(directories):

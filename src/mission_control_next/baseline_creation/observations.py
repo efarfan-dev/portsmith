@@ -57,6 +57,7 @@ def sanitizer_report(stages: Any, configured: Any) -> Any:
 
 
 def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, Any]:
+    """Explain what the baseline run observed against its approved build and check steps."""
     import xml.etree.ElementTree as ET
 
     stages = report["response"]["stages"]

@@ -1,3 +1,4 @@
+/* Summarizes the saved execution stages and next work on Workbench. */
 import { el } from "../shared/ui.js";
 
 import { icon } from "../shared/icons.js";

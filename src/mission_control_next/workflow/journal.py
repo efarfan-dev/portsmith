@@ -65,6 +65,7 @@ def _record(row: Any) -> Any:
 
 
 def records(workspace: Any, revision: Any) -> Any:
+    """List saved workflow records visible for a project revision."""
     # Within one answer (see _read_memo) the same revision's records are asked for again and
     # again; they are read once. Only when no branch scope is active, so visibility is the same
     # for every caller.
@@ -111,6 +112,7 @@ def observed_model(workspace: Path, selection: Any, model: Any) -> Any:
 
 
 def get(workspace: Any, identifier: Any, kind: Any = None) -> Any:
+    """Read a saved record by identity and check its expected kind."""
     with _read_connection(workspace) as connection:
         row = connection.execute("SELECT * FROM baseline_records WHERE id=?", (identifier,)).fetchone()
         if row is None or kind and row["kind"] != kind:
@@ -131,6 +133,7 @@ def append(
     identifier: Any = None,
     blobs: Any = None,
 ) -> Any:
+    """Save a workflow record and any linked evidence with retry-safe identity checks."""
     memo = _read_memo.get()
     if memo is not None:
         memo.clear()
@@ -267,11 +270,13 @@ def append(
 
 
 def blob(workspace: Path, digest: str) -> Any:
+    """Read and verify the saved bytes associated with an evidence digest."""
     with _read_connection(workspace) as connection:
         return _blob(connection, digest)
 
 
 def child(workspace: Any, record: Any, kind: Any) -> Any:
+    """Find the saved child of the given kind for a workflow record."""
     snapshot = current_read_snapshot(workspace)
     if snapshot is None or scope.active() is not None:
         matches = [

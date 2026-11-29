@@ -74,6 +74,7 @@ def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
 
 
 def compare(request: dict, report: dict, original: dict) -> dict:
+    """Compare recorded target checks with the approved original behavior."""
     wire.require(
         request["phase"] in ("target-verify", "target-check"),
         "Behavior comparison belongs to target verification only.",
@@ -138,6 +139,7 @@ def compare(request: dict, report: dict, original: dict) -> dict:
 
 
 def summarize(plan: Any, report: Any, baseline: Any, build: Any, files: Any, build_files: Any) -> Any:
+    """Present target evidence and its original-baseline comparison for review."""
     from mission_control_next.baseline_creation.observations import summarize as original_observations
 
     result = original_observations(plan["request"], report)

@@ -1,3 +1,4 @@
+/* Shows build stages and recorded runner measurements in Workbench. */
 import { el } from "../shared/ui.js";
 import { reviewEdit } from "./patch-readout.js";
 import { objectStack } from "./board-art.js";

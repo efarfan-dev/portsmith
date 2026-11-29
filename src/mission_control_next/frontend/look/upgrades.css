@@ -1,3 +1,4 @@
+/* Styles the shared Portsmith look and its page-specific presentation. */
 /* Portsmith's look. Every rule starts with html[data-upgrades="on"], which look/flag.js always sets.
 
    Normal declarations follow this cascade from lowest to highest priority:

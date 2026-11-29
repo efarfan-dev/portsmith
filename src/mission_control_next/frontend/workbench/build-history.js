@@ -1,3 +1,4 @@
+/* Lets Workbench readers switch between saved build attempts. */
 import { button, el } from "../shared/ui.js";
 import { createBuildBoard, recordedReadings } from "./build-board.js";
 import { createWorkflowReadout } from "./workflow-readout.js";

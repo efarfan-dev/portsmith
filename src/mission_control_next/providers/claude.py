@@ -30,12 +30,15 @@ MAX_OUTPUT = 16384
 
 
 class ProviderError(ValueError):
+    """Describe a Claude connection or request failure in terms the workspace can show."""
+
     def __init__(self, message: str, state: str = "unavailable") -> None:
         super().__init__(message)
         self.state = state
 
 
 def credential(path: Union[str, Path], workspace: Path) -> tuple[str, str]:
+    """Read a Claude API key and an identity for checking later credential changes."""
     if os.name == "nt":
         raise ValueError("Use the system credential store or Claude Code on Windows.")
     p = Path(path).expanduser()
@@ -99,11 +102,13 @@ def _open(path: str, key: str, body: Optional[bytes] = None, timeout: float = 10
 
 
 def inspect_key(path: Union[str, Path], workspace: Path, model: Optional[str] = None) -> dict[str, Any]:
+    """Check a local Claude key and discover the models it can use."""
     key, digest = credential(path, workspace)
     return inspect_secret(key, digest, model)
 
 
 def inspect_secret(key: str, digest: str, model: Optional[str] = None) -> dict[str, Any]:
+    """Verify a Claude API key and identify the selected model's capabilities."""
     with _open("/models?limit=1000", key) as response:
         raw = response.read(262145)
     if len(raw) > 262144:
@@ -150,6 +155,7 @@ def inspect_secret(key: str, digest: str, model: Optional[str] = None) -> dict[s
 
 
 def vault() -> Any:
+    """Use the host credential store for a Claude API key."""
     import sys
 
     if sys.platform == "darwin":
@@ -164,6 +170,7 @@ def vault() -> Any:
 
 
 def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:
+    """Recover the key for the configured Claude API connection."""
     if selected.get("transport") != "system-vault":
         return credential(selected["credential_file"], workspace)
     try:
@@ -176,6 +183,7 @@ def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:
 
 
 def select_api_key(workspace: Path, api_key: str, model: Optional[str], actor: str) -> dict[str, Any]:
+    """Validate a Claude API key and save its connection after credential storage."""
     if not isinstance(api_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,4096}", api_key):
         raise ValueError("Enter an Anthropic API key.")
     if not isinstance(actor, str) or not actor.strip() or not model:
@@ -209,6 +217,7 @@ def select_api_key(workspace: Path, api_key: str, model: Optional[str], actor: s
 
 
 def check(workspace: Path, credential_file: Optional[str] = None, model: Optional[str] = None) -> dict[str, Any]:
+    """Report whether the selected Claude connection and model are ready."""
     selected = settings.load(workspace).get("claude")
     if not credential_file and selected and selected.get("active") and selected.get("transport") == "official-cli":
         from mission_control_next.providers import claude_code
@@ -266,6 +275,7 @@ def check(workspace: Path, credential_file: Optional[str] = None, model: Optiona
 
 
 def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: str) -> dict[str, Any]:
+    """Register a selected Claude credential and model for later use."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this Claude connection.")
     if not isinstance(model, str) or not model.strip():
@@ -297,6 +307,7 @@ def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: 
 
 
 def binding(workspace: Path, refresh: bool = True) -> dict[str, Any]:
+    """Return the Claude account and model identity that an approval can bind to."""
     selected = settings.load(workspace).get("claude")
     if not selected or not selected.get("active"):
         raise ProviderError("Connect your Anthropic API account first.", "disconnected")
@@ -311,6 +322,7 @@ def binding(workspace: Path, refresh: bool = True) -> dict[str, Any]:
 
 
 def require(workspace: Path, snapshot: Any) -> tuple[dict[str, Any], str]:
+    """Require the active Claude connection to match the one that was approved."""
     current = binding(workspace)
     if current != snapshot:
         raise ProviderError(
@@ -325,6 +337,7 @@ def require(workspace: Path, snapshot: Any) -> tuple[dict[str, Any], str]:
 
 
 def envelope(document: Any, instructions: str, schema: dict[str, Any], model: str) -> tuple[dict[str, Any], bytes]:
+    """Prepare the exact Claude API message for an approved model request."""
     body: dict[str, Any] = dict(
         model=model,
         max_tokens=MAX_OUTPUT,
@@ -438,6 +451,7 @@ def complete(
     cancel: Optional[Event] = None,
     progress: Optional[Callable[..., None]] = None,
 ) -> tuple[Any, dict[str, Any]]:
+    """Send the bound request to Claude and capture its response and usage evidence."""
     if document["codex_connection"].get("client") == "Anthropic Claude Code":
         from mission_control_next.providers import claude_code
 

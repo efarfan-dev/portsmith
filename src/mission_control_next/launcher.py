@@ -16,6 +16,7 @@ from mission_control_next import __version__
 
 
 def default_home():
+    """Choose the desktop app's data directory for the current operating system."""
     if sys.platform == "darwin":
         return Path.home() / "Library/Application Support/Mission Control Next"
     if os.name == "nt":
@@ -24,6 +25,7 @@ def default_home():
 
 
 def workspace_for(home):
+    """Find the selected workspace or the existing default used by this installation."""
     selected = home / "launcher-workspace.json"
     if selected.is_file() and not selected.is_symlink():
         value = json.loads(selected.read_text())
@@ -34,6 +36,7 @@ def workspace_for(home):
 
 
 def remote(port, path, secret=None):
+    """Send a local launcher request to the running Portsmith service."""
     opener = request.build_opener(request.ProxyHandler({}))
     headers = {}
     if secret:
@@ -48,6 +51,7 @@ def remote(port, path, secret=None):
 
 
 def running(file, port):
+    """Find the loopback Portsmith service when its launcher record is still valid."""
     try:
         local = json.loads(file.read_text())
         actual = remote(port, "identity")
@@ -59,6 +63,7 @@ def running(file, port):
 
 
 def serve(home, workspace, port, control):
+    """Host a local workspace for the launcher and report its connection details."""
     from fastapi import Request
     from starlette.background import BackgroundTask
     from starlette.responses import JSONResponse
@@ -107,6 +112,7 @@ def serve(home, workspace, port, control):
 
 
 def main():
+    """Start, stop, or inspect the workspace service for the desktop launcher."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", nargs="?", choices=["start", "stop", "status", "_serve"], default="start")
     cli.add_argument("--home", type=Path, default=default_home())

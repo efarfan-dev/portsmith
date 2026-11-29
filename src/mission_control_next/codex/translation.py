@@ -30,6 +30,7 @@ INSTRUCTIONS = """Translate natural-language C/C++ comments and admitted project
 
 
 def schema() -> Any:
+    """Specify the translation decisions, proposed edits, and explanations a model may return."""
     string = {"type": "string"}
     strings = {"type": "array", "items": string}
 
@@ -61,6 +62,7 @@ def prepare(
     memory_snapshot: Any = None,
     frozen_index: Any = None,
 ) -> Any:
+    """Show which source and findings a translation request would share before approval."""
     view, files, _ = project_store._load(workspace, project, revision)
     eligible = {
         row["path"]
@@ -365,7 +367,10 @@ def _edits_from_reply(context: Any, comments: Any, complete_comments: Any, renam
 
 
 class Translator(CodexConnection):
+    """Provide the model adapter for proposing a bounded source translation."""
+
     def propose(self, document: Any) -> Any:
+        """Ask for an auditable translation proposal based on the approved request."""
         return self.request(
             document,
             instructions=document["context"]["instructions"],
@@ -410,6 +415,7 @@ def validate_response(workspace: Path, saved: Any, response: Any) -> None:
 
 
 def reopen(workspace: Path, identifier: Any) -> Any:
+    """Recover a saved translation and its review state without applying changes."""
     record = store.get(workspace, identifier)
     if record["kind"] != "translation-request":
         record = store.get(workspace, record["parent_id"], "translation-request")

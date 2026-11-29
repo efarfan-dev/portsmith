@@ -9,6 +9,7 @@ from mission_control_next.api import create_app
 
 
 def main() -> None:
+    """Start the container's web service on its supported port."""
     port = int(os.environ.get("MISSION_CONTROL_PORT", "8765"))
     if not 1 <= port <= 65535:
         raise ValueError("Select a port between 1 and 65535.")

@@ -116,6 +116,7 @@ def operations() -> dict[str, Callable[..., Any]]:
 
 
 def call(workspace: Path, operation: str, arguments: Any) -> Any:
+    """Dispatch a validated browser action with the workspace and scope selected for the request."""
     function = operations().get(operation)
     if function is None:
         raise ValueError("Unknown operation; use the documented application services.")

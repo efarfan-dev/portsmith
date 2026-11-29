@@ -1,3 +1,4 @@
+/* Tracks the pending provider sign-in shown on Settings. */
 import * as api from "../shared/api-client.js";
 import { button, el, link } from "../shared/ui.js";
 

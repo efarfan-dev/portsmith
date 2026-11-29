@@ -1,3 +1,4 @@
+/* Scopes DOM queries and preserves reading position in Workspace and Workbench. */
 // Small DOM scopes let the same plain-JavaScript workflow render in either pane.
 export function prepareView(root, namespace) {
   root.dataset.namespace = namespace;

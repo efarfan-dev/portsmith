@@ -1,3 +1,4 @@
+/* Shows the saved file tree and source contents in Workbench. */
 import { sourceURL, text } from "../shared/api-client.js";
 import { el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";

@@ -12,6 +12,8 @@ _lock = Lock()
 
 
 def model_request(function: Any) -> Any:
+    """Track a running model request so progress is visible during long operations."""
+
     @wraps(function)
     def wrapped(self: Any, context: Any, **kwargs: Any) -> Any:
         identifier = uuid4().hex
@@ -53,6 +55,7 @@ def model_request(function: Any) -> Any:
 
 
 def active(workspace: Any, project: Any = None) -> Any:
+    """Read the active model operation visible to this workspace and comparison scope."""
     name = str(Path(workspace).resolve())
     from mission_control_next.storage import workflow_scope
 
@@ -71,6 +74,7 @@ def active(workspace: Any, project: Any = None) -> Any:
 
 
 def bind_request(request_id: Any, provider: Any, session_id: Any) -> Any:
+    """Associate a saved request with its live progress entry."""
 
     with _lock:
         # Each invocation owns its current thread/context, never the peer event.
@@ -82,6 +86,7 @@ def bind_request(request_id: Any, provider: Any, session_id: Any) -> Any:
 
 
 def progress(request_id: Any, state: Any) -> Any:
+    """Publish the latest progress for a running model request."""
     with _lock:
         for value in _active.values():
             if value.get("request_id") == request_id:

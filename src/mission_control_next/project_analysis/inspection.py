@@ -69,10 +69,12 @@ def mask_non_code(text: str, cmake: bool = False) -> str:
 
 
 def line_at(text: str, offset: int) -> int:
+    """Convert a source offset to the line shown with an inspection finding."""
     return text.count("\n", 0, offset) + 1
 
 
 def cmake_commands(text: str) -> Iterator[Any]:
+    """Locate supported CMake declarations without treating comments as commands."""
     masked = mask_non_code(text, cmake=True)
     pattern = (
         r"\b(project|add_executable|add_library|add_test|find_package|set|target_compile_features|enable_testing)\s*\("
@@ -89,6 +91,7 @@ def cmake_commands(text: str) -> Iterator[Any]:
 
 
 def cmake_tokens(body: str) -> list:
+    """Read the arguments of a CMake declaration for source inspection."""
     result, i = [], 0
     while i < len(body):
         if body[i].isspace() or body[i] == ";":
@@ -114,6 +117,8 @@ def cmake_tokens(body: str) -> list:
 
 
 def strict_json(text: str) -> dict:
+    """Reject ambiguous JSON so dependency manifests have one interpretation."""
+
     def unique(pairs: list) -> dict:
         result = {}
         for key, value in pairs:
@@ -152,6 +157,7 @@ def conan_sections(text: Any) -> Any:
 
 
 def inspect_project(upload: Any) -> Any:
+    """Summarize accepted files, build declarations, dependencies, and tests for review."""
     files = {row["path"]: dict(row, **policy.classify(row["path"])) for row in source_manifest(upload.files)}
     texts: dict[Any, Any]
     issues, texts = [], {}

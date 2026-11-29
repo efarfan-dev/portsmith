@@ -1,3 +1,4 @@
+/* Shows project memory in the older Workspace and in Workbench consent reviews. */
 import * as defaultAPI from "../shared/api-client.js";
 import { $ as find, clear, details, dialog, el, json, link, run, button } from "../shared/ui.js";
 

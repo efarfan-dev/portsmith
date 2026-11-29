@@ -45,6 +45,7 @@ def answer(
 
 
 def error_answer(request: Request, error: BaseException) -> Response:
+    """Turn a service failure into a safe HTTP status and a message the browser can show."""
     # Errors raised by the operating system or the network carry text meant for programmers
     # ("[Errno 28] No space left on device: '/private/...'"), often with a private path in it.
     # Those are logged in full and answered in plain words. Errors Portsmith raises itself have

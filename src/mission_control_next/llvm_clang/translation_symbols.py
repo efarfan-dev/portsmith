@@ -243,6 +243,7 @@ def _macro_arguments(files: dict[str, bytes], expansions: list[dict[str, Any]]) 
 
 
 def catalogue(files: dict[str, bytes], eligible: Any, *, reading_copy: bool = False) -> dict[str, Any]:
+    """Identify symbols and protected names for the source translation review."""
     index = analyze(files)
     if not index["available"]:
         return dict(index, symbols=[], protected=[])
@@ -361,6 +362,7 @@ def validate_renames(
     renames: Any,
     edits: dict[str, list[dict[str, Any]]],
 ) -> dict[str, Any]:
+    """Check that proposed renames preserve Clang's source bindings."""
     if not renames:
         return dict(
             syntax_only=True,

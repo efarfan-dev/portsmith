@@ -1,3 +1,4 @@
+/* Shows the proposed file edits and line counts in Workbench. */
 export function lineDelta(hunk) {
   let added = 0, removed = 0;
   for (const line of hunk.text.split("\n").slice(1)) {

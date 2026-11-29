@@ -13,6 +13,7 @@ _artifact_lock = RLock()
 
 
 def generator(root: dict, value: Optional[dict] = None) -> str:
+    """Identify the report format appropriate to the recorded guided check."""
     version = (
         "journey-report-v9-translation-output" if root["document"].get("translation_review") else GENERATOR_VERSION
     )
@@ -28,6 +29,7 @@ from mission_control_next.public_data import external
 
 
 def outcome(value: dict) -> str:
+    """Describe the final result supported by the guided check's saved evidence."""
     if value["state"].get("stage") == "complete" and value["state"].get("outcome"):
         return value["state"]["outcome"]
     tested = value["state"].get("test_result")
@@ -62,6 +64,7 @@ def outcome(value: dict) -> str:
 
 
 def logs(value: dict) -> str:
+    """Collect labeled analysis and execution logs for the report."""
     output = []
     stages = [
         ("Local syntax inspection · not target execution", row["analysis"].get("stages", []))
@@ -85,6 +88,7 @@ def logs(value: dict) -> str:
 
 
 def generate(workspace: Path, root: dict, value: dict) -> dict:
+    """Save the requested report or evidence artifact for a guided check."""
     with _artifact_lock:
         return _generate(workspace, root, value)
 
@@ -382,6 +386,7 @@ def _write_baseline_and_limits(value: Any, p: Any, tested: Any, heading: Any, ma
 
 
 def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) -> Any:
+    """Return the saved artifact metadata and the bytes it identifies."""
     record = journal.get(workspace, identifier, "journey-artifact")
     doc = record["document"]
     root = journal.get(workspace, doc["journey_id"], "journey")

@@ -1,3 +1,4 @@
+/* Supplies status and decision text for guided-check views in Workbench. */
 // Factual summaries shared by the inline decisions and presentation contracts.
 export function targetTestScope(executions, originalRequested = false) {
   const originals = executions.filter(r => r.document.label === "Original baseline");

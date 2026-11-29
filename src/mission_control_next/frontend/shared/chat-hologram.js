@@ -1,3 +1,4 @@
+/* Draws the canvas projection used by the shared explanation chat. */
 const circle = Math.PI * 2;
 
 export function mountHologram(canvas, paint = paintProjection) {

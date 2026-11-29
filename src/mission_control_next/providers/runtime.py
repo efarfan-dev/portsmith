@@ -17,6 +17,7 @@ _lock = Lock()
 
 
 def cancel(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Request cancellation for a saved model operation without assuming a remote outcome."""
     saved = journal.get(workspace, identifier)
     if saved["kind"] not in (
         "repair-request",
@@ -57,6 +58,7 @@ def cancel(workspace: Path, identifier: str) -> dict[str, Any]:
 
 @contextmanager
 def attempt(workspace: Path, document: Any) -> Iterator[tuple[Event, Callable[..., None]]]:
+    """Track request progress, cancellation, and delivery evidence for one model attempt."""
     context = document.get("context", document)
     revision = context.get("revision_id")
     matches = [

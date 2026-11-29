@@ -1,3 +1,4 @@
+/* Shows the exact execution plan and review controls in Workbench. */
 import * as defaultAPI from "../shared/api-client.js";
 import { cpuName, osName } from "../shared/environments.js";
 import { icon } from "../shared/icons.js";

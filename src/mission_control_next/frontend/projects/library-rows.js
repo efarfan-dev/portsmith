@@ -1,3 +1,4 @@
+/* Renders the project and run rows on New Check and Projects. */
 import { el, link } from "../shared/ui.js";
 import { environmentName } from "../shared/environments.js";
 

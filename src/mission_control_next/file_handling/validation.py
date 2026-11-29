@@ -20,11 +20,15 @@ from mission_control_next.storage.identities import source_tree
 
 
 class UploadError(ValueError):
+    """Signal that an uploaded file cannot safely be accepted as project material."""
+
     pass
 
 
 @dataclass(frozen=True)
 class ValidatedUpload:
+    """Hold the accepted contents and provenance of a project upload."""
+
     filename: str
     kind: str
     original: bytes
@@ -36,10 +40,12 @@ class ValidatedUpload:
 
     @property
     def tree(self) -> dict:
+        """Describe the accepted file tree for revision tracking and verification."""
         return source_tree(self.files, self.directories)
 
     @property
     def tree_sha256(self) -> str:
+        """Identify the accepted file tree so later records can verify its source."""
         return identity(self.tree)
 
 
@@ -68,6 +74,7 @@ PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[ \t]*\r?\
 
 
 def member_path(name: str) -> Any:
+    """Require an archive member path that can be used safely inside a project."""
     if not isinstance(name, str) or not name or len(name.encode("utf-8")) > policy.LIMITS["path_bytes"]:
         raise UploadError("A file in that upload has no name or a name that is too long. Rename it and upload again.")
     parts = name.split("/")
@@ -100,6 +107,7 @@ def member_path(name: str) -> Any:
 
 
 def collision_key(name: str) -> Any:
+    """Identify paths that would collide on case-insensitive or normalizing filesystems."""
     return unicodedata.normalize("NFC", name).casefold()
 
 
@@ -136,6 +144,7 @@ def _validate_contents(files: dict) -> Any:
 
 
 def validate_upload(filename: Any, raw: Any) -> Any:
+    """Check the upload and return only the accepted source, directories, and provenance."""
     if not isinstance(filename, str) or PurePosixPath(filename).name != filename:
         raise UploadError("That file name could not be used. Rename the file with a simple name and upload it again.")
     member_path(filename)
@@ -254,6 +263,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
 
 
 def read_upload(path: Any) -> Any:
+    """Read a local upload through the same safety checks as browser submissions."""
     path = Path(path)
     if not stat.S_ISREG(path.lstat().st_mode):
         raise UploadError("Choose a real file, not a folder or a shortcut. To upload a folder, put it in a ZIP first.")

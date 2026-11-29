@@ -175,6 +175,7 @@ WAITING = {"baseline", "changes", "tests", "complete", "attention", "paused", "c
 
 
 def roots(workspace: Path, project: str) -> list[dict[str, Any]]:
+    """List saved guided checks for the selected project."""
     with project_store._read_connection(workspace) as connection:
         rows = connection.execute(
             "SELECT b.* FROM baseline_records b JOIN source_revisions s ON s.id=b.revision_id WHERE s.project_id=? AND b.kind='journey'"
@@ -193,6 +194,7 @@ _PLANNED = " AND EXISTS (SELECT 1 FROM baseline_records p WHERE p.parent_id=b.id
 
 
 def history(workspace: Path, root: Any) -> list[dict[str, Any]]:
+    """Read the saved events belonging to one guided check."""
     memo = journal._read_memo.get()
     key = (str(workspace), root["document"]["project_id"])
     loaded = memo.get(key) if memo is not None else None
@@ -209,6 +211,7 @@ def history(workspace: Path, root: Any) -> list[dict[str, Any]]:
 
 
 def latest(workspace: Path, project: str, provider: Any = "codex") -> Optional[dict[str, Any]]:
+    """Find the project's most recent guided check for the selected provider."""
     return next((r for r in reversed(roots(workspace, project)) if r["document"]["provider"] == provider), None)
 
 
@@ -251,6 +254,7 @@ def baseline_plan(
     options: Any = None,
     target: Optional[str] = None,
 ) -> Any:
+    """Describe the original-platform build and checks for owner review."""
     if options is not None and not isinstance(options, dict):
         raise ValueError("Baseline options must be an object.")
     options = deepcopy(options or {})
@@ -328,6 +332,7 @@ def start(
     model: Optional[str] = None,
     effort: Optional[str] = None,
 ) -> dict[str, Any]:
+    """Save the conditions for a new guided check and return its starting state."""
     original = original or "unknown"
     if original not in (*wire.PLATFORMS, "unknown") or target not in wire.PLATFORMS:
         raise ValueError("Choose supported original and target environments.")
@@ -845,6 +850,7 @@ def decide(
     *,
     defer: bool = False,
 ) -> dict[str, Any]:
+    """Apply an owner's decision to the current reviewed state of a guided check."""
     if not isinstance(decision, str):
         raise ValueError("Choose a guided workflow decision.")
     if not decision.startswith("baseline_") and decision != "authorize_provider":
@@ -1797,6 +1803,7 @@ def _proposal(workspace: Path, root: Any, value: Any, token: Optional[Event], pr
 
 
 def deliver_proposal(workspace: Path, request: Any, token: Optional[Event], provider: Any) -> Any:
+    """Obtain or recover the model reply for an approved repair attempt."""
     from . import model_operations
 
     document = request["document"]
@@ -1841,6 +1848,7 @@ def deliver_proposal(workspace: Path, request: Any, token: Optional[Event], prov
 
 
 def finish_proposal(workspace: Path, request: Any, response: Any) -> Any:
+    """Validate and preserve the repair result linked to its saved request."""
     from . import repair
 
     identifier = request["document"]["journey_id"]
@@ -1935,6 +1943,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
 def advance(
     workspace: Path, identifier: str, *, provider: Any = None, remote: Any = None, token: Optional[Event] = None
 ) -> dict[str, Any]:
+    """Continue a guided check until it needs an owner decision or reaches an outcome."""
     token = token or Event()
     root = journal.get(workspace, identifier, "journey")
     for _ in range(8):
@@ -2128,6 +2137,7 @@ def advance(
 
 
 def retryable_failure(workspace: Path, request: Any) -> Any:
+    """Decide whether a saved repair failure can be retried safely."""
     record = journal.child(workspace, request, "repair-failure")
     if not record:
         return False
@@ -2159,6 +2169,7 @@ def select_model(
     model: Optional[str],
     effort: Optional[str] = None,
 ) -> dict[str, Any]:
+    """Save the chosen model settings for the next authorized guided work."""
     from mission_control_next.providers.catalog import choose
 
     pair = choose(workspace, provider, model, effort) if effort is not None else choose(workspace, provider, model)
@@ -2260,6 +2271,7 @@ def _baseline_choice_in(records: Any) -> Any:
 
 
 def baseline_choice(workspace: Path, root: Any) -> Any:
+    """Read the current original-platform decision from the saved guided check."""
     return _baseline_choice_in(_saved(workspace, root, "journey-decision"))
 
 
@@ -2318,6 +2330,7 @@ def decide_both(
 
 
 def schedule(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Start or resume background guided work under the approved conditions."""
     value = status(workspace, identifier)
     root = journal.get(workspace, identifier, "journey")
     pending = next(
@@ -2374,6 +2387,7 @@ def schedule(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def control(workspace: Path, identifier: str, action: str, actor: str) -> dict[str, Any]:
+    """Record the owner's pause, resume, cancellation, or collection command."""
     if not isinstance(actor, str) or not actor.strip() or action not in ("pause", "resume", "cancel", "collect"):
         raise ValueError("Choose pause, resume or cancel and identify the actor.")
     root = journal.get(workspace, identifier, "journey")
@@ -2520,6 +2534,7 @@ def control(workspace: Path, identifier: str, action: str, actor: str) -> dict[s
 
 
 def apply_candidate(workspace: Path, root: Any, proposal: Any, decision: dict[str, Any]) -> Any:
+    """Save the approved model proposal as a candidate revision for verification."""
     from mission_control_next.workflow.revisions import save_candidate
 
     return save_candidate(workspace, root, proposal, decision)

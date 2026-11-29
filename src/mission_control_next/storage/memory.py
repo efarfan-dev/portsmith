@@ -305,6 +305,7 @@ def retrieve(
     max_bytes: Any = MAX_BYTES,
     _cutoff: Any = None,
 ) -> Any:
+    """Select relevant records only from the requested project's memory."""
     if (
         type(max_items) is not int
         or not 1 <= max_items <= MAX_ITEMS
@@ -392,6 +393,7 @@ def retrieve(
 
 
 def validate_snapshot(workspace: Path, project: str, revision: str, snapshot: dict) -> dict:
+    """Check that a memory snapshot still belongs to its approved project revision."""
     if (
         not isinstance(snapshot, dict)
         or snapshot.get("version") != VERSION
@@ -419,6 +421,7 @@ def validate_snapshot(workspace: Path, project: str, revision: str, snapshot: di
 
 
 def source(workspace: Path, project: str, revision: Any, record: Any) -> Any:
+    """Show the saved evidence underlying a memory entry for its owning project."""
     view = project_store.open_project(workspace, project, revision)
     found = journal.get(workspace, record)
     if found["kind"] not in KINDS or found["revision_id"] != view["revision"]["id"]:

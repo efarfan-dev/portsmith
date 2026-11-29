@@ -1,3 +1,4 @@
+/* Pairs original and target checks for Workbench outcome displays. */
 import {observedCases} from './check-observations.js';
 import {shelfList} from './evidence-shelf.js';
 import {el} from '../shared/ui.js';

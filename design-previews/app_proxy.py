@@ -87,6 +87,8 @@ PASS_RESPONSE = (
 
 
 class Handler(serve.Handler):
+    """Serve the visual previews alongside approved local Portsmith routes."""
+
     def _app(self, body=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.app_port, timeout=120)
         headers = {"Host": "127.0.0.1:%d" % self.server.app_port}
@@ -182,6 +184,7 @@ class Handler(serve.Handler):
         return _wide_cache[key]
 
     def do_GET(self):
+        """Serve a preview asset or read-only app response to a trusted local request."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -224,6 +227,7 @@ class Handler(serve.Handler):
         self._app()
 
     def do_POST(self):
+        """Forward supported preview submissions to the appropriate local service."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -247,6 +251,7 @@ class Handler(serve.Handler):
 
 
 def main():
+    """Start the loopback proxy used to preview Portsmith designs."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--port", type=int, default=57075)
     cli.add_argument("--app", type=int, default=56934, help="Port of the running Portsmith backend")

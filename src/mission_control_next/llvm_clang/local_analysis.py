@@ -1570,6 +1570,7 @@ def _not_checked_summary(result, units, target):
 
 
 def analyze(files, target, *, cancel=None, object_blobs=None):
+    """Inspect source for target portability issues without compiling or executing the program."""
     result = dict(
         profile="local-static-v2",
         target=target,

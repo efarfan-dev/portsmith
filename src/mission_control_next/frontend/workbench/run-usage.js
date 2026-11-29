@@ -1,3 +1,4 @@
+/* Shows run timing and provider usage on Workbench, Projects, and Settings. */
 import { evidenceDialog } from "./evidence-dialog.js";
 import { get } from "../shared/api-client.js";
 import { button, dialog, el, link } from "../shared/ui.js";

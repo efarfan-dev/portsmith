@@ -1,3 +1,4 @@
+/* Presents platform choices and labels for setup and run views. */
 // Choose supported OS/CPU pairs without guessing an original platform.
 export function platformId(profiles, os, cpu) {
   return (

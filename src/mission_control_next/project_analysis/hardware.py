@@ -6,6 +6,7 @@ import platform
 
 
 def local_memory(detect: bool = False) -> dict:
+    """Report installed RAM on the backend host when detection is requested."""
     result = {
         "scope": "Computer running the local application backend",
         "detected": False,

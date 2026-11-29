@@ -17,6 +17,8 @@ PLATFORMS = ("linux-arm64", "macos-arm64", "windows-x64")
 
 
 class OfflineError(RuntimeError):
+    """Signal an attempted network request during the saved-run comparison."""
+
     pass
 
 
@@ -41,14 +43,17 @@ def refuse_online(event, args):
 
 
 def key(*parts):
+    """Construct an unambiguous comparison key from workspace record identifiers."""
     return "/".join(quote(str(part), safe="") for part in parts)
 
 
 def encoded(value):
+    """Serialize fingerprint input consistently across comparisons."""
     return json.dumps(value, ensure_ascii=True, sort_keys=True, allow_nan=False).encode()
 
 
 def fingerprint(value, workspace):
+    """Digest a record while ignoring the temporary workspace path used for reading."""
     raw = value if isinstance(value, bytes) else encoded(value)
     # Record reading may mention the scratch workspace in diagnostic text.
     path = encoded(str(workspace))[1:-1]
@@ -56,6 +61,7 @@ def fingerprint(value, workspace):
 
 
 def error_fingerprint(error, workspace):
+    """Record a stable, sanitized error in place of an unreadable record."""
     from mission_control_next.public_data import safe_message
 
     detail = {
@@ -66,6 +72,7 @@ def error_fingerprint(error, workspace):
 
 
 def capture(output, entry, workspace, read, *args):
+    """Record a value or its read error so remaining records can still be compared."""
     try:
         output[entry] = fingerprint(read(*args), workspace)
     except Exception as error:
@@ -108,6 +115,7 @@ def inventory(workspace):
 
 
 def page_answer(workspace, identifier):
+    """Read the saved status response sent to the guided page."""
     from fastapi import Request
     from mission_control_next.api_reads import run
     from mission_control_next.api_requests import ById
@@ -138,6 +146,7 @@ def report_paragraphs(render):
 
 
 def legacy_report(workspace, identifier):
+    """Rebuild a saved older workspace report and return its ordered paragraphs."""
     from mission_control_next.reports import pdf
     from mission_control_next.workflow import journal
 
@@ -147,6 +156,7 @@ def legacy_report(workspace, identifier):
 
 
 def journey_report(workspace, identifier, row_number):
+    """Rebuild the saved guided-check PDF and return its ordered paragraphs."""
     from mission_control_next.reports import journey_report as report
     from mission_control_next.storage import project_store
     from mission_control_next.workflow import journal, journey
@@ -199,6 +209,7 @@ def journey_report(workspace, identifier, row_number):
 
 
 def record_entries(workspace, prefix, projects, uploads, records, output):
+    """Fingerprint the saved runs, uploads, reports, analyses, and current platform plans."""
     from mission_control_next import application as app, public_data
     from mission_control_next.workflow import journal, journey
 
@@ -257,6 +268,7 @@ def record_entries(workspace, prefix, projects, uploads, records, output):
 
 
 def workspace_version(workspace):
+    """Identify input files that must stay stable while a workspace is copied."""
     # The database and its SQLite sidecars must come from the same quiet copy.
     folder = workspace / ".local"
     names = (
@@ -278,6 +290,7 @@ def workspace_version(workspace):
 
 
 def copy_workspace(original, copied):
+    """Copy a stable workspace into scratch space for read verification."""
     version = workspace_version(original)
     # Do not let a copied path point back to files outside the copy.
     shutil.copytree(original, copied, symlinks=True)
@@ -288,10 +301,12 @@ def copy_workspace(original, copied):
 
 
 def within(path, directory):
+    """Check whether an output path would write inside an input directory."""
     return path == directory or directory in path.parents
 
 
 def record(source, originals, destination):
+    """Produce an offline fingerprint file from copies of the supplied workspaces."""
     source = source.resolve()
     originals = [original.resolve() for original in originals]
     destination = destination.resolve()
@@ -333,6 +348,7 @@ def record(source, originals, destination):
 
 
 def differences(before, after):
+    """Identify every fingerprint entry that changed, appeared, or disappeared."""
     for entry in sorted(before.keys() | after.keys()):
         if entry not in before:
             yield "added", entry
@@ -343,6 +359,7 @@ def differences(before, after):
 
 
 def read_fingerprints(path):
+    """Load a comparison file after checking its format."""
     data = json.loads(path.read_bytes())
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("entries"), dict):
         raise ValueError(f"Unrecognized saved-run fingerprint file: {path}")
@@ -350,6 +367,7 @@ def read_fingerprints(path):
 
 
 def main(argv=None):
+    """Record saved-run fingerprints or report the differences between two recordings."""
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     scan = modes.add_parser("record", help="write fingerprints from copied, offline workspaces")

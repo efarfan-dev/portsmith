@@ -23,6 +23,7 @@ from mission_control_next.launcher import default_home
 
 
 def install(environment, python):
+    """Set up the local Python environment used by the checkout launcher."""
     environment.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not (environment / "pyvenv.cfg").is_file():
         venv.EnvBuilder(with_pip=True).create(environment)
@@ -42,6 +43,7 @@ def install(environment, python):
 
 
 def main():
+    """Start Portsmith from the checkout or handle its setup command."""
     if sys.version_info < (3, 9):
         raise SystemExit("Portsmith requires Python 3.9 or newer.")
     environment = default_home() / "environment"

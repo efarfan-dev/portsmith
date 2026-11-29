@@ -53,6 +53,7 @@ _kokoro_lock = threading.Lock()
 
 
 def kokoro():
+    """Make the local narration engine available to preview requests."""
     global _kokoro
     with _kokoro_lock:
         if _kokoro is None:
@@ -95,6 +96,7 @@ def phrases(text):
 
 
 def wav_bytes(samples, rate):
+    """Package preview narration samples as playable WAV audio."""
     import numpy as np
 
     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
@@ -119,6 +121,7 @@ def kokoro_style(engine, voice):
 
 
 def synth_kokoro(text, voice, speed):
+    """Produce preview narration with the selected local Kokoro voice."""
     import numpy as np
 
     engine = kokoro()
@@ -133,6 +136,7 @@ def synth_kokoro(text, voice, speed):
 
 
 def synth_mac(text, voice, speed):
+    """Produce preview narration with an available macOS system voice."""
     spoken = " ".join(phrase + (" [[slnc %d]]" % int(pause * 1000) if pause else "") for phrase, pause in phrases(text))
     with tempfile.TemporaryDirectory() as directory:
         target = Path(directory) / "out.wav"
@@ -158,6 +162,7 @@ def synth_mac(text, voice, speed):
 
 
 def available_mac_voices():
+    """List the supported system voices available for preview narration."""
     try:
         listing = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
@@ -171,9 +176,12 @@ def available_mac_voices():
 
 
 class Handler(BaseHTTPRequestHandler):
+    """Serve design previews and local narration requests to trusted clients."""
+
     server_version = "PortsmithPreviews/1"
 
     def log_message(self, fmt, *args):
+        """Keep routine preview HTTP traffic out of the console."""
         pass
 
     def _trusted(self):
@@ -212,6 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(response.status, data, response.getheader("Content-Type", "application/octet-stream"))
 
     def do_GET(self):
+        """Serve a requested preview asset or the available narration voices."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -249,6 +258,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, target.read_bytes(), kind)
 
     def do_POST(self):
+        """Produce local narration for an accepted preview request."""
         if not self._trusted():
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -286,6 +296,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    """Start the loopback server for design previews and narration."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--port", type=int, default=57074)
     cli.add_argument("--app", type=int, default=56934, help="Port of the running Portsmith backend")

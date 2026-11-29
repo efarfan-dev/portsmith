@@ -51,6 +51,8 @@ RECORD = "install-record.json"
 
 
 class Layout(NamedTuple):
+    """Record the locations of the installed launcher, environment, and optional desktop app."""
+
     home: Path  # the data folder: saved checks, settings, sign-ins, and the environment
     environment: Path
     command: Path  # the start command
@@ -69,6 +71,7 @@ def default_app() -> Optional[Path]:
 
 
 def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None, app: Optional[Path] = None) -> Layout:
+    """Resolve the install locations for the current host and requested home."""
     home = Path(home) if home else default_home()
     if bin_dir is None:
         if os.name == "nt":
@@ -80,10 +83,12 @@ def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None, app: Opt
 
 
 def environment_python(environment: Path) -> Path:
+    """Locate the interpreter in the Portsmith environment on this host."""
     return environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
 def start_command_text(python: Path) -> str:
+    """Prepare the command shim that launches the installed Portsmith environment."""
     if os.name == "nt":
         return (
             '@echo off\r\nrem %s. Remove it with install\\uninstall.ps1.\r\n"%s" -I -m mission_control_next.launcher %%*\r\n'
@@ -102,6 +107,7 @@ def start_command_text(python: Path) -> str:
 
 
 def is_our_command(path: Path) -> bool:
+    """Recognize a launcher shim that the installer owns."""
     if not path.is_file() or path.is_symlink():
         return False
     try:
@@ -203,6 +209,7 @@ def write_app(lay: Layout, source: Path) -> None:
 
 
 def is_environment(path: Path) -> bool:
+    """Recognize an existing virtual environment before changing it."""
     return path.is_dir() and not path.is_symlink() and (path / "pyvenv.cfg").is_file()
 
 
@@ -217,6 +224,7 @@ def running_ports(home: Path) -> List[int]:
 
 
 def read_record(home: Path) -> Optional[dict]:
+    """Recover the installer's previous record of the components it placed."""
     try:
         value = json.loads((home / RECORD).read_text())
     except (OSError, ValueError):
@@ -225,6 +233,7 @@ def read_record(home: Path) -> Optional[dict]:
 
 
 def write_record(home: Path, record: dict) -> None:
+    """Save the installation receipt so checks and uninstall know what was installed."""
     temporary = home / (RECORD + ".new")
     temporary.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
     os.replace(temporary, home / RECORD)
@@ -284,6 +293,7 @@ def build_environment(environment: Path, source: Path) -> None:
 
 
 def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], None] = build_environment) -> Layout:
+    """Set up the launcher and environment while preserving unrelated host files."""
     if (lay.command.exists() or lay.command.is_symlink()) and not is_our_command(lay.command):
         raise SystemExit(
             "There is already a file at %s that we did not write. We leave it alone.\n"
@@ -338,6 +348,8 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
 
 
 def remove_tree(path: Path) -> None:
+    """Remove an installer-owned directory even when its files need permission repair."""
+
     def writable_then_retry(function, name, _):  # Windows marks some files read-only
         os.chmod(name, stat.S_IWRITE)
         function(name)
@@ -420,6 +432,7 @@ else:
 
 
 def find(program: str, search: Optional[str] = None) -> Optional[str]:
+    """Find the requested executable on the selected search path."""
     if search is None:
         places = os.environ.get("PATH", "").split(os.pathsep)
         places += [str(p) for p in EXTRA_PLACES if p.is_dir() and str(p) not in places]
@@ -482,6 +495,7 @@ def tool_report(search: Optional[str] = None) -> List[str]:
 
 
 def where_lines(lay: Layout) -> List[str]:
+    """Tell the owner where the installation, saved checks, and launcher live."""
     return [
         "Data folder (settings, sign-ins, the environment): %s" % lay.home,
         "Saved checks: %s" % workspace_for(lay.home),
@@ -492,6 +506,7 @@ def where_lines(lay: Layout) -> List[str]:
 
 
 def start_advice(lay: Layout) -> List[str]:
+    """Explain how to start the installation available on the current host."""
     if lay.app is not None and is_our_app(lay.app):
         opened = (
             "Open Portsmith from %s, or" % lay.app.parent
@@ -517,6 +532,7 @@ def _command_advice(lay: Layout) -> List[str]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    """Run the requested install, check, location, or removal command."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["install", "check", "where", "uninstall"])
     args = parser.parse_args(argv)

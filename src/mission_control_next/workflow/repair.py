@@ -31,6 +31,7 @@ Inspect the supplied actual comparison rules. Keep all meaningful existing asser
 
 
 def schema() -> dict[str, Any]:
+    """Specify the decisions, evidence, and source edits a repair proposal may contain."""
     string = {"type": "string"}
     strings = {"type": "array", "items": string}
 
@@ -149,6 +150,7 @@ def prepare(
     documentation_ids: Any = None,
     memory_snapshot: Any = None,
 ) -> dict[str, Any]:
+    """Show the source and findings that would be shared for an approved repair request."""
     requirements = [] if requirements is None else deepcopy(requirements)
     _texts(requirements, "User requirements", maximum=16)
     view, files, _ = project_store._load(workspace, project, revision)
@@ -563,7 +565,10 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
 
 
 class RepairEngineer(CodexConnection):
+    """Provide the model adapter for proposing repairs within approved source limits."""
+
     def propose(self, context: Any) -> tuple[Any, dict[str, Any]]:
+        """Ask the model for a structured repair proposal for the approved context."""
         return self.request(
             context,
             instructions=context["context"]["instructions"],
@@ -619,6 +624,7 @@ def request(
     answers: Any = None,
     provider: Any = None,
 ) -> dict[str, Any]:
+    """Record an approved repair request and preserve its outcome for review."""
     current = project_store.open_project(workspace, project, revision)
     history = store.records(workspace, current["revision"]["id"])
     approved = next(
@@ -789,6 +795,7 @@ def revise(
 
 
 def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Recover a repair proposal, evidence, and review state from saved records."""
     record = store.get(workspace, identifier)
     if record["kind"].startswith("translation-"):
         from mission_control_next.codex.translation import reopen as open_translation
@@ -935,6 +942,7 @@ def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def validate_saved_response(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Check a saved model reply so it can become a reviewable proposal."""
     saved = reopen(workspace, identifier)
     if saved["proposal"] and (saved["request"]["kind"] != "translation-request" or saved["review"]):
         return saved
@@ -956,6 +964,7 @@ def validate_saved_response(workspace: Path, identifier: str) -> dict[str, Any]:
 def review(
     workspace: Path, identifier: str, approved_hash: str, decision: str, *, actor: str, feedback: str = ""
 ) -> dict[str, Any]:
+    """Record the owner's decision about a saved source repair proposal."""
     saved = reopen(workspace, identifier)
     proposal = saved["proposal"]
     if saved.get("journey_id"):
@@ -998,6 +1007,7 @@ def review(
 
 
 def project_repairs(workspace: Path, revision: str) -> list[dict[str, Any]]:
+    """List the project's saved repairs requested outside a guided check."""
     return [
         reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

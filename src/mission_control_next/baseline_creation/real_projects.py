@@ -57,6 +57,7 @@ def leave_out(files: dict[str, bytes], mapping: dict[str, str]) -> list[dict[str
 
 
 def left_out_note(left: list[dict[str, str]]) -> str:
+    """Explain which files the proposed build leaves out and what that omission means."""
     groups: dict[str, list[str]] = {}
     for row in left:
         groups.setdefault(row["reason"], []).append(row["path"])

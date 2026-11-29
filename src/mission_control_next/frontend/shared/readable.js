@@ -1,3 +1,4 @@
+/* Formats saved records for Workspace evidence and the shared details controls. */
 // Human-readable record detail. Code, commands and streams retain exact text.
 const titles = {
   argv: "Command",

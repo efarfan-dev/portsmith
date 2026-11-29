@@ -13,18 +13,25 @@ import sys
 
 
 class Cursor(C.Structure):
+    """Represent a libclang cursor for reading source declarations and references."""
+
     _fields_ = [("kind", C.c_uint), ("xdata", C.c_int), ("data", C.c_void_p * 3)]
 
 
 class Location(C.Structure):
+    """Represent a libclang source location so findings can be tied to files and offsets."""
+
     _fields_ = [("data", C.c_void_p * 2), ("integer", C.c_uint)]
 
 
 class String(C.Structure):
+    """Represent a libclang string returned by symbol and source queries."""
+
     _fields_ = [("data", C.c_void_p), ("flags", C.c_uint)]
 
 
 def run(data: dict[str, Any]) -> dict[str, Any]:
+    """Collect declarations, references, and macro uses from the supplied source with libclang."""
     lib = C.CDLL(data["library"])
 
     def fn(name: str, result: Any, args: list[Any]) -> Any:

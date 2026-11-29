@@ -1,3 +1,4 @@
+/* Shows the distinct source-sharing approval for model requests in Workspace and Workbench. */
 // One source-sharing gate: a real readiness check never grants source consent.
 import { el, button } from "./ui.js";
 export function sourceConsentGate({

@@ -1,3 +1,4 @@
+/* Mounts navigation and shared page chrome on all app pages. */
 import { el, link, notice } from "./ui.js";
 import { mountBoardWires } from "./board-wires.js";
 import { icon } from "./icons.js";

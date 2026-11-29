@@ -20,6 +20,7 @@ INSTRUCTIONS = """Provide an optional English reading aid for the supplied immut
 
 
 def schema() -> Any:
+    """Define the overview and source annotations the model must return."""
     return {
         "type": "object",
         "properties": {
@@ -49,6 +50,7 @@ def schema() -> Any:
 def prepare(
     workspace: Path, project: str, *, revision: Any = None, paths: Any = None, memory_snapshot: Any = None
 ) -> Any:
+    """Show the eligible source material before the owner approves an English reading view."""
     view, files, _ = project_store._load(workspace, project, revision)
     eligible = [
         n
@@ -133,6 +135,7 @@ def request(
     paths: Any = None,
     provider: Any = None,
 ) -> Any:
+    """Record the owner's approval and request an optional annotated reading view."""
     view = project_store.open_project(workspace, project, revision)
     history = store.records(workspace, view["revision"]["id"])
     approved = next(
@@ -206,6 +209,7 @@ def request(
 
 
 def reopen(workspace: Path, identifier: Any) -> Any:
+    """Recover the archived reading-view request, result, or failure."""
     record = store.get(workspace, identifier)
     if record["kind"] != "annotation-request":
         record = store.get(workspace, record["parent_id"], "annotation-request")

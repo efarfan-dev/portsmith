@@ -165,6 +165,7 @@ def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, re
 
 
 def footprint(workspace: Path, project: str) -> str:
+    """Read the amount of saved workspace storage associated with a project."""
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT coalesce(t.state,'saved') FROM projects p LEFT JOIN project_retention t "
@@ -187,6 +188,7 @@ def _skipped_original(con: sqlite3.Connection, journey: str) -> bool:
 
 
 def inventory(workspace: Path) -> dict[str, list[dict[str, Any]]]:
+    """List saved projects and active drafts for the workspace library."""
     if not database_path(workspace).exists():
         return dict(projects=[], drafts=[], history=[])
     with _read_connection(workspace) as con:
@@ -248,6 +250,7 @@ def inventory(workspace: Path) -> dict[str, list[dict[str, Any]]]:
 
 
 def result(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Read the saved project result shown in the library."""
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT h.summary_json,p.id FROM run_history h LEFT JOIN projects p ON p.id=h.project_id "
@@ -265,6 +268,7 @@ def result(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def save(workspace: Path, project: str) -> dict[str, str]:
+    """Mark an active project as saved so it remains in the library."""
     with _write(workspace) as con:
         if not con.execute("SELECT 1 FROM projects WHERE id=?", (project,)).fetchone():
             raise ValueError("Project not found in this workspace.")
@@ -273,6 +277,7 @@ def save(workspace: Path, project: str) -> dict[str, str]:
 
 
 def route(workspace: Path, project: str, original: Optional[str] = "", target: Optional[str] = "") -> dict[str, str]:
+    """Record a project's chosen original and target platforms for later visits."""
     from mission_control_next.github.wire import PLATFORMS
 
     if any(p and p not in PLATFORMS for p in (original, target)):
@@ -287,14 +292,17 @@ def route(workspace: Path, project: str, original: Optional[str] = "", target: O
 
 
 def release(workspace: Path, project: str) -> dict[str, str]:
+    """Remove an unsaved draft while retaining its completed check history."""
     return _remove_project(workspace, project, saved=False)
 
 
 def delete_saved(workspace: Path, project: str) -> dict[str, str]:
+    """Remove a saved library project and the data associated with it."""
     return _remove_project(workspace, project, saved=True)
 
 
 def delete_draft(workspace: Path, project: str) -> dict[str, str]:
+    """Discard an unsaved project and its draft data."""
     return _remove_project(workspace, project, saved=False, discard=True)
 
 

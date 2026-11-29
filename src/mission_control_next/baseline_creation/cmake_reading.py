@@ -142,6 +142,7 @@ class Reading:
                 self.command(name, tokens, site or line, folder, path, depth, self.under(conditions))
 
     def under(self, conditions: list[list[str]]) -> list[str]:
+        """Combine the active conditions so callers can explain a finding's scope."""
         return self.context + [text for group in conditions for text in group]
 
     def within(self, conditions: list[str], action: Any) -> None:
@@ -162,6 +163,7 @@ class Reading:
         depth: int,
         conditions: list[str],
     ) -> None:
+        """Follow supported CMake loops so repeated declarations appear in the findings."""
         variable, rest = tokens[0], tokens[1:]
         if rest[:1] == ["RANGE"] or (rest[:1] == ["IN"] and rest[1:2] not in (["LISTS"], ["ITEMS"])):
             return
@@ -181,6 +183,7 @@ class Reading:
     def command(
         self, name: str, tokens: list[str], line: int, folder: str, path: str, depth: int, conditions: list[str]
     ) -> None:
+        """Record what a CMake command declares within the active conditions."""
         values = self.values(tokens)
         if name == "set" and tokens:
             rest = [v for v in values[1:] if v not in ("PARENT_SCOPE", "FORCE")]
@@ -218,6 +221,7 @@ class Reading:
                     self.variables[parameter] = value
 
     def include(self, name: str, folder: str, depth: int, conditions: list[str]) -> None:
+        """Follow a locally resolvable include so its declarations count toward the reading."""
         top = from_the_top(name)
         if top is not None:
             wanted = [top] if top in self.files else []
@@ -229,6 +233,7 @@ class Reading:
             self.file(wanted[0], folder, depth, conditions)
 
     def file(self, path: str, folder: str, depth: int, conditions: list[str]) -> None:
+        """Read one CMake file within the current project and condition scope."""
         raw = self.files.get(path)
         if raw is None or path in self.included or len(raw) > 1048576:
             return

@@ -97,6 +97,7 @@ def local_account(workspace: Path, provider: str) -> dict[str, Any]:
 
 
 def use_local(workspace: Path, provider: str, expected_identity: str) -> dict[str, Any]:
+    """Select a discovered local login only if its identity matches the owner's choice."""
     if not isinstance(expected_identity, str) or not expected_identity.strip():
         raise ValueError("Choose a signed-in account.")
     directory = _local_directory(workspace, provider)
@@ -238,6 +239,7 @@ def cancel(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
 
 
 def begin(workspace: Path, provider: str, change: Any = False) -> dict[str, Any]:
+    """Start the provider's sign-in flow for this workspace."""
     if provider not in ("codex", "github", "claude") or type(change) is not bool:
         raise ValueError("Choose a supported provider.")
     key = (str(Path(workspace).resolve()), provider)
@@ -258,6 +260,7 @@ def begin(workspace: Path, provider: str, change: Any = False) -> dict[str, Any]
 
 
 def poll(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
+    """Report the status of the pending sign-in for a workspace and provider."""
     with _lock:
         flow = _flows.get((str(Path(workspace).resolve()), provider))
         if not flow or flow["id"] != identifier:

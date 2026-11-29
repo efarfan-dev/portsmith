@@ -9,6 +9,7 @@ import time
 
 
 def provider_environment() -> Any:
+    """Pass the host environment settings a provider process is allowed to inherit."""
     return {
         k: os.environ[k]
         for k in (
@@ -52,6 +53,7 @@ def capture(
     on_output: Any = None,
     on_stdout: Any = None,
 ) -> Any:
+    """Collect bounded process output with support for progress and cancellation."""
     with (
         tempfile.TemporaryDirectory(prefix="mc-provider-io-") as scratch,
         (Path(scratch) / "stdout").open("w+b") as out,
