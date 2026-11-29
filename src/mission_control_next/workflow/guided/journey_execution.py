@@ -437,8 +437,7 @@ def _verify_and_record(
         right = case_outputs(summary["stages"], OUTPUT_RULES, partly)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-        output_proof = compare_outputs(left, right, names, partly)
-        output_proof["rules"] = OUTPUT_RULES
+        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES)
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

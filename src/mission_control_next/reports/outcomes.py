@@ -1,5 +1,6 @@
 """Read a branch outcome from the selected revision and its observed checks."""
 
+import re
 from typing import Any, Optional
 from xml.etree import ElementTree
 
@@ -65,7 +66,13 @@ def check_statuses(doc: dict) -> list:
 _PART_KEPT_BEFORE = ("output truncated", "output has been truncated")
 _PART_KEPT = _PART_KEPT_BEFORE + ("test output was removed since it exceeds the threshold",)
 # Saved with a result made under these rules. A result without it is read as it was made.
-OUTPUT_RULES = "output-kept-in-part-is-not-compared-v2"
+_PARTIAL_OUTPUT_RULES = "output-kept-in-part-is-not-compared-v2"
+_CMAKE_TIMING_RULES = "cmake-elapsed-times-v3"
+OUTPUT_RULES = _CMAKE_TIMING_RULES
+
+# Capture the whole prefix and only discard the numeric field. Splitting preserves the
+# exact prefix, spacing, units and line endings, and cannot collide with a printed placeholder.
+_CMAKE_ELAPSED = re.compile(r"(?m)^((?:-- )?(?:Configuring|Generating) done \()[0-9]+(?:\.[0-9]+)?(?=s\)(?:\r?\n|\Z))")
 
 
 def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[set] = None) -> dict:
@@ -74,7 +81,7 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
     With `rules` and `not_kept`, the names of tests whose output CTest kept only in part are added
     to `not_kept`: their output cannot be compared, which is not the same as it being absent.
     """
-    markers = _PART_KEPT if rules == OUTPUT_RULES else _PART_KEPT_BEFORE
+    markers = _PART_KEPT if rules in (_PARTIAL_OUTPUT_RULES, _CMAKE_TIMING_RULES) else _PART_KEPT_BEFORE
     values = {}
     for stage in stages:
         if stage.get("phase") != "check" or stage.get("reason"):
@@ -107,7 +114,21 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
     return values
 
 
-def compare_outputs(left: dict, right: dict, names: list, not_kept: Optional[set] = None) -> dict:
+def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
+    """Compare the observed streams and exit status under the run's recorded rules."""
+    if left == right:
+        return True
+    if rules != _CMAKE_TIMING_RULES or left[2] != right[2]:
+        return False
+    return all(
+        a == b or isinstance(a, str) and isinstance(b, str) and _CMAKE_ELAPSED.split(a) == _CMAKE_ELAPSED.split(b)
+        for a, b in zip(left[:2], right[:2])
+    )
+
+
+def compare_outputs(
+    left: dict, right: dict, names: list, not_kept: Optional[set] = None, *, rules: Optional[str] = None
+) -> dict:
     """Which checks printed something different, and which could not be compared.
 
     `not_kept` names tests whose output was kept only in part on either machine. They are listed
@@ -116,10 +137,14 @@ def compare_outputs(left: dict, right: dict, names: list, not_kept: Optional[set
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
-    different = [name for name in names if name in left and name in right and left[name] != right[name]]
+    different = [
+        name for name in names if name in left and name in right and not _same_output(left[name], right[name], rules)
+    ]
     result = dict(complete=bool(names) and not missing, different=different, missing=missing)
     if partly:
         result["not_kept"] = partly
+    if rules:
+        result["rules"] = rules
     return result
 
 
@@ -208,9 +233,7 @@ def describe(
                     }
                 )
             right = case_outputs(target.get("stages", []), rules, partly)
-            proof = compare_outputs(left, right, names, partly)
-            if rules:
-                proof["rules"] = rules
+            proof = compare_outputs(left, right, names, partly, rules=rules)
             comparison = target.get("comparison") or {}
             if (
                 checks_passed
