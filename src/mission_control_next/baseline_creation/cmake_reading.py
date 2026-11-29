@@ -7,13 +7,15 @@ option that is off by default (`if(ENABLE_TESTS)`). This module follows exactly 
 * `set`, `option`, `function`/`macro` and calls to them, `foreach` over a literal list,
   `include(Name)` of a module shipped with the project, and `add_subdirectory`;
 * every `add_test` and `add_executable` it reaches, with variables filled in and the `if(...)`
-  conditions it sits under written down, not decided.
+  conditions it sits under written down, not decided;
+* runtime output directories when the target properties and build-tree paths can be resolved.
 
 It is a reader, not CMake. Anything it cannot follow is left as written, and the caller treats a
 name that still contains `${` as unknown. Nothing here is executed and no file is opened: the
 project's files are handed in as bytes.
 """
 
+import posixpath
 import re
 from pathlib import PurePosixPath
 from typing import Any, Iterator, Optional
@@ -29,6 +31,11 @@ NAME = r"[A-Za-z0-9_.+:-]{1,96}"
 # Where the file being read sits, the way CMake says it: a full path. No project writes this one by
 # hand, so a path that starts with it is known to be counted from the project's top folder.
 HERE = "/portsmith-project"
+BINARY = "/portsmith-build"
+RUNTIME = ("RUNTIME_OUTPUT_DIRECTORY", "RUNTIME_OUTPUT_DIRECTORY_RELEASE")
+RUNTIME_VARIABLES = tuple("CMAKE_" + name for name in RUNTIME)
+RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
+BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
 
 
 def from_the_top(value: str) -> Optional[str]:
@@ -70,9 +77,12 @@ class Reading:
         self.files = files
         self.variables: dict[str, str] = {}
         self.options: dict[str, bool] = {}
-        self.functions: dict[str, tuple[list[str], list[tuple[str, list[str], int]]]] = {}
+        self.functions: dict[str, tuple[bool, list[str], list[tuple[str, list[str], int]]]] = {}
         self.tests: list[dict[str, Any]] = []
         self.executables: dict[str, dict[str, Any]] = {}
+        self.runtime_defaults: RuntimeDefaults = {}
+        self.outward_defaults: list[RuntimeDefaults] = []
+        self.variable_conditions: dict[str, Optional[frozenset[str]]] = {}
         self.included: set[str] = set()
         self.ctest_module = False
         self.budget = COMMANDS
@@ -129,7 +139,7 @@ class Reading:
             elif name in ("function", "macro") and tokens:
                 closing = "end" + name
                 stop = next((i for i in range(index, len(body)) if body[i][0] == closing), len(body))
-                self.functions[tokens[0].lower()] = (tokens[1:], body[index:stop])
+                self.functions[tokens[0].lower()] = (name == "function", tokens[1:], body[index:stop])
                 index = stop + 1
             elif name == "foreach" and tokens:
                 stop, nested = index, 1
@@ -180,6 +190,67 @@ class Reading:
         else:
             self.variables[variable] = saved
 
+    def runtime_value(self, tokens: list[str], conditions: list[str]) -> Optional[str]:
+        """Resolve an output directory only when its variables have a known value here."""
+        needed = set(re.findall(r"\$\{([A-Za-z0-9_.+-]+)\}", " ".join(tokens)))
+        scope = frozenset(conditions)
+        for name in needed:
+            required = self.variable_conditions.get(name, frozenset())
+            if required is None or not required <= scope:
+                return None
+        return self.fill(tokens[0]) if len(tokens) == 1 else "" if not tokens else None
+
+    def runtime_properties(
+        self, targets: list[str], assignments: list[tuple[str, list[str]]], conditions: list[str]
+    ) -> None:
+        """Set supported target properties, preserving any uncertainty from conditional assignments."""
+        for prop, words in assignments:
+            if prop not in RUNTIME:
+                continue
+            for target, executable in self.executables.items():
+                uncertain_target = any("$" in value for value in targets)
+                if target not in targets and not uncertain_target:
+                    continue
+                runtime = executable["runtime"]
+                value = None if uncertain_target else self.runtime_value(words, conditions)
+                if set(conditions) - set(executable["conditions"]) and runtime.get(prop) != value:
+                    value = None
+                runtime[prop] = value
+
+    def subdirectory(self, source: str, output: str, folder: str, depth: int, conditions: list[str]) -> None:
+        """Read a child with scoped CMake output defaults and its own source and binary directory."""
+        top = from_the_top(source)
+        inner = top if top is not None else (PurePosixPath(folder) / source).as_posix()
+        binary = self.variables["CMAKE_CURRENT_BINARY_DIR"]
+        if output:
+            child_binary = PurePosixPath(binary, output).as_posix()
+        else:
+            child_binary = PurePosixPath(binary, source if top is None else PurePosixPath(source).name).as_posix()
+        saved = self.variables.copy()
+        defaults = self.runtime_defaults.copy()
+        prior_conditions = self.variable_conditions.copy()
+        self.variables["CMAKE_CURRENT_BINARY_DIR"] = child_binary
+        self.outward_defaults.append({})
+        try:
+            self.file(inner + "/CMakeLists.txt", inner, depth, conditions)
+        finally:
+            # Keep the original reader's values for unrelated settings.
+            self.variables.update({name: saved[name] for name in BINARY_VARIABLES})
+            for name in set(self.variables) | set(saved):
+                if name in RUNTIME_VARIABLES or self.variables.get(name) != saved.get(name):
+                    if name in RUNTIME_VARIABLES:
+                        if name in saved:
+                            self.variables[name] = saved[name]
+                        else:
+                            self.variables.pop(name, None)
+                    elif name not in BINARY_VARIABLES:
+                        self.variable_conditions[name] = None
+            self.runtime_defaults = defaults | self.outward_defaults.pop()
+            for name in (*RUNTIME_VARIABLES, *BINARY_VARIABLES):
+                self.variable_conditions.pop(name, None)
+                if name in prior_conditions:
+                    self.variable_conditions[name] = prior_conditions[name]
+
     def command(
         self, name: str, tokens: list[str], line: int, folder: str, path: str, depth: int, conditions: list[str]
     ) -> None:
@@ -190,10 +261,31 @@ class Reading:
             if "CACHE" in rest:
                 rest = rest[: rest.index("CACHE")]
             variable = self.fill(tokens[0])
+            raw_values = [v for v in tokens[1:] if v not in ("PARENT_SCOPE", "FORCE")]
+            if "CACHE" in raw_values:
+                raw_values = raw_values[: raw_values.index("CACHE")]
+            value = self.runtime_value(raw_values, conditions)
+            if variable in RUNTIME_VARIABLES:
+                if "PARENT_SCOPE" in values:
+                    if self.outward_defaults:
+                        self.outward_defaults[-1][variable] = (value, conditions)
+                    return
+                self.runtime_defaults[variable] = (value, conditions)
+            self.variable_conditions[variable] = None if value is None else frozenset(conditions)
             # A name that was not set yet is empty in CMake; left in, it would refer to itself.
             self.variables[variable] = ";".join(rest).replace("${" + variable + "}", "")[:VALUE]
+        elif name == "unset" and values and values[0] in RUNTIME_VARIABLES:
+            if values[1:] == ["PARENT_SCOPE"]:
+                if self.outward_defaults:
+                    self.outward_defaults[-1][values[0]] = ("", conditions)
+            else:
+                self.runtime_defaults[values[0]] = ("" if len(values) == 1 else None, conditions)
         elif name == "project" and values:
-            self.variables.update(PROJECT_NAME=values[0], CMAKE_PROJECT_NAME=values[0])
+            self.variables.update(
+                PROJECT_NAME=values[0],
+                CMAKE_PROJECT_NAME=values[0],
+                PROJECT_BINARY_DIR=self.variables["CMAKE_CURRENT_BINARY_DIR"],
+            )
         elif name == "option" and values:
             self.options.setdefault(values[0], len(values) > 2 and values[2].upper() in ("ON", "TRUE", "YES", "1"))
         elif name == "enable_testing":
@@ -202,19 +294,62 @@ class Reading:
             self.ctest_module = self.ctest_module or values[0] == "CTest"
             self.include(values[0], folder, depth, conditions)
         elif name == "add_subdirectory" and values:
-            top = from_the_top(values[0])
-            inner = top if top is not None else str(PurePosixPath(folder) / values[0]) if folder else values[0]
-            self.file((inner + "/" if inner else "") + "CMakeLists.txt", inner, depth, conditions)
+            output = values[1] if len(values) > 1 and values[1] not in ("EXCLUDE_FROM_ALL", "SYSTEM") else ""
+            self.subdirectory(values[0], output, folder, depth, conditions)
         elif name == "add_executable" and values and "IMPORTED" not in values and "ALIAS" not in values:
-            self.executables.setdefault(values[0], dict(folder=folder, conditions=conditions, path=path, line=line))
+            runtime = {
+                prop: value if set(scope) <= set(conditions) else None
+                for prop, var in zip(RUNTIME, RUNTIME_VARIABLES)
+                if var in self.runtime_defaults
+                for value, scope in [self.runtime_defaults[var]]
+            }
+            self.executables.setdefault(
+                values[0],
+                dict(
+                    folder=folder,
+                    binary=self.variables["CMAKE_CURRENT_BINARY_DIR"],
+                    runtime=runtime,
+                    conditions=conditions,
+                    path=path,
+                    line=line,
+                ),
+            )
+        elif name == "set_target_properties" and "PROPERTIES" in values:
+            split = values.index("PROPERTIES")
+            if len(tokens) == len(values):
+                assignments = [(prop, [word]) for prop, word in zip(values[split + 1 :: 2], tokens[split + 2 :: 2])]
+            else:
+                assignments = [(prop, []) for prop in RUNTIME if prop in values[split + 1 :]]
+                self.runtime_properties(
+                    values[:split], [(prop, ["${unresolved}"]) for prop, _ in assignments], conditions
+                )
+                return
+            self.runtime_properties(values[:split], assignments, conditions)
+        elif name == "set_property" and values[:1] == ["TARGET"] and "PROPERTY" in values:
+            split = values.index("PROPERTY")
+            if split + 1 < len(values):
+                targets = values[1:split]
+                words = (
+                    tokens[split + 2 :]
+                    if len(tokens) == len(values) and not {"APPEND", "APPEND_STRING"} & set(targets)
+                    else ["${unresolved}"]
+                )
+                self.runtime_properties(targets, [(values[split + 1], words)], conditions)
         elif name == "add_test" and values:
             self.tests.append(dict(path=path, line=line, system="ctest", arguments=values, conditions=conditions))
         elif name in self.functions:
-            parameters, body = self.functions[name]
-            saved = {p: self.variables.get(p) for p in parameters}
+            scoped, parameters, body = self.functions[name]
+            saved = {p: self.variables.get(p) for p in (*parameters, *RUNTIME_VARIABLES)}
+            if scoped:
+                defaults = self.runtime_defaults.copy()
+                self.outward_defaults.append({})
             self.variables.update(dict(zip(parameters, values)))
             self.within(conditions, lambda: self.run(body, folder, path, line, depth + 1))
+            if scoped:
+                self.runtime_defaults = defaults | self.outward_defaults.pop()
             for parameter, value in saved.items():
+                if not scoped and parameter in RUNTIME_VARIABLES:
+                    continue
                 if value is None:
                     self.variables.pop(parameter, None)
                 else:
@@ -260,8 +395,29 @@ def read(files: dict[str, bytes]) -> Optional[Reading]:
         return None
     reading = Reading(files)
     reading.variables.update(CMAKE_CURRENT_SOURCE_DIR=".", CMAKE_SOURCE_DIR=".", PROJECT_SOURCE_DIR=".")
+    reading.variables.update(dict.fromkeys(BINARY_VARIABLES, BINARY))
     reading.file("CMakeLists.txt", "", 0, [])
     return reading
+
+
+def runtime_executable(target: str, declaration: dict[str, Any]) -> Optional[str]:
+    """Return the executable relative to the build tree for the worker's Release configuration."""
+    runtime = declaration["runtime"]
+    binary = declaration["binary"]
+    output = runtime.get(RUNTIME[1], runtime.get(RUNTIME[0], ""))
+    if output is None or any(c in output for c in ("$", "\\", ";")):
+        return None
+    if output.startswith("/") and output != BINARY and not output.startswith(BINARY + "/"):
+        return None
+    directory = posixpath.normpath(posixpath.join(binary, output))
+    if directory != BINARY and not directory.startswith(BINARY + "/"):
+        return None
+    relative = posixpath.relpath(posixpath.join(directory, target), BINARY)
+    if len(relative) > 180 or not all(
+        re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}", part) for part in relative.split("/")
+    ):
+        return None
+    return relative
 
 
 def test_name(arguments: list[str]) -> Optional[str]:

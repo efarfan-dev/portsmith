@@ -190,6 +190,13 @@ def proposal(
     checks = _note_missing_build_details(
         config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
     )
+    if config and config["dependencies"]["manager"] == "none":
+        optional_notes = [
+            f"Optional CMake package {name} is not fetched. The project is built without it."
+            for name in detected["dependencies"].get("optional_packages", [])
+        ]
+        notes.extend(optional_notes)
+        warnings.extend(optional_notes)
     # Reuse existing individual test executables as well as declared suites.
     existing_test_files = [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
     if not checks and existing_test_files:
@@ -211,6 +218,10 @@ def proposal(
         test_questions,
         advice_id,
     )
+    question = library.get("runtime_question") if not options.get("build", {}).get("executable") else None
+    if question:
+        test_questions.append(dict(id="cmake-runtime-output", question=question))
+        missing.append(question)
     missing, checks = _apply_requested_checks(
         options, checks, ctest, make, missing, existing_test_files, config, prefix, generated, files
     )
@@ -226,6 +237,8 @@ def proposal(
         missing.append(
             "The checked direct-worker compiler selection cannot preserve case-sensitive C++ .C inputs. Keep source unchanged and review an existing/generated CMake build or a compatible worker update; do not rename or reinterpret it as C."
         )
+    if config and question:
+        config["build"].pop("executable", None)
     if config and not test_questions and not language_conflict:
         try:
             wire.configuration(files, config)

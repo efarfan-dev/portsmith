@@ -3,7 +3,7 @@ import argparse
 import base64
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import platform
 import re
 import shutil
@@ -17,7 +17,37 @@ from backend.app import project_ci as ci
 from tools.ci.project_process import capture
 
 
-def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None):
+class EvidenceFailure(ValueError):
+    """A deliverable the worker could not find or keep within the reviewed bounds."""
+
+    def __init__(self, kind, path):
+        message = ci.evidence_failure_message(kind, path)
+        self.detail = dict(kind=kind, path=path, message=message)
+        super().__init__(message)
+
+
+def within_storage(ok, location, name=""):
+    if not ok:
+        path = location + "/" + name if name else location
+        if len(path) > 512 or not all(c.isprintable() for c in path):
+            path = location
+        raise EvidenceFailure("storage_bound", path)
+
+
+def build_intermediate(name):
+    """Why a build path can be discarded without removing test inputs or evidence."""
+    basename = PurePosixPath(name).name
+    if basename in ("CMakeFiles", "CMakeScratch") or PurePosixPath(name).parts[-2:] == ("Testing", "Temporary"):
+        return "CMake or CTest working files"
+    if basename in ("CMakeCache.txt", "cmake_install.cmake", "install_manifest.txt", "build.ninja", ".ninja_deps", ".ninja_log"):
+        return "build system bookkeeping"
+    if PurePosixPath(basename).suffix.lower() in (".o", ".obj", ".lo", ".pch", ".gch", ".ilk", ".pdb", ".idb"):
+        return "intermediate compiler or linker output"
+    return None
+
+
+def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None, *, location="project-evidence",
+          omissions=None, protected=()):
     """Every file under root, by name. A link is never followed and never kept.
 
     A project's own build may make links: a shared library is built as libname.so.1.2 with
@@ -29,26 +59,119 @@ def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None):
         folders.sort()
         for name in sorted(folders+names):
             p=Path(folder)/name
+            relative = p.relative_to(root).as_posix()
+            reason = build_intermediate(relative) if omissions is not None else None
+            if reason and not any(n == relative or n.startswith(relative + "/") for n in protected):
+                if name in folders:
+                    folders.remove(name)
+                omissions.append(dict(path="build/" + relative, reason=reason))
+                continue
             if p.is_symlink():
                 ci.require(links is not None,'Symbolic links are not admitted in retained evidence.')
-                ci.require(len(links)<2048,'Evidence exceeds the reviewed storage bound.')
-                links.append(p.relative_to(root).as_posix()+' -> '+os.readlink(p)[:512])
+                within_storage(len(links) < 2048, location, relative)
+                links.append(relative+' -> '+os.readlink(p)[:512])
+                if omissions is not None:
+                    omissions.append(dict(path="build/" + relative, reason="symbolic link"))
                 if name in folders:folders.remove(name)
             elif name in names and p.is_file():
                 total+=p.stat().st_size
-                ci.require(total<=maximum and len(result)<2048,'Evidence exceeds the reviewed storage bound.')
-                result[p.relative_to(root).as_posix()]=p.read_bytes()
+                within_storage(total <= maximum and len(result) < 2048, location, relative)
+                result[relative]=p.read_bytes()
     return dict(sorted(result.items()))
 
 
-def source_now(root,submitted):
-    """The source folder as it is now: the submitted files, and any the project's own build added.
+def checked_source(root, submitted):
+    """Check only the submitted bytes, so extra generated files cannot hide a source change."""
+    source = root / "source"
+    for name, expected in submitted.items():
+        path = source / name
+        ci.require(path.is_file() and not path.is_symlink()
+                   and not any(folder.is_symlink() for folder in path.parents if folder.is_relative_to(source))
+                   and path.stat().st_size == len(expected),
+                   "Source changed before an approved command or during execution: " + name)
+        with path.open("rb") as stream:
+            ci.require(stream.read(len(expected) + 1) == expected, "Source changed before an approved command or during execution: " + name)
 
-    A build may write new files beside its source (a generated header). It may never change or
-    remove a submitted one; the caller compares the first part with the reviewed manifest.
-    """
-    present=files(root/'source')
-    return {n:raw for n,raw in present.items() if n in submitted},{n:raw for n,raw in present.items() if n not in submitted}
+
+def binary_names(config, actual, *, analysis=False):
+    """Build-relative names for the executable and every reviewed auxiliary harness."""
+    prefixes = [m["name"] + "/" for m in config.get("build_modes", [])] or [""]
+    names = [config["build"]["executable"]]
+    if not analysis:
+        names.extend("harness-" + h["name"] for h in config.get("test_harnesses", []))
+    return [prefix + ci.executable_name(name, actual) for prefix in prefixes for name in names]
+
+
+
+def suite_executables(stdout, workspace):
+    """Paths named by CTest as programs within this build tree."""
+    try:
+        tests = ci.decode(stdout)["tests"]
+    except (ValueError, KeyError, TypeError):
+        return []
+    if not isinstance(tests, list):
+        return []
+    prefix = workspace + "/build/"
+    names = []
+    for test in tests:
+        command = test.get("command") if isinstance(test, dict) else None
+        if not isinstance(command, list) or not command or not isinstance(command[0], str):
+            continue
+        executable = command[0].replace("\\", "/")
+        if not executable.startswith(prefix):
+            continue
+        relative = executable[len(prefix):]
+        parts = PurePosixPath(relative).parts
+        if (relative and relative == "/".join(parts) and ".." not in parts and len(relative) <= 500
+                and all(c.isprintable() and c != ":" for c in relative)):
+            names.append(relative)
+    return names
+
+
+def binary_digests(root, names):
+    """Read reviewed executables before running tests and again afterward."""
+    result = {}
+    total = 0
+    for name in names:
+        path = root / "build" / name
+        location = "build/" + name
+        if not path.is_file() or path.stat().st_size == 0:
+            raise EvidenceFailure("missing_executable", location)
+        ci.require(not path.is_symlink() and not any(
+            folder.is_symlink() for folder in path.parents if folder.is_relative_to(root / "build")
+        ), "A reviewed executable is a symbolic link: " + location)
+        size = path.stat().st_size
+        total += size
+        within_storage(total <= ci.LIMITS["artifact_bytes"], location)
+        with path.open("rb") as stream:
+            raw = stream.read(size + 1)
+        ci.require(len(raw) == size, "A reviewed executable changed size: " + location)
+        result[name] = ci.sha(raw)
+    return result
+
+
+def retain_deliverables(root, source, packages, protected):
+    """Keep source, test inputs and outputs, build context and analysis, with an omission list."""
+    retained = {"retained/package-cache/" + name: raw for name, raw in packages.items()}
+    links, omissions = [], []
+    for folder in ("source", "build", "ir", "harnesses"):
+        location = "retained/" + folder
+        available = ci.LIMITS["artifact_bytes"] - sum(map(len, retained.values()))
+        rows = files(
+            root / folder, available, links=links if folder == "build" else None, location=location,
+            omissions=omissions if folder == "build" else None, protected=protected,
+        )
+        retained.update({location + "/" + name: raw for name, raw in rows.items()})
+    if links:
+        retained["retained/links-left-out.txt"] = ("\n".join("build/" + line for line in links) + "\n").encode()
+    for name in ("resolved.lock", "resolved-graph.json", "resolved-packages.json", "conan-profile"):
+        path = root / name
+        if path.is_file():
+            within_storage(path.stat().st_size <= ci.LIMITS["artifact_bytes"], "retained/" + name)
+            retained["retained/" + name] = path.read_bytes()
+    added = {name.removeprefix("retained/source/"): raw for name, raw in retained.items()
+             if name.startswith("retained/source/") and name.removeprefix("retained/source/") not in source}
+    return retained, sorted(omissions, key=lambda row: row["path"]), added
 
 
 def environment(root,driver='clang'):
@@ -287,7 +410,7 @@ def run(request,retained,original=None):
         for entry in previous['retained_files']:
             rel=Path(entry['path']).relative_to('retained');dest=root/rel
             dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(previous_files[entry['path']])
-            if str(rel).startswith('build/'):dest.chmod(0o700)
+            if rel.parts[0]=='build':dest.chmod(0o700)
     tools={}
     for argv in runner['toolchain']['commands']:
         observed=invoke(argv,env,seconds=15)
@@ -320,58 +443,58 @@ def run(request,retained,original=None):
             profile += 'tools.microsoft.msbuild:installation_path=' + installation.as_posix() + '\n'
             profile += 'tools.microsoft:msvc_update=4\n'
         (root/'conan-profile').write_text(profile)
-    stages=[];binary_before=None
-    def binaries():
-        result={}
-        prefixes=[m['name']+'/' for m in runner['config'].get('build_modes',[])] or ['']
-        for prefix in prefixes:
-            for name in [runner['config']['build']['executable'],*['harness-'+h['name'] for h in runner['config'].get('test_harnesses',[])]]:
-                name=ci.executable_name(name,actual)
-                p=root/'build'/(prefix+name);result[prefix+name]=ci.sha(p.read_bytes())
-        return result
-    for step in ci.approved_steps(request):
-        ci.require(ci.manifest(source_now(root,source)[0])==p['manifest'],'Source changed before an approved command.')
-        if step['phase']=='check':
-            if binary_before is None:binary_before=binaries()
-            ci.require(binaries()==binary_before,'A retained executable changed before check execution.')
-        seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
-        # Keep helper path absolute: project build metadata cannot redirect it.
-        argv=step['argv']
-        result=invoke(argv,env,step['stdin'],seconds)
-        stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
-        stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
-        for stream in ('stdout','stderr'):
-            raw=result[stream];stage[stream]=raw.decode();stage[stream+'_sha256']=ci.sha(raw)
-            dest=out/'streams'/(str(len(stages))+'-'+stream);dest.parent.mkdir(exist_ok=True);dest.write_bytes(raw)
-        if cache is not None and step['name']=='dependency-package-install' and stage['state']=='passed':
-            # Snapshot manager output before a project CMake script or executable can run.
-            candidates = files(root/'package-cache',8*1048576)
-            packages = {name:raw for name,raw in candidates.items() if re.fullmatch(r'[a-f0-9]{2}/[a-f0-9]{40,64}\.zip',name)}
-            cache['archives'] = ci.manifest(packages)
-            observed = re.findall(r'(?im)^Restored\s+(\d+)\s+package',stage['stdout']+'\n'+stage['stderr'])
-            cache['manager_restored'] = sum(map(int,observed))
-            cache['state'] = ('hit' if cache['restored_archives'] and cache['manager_restored']
-                              else 'miss' if not cache['restored_archives'] and packages else 'unconfirmed')
-        if '--output-junit' in argv:
-            receipt=Path(argv[-1]);ci.require(not receipt.is_symlink() and (not receipt.exists() or receipt.stat().st_size<=262144),'Unsafe CTest result.')
-            stage['ctest_junit']=receipt.read_text() if receipt.exists() else None
-        stages.append(stage)
-        if step['phase']!='check' and (stage['exit_code'] or stage['reason']):break
-    if binary_before is not None:ci.require(binaries()==binary_before,'An executable changed during checks.')
-    retained_files={'retained/package-cache/'+n:raw for n,raw in packages.items()}
-    # Permanent evidence is copied before temporary directories are removed.
-    left_out=[]
-    for folder in ('source','build','ir','harnesses'):
-        links=[] if folder=='build' else None
-        for name,raw in files(root/folder,links=links).items():retained_files['retained/'+folder+'/'+name]=raw
-        left_out+=[folder+'/'+line for line in links or []]
-    # Links the project's build made in its build folder: named here, not followed, not kept.
-    if left_out:retained_files['retained/links-left-out.txt']=('\n'.join(left_out)+'\n').encode()
-    for name in ('resolved.lock','resolved-graph.json','resolved-packages.json','conan-profile'):
-        if (root/name).is_file():retained_files['retained/'+name]=(root/name).read_bytes()
-    ci.require(sum(map(len,retained_files.values()))<=ci.LIMITS['artifact_bytes'],'Retained deliverables exceed reviewed storage bound.')
-    for name,raw in retained_files.items():
-        dest=out/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
+    stages, binary_before, failure = [], None, None
+    names = binary_names(runner['config'], actual, analysis=phase == 'target-analysis')
+    retained_files, omissions, added = {}, [], {}
+    try:
+        for step in ci.approved_steps(request):
+            checked_source(root, source)
+            if step['phase'] in ('inventory', 'check'):
+                observed = binary_digests(root, names)
+                if binary_before is None:
+                    binary_before = observed
+                ci.require(observed == binary_before, 'A retained executable changed before check execution.')
+            seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
+            # Keep helper path absolute: project build metadata cannot redirect it.
+            argv=step['argv']
+            result=invoke(argv,env,step['stdin'],seconds)
+            stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
+            stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
+            for stream in ('stdout','stderr'):
+                raw=result[stream];stage[stream]=raw.decode();stage[stream+'_sha256']=ci.sha(raw)
+                dest=out/'streams'/(str(len(stages))+'-'+stream);dest.parent.mkdir(exist_ok=True);dest.write_bytes(raw)
+            stages.append(stage)
+            if step['phase'] == 'inventory' and stage['state'] == 'passed':
+                suite_names = suite_executables(result['stdout'], runner['workspace'])
+                extra = [n for n in dict.fromkeys(suite_names) if n not in binary_before]
+                names.extend(extra)
+                binary_before.update(binary_digests(root, extra))
+            if cache is not None and step['name']=='dependency-package-install' and stage['state']=='passed':
+                # Snapshot manager output before a project CMake script or executable can run.
+                candidates = files(root/'package-cache',8*1048576, location='retained/package-cache')
+                packages = {name:raw for name,raw in candidates.items() if re.fullmatch(r'[a-f0-9]{2}/[a-f0-9]{40,64}\.zip',name)}
+                cache['archives'] = ci.manifest(packages)
+                observed = re.findall(r'(?im)^Restored\s+(\d+)\s+package',stage['stdout']+'\n'+stage['stderr'])
+                cache['manager_restored'] = sum(map(int,observed))
+                cache['state'] = ('hit' if cache['restored_archives'] and cache['manager_restored']
+                                  else 'miss' if not cache['restored_archives'] and packages else 'unconfirmed')
+            if '--output-junit' in argv:
+                receipt = Path(argv[-1])
+                ci.require(not receipt.is_symlink(), 'Unsafe CTest result.')
+                within_storage(not receipt.exists() or receipt.stat().st_size <= 262144, receipt.name)
+                stage['ctest_junit'] = receipt.read_text() if receipt.exists() else None
+            if step['phase']!='check' and (stage['exit_code'] or stage['reason']):break
+        if binary_before is not None:
+            ci.require(binary_digests(root, names) == binary_before, 'An executable changed during checks.')
+        elif any(s['name'] == 'build' and s['state'] == 'passed' for s in stages) and all(
+            s['state'] == 'passed' for s in stages
+        ):
+            binary_digests(root, names)
+        retained_files, omissions, added = retain_deliverables(root, source, packages, names)
+    except EvidenceFailure as error:
+        failure = error.detail
+        cache = None
+    checked_source(root, source)
     dependency_stages=[s for s in stages if s['phase']=='dependency']
     resolved=resolved_dependencies(root,d['manager'])
     dependency_ok=bool(dependency_stages) and all(s['exit_code']==0 and not s['reason'] for s in dependency_stages)
@@ -380,16 +503,65 @@ def run(request,retained,original=None):
     if phase=='target-verify' and previous:
         dependency_result=dict(previous['dependencies'],state='Retained build; no dependency reinstall',setup_run=request['build']['run_id'],configuration_sha256=runner['config_sha256'])
     if cache is not None:dependency_result['package_cache']=cache
-    kept,added=source_now(root,source)
     report=dict(profile=ci.PROFILE,request=request,build_input='retained-binary' if phase=='target-verify' else 'source',dependencies=dependency_result,
-        response=dict(source_sha256=p['source_sha256'],source_manifest_after=ci.manifest(kept),plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime))
-    if added:report['response']['source_added']=ci.manifest(added)
-    if original_report:report['comparison']=ci.compare_original(request,report,original_report)
+        response=dict(source_sha256=p['source_sha256'],source_manifest_after=p['manifest'],plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime))
+    if added:
+        report['response']['source_added'] = ci.manifest(added)
+    if omissions:
+        report['build_files_left_out'] = omissions
+    if failure is None and original_report:
+        report['comparison'] = ci.compare_original(request, report, original_report)
+    write_receipt(root, out, request, report, retained_files, failure, original_report)
+
+
+def write_receipt(root, out, request, report, retained, failure, original):
+    """Fit the complete receipt and deliverables, falling back to a verified failure receipt."""
+    response = report["response"]
+    stages = response["stages"]
+
+    def packed():
+        report.pop("record_sha256", None)
+        report["record_sha256"] = ci.identity(report)
+        return ci.encode(report)
+
+    def fits(raw, deliverables):
+        return (len(deliverables) + 2 * len(stages) + 1 <= 2048
+                and len(raw) + sum(map(len, deliverables.values()))
+                + sum(len(stage[stream].encode()) for stage in stages for stream in ("stdout", "stderr"))
+                <= ci.LIMITS["artifact_bytes"])
+
+    raw = packed() if failure is None else None
+    if failure is None and not fits(raw, retained):
+        failure = EvidenceFailure("storage_bound", "project-evidence").detail
+    if failure is not None:
+        retained = {}
+        report["retained_files"] = []
+        report.pop("build_files_left_out", None)
+        report["dependencies"].pop("package_cache", None)
+        response.pop("source_added", None)
+        response["evidence_failure"] = failure
+        while True:
+            if original:
+                report["comparison"] = ci.compare_original(request, report, original)
+            response["cleanup_confirmed"] = all(stage["child_reaped"] for stage in stages)
+            raw = packed()
+            if fits(raw, retained):
+                break
+            ci.require(stages, 'The failure receipt itself exceeds the reviewed storage bound.')
+            stages.pop()
+            for stream in ("stdout", "stderr"):
+                (out / "streams" / (str(len(stages)) + "-" + stream)).unlink()
+    for name, raw_file in retained.items():
+        destination = out / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(raw_file)
     remove_workspace(root)
-    ci.require(not root.exists(),'Disposable workspace removal is unconfirmed; no completed cleanup receipt is written.')
-    report['record_sha256']=ci.identity(report)
-    (out/'comparison.json').write_bytes(ci.encode(report));ci.verify_response(request,report,files(out))
-    print('PROJECT_EVIDENCE '+report['record_sha256'])
+    ci.require(not root.exists(), 'Disposable workspace removal is unconfirmed; no completed cleanup receipt is written.')
+    (out / 'comparison.json').write_bytes(raw)
+    ci.verify_response(request, report, files(out))
+    if failure is not None:
+        print(failure["message"])
+    print('PROJECT_EVIDENCE ' + report['record_sha256'])
 
 
 FETCHED=Path('reviewed-request.bin')

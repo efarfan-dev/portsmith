@@ -77,6 +77,8 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-optional-packages-v18",
+            "native-compiler-short-names-v17",
             "native-windows-msvc-mode-v16",
             "native-build-links-v15",
             "native-longer-logs-v14",
@@ -482,6 +484,8 @@ def _verify_and_record(
         executable_sha256=executable_sha256,
         authenticated=True,
     )
+    if summary.get("evidence_failure"):
+        output["evidence_failure"] = summary["evidence_failure"]
     if membership_error:
         output["membership_error"] = membership_error
     blobs = {sha256(evidence["archive"]): evidence["archive"], sha256(evidence["logs"]): evidence["logs"]}

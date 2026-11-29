@@ -33,9 +33,10 @@ TRIPLES = {'linux-x64': 'x86_64-linux-gnu', 'linux-arm64': 'aarch64-linux-gnu',
            'linux-riscv64': 'riscv64-linux-gnu', 'macos-x64': 'x86_64-apple-darwin',
            'macos-arm64': 'arm64-apple-darwin', 'windows-x64': 'x86_64-pc-windows-msvc',
            'windows-arm64': 'aarch64-pc-windows-msvc'}
-LIMITS = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
+_UP_TO_V17 = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
               check_seconds=300, output_bytes=262144, source_bytes=4*1048576,
               artifact_bytes=32*1048576, retries=0)
+LIMITS = dict(_UP_TO_V17, include_dirs=20)
 # A project of real size: up to 2000 files, 1 MiB a file, 4 MiB in all (LIMITS['source_bytes']).
 SOURCE_FILES = 2000
 SOURCE_FILE_BYTES = 1048576
@@ -48,7 +49,7 @@ REFERENCE_BYTES = 8*1048576
 REQUEST_BYTES = 16*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-compiler-short-names-v17'
+WORKER_RELEASE = 'native-runtime-evidence-v18b'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -104,7 +105,93 @@ def platform_id(value):
     raise ValueError('Choose a supported operating system and CPU pair.')
 
 
-def dependency_metadata(files, manager=None):
+_CMAKE_TOKENS = re.compile(
+    r"(?P<bracket>#?\[(?P<equals>=*)\[)|#[^\r\n]*"
+    r'|(?P<quoted>"(?:\\.|[^"\\])*(?:"|\\?\Z))|(?P<parenthesis>[()])'
+    r'|(?P<bare>(?:\\.|[^\s;()#"\\])+)',
+    re.S,
+)
+_PACKAGE_NAME = re.compile(r"[A-Za-z0-9_.+-]+")
+
+
+def _cmake_declarations(text):
+    """Read literal commands as data, including arguments across lines and past comments."""
+    position, depth, command = 0, 0, ""
+    while token := _CMAKE_TOKENS.search(text, position):
+        raw = token[0]
+        position = token.end()
+        literal = None
+        if token["bracket"]:
+            closing = "]" + token["equals"] + "]"
+            end = text.find(closing, position)
+            if end < 0:
+                return
+            literal = text[position:end]
+            literal = literal[2:] if literal.startswith("\r\n") else literal.removeprefix("\n")
+            position = end + len(closing)
+        if raw.startswith("#"):
+            continue
+        if token["quoted"] and (len(raw) < 2 or not raw.endswith('"')):
+            return
+        if token["parenthesis"]:
+            if raw == "(":
+                if not depth:
+                    arguments = []
+                    tail = position
+                depth += 1
+            elif depth:
+                depth -= 1
+                if not depth and arguments:
+                    yield command, arguments, text[tail : token.start()].strip()
+            continue
+        if not depth:
+            command = raw.lower() if token["bare"] else ""
+        elif command in ("find_package", "project", "add_library"):
+            if not arguments:
+                tail = position
+            arguments.append(literal if literal is not None else raw[1:-1] if token["quoted"] else raw)
+
+
+def _cmake_packages(files, *, earlier=False):
+    """List outside packages and whether the helper must leave their resolution to review."""
+    root = files.get("CMakeLists.txt", b"").decode()
+    if earlier:
+        own = {
+            name.casefold() for name in re.findall(r"\b(?:project|add_library)\s*\(\s*([A-Za-z0-9_+-]+)", root, re.I)
+        }
+    else:
+        own = {
+            args[0].casefold()
+            for command, args, _ in _cmake_declarations(root)
+            if command != "find_package" and _PACKAGE_NAME.fullmatch(args[0])
+        }
+    packages = []
+    for name, raw in files.items():
+        if PurePosixPath(name).name != "CMakeLists.txt" and PurePosixPath(name).suffix.lower() != ".cmake":
+            continue
+        text = raw.decode()
+        if "find_package" not in text.lower():
+            continue
+        if earlier:
+            calls = (
+                (name, tail.strip(), True)
+                for name, tail in re.findall(r"\bfind_package\s*\(\s*([A-Za-z0-9_+-]+)([^)]{0,200})\)", text, re.I)
+            )
+        else:
+            calls = (
+                (args[0], tail, "REQUIRED" in args[1:] or not _PACKAGE_NAME.fullmatch(args[0]))
+                for command, args, tail in _cmake_declarations(text)
+                if command == "find_package"
+            )
+        packages.extend((dict(name=name, declaration=tail), required) for name, tail, required in calls)
+    outside = [(p, required) for p, required in packages if p["name"] != "Threads" and p["name"].casefold() not in own]
+    return [p for p, _ in packages], [p for p, _ in outside], any(required for _, required in outside)
+
+
+DEPENDENCY_MANIFESTS = ("conanfile.txt", "conanfile.py", "conan.lock", "vcpkg.json", "vcpkg-configuration.json")
+
+
+def dependency_metadata(files, manager=None, *, earlier=False):
     """Inspect declarations as data; no install, Python recipe import or lookup."""
     original_files=files
     if manager=='conan':files={n:v for n,v in files.items() if n not in ('vcpkg.json','vcpkg-configuration.json')}
@@ -114,13 +201,17 @@ def dependency_metadata(files, manager=None):
     result = dict(manager=managers[0] if len(managers) == 1 else 'none', manifests=[], declared=[],
                   pinned=False, missing=[], documentation=[], setup_state='Not run')
     result['available_managers']=[m for m,names in [('conan',('conanfile.txt','conanfile.py')),('vcpkg',('vcpkg.json',))] if any(n in original_files for n in names)]
-    result['manifests'] = [n for n in ('conanfile.txt', 'conanfile.py', 'conan.lock', 'vcpkg.json', 'vcpkg-configuration.json') if n in files]
+    result["manifests"] = [name for name in DEPENDENCY_MANIFESTS if name in files]
+    if not earlier:
+        result["manifests"].extend(
+            name for name in sorted(files) if "/" in name and PurePosixPath(name).name in DEPENDENCY_MANIFESTS
+        )
     if len(managers) > 1:
         result['manager'] = 'selection-required'
         result['missing'].append('Both Conan and vcpkg manifests exist. Select the existing manager to use; neither is migrated or removed.')
         result['per_manager']={}
         for chosen in managers:
-            try:result['per_manager'][chosen]=dependency_metadata(original_files,chosen)
+            try:result['per_manager'][chosen]=dependency_metadata(original_files,chosen,earlier=earlier)
             except (ValueError,KeyError,TypeError) as error:result['per_manager'][chosen]=dict(missing=[str(error)])
         result['declared']=[r for row in result['per_manager'].values() for r in row.get('declared',[])]
         return result
@@ -152,16 +243,15 @@ def dependency_metadata(files, manager=None):
         if not result['pinned']:
             result['missing'].append('vcpkg execution needs the existing builtin-baseline commit pinned in vcpkg.json. Review adding a baseline; versions are not selected silently.')
         result['documentation'] += ['https://learn.microsoft.com/vcpkg/consume/manifest-mode', 'https://learn.microsoft.com/vcpkg/reference/vcpkg-json']
-    # Only CMake's own files declare a package. A README that shows `find_package(...)` does not.
-    result['cmake_packages'] = [dict(name=m[0], declaration=m[1].strip()) for name, raw in files.items()
-        if PurePosixPath(name).name=='CMakeLists.txt' or PurePosixPath(name).suffix.lower()=='.cmake'
-        for m in re.findall(r'\bfind_package\s*\(\s*([A-Za-z0-9_+-]+)([^)]{0,200})\)', raw.decode(), re.I)]
-    # A project does not depend on itself: an example or install test inside it that asks for the
-    # project's own library by name is not an outside package.
-    own={name.casefold() for name in re.findall(r'\b(?:project|add_library)\s*\(\s*([A-Za-z0-9_+-]+)',files.get('CMakeLists.txt',b'').decode(),re.I)}
-    result['external_packages']=[p for p in result['cmake_packages'] if p['name'] not in ('Threads',) and p['name'].casefold() not in own]
-    if not managers and result['external_packages']:
-        result['missing'].append('CMake declares libraries without a managed resolution. Review dependency configuration; documentation lookup does not install them.')
+    found, outside, required = _cmake_packages(files, earlier=earlier)
+    result["cmake_packages"], result["external_packages"] = found, outside
+    if not managers and outside:
+        if required or result["manifests"]:
+            result["missing"].append(
+                "CMake declares libraries without a managed resolution. Review dependency configuration; documentation lookup does not install them."
+            )
+        else:
+            result["optional_packages"] = sorted({package["name"] for package in outside})
     return result
 
 
@@ -192,7 +282,7 @@ def inspect(files):
     return dict(state='Configuration required' if missing else 'Ready for review', missing=missing, detected=dict(sources=names,main_candidates=mains,executable_targets=targets), config=config, dependencies=deps)
 
 
-def configuration(files, value):
+def configuration(files, value, *, earlier=False):
     source_files(files)
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
@@ -204,16 +294,17 @@ def configuration(files, value):
     path(b['executable'])
     require(b['c_standard'] in ('c99','c11','c17') and b['cxx_standard'] in ('c++11','c++14','c++17','c++20'), 'Unsupported language standard.')
     require(isinstance(b['sources'],list) and 0<len(b['sources'])<=SOURCE_UNITS and len(set(b['sources']))==len(b['sources']) and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b['sources']) and len(json.dumps(b['sources'],separators=(',',':')))<=SOURCE_UNITS_TEXT, 'Select existing C/C++ translation units without duplicates.')
-    require(isinstance(b['include_dirs'],list) and len(b['include_dirs'])<=16, 'Too many include directories.')
+    include_limit = 16 if earlier else LIMITS['include_dirs']
+    require(isinstance(b['include_dirs'],list) and len(b['include_dirs'])<=include_limit, 'Too many include directories.')
     for directory in b['include_dirs']:
         path(directory, True)
         require(directory=='.' or any(n.startswith(directory+'/') for n in files), 'Include directory is absent from the submitted source.')
     require(isinstance(b['definitions'],list) and len(b['definitions'])<=16 and all(re.fullmatch('[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_+.-]{1,80})?', v) for v in b['definitions']), 'Definitions must be bounded compiler definitions, not command options.')
     require(value['sanitizers'] in ([], ['undefined'], ['signed-integer-overflow']), 'Supported sanitizer policy is undefined-behavior checks or explicitly disabled.')
     require(set(d)=={'manager','manifest','tool_version'} and d['manager'] in ('none','conan','vcpkg'), 'Select one existing dependency manager.')
-    metadata = dependency_metadata(files,d['manager'] if d['manager']!='none' else None)
+    metadata = dependency_metadata(files,d['manager'] if d['manager']!='none' else None,earlier=earlier)
     if d['manager']=='none':
-        require(not metadata['manifests'] and not metadata['external_packages'] and d['manifest'] is None and d['tool_version'] is None, 'Declared dependencies cannot be silently skipped. Select and review the existing manager.')
+        require(not metadata['manifests'] and (not metadata['external_packages'] or metadata.get('optional_packages')) and d['manifest'] is None and d['tool_version'] is None, 'Declared dependencies cannot be silently skipped. Select and review the existing manager.')
     elif d['manager']=='conan':
         require(b['system']=='cmake' and d['manifest']=='conanfile.txt' and 'conanfile.txt' in files and d['tool_version']=='2.27.1', 'Conan execution supports existing conanfile.txt with reviewed Conan2.27.1 and root CMake.')
         require(metadata['pinned'], 'Conan requirements must preserve explicit version constraints.')
@@ -323,9 +414,9 @@ def cacheable_packages(files, config, platform):
                     for n in doc['dependencies']))
 
 
-def _steps(files, config, checks, platform, phase, driver='clang'):
+def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=False):
     """Deterministic commands; all uploaded build instructions execute remotely."""
-    configuration(files,config);normalize(checks)
+    configuration(files,config,earlier=earlier);normalize(checks)
     require(not any(c['command'][0]=='{ctest}' for c in checks) or config['build']['system']=='cmake','Existing CTest checks require the root CMake project; direct builds cannot invent a suite.')
     key=platform_id(platform)
     windows=platform['os']=='windows'
@@ -376,6 +467,8 @@ def _steps(files, config, checks, platform, phase, driver='clang'):
             if cacheable_packages(files, config, platform):
                 argv+=['-DVCPKG_INSTALLED_DIR='+root+'/packages-installed','-DVCPKG_MANIFEST_INSTALL=OFF']
             argv+=['-D'+v for v in b.get('options',[])]
+            if d['manager']=='none' and not earlier:
+                argv+=['-DCMAKE_DISABLE_FIND_PACKAGE_'+name+'=TRUE' for name in dependency_metadata(files).get('optional_packages',[])]
             add('configure',argv)
             add('build',['cmake','--build',build,'--target','all' if phase!='target-analysis' and any(c['command'][0]=='{ctest}' for c in checks) else b['target'],'--parallel','1','--verbose'])
         else:
@@ -408,19 +501,19 @@ def _steps(files, config, checks, platform, phase, driver='clang'):
     return result
 
 
-def steps(files,config,checks,platform,phase,*,toolchain=None):
+def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False):
     """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
-    configuration(files,config);normalize(checks)
+    configuration(files,config,earlier=earlier);normalize(checks)
     driver=cmake_driver(config,platform) if toolchain is None else toolchain.get('driver','clang')
     if not config.get('build_modes'):
-        return _steps(files,config,checks,platform,phase,driver)
+        return _steps(files,config,checks,platform,phase,driver,earlier=earlier)
     result=[]
     for mode in config['build_modes']:
         subset=[{k:v for k,v in c.items() if k!='mode'} for c in checks if c.get('mode')==mode['name']]
         require(subset,'Each frozen build mode needs its original reviewed inputs.')
         selected={k:v for k,v in config.items() if k!='build_modes'}
         selected=dict(selected,sanitizers=mode['sanitizers'])
-        for command in _steps(files,selected,subset,platform,phase,driver):
+        for command in _steps(files,selected,subset,platform,phase,driver,earlier=earlier):
             command=dict(command)
             if command['phase']!='check':command['name']=mode['name']+'-'+command['name']
             command['mode']=mode['name']
@@ -446,8 +539,8 @@ def steps(files,config,checks,platform,phase,*,toolchain=None):
     return [s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
 
 
-def describe(files,checks,platform,nonce,config):
-    configuration(files,config);normalize(checks);key=platform_id(platform)
+def describe(files,checks,platform,nonce,config,*,earlier=False):
+    configuration(files,config,earlier=earlier);normalize(checks);key=platform_id(platform)
     require(re.fullmatch('[a-f0-9]{32}',nonce), 'Invalid execution correlation identity.')
     require(key in RUNNERS, 'No matching native runner is configured for this CPU. Target-aware local analysis is available; runtime checks remain untested.')
     return dict(provider=PROFILE,platform=platform,runner=RUNNERS[key],workspace=execution_root(platform),
@@ -475,7 +568,10 @@ def validate(value,*,historical=True):
     require(isinstance(r.get('source_files'),dict) and len(r['source_files'])<=SOURCE_FILES and all(isinstance(s,str) and len(s)<=4*((SOURCE_FILE_BYTES+2)//3) for s in r['source_files'].values()),'Source payload exceeds its bound.')
     files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
     require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
-    expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'])
+    earlier=r.get('limits')==_UP_TO_V17
+    require(historical or not earlier,'This request was reviewed for an earlier build helper; review it again.')
+    expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'],earlier=earlier)
+    if earlier:expected=dict(expected,limits=_UP_TO_V17)
     # A request reviewed for a helper up to v15 (a retained build verified here) has the earlier toolchain form.
     if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
@@ -504,7 +600,7 @@ def artifact(value,run):return 'project-execution-'+str(run)+'-'+value['review_s
 
 def approved_steps(request):
     p=request['capture_plan']
-    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'])
+    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'],earlier=p['runner']['limits']==_UP_TO_V17)
     if p.get('dependency_lock'):
         for command in commands:
             if command['name'].endswith('dependencies'):
@@ -515,20 +611,44 @@ def approved_steps(request):
     return commands
 
 
+
+def evidence_failure_message(kind, path):
+    """The public sentence for a bounded failure while collecting worker outputs."""
+    require(isinstance(path, str) and 0 < len(path) <= 512 and all(c.isprintable() for c in path)
+            and not path.startswith("/") and ".." not in path.split("/"), "Invalid evidence failure location.")
+    if kind == "missing_executable":
+        require(path.startswith("build/"), "Invalid missing executable location.")
+        return "The expected executable is missing from " + path + "."
+    require(kind == "storage_bound", "Unknown evidence failure.")
+    return "Evidence at " + path + " exceeds the reviewed storage bound."
+
+
+def verify_evidence_failure(response, retained):
+    """Verify a receipt that stopped without retaining any deliverables."""
+    if "evidence_failure" not in response:
+        return None
+    failure = response["evidence_failure"]
+    require(isinstance(failure, dict) and set(failure) == {"kind", "path", "message"}
+            and failure["message"] == evidence_failure_message(failure["kind"], failure["path"])
+            and not retained and "source_added" not in response, "Invalid evidence failure receipt.")
+    return failure
+
+
 def verify_response(request,report,files):
     source=validate(request);p=request['capture_plan']
     require(report.get('record_sha256')==identity({k:v for k,v in report.items() if k!='record_sha256'}) and report.get('request')==request,'Report differs from its reviewed request.')
     response=report['response']
     require(response.get('source_sha256')==p['source_sha256'] and response.get('plan_sha256')==identity(p) and response.get('platform')==p['platform'] and response.get('source_manifest_after')==p['manifest'] and response.get('simulated') is False,'Receipt source/plan/platform changed.')
+    failure=verify_evidence_failure(response,{n for n in files if n.startswith('retained/')})
     expected=approved_steps(request);stages=response['stages']
-    require(0<len(stages)<=len(expected),'Missing or extra process evidence.')
+    require((bool(stages) or failure) and len(stages)<=len(expected),'Missing or extra process evidence.')
     for i,(stage,step) in enumerate(zip(stages,expected)):
         require(all(stage.get(k)==step[k] for k in ('name','argv','stdin','phase')),'Executed command differs from approval.')
         require(type(stage.get('exit_code')) is int and type(stage.get('child_reaped')) is bool and stage.get('state')==('passed' if stage['exit_code']==0 and not stage.get('reason') else 'failed'),'Process status contradicts its evidence.')
         for stream in ('stdout','stderr'):
             raw=files['streams/'+str(i)+'-'+stream]
             require(len(raw)<=LIMITS['output_bytes'] and raw.decode()==stage[stream] and sha(raw)==stage[stream+'_sha256'],'Process stream differs from retained bytes.')
-        if len(stages)<len(expected) and i==len(stages)-1:
+        if failure is None and len(stages)<len(expected) and i==len(stages)-1:
             require(stage['exit_code']!=0 or stage.get('reason'),'Approved commands were omitted without a recorded failure.')
     require(response.get('cleanup_confirmed')==(all(s['child_reaped'] for s in stages) and response.get('workspace_cleanup_confirmed') is True),'Cleanup assertion differs from process evidence.')
     cache = report.get('dependencies',{}).get('package_cache')
@@ -550,7 +670,7 @@ def verify_response(request,report,files):
     retained=report.get('retained_files',[])
     require(retained==manifest({n:raw for n,raw in files.items() if n.startswith('retained/')}),'Retained artifact manifest changed.')
     for entry in p['manifest']:
-        if request['phase'] in ('original','target-build','target-analysis','target-check') and any(s['name']=='build' and s['exit_code']==0 for s in stages):
+        if failure is None and request['phase'] in ('original','target-build','target-analysis','target-check') and any(s['name']=='build' and s['exit_code']==0 for s in stages):
             require(files.get('retained/source/'+entry['path'])==source[entry['path']],'Retained source differs from accepted source.')
     # Files the project's own build wrote into its source folder (a generated header, say). Every
     # submitted file is unchanged, as checked above; these are extra, and each one is retained.

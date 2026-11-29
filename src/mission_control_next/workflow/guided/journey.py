@@ -647,6 +647,7 @@ def _execution_scope(
     github: Any, current: Any, plans: Any, root: Any, executions: Any, states: Any, records: Any, workspace: Path
 ) -> tuple[Any, Any, dict[str, Any]]:
     """What a remote run would use right now: repository, runner, limits and the exact commands, and whether an earlier run changes what may be sent."""
+    limits = connected_limits(github)
     execution_scope: dict[str, Any] = dict(
         repository=(github.get("repository") or {}).get("full_name"),
         runner=wire.RUNNERS.get(
@@ -654,7 +655,9 @@ def _execution_scope(
             if current["stage"] == "baseline"
             else root["document"]["target"]
         ),
-        limits=connected_limits(github),
+        # This page already presents the time and payload limits. The include cap belongs to
+        # the worker request and must not alter the page record when no worker was selected.
+        limits={key: cap for key, cap in limits.items() if key != "include_dirs"},
     )
     failed = next(
         (
@@ -730,6 +733,7 @@ def _execution_scope(
                     preview_plan["checks"],
                     wire.PLATFORMS[root["document"]["target"]],
                     "target-check",
+                    earlier="include_dirs" not in limits,
                 )
         except (ValueError, KeyError, TypeError):
             execution_scope["commands"] = []
@@ -1887,7 +1891,8 @@ def _baseline_failure_words(result: Any) -> Any:
     """Why a failed original run stopped the check: the sanitizer, named as such, or the words it always had."""
     stopped = sanitizer_stopped(result, "original")
     return (
-        result.get("membership_error")
+        (result.get("evidence_failure") or {}).get("message")
+        or result.get("membership_error")
         or (stopped + SANITIZER_CHOICE if stopped else None)
         or "Original baseline did not pass. Review the recorded evidence before continuing."
     )
@@ -1897,6 +1902,9 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     """What a failed target run is called when the sanitizer stopped it or its line endings are all that
     differ (None otherwise), and the values kept with the state in the second case only, so other runs
     read as before."""
+    evidence_failure = result.get("evidence_failure")
+    if evidence_failure:
+        return evidence_failure["message"], {}
     stopped = sanitizer_stopped(result, "target")
     endings = None if stopped else _only_line_endings(workspace, root, result)
     if endings:
@@ -1921,7 +1929,11 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         ),
         None,
     )
-    stopped = sanitizer_stopped(target, "target") if target and not target["passed"] else None
+    stopped = (
+        (target.get("evidence_failure") or {}).get("message") or sanitizer_stopped(target, "target")
+        if target and not target["passed"]
+        else None
+    )
     endings = (value.get("line_endings") or {}).get(value["state"].get("line_endings", {}).get("record"))
     if endings and not stopped:
         stopped = LINE_ENDINGS.format(checks=", ".join(endings))

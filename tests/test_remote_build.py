@@ -405,8 +405,10 @@ class ProjectsOfRealSize(unittest.TestCase):
         for release in ("native-large-source-v12", "native-library-tests-v13"):
             earlier = worker.bundle("owner/repo", release=release)["backend/app/project_ci.py"].decode()
             self.assertIn("output_bytes=16384", earlier, release)
-        self.assertEqual(github.wire.EARLIER_LIMITS[-1]["output_bytes"], 16384)
-        self.assertEqual(github.wire.EARLIER_LIMITS[-1]["source_bytes"], 4 * 1048576)
+        self.assertIn(
+            (16384, 4 * 1048576),
+            [(caps["output_bytes"], caps["source_bytes"]) for caps in github.wire.EARLIER_LIMITS],
+        )
         self.assertGreater(github.wire.LIMITS["output_bytes"], 16384)
 
     def test_builds_recorded_with_the_earlier_worker_keep_their_limits(self):
@@ -715,7 +717,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-compiler-short-names-v17")
+        self.assertEqual(environment["worker_release"], "native-runtime-evidence-v18b")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -774,7 +776,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-compiler-short-names-v17")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-runtime-evidence-v18b")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):
