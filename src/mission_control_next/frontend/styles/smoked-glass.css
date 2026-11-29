@@ -413,8 +413,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   #comparison-controls {grid-area:views;justify-self:end;}
   #comparison-controls .comparison-timing {font-size:.74rem;}
   #journey-layout[data-reader-layout] {
-    display:grid!important;grid-template:minmax(0,1fr) / minmax(0,1fr)!important;
-    &.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+    display:grid!important;
     &:not(.journey-layout-compare) > .branch-shell,
     &.journey-layout-compare:not([data-active-run=split]) > .branch-shell {grid-column:1;}
     > .branch-shell[hidden],
@@ -537,8 +536,6 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
     .split-run-picker span {font:550 11px var(--console-sans);}
     .split-run-picker strong {font:530 .79rem var(--console-mono);overflow-wrap:anywhere;}
     .split-run-picker [aria-pressed=true] {color:var(--glass-ink);border-color:#547a68;background:#172a21;box-shadow:inset 2px 0 var(--glass-action);}
-    #journey-layout[data-reader-layout].journey-layout-compare[data-active-run=split] {grid-template-columns:minmax(0,1fr)!important;}
-    #journey-layout[data-mobile-lane] > .branch-shell {grid-column:1!important;}
     #journey-layout[data-mobile-lane=primary] > #claude-shell,
     #journey-layout[data-mobile-lane=comparison] > #codex-shell {display:none!important;}
   }
@@ -952,5 +949,21 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
   body[data-page] #app-shell .app-rail .brand.rail-mark-only {width:37px;overflow:hidden;border-radius:0;}
   .product-masthead {min-height:39px;padding-inline-start:140px;pointer-events:none;}
   .guided-setup .intake-hero > .product-masthead::after {display:none;}
+}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+#main-content.workbench-workspace {
+  #journey-layout[data-reader-layout] {
+    grid-template:minmax(0,1fr) / minmax(0,1fr);
+    &.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr));}
+  }
+}
+@media(max-width:1100px) {
+  #main-content.split-workspace {
+    #journey-layout[data-reader-layout].journey-layout-compare[data-active-run=split] {grid-template-columns:minmax(0,1fr);}
+    #journey-layout[data-mobile-lane] > .branch-shell {grid-column:1;}
+  }
 }
 }

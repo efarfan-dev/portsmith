@@ -224,9 +224,6 @@
   background: #b3d58a;
   color: #10210f;
 }
-.journey-layout-compare {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
-}
 .journey-scope {
   font-size: 0.85rem;
   color: var(--muted);
@@ -244,10 +241,6 @@
   }
 }
 @media (max-width: 1000px) {
-  .journey-layout-compare,
-  .setup-workbench {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
   .comparison-switch {
     margin-top: 12px;
   }
@@ -411,7 +404,6 @@
 .guided-app .comparison-switch {font-size:.82rem;white-space:nowrap;margin:0;}
 .guided-app #journey-layout, .guided-app #journey-layout.journey-layout-compare {
   display:grid; flex:1; min-height:0;
-  grid-template-columns:minmax(0,1.32fr) minmax(300px,.86fr) !important;
   grid-template-rows:auto minmax(0,1.25fr) minmax(0,1fr);
   grid-template-areas:"track track" "decision operations" "dock dock";
   gap:10px 14px; align-items:stretch;
@@ -463,12 +455,9 @@
   .guided-app #journey-layout {gap:14px 18px;}
   .guided-app .project-header {min-height:70px;}
 }
-@media (max-width:800px) {
-  .guided-app #journey-layout,.guided-app #journey-layout.journey-layout-compare {grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr)!important;}
-}
 @media (max-width:650px), (max-height:520px) {
   .guided-app {height:auto;min-height:100dvh;display:block;overflow:auto;}
-  .guided-app #journey-layout,.guided-app #journey-layout.journey-layout-compare {display:grid !important;grid-template:"track" auto "decision" auto "operations" 220px "dock" minmax(250px,46vh) / minmax(0,1fr)!important;}
+  .guided-app #journey-layout,.guided-app #journey-layout.journey-layout-compare {display:grid !important;}
   .guided-app .project-header {flex-wrap:wrap;gap:4px;}
   .guided-app .source-browser {grid-template-columns:minmax(92px,30%) minmax(0,1fr);}
   .guided-app .source-tools {gap:2px;flex-wrap:wrap;}
@@ -491,11 +480,6 @@
    space to the other branch without unmounting either branch's controls. */
 .guided-app .branch-shell {display:contents;}
 .guided-app .branch-shell>.working-area {grid-area:dock;min-height:0;min-width:0;}
-.guided-app #journey-layout.journey-layout-compare {
-  grid-template-areas:"shared shared" "left right"!important;
-  grid-template-rows:auto minmax(0,1fr)!important;
-  grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-}
 .journey-layout-compare #codex-shell {grid-area:left;}
 .journey-layout-compare #claude-shell {grid-area:right;}
 .guided-app .journey-layout-compare .branch-shell {
@@ -527,9 +511,6 @@
 #recent-work a {margin-left:auto;}
 @media(max-width:900px),(max-height:520px) {
   .guided-app:has(.journey-layout-compare) {display:block;min-height:100dvh;height:auto;overflow:auto;}
-  .guided-app #journey-layout.journey-layout-compare {
-    grid-template-areas:"shared" "left" "right"!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto auto!important;
-  }
   .guided-app .journey-layout-compare .branch-shell {height:clamp(390px,72dvh,620px);}
 }
 @media(max-width:520px) {
@@ -546,4 +527,24 @@
 .guided-app .journey-layout-compare .output-picker {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
 .guided-app .journey-layout-compare .output-picker label {display:grid;gap:1px;align-items:center;margin:0;font-size:.69rem;}
 .guided-app .journey-layout-compare .output-picker select {width:100%;min-width:0;max-width:100%;}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+.journey-layout-compare {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}
+@media (max-width: 1000px) {
+  .journey-layout-compare,
+  .setup-workbench {grid-template-columns: minmax(0, 1fr);}
+}
+.guided-app #journey-layout, .guided-app #journey-layout.journey-layout-compare {grid-template-columns:minmax(0,1.32fr) minmax(300px,.86fr);}
+@media (max-width:800px) {
+  .guided-app #journey-layout,.guided-app #journey-layout.journey-layout-compare {grid-template-columns:minmax(0,1.4fr) minmax(220px,.8fr);}
+}
+@media (max-width:650px), (max-height:520px) {
+  .guided-app #journey-layout,.guided-app #journey-layout.journey-layout-compare {grid-template:"track" auto "decision" auto "operations" 220px "dock" minmax(250px,46vh) / minmax(0,1fr);}
+}
+.guided-app #journey-layout.journey-layout-compare {grid-template-areas:"shared shared" "left right"; grid-template-rows:auto minmax(0,1fr); grid-template-columns:minmax(0,1fr) minmax(0,1fr);}
+@media(max-width:900px),(max-height:520px) {
+  .guided-app #journey-layout.journey-layout-compare {grid-template-areas:"shared" "left" "right"; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto;}
+}
 }

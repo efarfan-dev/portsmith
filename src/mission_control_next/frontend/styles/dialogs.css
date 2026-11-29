@@ -11,7 +11,7 @@ body[data-page] .mc-dialog .dialog-heading h2 {font:650 clamp(1.1rem,2.2vw,1.42r
 body[data-page] .mc-dialog .dialog-close {flex:none;min-height:40px;border-radius:7px;color:#c0dce3;}
 body[data-page] .mc-dialog .dialog-close:hover {background:#23414a;color:#fff;}
 body[data-page] .mc-dialog button.primary:disabled:not([aria-busy=true]) {
-  --action-fill:#284550;--action-line:#41606a;color:#b2c9cf!important;opacity:1;cursor:not-allowed;
+  --action-fill:#284550;--action-line:#41606a;opacity:1;cursor:not-allowed;
 }
 .mc-dialog[data-closing] {pointer-events:none;}
 @media (prefers-reduced-motion:no-preference) {
@@ -80,7 +80,7 @@ body[data-page] .execution-review .review-actions {position:static;margin:0;disp
 body[data-page] .execution-review .review-actions button {margin:0;min-height:40px;font:600 .87rem/1.4 "Onest",sans-serif;border-radius:7px;}
 body[data-page] .execution-review .review-actions .primary {--action-fill:#9aeec7;--action-line:transparent;}
 body[data-page] .execution-review .review-actions .primary:enabled:hover {--action-fill:#b4ffdc;}
-body[data-page] .execution-review .review-actions .primary:disabled {--action-fill:#284550;--action-line:#41606a;color:#b2c9cf!important;opacity:1;cursor:not-allowed;}
+body[data-page] .execution-review .review-actions .primary:disabled {--action-fill:#284550;--action-line:#41606a;opacity:1;cursor:not-allowed;}
 body[data-page] .execution-review .dialog-body .review-status {margin:8px 0;color:#d3e9eb;}
 body[data-page] .execution-review .dialog-body .warning {color:#ffdb98;}
 @media (min-width:600px) {
@@ -191,4 +191,10 @@ body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {
     & .chat-evidence>details {max-height:14vh;}
   }
 }
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+body[data-page] .mc-dialog button.primary:disabled:not([aria-busy=true]) {color:#b2c9cf;}
+body[data-page] .execution-review .review-actions .primary:disabled {color:#b2c9cf;}
 }

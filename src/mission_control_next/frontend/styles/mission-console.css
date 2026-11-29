@@ -41,9 +41,6 @@ body.guided-app dialog.target-build-review .review-failure-choice input[type=che
   body.guided-app dialog.target-build-review .target-footer {flex-direction:column;align-items:stretch;gap:6px;}
 }
 
-@media(prefers-reduced-motion:reduce) {
-  body[data-page] .processor-trace,body[data-page] .lane-trace::after {animation:none!important;}
-}
 body.guided-app dialog.target-build-review .target-footer .review-failure-choice {flex:0 1 auto;}
 body.guided-app #journey-layout .branch-shell[data-stage=changes] .review-target {margin:0 0 4px;color:var(--muted);font-size:.84rem;}
 @media(max-width:759px) {
@@ -108,4 +105,11 @@ body.guided-app dialog.proposal-request .proposal-request-field {display:grid;gr
 body.guided-app dialog.proposal-request .proposal-request-field span {font-weight:600;}
 body.guided-app dialog.proposal-request .proposal-request-field small {color:#9fb3a6;}
 body.guided-app dialog.proposal-request .proposal-request-field textarea {grid-column:1 / -1;width:100%;min-height:96px;margin:0;resize:vertical;box-sizing:border-box;}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+@media(prefers-reduced-motion:reduce) {
+  body[data-page] .processor-trace,body[data-page] .lane-trace::after {animation:none;}
+}
 }

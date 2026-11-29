@@ -71,7 +71,7 @@ body.guided-app #journey-layout .branch-shell:has(.working-area[data-view=Output
 body.guided-app #journey-layout .step-workbench .decision-scroll {height:auto;min-height:0;max-height:none;}
 /* One set of row tracks aligns both readers even when the runs are at different stages. */
 body.guided-app #journey-layout.journey-layout-compare {
-  grid-template-rows:auto auto clamp(170px,19dvh,214px) minmax(0,1fr)!important;row-gap:0;
+  row-gap:0;
 }
 body.guided-app #journey-layout.journey-layout-compare :is(#codex-shell,#claude-shell) {
   display:grid;grid-template:subgrid / minmax(0,1fr);grid-row:1 / span 4;grid-column:1;align-self:stretch;overflow:hidden;
@@ -236,7 +236,6 @@ body.guided-app .terminal-toolbar .output-picker label {min-width:0;}
     grid-template:"lane" auto "track" auto "switch" auto "surface" minmax(0,1fr) / minmax(0,1fr);
     grid-row:1;align-self:stretch;row-gap:0;
   }
-  body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:minmax(0,1fr)!important;}
   body.guided-app #journey-layout .branch-shell>.workflow-track {grid-area:track;}
   body.guided-app #journey-layout .branch-shell>.lane-identity {grid-area:lane;}
   body.guided-app #journey-layout .branch-shell>.run-surfaces {
@@ -360,9 +359,6 @@ body.guided-app #journey-layout .step-workbench .processor figcaption {
 }
 body.guided-app #journey-layout .step-workbench .processor .chip-side {color:#92acb4;}
 @media(min-width:651px) and (min-height:801px) {
-  body.guided-app #journey-layout.journey-layout-compare {
-    grid-template-rows:auto auto auto minmax(0,1fr)!important;
-  }
   body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) {
     min-height:clamp(160px,19dvh,214px);max-height:clamp(194px,27dvh,290px);
   }
@@ -471,5 +467,16 @@ body.guided-app .check-report .report-search {background:var(--reader-inset);bor
 @media(max-height:540px) {
   body.guided-app .check-report>.dialog-body {display:block;overflow:auto;}
   .check-report .report-readings {overflow:visible;}
+}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:auto auto clamp(170px,19dvh,214px) minmax(0,1fr);}
+@media(max-width:650px),(max-height:800px) {
+  body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:minmax(0,1fr);}
+}
+@media(min-width:651px) and (min-height:801px) {
+  body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:auto auto auto minmax(0,1fr);}
 }
 }
