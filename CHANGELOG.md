@@ -99,6 +99,10 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### Reliability
 
+- **A timing CMake prints is not a different result.** A test that runs CMake itself prints
+  "Configuring done (0.3s)", and the number changes from machine to machine. On cxxopts that
+  alone made Portsmith report a failed target. That number is now left out of the comparison;
+  every other difference still counts. Results saved earlier keep the verdict they were given.
 - **A finished check stays openable after "Recheck on the original".** For a project with hidden
   files (a `.gitignore`, for one), the recheck saved a plan that failed its own file check, and the
   finished check could then not be opened at all. Found on mio. The check now accepts a missing

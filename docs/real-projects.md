@@ -423,9 +423,11 @@ builds, one run each:
 | cxxopts | passes, 10 tests | all 10 run; 2 print different text | Differs. Could not be planned before. |
 | xml.c | passes, 4 tests | not run | Still works with the new release. |
 
-- **cxxopts differs, and we have not read why.** `pkg-config-default-test` and
-  `pkg-config-relative-test` print different text on ARM Linux. Both build a small project of
-  their own, so the difference may be folder names. Until we read it, it is a difference.
+- **cxxopts "differs" was our false alarm.** We read the two tests' output from both machines:
+  18 lines each, and the one line that differs is CMake's own "Configuring done (0.3s)" against
+  "(0.2s)". All ten tests pass on both and print the same otherwise. Portsmith now leaves that
+  number out of the comparison. The saved run keeps its verdict; cxxopts has not been run again
+  under the new rule.
 - **One of the six builds was our own mistake.** xml.c has two tests that need valgrind, which
   the build machine does not have. The plan says so and offers to take them out; we forgot, and
   the run came back "did not pass", reported cleanly. The run above is the next one, with the
