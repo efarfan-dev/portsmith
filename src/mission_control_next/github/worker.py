@@ -18,6 +18,8 @@ import mission_control_next.github.wire as wire
 
 
 ARCHIVES = {
+    "native-optional-packages-v18": "worker_optional_packages_v18.zip",
+    "native-compiler-short-names-v17": "worker_compiler_short_names_v17.zip",
     "native-windows-msvc-mode-v16": "worker_windows_msvc_mode_v16.zip",
     "native-build-links-v15": "worker_build_links_v15.zip",
     "native-longer-logs-v14": "worker_longer_logs_v14.zip",

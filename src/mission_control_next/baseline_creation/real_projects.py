@@ -231,11 +231,19 @@ def library_tests(
     if several:
         program = several[0]
     built = reading.executables.get(program) if program else None
-    # Only when the build files name no single program outright. A project that does name one keeps
-    # it: Thermal Drift's tests run a small checking program, yet the product is thermal_drift.
+    # A project with one named product keeps that product, even when its tests run another program.
+    selected = chosen_target or (literal_targets[0] if len(literal_targets) == 1 else program)
+    if isinstance(selected, str) and (selected_build := reading.executables.get(selected)):
+        output = cmake_reading.runtime_executable(selected, selected_build)
+        if output is None:
+            result["program"] = {"target": selected}
+            result["runtime_question"] = (
+                f"Where does CMake write the {selected} executable relative to the build folder "
+                f"({selected_build['path']})?"
+            )
+        elif output != selected or (not chosen_target and len(literal_targets) != 1):
+            result["program"] = {"target": selected, "executable": output}
     if program and built and not chosen_target and len(literal_targets) != 1:
-        folder = built["folder"]
-        result["program"] = {"target": program, "executable": (folder + "/" if folder else "") + program}
         if several:
             result["programs"] = several
             result["notes"].append(

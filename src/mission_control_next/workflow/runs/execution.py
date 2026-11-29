@@ -116,6 +116,10 @@ def summarize(
     plan: Any, report: Any, files: Any, run: Any, *, projection_version: int = 2, workspace: Any = None
 ) -> Any:
     """Project verified worker evidence into the result appropriate to the plan's phase."""
+    failure = report["response"].get("evidence_failure")
+    if failure:
+        result = original_observations(plan["document"]["request"], report)
+        return dict(result, completed=False, succeeded=False, verified=False, next_action=failure["message"])
     if plan["kind"] in ("build-plan", "verification-plan"):
         if plan["kind"] == "build-plan":
             from mission_control_next.workflow.runs.target import summarize_build

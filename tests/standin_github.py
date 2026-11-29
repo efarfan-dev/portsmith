@@ -225,7 +225,9 @@ def _play(argv, step, plan, mapped, script):
     outcome = script(argv, step, plan) or Outcome()
     config = plan["runner"]["config"]
     if step["phase"] == "build" and step["name"].endswith("build") and outcome.exit_code == 0:
-        names = [config["build"]["executable"], *["harness-" + h["name"] for h in config.get("test_harnesses", [])]]
+        names = getattr(outcome, "executables", None)
+        if names is None:
+            names = [config["build"]["executable"], *["harness-" + h["name"] for h in config.get("test_harnesses", [])]]
         for name in names:
             binary = mapped(plan["runner"]["workspace"]) / "build" / wire.executable_name(name, plan["platform"])
             binary.parent.mkdir(parents=True, exist_ok=True)

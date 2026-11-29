@@ -125,7 +125,8 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
         suite_ok = suite_ok and passed
         suites[check["name"]] = {"names": names, "count": len(names), "junit_names": junit_names, "passed": passed}
     complete = len(stages) == len(expected) and report["response"].get("cleanup_confirmed") is True
-    successful = complete and not failed and suite_ok
+    evidence_failure = report["response"].get("evidence_failure")
+    successful = complete and not failed and suite_ok and evidence_failure is None
     failure_phase: Any = failed[0]["phase"] if failed else None
     outcome = (
         "baseline_captured"
@@ -161,6 +162,8 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
         "expected_stage_count": len(expected),
         "captured_stage_count": len(stages),
     }
+    if evidence_failure is not None:
+        summary.update(outcome="worker_evidence_failure", evidence_failure=evidence_failure)
     # Named only when the sanitizer stopped the run, so a run it never stopped is recorded as before.
     report = None if successful else sanitizer_report(stages, summary["sanitizers"]["configured"])
     if report:
