@@ -14,13 +14,6 @@ import {
   run,
 } from "../shared/ui.js";
 
-export function mountSettings() {
-  const opener = document.querySelector("#settings-button");
-  if (opener)
-    opener.onclick = () => {
-      location.href = "/settings.html";
-    };
-}
 const labels = {
   selected: "Selected",
   connected: "Connected",

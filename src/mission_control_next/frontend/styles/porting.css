@@ -330,7 +330,6 @@ body.guided-app, body.guided-app:has(.journey-layout-compare) {
   .guided-app #journey-layout .step-workbench {gap:8px;}
 }
 @media(prefers-reduced-motion:no-preference) {
-  @keyframes stage-confirm {from {border-color:#e3f1d4;} to {border-color:var(--green);}}
 }
 
 /* One header and content boundary for the installed app. */

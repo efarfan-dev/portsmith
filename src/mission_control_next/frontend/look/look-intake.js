@@ -179,33 +179,6 @@ export function setupIntakeLabels({ h, scan }) {
        : date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear() ? {month: "short", day: "numeric"} : {month: "short", day: "numeric", year: "numeric"});
    }
   }
-  let resumeSeen = "";
-  function moreResume() {
-   if (document.body.dataset.page !== "setup") return;
-   const panel = document.querySelector("#recent-work");
-   if (!panel || panel.classList.contains("up-first-run") || panel.querySelector(":scope > .up-more")) return;
-   const own = [...panel.querySelectorAll(":scope > .project-record")];
-   const seen = own.map(row => row.querySelector("a")?.getAttribute("href")).join("|");
-   if (own.length < 4 || seen === resumeSeen) return;
-   resumeSeen = seen;
-   Promise.all([fetch("/api/library", {cache: "no-store"}).then(r => r.json()), fetch("/api/state", {cache: "no-store"}).then(r => r.json()), import("/projects/library-rows.js")])
-     .then(([library, state, rows]) => {
-       const shown = new Set(own.map(row => row.querySelector("a")?.getAttribute("href")));
-       const rest = library.drafts.filter(item => !["complete", "canceled"].includes(item.stage)).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
-       const foot = panel.querySelector(":scope > a");
-       let added = 0;
-       for (const item of rest) {
-         if (added >= 10) break;
-         const row = rows.projectRow(item, "drafts", library.drafts, state.execution_platforms);
-         if (shown.has(row.querySelector("a")?.getAttribute("href"))) continue;
-         row.classList.add("up-more");
-         foot ? panel.insertBefore(row, foot) : panel.append(row);
-         added++;
-       }
-       if (added) scan();
-     }).catch(() => {});
-  }
-
   /* An empty list in Projects that points somewhere useful: if another list has things in it
     (drafts in progress, say), offer a button straight to it. It presses the app's own tab. */
   function emptyGuide() {

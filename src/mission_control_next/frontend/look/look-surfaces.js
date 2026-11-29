@@ -203,7 +203,6 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     ["nouns", ["Source", "Target", "In progress", "Result"]],
     ["original", SOURCE],
   ];
-  const TITLE_STYLES = [["wide", "Wide"], ["matrix", "Dot matrix"], ["console", "Console"]];
   const TITLE_AT = [
     ["body[data-page=setup] .upload-invitation #intake-title", "hero"],
     ["body[data-page=setup] .route-controls > h2", "panel"],

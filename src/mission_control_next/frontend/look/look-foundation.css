@@ -172,7 +172,6 @@ html[data-upgrades="on"] .terminal-pane .console-lamp {animation: up-caret 1.6s 
 /* =========================================================
    9 · Film-style effects: panels power on, light follows the pointer
    ========================================================= */
-@keyframes up-power {0% {opacity: 0; clip-path: inset(0 100% 0 0); filter: brightness(2);} 60% {opacity: 1; clip-path: inset(0 0 0 0); filter: brightness(1.35);} 100% {opacity: 1; clip-path: inset(0 0 0 0); filter: none;}}
 html[data-upgrades="on"] .up-edge::before {content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: var(--up-lit, 0); transition: opacity .5s;
   background: radial-gradient(260px circle at var(--up-px, 50%) var(--up-py, 50%), rgba(200,238,219,.075), transparent 70%);}
 html[data-upgrades="on"] .up-title-in {animation: up-title .9s cubic-bezier(.16,1,.3,1) both;}
@@ -180,7 +179,7 @@ html[data-upgrades="on"] .up-title-in {animation: up-title .9s cubic-bezier(.16,
 
 @media (prefers-reduced-motion: reduce) {
   html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-output, .terminal-empty),
-  html[data-upgrades="on"].up-boot .up-host, html[data-upgrades="on"] .up-title-in, html[data-upgrades="on"] .terminal-pane .console-controls::after {animation: none;}
+  html[data-upgrades="on"] .up-title-in, html[data-upgrades="on"] .terminal-pane .console-controls::after {animation: none;}
 }
 
 /* Evidence shelf: tabs as labels, hairlines for structure */

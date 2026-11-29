@@ -44,14 +44,6 @@ export function localDiagnostic(value) {
   return {record:inspection.record_id, index, location, missing:missing?.[1] || "", exit:stage.exit_code};
 }
 
-export function hasBranchWork(value) {
-  if (!value) return false;
-  if (["paused","canceled"].includes(value.state?.stage)) return true;
-  if (value.proposal || value.analyses?.length || value.failures?.length) return true;
-  if (value.executions?.some(row => row.document.journey_id === value.id)) return true;
-  return value.events.some(e => ["baseline_running","analyzing","proposing","inspecting_candidate","testing","packaging","complete"].includes(e.document.stage));
-}
-
 export function canInterrupt(value) {
   return value.active && ["baseline_running","analyzing","proposing","inspecting_candidate","testing","packaging"].includes(value.state.stage);
 }

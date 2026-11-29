@@ -4,7 +4,7 @@ Portsmith serves plain HTML, CSS, and JavaScript from a Python app. A page calls
 API, which opens a project or starts an approved workflow operation. Saved checks and their
 evidence live in the workspace. Use the links below to find the file that owns a change.
 
-The [code review](code-review.md) lists places we would simplify in a separate change.
+The [code review](code-review.md) records findings from before the frontend split.
 
 ## Contents
 
@@ -201,7 +201,6 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ### `src/mission_control_next/frontend/workbench`
 
-- Shows current and saved activity in Workbench. [`activity-console.js`](../src/mission_control_next/frontend/workbench/activity-console.js)
 - Shows the baseline commands, case choices, and approval controls in Workbench. [`baseline-controls.js`](../src/mission_control_next/frontend/workbench/baseline-controls.js)
 - Draws dot patterns, plates, and other build-board art in Workbench. [`board-art.js`](../src/mission_control_next/frontend/workbench/board-art.js)
 - Shows build stages and recorded runner measurements in Workbench. [`build-board.js`](../src/mission_control_next/frontend/workbench/build-board.js)

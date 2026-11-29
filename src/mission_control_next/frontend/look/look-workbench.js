@@ -212,7 +212,6 @@ export function setupWorkbenchLook({ h, tabInk }) {
       strip.style.setProperty("--up-more-h", Math.ceil(bottom - row.bottom - 4 + 7) + "px");
     }
   }
-  const waiting0 = strip => strip.querySelector(".up-overflow");
   const closeMore = () => {for (const strip of document.querySelectorAll(".choice-strip.up-more-open")) {strip.classList.remove("up-more-open"); strip.querySelector(":scope > .up-more")?.setAttribute("aria-expanded", "false");}};
   addEventListener("click", e => {if (!e.target.closest || !e.target.closest(".choice-strip.up-more-open > .up-more")) closeMore();});
   addEventListener("keydown", e => {if (e.key === "Escape") closeMore();});

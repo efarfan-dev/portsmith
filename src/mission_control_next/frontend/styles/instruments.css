@@ -1041,7 +1041,6 @@ body.guided-app dialog .report-empty {margin:0;text-align:center;padding:24px 14
 .run-readouts .local-ram:has([data-confirmed]) {background:#1a3c40;}
 .run-readouts .local-ram {transition:background-color 180ms ease-out;}
 .ram-status {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap;}
-@keyframes ram-read {to {transform:rotate(360deg);}}
 @media(prefers-reduced-motion:reduce) {
   .guided-app .run-readouts button.ram-scan,.run-readouts .local-ram,.ram-scan-mark svg {transition:none;}
 }
