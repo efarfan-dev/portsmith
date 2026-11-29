@@ -121,35 +121,27 @@ Everything below is for people working on Portsmith's own code.
 
 ### Install it
 
-You need Python 3.9 or newer and a copy of this project. In a terminal, in the project folder:
+You need Python 3.9 or newer, a copy of this project, and internet access for its pinned packages.
+Run the command from the project folder.
 
-```sh
-sh install/install.sh
-```
-
-On Windows, in PowerShell:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File install\install.ps1
-```
-
-It puts Portsmith and its pinned packages in an environment of its own, never in your system Python, and writes one command, `portsmith`. It needs internet access to download those packages.
-
-On a Mac it also puts **Portsmith** in the Applications folder inside your home folder, and on Linux in your applications menu. Opening it does what the `portsmith` command does: it starts Portsmith and opens it in your browser. It is written on your own computer, so macOS does not warn about where it came from. Portsmith keeps running after you close the page; `portsmith stop` stops it.
-
-| To… | macOS and Linux | Windows |
+| System | Install | Click |
 | --- | --- | --- |
-| Start it and open it in your browser | open Portsmith from Applications or the menu, or `~/.local/bin/portsmith` | `& "$env:LOCALAPPDATA\Programs\Portsmith\portsmith.cmd"` |
-| Stop it | `~/.local/bin/portsmith stop` | the same, with `stop` after it |
-| Remove it | `sh install/uninstall.sh` | `powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` |
+| macOS | `sh install/install.sh` | **Portsmith** in your user's Applications folder |
+| Linux | `sh install/install.sh` | **Portsmith** in your applications menu |
+| Windows | `powershell -ExecutionPolicy Bypass -File install\install.ps1` | **Portsmith** in the Start menu |
 
-If `~/.local/bin` is on your PATH, `portsmith` alone is enough; the install tells you if it isn't. Portsmith opens at http://127.0.0.1:8765/, and `portsmith start --port 9000` picks another port.
+The entry starts Portsmith and opens its page in your browser. Clicking it again opens the running copy.
+The installer uses a separate Python environment and writes a `portsmith` command
+(`%LOCALAPPDATA%\Programs\Portsmith\portsmith.cmd` on Windows, `~/.local/bin/portsmith` elsewhere).
+Closing the page leaves Portsmith running. Add `stop` to the command to stop it.
+Run `sh install/uninstall.sh` on macOS or Linux, or
+`powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` on Windows, to remove it.
 
 - **What you bring.** At the end, the install says which of these it found: Clang, which reads your code before anything is built; the GitHub CLI, which signs you in to GitHub to build and test on real machines; and Codex or Claude Code, the AI sign-in for the Repair step. Portsmith starts without any of them; a missing one only turns off its own step. The install never installs them and signs in to nothing. To ask again later: `python3 install/portsmith_setup.py check`.
 - **Where your checks are kept.** In your own user folder: `~/Library/Application Support/Mission Control Next` on macOS, `~/.local/share/mission-control-next` on Linux, `%LOCALAPPDATA%\Mission Control Next` on Windows. Saved checks are in `projects` inside it (or in `~/.mission-control-next`, if an older copy of Portsmith made that folder). The environment sits in the same folder, under `environment`; `python3 mission_control.py install` uses that one too.
 - **Upgrading.** Get the new source and run the install again. It replaces Portsmith in the environment and touches nothing else, so your saved checks stay as they are. Stop Portsmith first: the install refuses while it runs.
-- **Uninstalling** removes the `portsmith` command, the environment, the install's own record, and any folder the install made that is now empty. Your checks, settings and sign-ins stay; delete the folder yourself if you want them gone.
-- **What we have tried.** On a Mac, from scratch, with Python 3.9 and 3.13: install, start, every page, font and example served from the installed copy, an install refused while it runs, an upgrade over a saved check, and uninstall. The script that does all of that is `install/try_install.py`. Linux and Windows are not tried yet: `.github/workflows/install.yml` runs the same script on Ubuntu, macOS and Windows when someone starts it by hand from the Actions tab, and a shorter version of it when an install work branch is pushed.
+- **Uninstalling** removes the desktop entry it installed, the `portsmith` command, the environment, the install's own record, and any folder the install made that is now empty. Your checks, settings and sign-ins stay; delete the folder yourself if you want them gone.
+- **Installer verification.** The Install workflow runs `install/try_install.py` on Linux, macOS, and Windows when the owner starts it. See the [desktop installer verification](docs/desktop-app.md).
 
 ### Start it from source
 

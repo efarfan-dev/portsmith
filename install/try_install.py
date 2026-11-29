@@ -25,6 +25,7 @@ from urllib import request
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import portsmith_setup as setup  # noqa: E402
+import verify_install as verify  # noqa: E402
 
 STEPS = []
 PORT = []  # the port in use, so a failure can stop what it started
@@ -36,10 +37,13 @@ def step(title):
     print("\n== %d. %s" % (len(STEPS), title), flush=True)
 
 
-def run(command, expect_success=True):
+def run(command, expect_success=True, timeout=None):
     """Run a local verification command and collect its output for diagnosis."""
     print("$ " + " ".join(map(str, command)), flush=True)
-    done = subprocess.run([str(part) for part in command], capture_output=True, text=True)
+    try:
+        done = subprocess.run([str(part) for part in command], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        fail("the command timed out")
     output = done.stdout + done.stderr
     print(output.rstrip(), flush=True)
     if expect_success and done.returncode != 0:
@@ -51,12 +55,13 @@ def run(command, expect_success=True):
 
 def fail(reason):
     """Stop the installer trial and identify the failed step."""
-    lay = setup.layout()
+    lay = setup.layout(app=setup.default_app())
     log = lay.home / "launcher.log"
     if log.is_file():
         print("\n-- last lines of %s:\n%s" % (log, "\n".join(log.read_text(errors="replace").splitlines()[-40:])))
     if PORT and setup.is_our_command(lay.command):
-        subprocess.run([str(p) for p in start_command(lay, "stop", "--port", PORT[0])], capture_output=True)
+        for port in setup.running_ports(lay.home):
+            subprocess.run([str(p) for p in start_command(lay, "stop", "--port", str(port))], capture_output=True)
     raise SystemExit("FAILED at step %d (%s): %s" % (len(STEPS), STEPS[-1] if STEPS else "-", reason))
 
 
@@ -100,7 +105,7 @@ def main():
     parser.add_argument("--port", type=int, default=8799)
     parser.add_argument("--quick", action="store_true", help="only install, start, check, stop and uninstall")
     args = parser.parse_args()
-    lay = setup.layout()
+    lay = setup.layout(app=setup.default_app())
     if not args.scratch:
         parser.error("add --scratch to confirm this is a throwaway machine or a temporary home folder")
     if lay.home.exists():
@@ -116,10 +121,15 @@ def main():
     if (lay.home / "projects").exists():
         fail("install made the saved-checks folder; only the app should")
 
-    step("Start the installed copy")
-    output = run(start_command(lay, "start", "--port", port, "--no-browser"))
-    if "http://127.0.0.1:%s/" % port not in output:
-        fail("start did not print the address")
+    step("Start the installed copy through the desktop launch command")
+    problems = verify.desktop_problems(lay, python)
+    if problems:
+        fail("; ".join(problems))
+    run([*verify.desktop_command(lay), "--port", port, "--no-browser"], timeout=60)
+    original = get_json(int(port), "/_launcher/identity")
+    run([*verify.desktop_command(lay), "--no-browser"], timeout=60)
+    if get_json(int(port), "/_launcher/identity") != original or setup.running_ports(lay.home) != [int(port)]:
+        fail("the second desktop launch changed the running server")
 
     step("Check it answers, and serves every page, font and example from the installed package")
     run([sys.executable, HERE / "verify_install.py", "--port", port, "--python", python])
@@ -160,6 +170,9 @@ def main():
         fail("the second install did not say it upgraded")
     if data_fingerprint(lay) != before:
         fail("the upgrade changed the saved checks")
+    problems = verify.desktop_problems(lay, python)
+    if problems:
+        fail("; ".join(problems))
 
     step("Start again: the saved check is still listed")
     run(start_command(lay, "start", "--port", port, "--no-browser"))
@@ -180,6 +193,7 @@ def finish(lay, before):
     left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD) if p.exists()]
     if left:
         fail("uninstall left %s" % ", ".join(map(str, left)))
+    run([sys.executable, HERE / "verify_install.py", "--uninstalled"])
     if data_fingerprint(lay) != before:
         fail("uninstall changed the saved checks")
     print("start command, environment and record are gone; the saved checks are untouched in %s" % lay.home)

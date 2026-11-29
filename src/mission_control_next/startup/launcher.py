@@ -62,6 +62,23 @@ def running(file, port):
     return None
 
 
+def desktop_server(home, workspace, port, entry):
+    """Find an already-running server for the selected workspace's desktop entry."""
+    if entry and entry["workspace"] == str(workspace):
+        return port, entry
+    for file in sorted(home.glob("server-*.json")):
+        number = file.stem.removeprefix("server-")
+        if not number.isascii() or not number.isdecimal() or file.is_symlink():
+            continue
+        candidate = int(number)
+        if candidate == port or not 1 <= candidate <= 65535:
+            continue
+        managed = running(file, candidate)
+        if managed and managed.get("workspace") == str(workspace):
+            return candidate, managed
+    return port, entry
+
+
 def serve(home, workspace, port, control):
     """Host a local workspace for the launcher and report its connection details."""
     from fastapi import Request
@@ -119,6 +136,7 @@ def main():
     cli.add_argument("--workspace", type=Path)
     cli.add_argument("--port", type=int, default=8765)
     cli.add_argument("--no-browser", action="store_true")
+    cli.add_argument("--desktop", action="store_true", help=argparse.SUPPRESS)
     args = cli.parse_args()
     if not 1 <= args.port <= 65535:
         cli.error("Port must be between 1 and 65535.")
@@ -132,6 +150,8 @@ def main():
         serve(home, workspace, args.port, control)
         return
     entry = running(control, args.port)
+    if args.action == "start" and args.desktop:
+        args.port, entry = desktop_server(home, workspace, args.port, entry)
     if entry and entry["workspace"] != str(workspace):
         cli.exit(1, "This port is serving a different workspace. Choose that workspace or a different port.\n")
     if args.action == "status":

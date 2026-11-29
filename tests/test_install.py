@@ -6,7 +6,10 @@ package lists in pyproject.toml, the start command it writes, the launcher that 
 the uninstall. The whole install, with downloads, is tried by .github/workflows/install.yml.
 """
 
+from contextlib import redirect_stdout
 import hashlib
+import io
+import json
 import importlib.util
 import os
 from pathlib import Path
@@ -14,12 +17,15 @@ import plistlib
 import re
 import shlex
 import socket
+import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
 import venv
+import zipfile
 
 from mission_control_next import frontend
 
@@ -28,14 +34,17 @@ SRC = ROOT / "src"
 PACKAGE = SRC / "mission_control_next"
 
 
-def load_setup():
-    spec = importlib.util.spec_from_file_location("portsmith_setup", ROOT / "install" / "portsmith_setup.py")
+def install_module(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "install" / (name + ".py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-setup = load_setup()
+setup = install_module("portsmith_setup")
+with mock.patch.dict(sys.modules, portsmith_setup=setup):
+    verify = install_module("verify_install")
+download = install_module("make_download")
 
 
 # ----- what pyproject.toml packages -----
@@ -293,7 +302,10 @@ class InstallAndUninstall(unittest.TestCase):
         self.install(lay)
         entry = lay.app.read_text()
         self.assertTrue(entry.startswith("[Desktop Entry]\n"))
-        self.assertIn("Exec=" + shlex.quote(str(lay.command)) + " start\n", entry)
+        self.assertIn('Exec="' + str(lay.command) + '" start --desktop\n', entry)
+        self.assertIn("Terminal=false\n", entry)
+        if os.name != "nt":
+            self.assertEqual(verify.desktop_problems(lay, setup.environment_python(lay.environment)), [])
         self.assertTrue(setup.is_our_app(lay.app))
         self.assertIn("applications menu", setup.start_advice(lay)[0])
         self.uninstall(lay)
@@ -321,7 +333,130 @@ class InstallAndUninstall(unittest.TestCase):
         python.write_text('#!/bin/sh\necho "$@" > %s\n' % shlex.quote(str(called)))
         python.chmod(0o755)
         subprocess.run([str(lay.app / "Contents" / "MacOS" / "Portsmith")], check=True, timeout=30)
-        self.assertEqual(called.read_text().strip(), "-I -m mission_control_next.launcher start")
+        self.assertEqual(called.read_text().strip(), "-I -m mission_control_next.launcher start --desktop")
+        self.assertEqual(verify.desktop_problems(lay, python), [])
+
+    @unittest.skipIf(os.name == "nt", "the .desktop entry launches a shell script")
+    def test_the_linux_entry_executes_the_installed_copy_and_reports_a_missing_python(self):
+        lay = self.lay._replace(
+            command=self.root / "user bin" / "portsmith", app=self.root / "menu" / "portsmith.desktop"
+        )
+        self.install(lay)
+        executable = setup.environment_python(lay.environment)
+        message = self.root / "message"
+        invoked = self.root / "invoked"
+        zenity = self.root / "zenity"
+        zenity.write_text(
+            '#!/bin/sh\nfor arg; do last=$arg; done\nprintf "%s" "$last" > %s\n' % ("%s", shlex.quote(str(message)))
+        )
+        zenity.chmod(0o755)
+        command = shlex.split(next(line[5:] for line in lay.app.read_text().splitlines() if line.startswith("Exec=")))
+        session = dict(os.environ, PATH=str(self.root))
+        executable.unlink()
+        failure = subprocess.run(command, env=session, timeout=10)
+        self.assertEqual(failure.returncode, 1)
+        self.assertEqual(message.read_text(), "--text=" + setup.MISSING_PYTHON)
+
+        executable.write_text(
+            '#!/bin/sh\ncase "$2" in -c) exit 0;; esac\nprintf "%s" "$*" > %s\n' % ("%s", shlex.quote(str(invoked)))
+        )
+        executable.chmod(0o755)
+        subprocess.run(command, env=session, check=True, timeout=10)
+        self.assertEqual(invoked.read_text(), "-I -m mission_control_next.launcher start --desktop")
+        self.uninstall(lay)
+        self.assertEqual(verify.desktop_leftovers(lay), [])
+
+    @unittest.skipIf(os.name == "nt", "a shell script is what a Mac runs")
+    def test_the_mac_bundle_shows_one_sentence_when_python_is_missing(self):
+        lay = self.with_app()
+        self.install(lay)
+        setup.environment_python(lay.environment).unlink()
+        receipt = self.root / "dialog"
+        dialog = self.root / "osascript"
+        dialog.write_text(
+            '#!/bin/sh\nfor arg; do last=$arg; done\nprintf "%s" "$last" > %s\n' % ("%s", shlex.quote(str(receipt)))
+        )
+        dialog.chmod(0o755)
+        program = lay.app / "Contents" / "MacOS" / "Portsmith"
+        program.write_text(program.read_text().replace("/usr/bin/osascript", shlex.quote(str(dialog))))
+        failure = subprocess.run([str(program)], timeout=10)
+        self.assertEqual(failure.returncode, 1)
+        self.assertEqual(receipt.read_text(), setup.MISSING_PYTHON)
+        self.uninstall(lay)
+        self.assertEqual(verify.desktop_leftovers(lay), [])
+
+    def test_windows_start_menu_points_to_a_hidden_launcher_with_a_real_icon(self):
+        lay = self.lay._replace(app=self.root / "Start Menu" / "Programs" / "Portsmith.lnk")
+        script, icon = setup.windows_companions(lay.command)
+        windows = self.root / "Windows" / "powershell.exe"
+        native_calls = []
+        settings = dict(
+            TargetPath=str(windows),
+            Arguments=subprocess.list2cmdline(setup.windows_launch_options(script)),
+            WorkingDirectory=str(script.parent),
+            IconLocation=str(icon) + ",0",
+            Description=setup.APP_MARKER,
+        )
+
+        def play_powershell(code):
+            native_calls.append(code)
+            if "$link.Save()" in code:
+                destination = re.search(r"CreateShortcut\('([^']+)'\)", code).group(1)
+                Path(destination).write_bytes(b"reviewed Windows link fixture")
+                return ""
+            return json.dumps(settings)
+
+        with (
+            mock.patch.object(setup, "windows_powershell", return_value=windows),
+            mock.patch.object(setup, "powershell", side_effect=play_powershell),
+        ):
+            self.install(lay)
+            record = setup.read_record(lay.home)
+            self.assertEqual(record["app"], str(lay.app))
+            self.assertFalse(setup.is_our_app(lay.app), "a link without a record is never owned")
+            self.assertTrue(setup.is_our_app(lay.app, record))
+            self.assertIn("Start menu", setup.start_advice(lay)[0])
+            for field, value in settings.items():
+                self.assertIn("$link." + field + " = " + setup.ps_string(value), native_calls[0])
+            self.assertIn("-WindowStyle Hidden", native_calls[0])
+            self.assertIn("mission_control_next.launcher start --desktop", script.read_text(encoding="utf-8-sig"))
+            self.assertIn("System.Windows.Forms.MessageBox", script.read_text(encoding="utf-8-sig"))
+            self.assertIn(setup.ps_string(setup.MISSING_PYTHON), script.read_text(encoding="utf-8-sig"))
+            raw = icon.read_bytes()
+            self.assertEqual(struct.unpack_from("<HHH", raw), (0, 1, 1))
+            self.assertEqual(raw[22:30], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack_from(">II", raw, 38), (256, 256))
+            installed_python = lay.environment / "Scripts/python.exe"
+            with mock.patch.object(setup, "environment_python", return_value=installed_python):
+                self.assertEqual(verify.desktop_problems(lay, installed_python), [])
+                settings["Arguments"] = settings["Arguments"].replace("Hidden", "Normal")
+                self.assertTrue(verify.desktop_problems(lay, installed_python))
+            self.assertIn(lay.app, self.uninstall(lay))
+            self.assertEqual(verify.desktop_leftovers(lay), [])
+
+    def test_windows_uninstall_leaves_an_unrecorded_or_replaced_shortcut_alone(self):
+        lay = self.lay._replace(app=self.root / "menus" / "Portsmith.lnk")
+        lay.app.parent.mkdir()
+        lay.app.write_bytes(b"someone else's shortcut")
+        with self.assertRaises(SystemExit):
+            self.install(lay)
+        self.assertEqual(lay.app.read_bytes(), b"someone else's shortcut")
+        lay.app.unlink()
+
+        def create(code):
+            destination = re.search(r"CreateShortcut\('([^']+)'\)", code).group(1)
+            Path(destination).write_bytes(b"shortcut written by setup")
+
+        with (
+            mock.patch.object(setup, "windows_powershell", return_value=self.root / "powershell.exe"),
+            mock.patch.object(setup, "powershell", side_effect=create),
+        ):
+            self.install(lay)
+        lay.app.write_bytes(b"user replaced shortcut")
+        removed = self.uninstall(lay)
+        self.assertNotIn(lay.app, removed)
+        self.assertEqual(lay.app.read_bytes(), b"user replaced shortcut")
+        self.assertTrue(all(not path.exists() for path in setup.windows_companions(lay.command)))
 
     @unittest.skipUnless(sys.platform == "darwin", "the icon is made with the Mac's own tools")
     def test_on_a_mac_the_app_carries_the_portsmith_icon(self):
@@ -362,6 +497,76 @@ class InstallAndUninstall(unittest.TestCase):
         before = snapshot(self.root)
         self.assertEqual(self.uninstall(), [])
         self.assertEqual(snapshot(self.root), before)
+
+
+class DesktopLocationsAndReuse(unittest.TestCase):
+    def test_each_platform_uses_its_own_applications_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            with mock.patch.object(setup.Path, "home", return_value=home):
+                with mock.patch.object(setup.sys, "platform", "win32"), mock.patch.dict(os.environ, APPDATA=str(home)):
+                    self.assertEqual(setup.default_app(), home / "Microsoft/Windows/Start Menu/Programs/Portsmith.lnk")
+                with mock.patch.object(setup.sys, "platform", "darwin"):
+                    self.assertEqual(setup.default_app(), home / "Applications/Portsmith.app")
+                with (
+                    mock.patch.object(setup.sys, "platform", "linux"),
+                    mock.patch.dict(os.environ, XDG_DATA_HOME=str(home)),
+                ):
+                    self.assertEqual(setup.default_app(), home / "applications/portsmith.desktop")
+
+    def test_a_desktop_click_only_opens_the_browser_when_the_workspace_already_runs(self):
+        from mission_control_next.startup import launcher
+
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder).resolve()
+            workspace = home / "projects"
+            # The other port answers, but belongs to another workspace.
+            for port in (8765, 8799, 8921):
+                (home / f"server-{port}.json").touch()
+            entries = {8765: None, 8799: {"workspace": str(home / "elsewhere")}, 8921: {"workspace": str(workspace)}}
+            with (
+                mock.patch.object(launcher, "default_home", return_value=home),
+                mock.patch.object(launcher, "workspace_for", return_value=workspace),
+                mock.patch.object(launcher, "running", side_effect=lambda path, port: entries[port]),
+                mock.patch.object(launcher.subprocess, "Popen", side_effect=AssertionError("a new server was started")),
+                mock.patch.object(launcher.webbrowser, "open") as opened,
+                mock.patch.object(sys, "argv", ["portsmith", "start", "--desktop"]),
+                redirect_stdout(io.StringIO()),
+            ):
+                launcher.main()
+            opened.assert_called_once_with("http://127.0.0.1:8921/")
+
+
+class SourceDownload(unittest.TestCase):
+    def test_the_zip_has_fixed_bytes_and_excludes_private_paths(self):
+        tree = io.BytesIO()
+        files = {
+            "src/mission_control_next/__init__.py": b'__version__ = "1.2.3"\n',
+            "install/install.sh": b"install\n",
+            "src/mission_control_next/github/worker_template/.github/workflows/build.yml": b"worker\n",
+            "src/mission_control_next/.local/auth.json": b"private",
+            "src/mission_control_next/credentials.json": b"private",
+            "src/mission_control_next/.env": b"private",
+            "src/mission_control_next/saved.sqlite3": b"private",
+            "docs/private.txt": b"private",
+        }
+        with tarfile.open(fileobj=tree, mode="w") as source:
+            for name, content in files.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(content)
+                member.mtime = 1744268711
+                member.mode = 0o755 if name.endswith(".sh") else 0o644
+                source.addfile(member, io.BytesIO(content))
+        with tempfile.TemporaryDirectory() as folder:
+            first = download.write_download(Path(folder) / "first", tree.getvalue())
+            second = download.write_download(Path(folder) / "second", tree.getvalue())
+            self.assertEqual(first.name, "portsmith-1.2.3.zip")
+            self.assertEqual(first.read_bytes(), second.read_bytes())
+            with zipfile.ZipFile(first) as archive:
+                self.assertEqual(archive.namelist(), ["portsmith-1.2.3/" + name for name in sorted(list(files)[:3])])
+                installer = archive.getinfo("portsmith-1.2.3/install/install.sh")
+                self.assertEqual(installer.external_attr >> 16, 0o100755)
+                self.assertEqual(installer.date_time, (1980, 1, 1, 0, 0, 0))
 
 
 # ----- where the start command keeps data -----

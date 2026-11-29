@@ -11,16 +11,17 @@ You normally run this through install/install.sh (macOS, Linux) or install/insta
 What install adds, and nothing else:
   - the environment: Portsmith and its pinned packages, in "environment" inside the data folder
     (the same place `python3 mission_control.py install` uses, so the two share one copy);
-  - the start command: a two-line file called portsmith (portsmith.cmd on Windows);
-  - install-record.json in the data folder, which lists the two above so uninstall removes
-    exactly them;
-  - the data folder and the start command's folder themselves, if they did not exist yet.
+  - the start command: portsmith (portsmith.cmd on Windows);
+  - the desktop app: an Applications bundle, applications menu entry, or Start menu shortcut;
+  - install-record.json, which identifies the files and folders the installer owns.
 It never touches the system Python, your saved checks, or anything else in the data folder.
 It installs none of the tools you bring (Clang, the GitHub CLI, Codex or Claude Code) and signs
 in to nothing.
 """
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -47,6 +48,11 @@ from mission_control_next.launcher import default_home, running, workspace_for  
 MARKER = "Portsmith start command, written by install/portsmith_setup.py"
 APP_MARKER = "Portsmith app, written by install/portsmith_setup.py"
 ICON = Path("src/mission_control_next/frontend/images/portsmith-mark.png")
+WINDOWS_ICON = Path("install/Portsmith.ico")
+WINDOWS_SCRIPT = "Portsmith-launch.ps1"
+MISSING_PYTHON = "Install Python and run the Portsmith installer again to restore its Python environment."
+START_FAILED = "Check launcher.log in the Portsmith data folder to see why it could not start."
+PROBE = "import mission_control_next.startup.launcher"
 RECORD = "install-record.json"
 
 
@@ -56,18 +62,20 @@ class Layout(NamedTuple):
     home: Path  # the data folder: saved checks, settings, sign-ins, and the environment
     environment: Path
     command: Path  # the start command
-    # What a person double-clicks: Portsmith.app on a Mac, an entry in the applications menu on Linux.
-    # None where there is none (Windows) or when install is asked for the start command alone.
-    app: Optional[Path] = None
+    app: Optional[Path] = None  # None when only the start command was requested
 
 
-def default_app() -> Optional[Path]:
-    """Where the thing a person double-clicks goes on this system, in their own folders. None on Windows."""
+def default_app() -> Path:
+    """Locate this user's graphical launch entry on the current system."""
     if sys.platform == "darwin":
         return Path.home() / "Applications" / "Portsmith.app"
-    if os.name != "nt":
-        return Path.home() / ".local" / "share" / "applications" / "portsmith.desktop"
-    return None
+    if sys.platform == "win32":
+        roaming = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+        return roaming / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Portsmith.lnk"
+    data = Path(os.environ.get("XDG_DATA_HOME", ""))
+    if not data.is_absolute():
+        data = Path.home() / ".local" / "share"
+    return data / "applications" / "portsmith.desktop"
 
 
 def layout(home: Optional[Path] = None, bin_dir: Optional[Path] = None, app: Optional[Path] = None) -> Layout:
@@ -98,12 +106,49 @@ def start_command_text(python: Path) -> str:
             )
         )
     return (
-        '#!/bin/sh\n# %s. Remove it with install/uninstall.sh.\nexec %s -I -m mission_control_next.launcher "$@"\n'
-        % (
-            MARKER,
-            shlex.quote(str(python)),
-        )
+        "#!/bin/sh\n# %s. Remove it with install/uninstall.sh.\n" % MARKER
+        + 'if [ "${1-}" = start ] && [ "${2-}" = --desktop ]; then\n'
+        + "    shift 2\n"
+        + unix_desktop_start(python, mac=False)
+        + "fi\n"
+        + 'exec %s -I -m mission_control_next.launcher "$@"\n' % shlex.quote(str(python))
     )
+
+
+def unix_desktop_start(python: Path, *, mac: bool) -> str:
+    """Start from a graphical session and report a missing interpreter without a terminal."""
+    message = (
+        """/usr/bin/osascript -e 'on run argv' -e 'display alert "Portsmith" message (item 1 of argv)' -e 'end run' "$1"
+"""
+        if mac
+        else """if command -v zenity >/dev/null && zenity --error --title=Portsmith --text="$1"; then return; fi
+if command -v kdialog >/dev/null && kdialog --error "$1" --title Portsmith; then return; fi
+if command -v xmessage >/dev/null && xmessage -center -title Portsmith -buttons OK:0 "$1"; then return; fi
+if command -v notify-send >/dev/null && notify-send Portsmith "$1"; then return; fi
+if command -v xdg-open >/dev/null && page=$(mktemp -d); then
+    printf '<!doctype html><meta charset=utf-8><title>Portsmith</title><p>%s</p>\\n' "$1" > "$page/Portsmith.html"
+    xdg-open "$page/Portsmith.html" >/dev/null 2>&1 && return
+fi
+printf '%s\\n' "$1" >&2
+"""
+    )
+    path = shlex.quote(str(python))
+    return (
+        "show_problem() {\n"
+        + message
+        + "}\n"
+        + f"if [ ! -x {path} ] || ! {path} -I -c {shlex.quote(PROBE)} >/dev/null 2>&1; then\n"
+        + f"    show_problem {shlex.quote(MISSING_PYTHON)}\n    exit 1\nfi\n"
+        + f'if {path} -I -m mission_control_next.launcher start --desktop "$@" >/dev/null 2>&1; then exit 0; fi\n'
+        + f"show_problem {shlex.quote(START_FAILED)}\nexit 1\n"
+    )
+
+
+def desktop_exec(path: Path) -> str:
+    """Quote a path using Desktop Entry escaping, which is separate from shell quoting."""
+    value = str(path).replace("%", "%%")
+    quoted = '"' + "".join("\\" + char if char in ("\\", '"', "$", "`") else char for char in value) + '"'
+    return quoted.replace("\\", "\\\\").replace("\n", r"\n").replace("\t", r"\t").replace("\r", r"\r")
 
 
 def is_our_command(path: Path) -> bool:
@@ -116,10 +161,12 @@ def is_our_command(path: Path) -> bool:
         return False
 
 
-def is_our_app(path: Path) -> bool:
+def is_our_app(path: Path, record: Optional[dict] = None) -> bool:
     """True for a Portsmith.app or a menu entry that install wrote, and for nothing else of that name."""
     if path.is_symlink():
         return False
+    if path.suffix.lower() == ".lnk":
+        return bool(record and record.get("app") == str(path) and recorded_file(path, record))
     try:
         if path.suffix == ".app":
             with (path / "Contents" / "Info.plist").open("rb") as stream:
@@ -127,6 +174,125 @@ def is_our_app(path: Path) -> bool:
         return path.is_file() and APP_MARKER in path.read_text(errors="replace")[:1000]
     except (OSError, ValueError, plistlib.InvalidFileException):
         return False
+
+
+def recorded_file(path: Path, record: dict) -> bool:
+    """A Windows shortcut or companion is removable only at its recorded path and digest."""
+    hashes = record.get("desktop_files")
+    if not isinstance(hashes, dict) or str(path) not in hashes or path.is_symlink():
+        return False
+    try:
+        return (
+            path.is_file()
+            and path.stat().st_size <= 1048576
+            and hashlib.sha256(path.read_bytes()).hexdigest() == hashes[str(path)]
+        )
+    except OSError:
+        return False
+
+
+def windows_companions(command: Path) -> tuple[Path, Path]:
+    """Locate the launch script and icon beside the installed Windows command."""
+    return command.with_name(WINDOWS_SCRIPT), command.with_name("Portsmith.ico")
+
+
+def windows_powershell() -> Path:
+    """Use Windows PowerShell from the system directory."""
+    return Path(os.environ["SystemRoot"]) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+
+
+def ps_string(value: str) -> str:
+    """Quote a value for a PowerShell single-quoted string."""
+    return "'" + value.replace("'", "''") + "'"
+
+
+def powershell(script: str) -> str:
+    """Run a local shortcut operation without relying on a PowerShell profile or the console encoding."""
+    raw = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $ErrorActionPreference = 'Stop'; " + script
+    return subprocess.run(
+        [
+            str(windows_powershell()),
+            "-NoProfile",
+            "-NonInteractive",
+            "-EncodedCommand",
+            base64.b64encode(raw.encode("utf-16-le")).decode("ascii"),
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+        timeout=30,
+    ).stdout
+
+
+def windows_launch_options(script: Path) -> list[str]:
+    """Start the graphical shim without a lasting console window, using its absolute path."""
+    return [
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(script),
+    ]
+
+
+def windows_launcher_text(python: Path) -> str:
+    """Open Portsmith with its installed interpreter or show a native error dialog."""
+    return f"""# {APP_MARKER}
+$python = {ps_string(str(python))}
+function Show-Problem([string]$text) {{
+    Add-Type -AssemblyName System.Windows.Forms
+    [void][System.Windows.Forms.MessageBox]::Show($text, 'Portsmith')
+}}
+try {{
+    if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {{ throw 'Missing interpreter' }}
+    & $python -I -c {ps_string(PROBE)} 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {{ throw 'Interpreter unavailable' }}
+}} catch {{
+    Show-Problem {ps_string(MISSING_PYTHON)}
+    exit 1
+}}
+& $python -I -m mission_control_next.launcher start --desktop @args 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {{
+    Show-Problem {ps_string(START_FAILED)}
+    exit 1
+}}
+"""
+
+
+def write_windows_app(lay: Layout, source: Path, app: Path) -> dict:
+    """Create the per-user shortcut and record exactly which bytes were installed."""
+    script, icon = windows_companions(lay.command)
+    with tempfile.TemporaryDirectory(dir=app.parent) as folder:
+        link = Path(folder) / app.name
+        powershell(
+            "$shell = New-Object -ComObject WScript.Shell; "
+            f"$link = $shell.CreateShortcut({ps_string(str(link))}); "
+            f"$link.TargetPath = {ps_string(str(windows_powershell()))}; "
+            f"$link.Arguments = {ps_string(subprocess.list2cmdline(windows_launch_options(script)))}; "
+            f"$link.WorkingDirectory = {ps_string(str(script.parent))}; "
+            f"$link.IconLocation = {ps_string(str(icon) + ',0')}; "
+            f"$link.Description = {ps_string(APP_MARKER)}; "
+            "$link.Save()"
+        )
+        raw_link = link.read_bytes()
+        raw_icon = (source / WINDOWS_ICON).read_bytes()
+        raw_script = windows_launcher_text(lay.environment / "Scripts/python.exe").encode("utf-8-sig")
+        for path, raw in ((script, raw_script), (icon, raw_icon)):
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+                file = Path(temporary.name)
+                temporary.write(raw)
+            try:
+                os.replace(file, path)
+            finally:
+                file.unlink(missing_ok=True)
+        os.replace(link, app)
+    return {
+        str(path): hashlib.sha256(raw).hexdigest()
+        for path, raw in ((script, raw_script), (icon, raw_icon), (app, raw_link))
+    }
 
 
 def make_icon(picture: Path, icon: Path) -> bool:
@@ -159,25 +325,27 @@ def make_icon(picture: Path, icon: Path) -> bool:
     return icon.is_file()
 
 
-def write_app(lay: Layout, source: Path) -> None:
+def write_app(lay: Layout, source: Path) -> dict:
     """Write what a person double-clicks. It starts Portsmith exactly as the start command does.
 
     It is made here, on this computer, so the system has no reason to warn about where it came from.
     """
     if lay.app is None:
-        return
+        return {}
     python = environment_python(lay.environment)
     lay.app.parent.mkdir(parents=True, exist_ok=True)
+    if lay.app.suffix.lower() == ".lnk":
+        return write_windows_app(lay, source, lay.app)
     if lay.app.suffix != ".app":
         entry = (
             "[Desktop Entry]\n# %s. Remove it with install/uninstall.sh.\nType=Application\nName=Portsmith\n"
             "Comment=Check that a C or C++ project behaves the same on another system\n"
-            "Exec=%s start\nTerminal=false\nCategories=Development;\n"
-        ) % (APP_MARKER, shlex.quote(str(lay.command)))
+            "Exec=%s start --desktop\nTerminal=false\nCategories=Development;\n"
+        ) % (APP_MARKER, desktop_exec(lay.command))
         temporary = lay.app.with_name(lay.app.name + ".new")
         temporary.write_text(entry)
         os.replace(temporary, lay.app)
-        return
+        return {}
     building = lay.app.with_name(lay.app.name + ".new")
     remove_tree(building)
     (building / "Contents" / "MacOS").mkdir(parents=True)
@@ -200,12 +368,14 @@ def write_app(lay: Layout, source: Path) -> None:
         plistlib.dump(details, stream)
     program = building / "Contents" / "MacOS" / "Portsmith"
     program.write_text(
-        "#!/bin/sh\n# %s. Remove it with install/uninstall.sh.\nexec %s -I -m mission_control_next.launcher start\n"
-        % (APP_MARKER, shlex.quote(str(python)))
+        "#!/bin/sh\n# %s. Remove it with install/uninstall.sh.\n" % APP_MARKER
+        + 'case "$1" in -psn_*) shift;; esac\n'
+        + unix_desktop_start(python, mac=True)
     )
     program.chmod(0o755)
     remove_tree(lay.app)  # only ever one that install wrote: install has checked
     os.replace(building, lay.app)
+    return {}
 
 
 def is_environment(path: Path) -> bool:
@@ -301,18 +471,22 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
         )
     if lay.environment.exists() and not is_environment(lay.environment):
         raise SystemExit("%s exists but is not a Python environment. We leave it alone." % lay.environment)
-    if lay.app is not None and (lay.app.exists() or lay.app.is_symlink()) and not is_our_app(lay.app):
+    previous = read_record(lay.home) or {}
+    if lay.app is not None and (lay.app.exists() or lay.app.is_symlink()) and not is_our_app(lay.app, previous):
         raise SystemExit(
             "There is already a %s at %s that we did not write. We leave it alone.\n"
             "Move it away, then run the install again." % (lay.app.name, lay.app.parent)
         )
+    if lay.app is not None and lay.app.suffix.lower() == ".lnk":
+        for path in windows_companions(lay.command):
+            if (path.exists() or path.is_symlink()) and not recorded_file(path, previous):
+                raise SystemExit("Portsmith cannot replace the existing file %s." % path)
     busy = running_ports(lay.home) if lay.home.is_dir() else []
     if busy:
         raise SystemExit(
             "Portsmith is running (port %s). Stop it first with:  %s stop --port %s"
             % (busy[0], lay.command if lay.command.exists() else "portsmith", busy[0])
         )
-    previous = read_record(lay.home) or {}
     created = list(previous.get("created_folders", []))
     for folder in (lay.home, lay.command.parent, *([lay.app.parent] if lay.app else [])):
         while not folder.exists():  # this folder and any parents that are made along with it
@@ -327,7 +501,7 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
     if os.name != "nt":
         temporary.chmod(0o755)
     os.replace(temporary, lay.command)
-    write_app(lay, source)
+    desktop_files = write_app(lay, source)
     write_record(
         lay.home,
         dict(
@@ -339,6 +513,7 @@ def install(lay: Layout, source: Path = SOURCE, prepare: Callable[[Path, Path], 
             created_folders=sorted(set(created)),
             # Named only when there is one, so a record from before reads as it did.
             **({"app": str(lay.app)} if lay.app else {}),
+            **({"desktop_files": desktop_files} if desktop_files else {}),
         ),
     )
     return lay
@@ -389,7 +564,7 @@ def uninstall(lay: Layout) -> List[Path]:
     elif command.exists():
         print("Left %s in place: it is not the start command we wrote." % command)
     app = Path(record["app"]) if record.get("app") else None
-    if app is not None and is_our_app(app):
+    if app is not None and is_our_app(app, record):
         if app.suffix == ".app":
             remove_tree(app)
         else:
@@ -397,6 +572,13 @@ def uninstall(lay: Layout) -> List[Path]:
         removed.append(app)
     elif app is not None and (app.exists() or app.is_symlink()):
         print("Left %s in place: it is not the one we wrote." % app)
+    if app is not None and app.suffix.lower() == ".lnk":
+        for path in windows_companions(command):
+            if recorded_file(path, record):
+                path.unlink()
+                removed.append(path)
+            elif path.exists() or path.is_symlink():
+                print("Left %s in place: it is not the one we wrote." % path)
     environment = Path(record.get("environment", ""))
     # Only ever the environment inside this data folder, whatever the record says.
     if environment == lay.environment and is_environment(environment):
@@ -507,13 +689,12 @@ def where_lines(lay: Layout) -> List[str]:
 
 def start_advice(lay: Layout) -> List[str]:
     """Explain how to start the installation available on the current host."""
-    if lay.app is not None and is_our_app(lay.app):
-        opened = (
-            "Open Portsmith from %s, or" % lay.app.parent
-            if lay.app.suffix == ".app"
-            else "Open Portsmith from your applications menu, or"
-        )
-        return [opened, *_command_advice(lay)]
+    if lay.app is not None and is_our_app(lay.app, read_record(lay.home)):
+        place = {
+            ".app": str(lay.app.parent),
+            ".lnk": "the Start menu",
+        }.get(lay.app.suffix.lower(), "your applications menu")
+        return ["Open Portsmith from %s, or" % place, *_command_advice(lay)]
     return _command_advice(lay)
 
 
