@@ -88,7 +88,9 @@ class Look(unittest.TestCase):
         self.assertLessEqual(sheet.count(':not([data-style="clean"])'), 45)
 
     def test_reload_on_change_only_runs_under_the_preview_relay(self):
-        script = (ROOT / "look" / "upgrades.js").read_text()
+        entry = (ROOT / "look" / "upgrades.js").read_text()
+        self.assertIn('from "./look-preview.js"', entry)
+        script = (ROOT / "look" / "look-preview.js").read_text()
         guard = script.index('meta[name="portsmith-preview"]')
         self.assertLess(guard, script.index('fetch("/__up/stamp"'))
         for name, folder in PAGES.items():
