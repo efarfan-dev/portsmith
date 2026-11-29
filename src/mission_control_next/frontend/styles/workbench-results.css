@@ -214,7 +214,6 @@
 /* Share the actual row sizes so either lane can wrap, expand or receive new output. */
 @media (min-width:1101px) {
   #main-content.split-workspace #journey-layout.journey-layout-compare[data-active-run=split] {
-    grid-template-rows:repeat(7,max-content) minmax(9rem,1fr)!important;
     row-gap:0;overflow:auto;overscroll-behavior:contain;
     .branch-shell {
       display:grid!important;grid-template-rows:subgrid;grid-row:1/-1;row-gap:0;
@@ -408,7 +407,6 @@
 /* The two result footers share a track even when only one action wraps. */
 @media(min-width:1101px) {
   #main-content.split-workspace #journey-layout[data-active-run=split]:has(#codex-workbench .result-reading):has(#claude-workbench .result-reading) {
-    grid-template-rows:repeat(9,max-content) minmax(9rem,1fr)!important;
     .branch-shell > :is(#codex-workbench,#claude-workbench) {
       grid-row:3/6;grid-template-rows:subgrid;row-gap:0;
     }
@@ -529,4 +527,14 @@ body.guided-app .history-reader .history-stage-list {display:flex;flex-direction
 body.guided-app .history-reader:has(.history-records > :only-child .history-empty) {grid-template-columns:minmax(0,1fr);gap:12px;}
 .history-reader .history-records:has(> :only-child .history-empty) {border-left:0;border-top:1px solid #304638;padding:12px 0 0;}
 .history-reader .history-records .history-empty {margin:4px 0;}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+@media (min-width:1101px) {
+  #main-content.split-workspace #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-rows:repeat(7,max-content) minmax(9rem,1fr);}
+}
+@media(min-width:1101px) {
+  #main-content.split-workspace #journey-layout[data-active-run=split]:has(#codex-workbench .result-reading):has(#claude-workbench .result-reading) {grid-template-rows:repeat(9,max-content) minmax(9rem,1fr);}
+}
 }

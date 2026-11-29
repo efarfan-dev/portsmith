@@ -61,8 +61,7 @@ td:last-child .duration-track i {background:var(--peer-trace);}
 .guided-app #comparison-setup:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:49px;padding:6px 15px;border:1px solid #365966;border-radius:7px;background:#142d37;color:#c7dce3;font:500 .88rem/1.4 "Onest",sans-serif;}
 
 /* The stage card uses intrinsic text and action rows. */
-body.guided-app #journey-layout.journey-layout-compare {display:grid!important;grid-template:none / minmax(0,1fr)!important;align-items:stretch;column-gap:var(--workbench-gap,12px);}
-body.guided-app #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+body.guided-app #journey-layout.journey-layout-compare {display:grid!important;align-items:stretch;column-gap:var(--workbench-gap,12px);}
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=overview],
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=primary] #claude-shell,
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=comparison] #codex-shell {display:none!important;}
@@ -227,4 +226,10 @@ body.guided-app dialog.mc-dialog.evidence-dialog:is(.comparison-picker,.comparis
 @media(max-width:430px) {
   body.guided-app dialog.mc-dialog.evidence-dialog.comparison-picker[open] .model-fields {grid-template-columns:minmax(0,1fr);gap:8px;}
 }
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+body.guided-app #journey-layout.journey-layout-compare {grid-template:none / minmax(0,1fr);}
+body.guided-app #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr));}
 }

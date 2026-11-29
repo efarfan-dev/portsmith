@@ -218,7 +218,7 @@
   @keyframes board-live {to {opacity:.55;}}
 }
 @media (forced-colors:active) {
-  .build-board :is(.board-input,.board-artifact) strong {background-image:none!important;-webkit-text-fill-color:CanvasText!important;}
+  .build-board :is(.board-input,.board-artifact) strong {background-image:none!important;}
   .workflow-detail:has(svg) .sr-only {position:static;width:auto;height:auto;clip-path:none;clip:auto;}
   .workflow-detail svg {display:none!important;}
   .build-board .board-die .processor-engraving {display:block!important;visibility:visible;}
@@ -326,4 +326,11 @@
 @keyframes review-tick {from {stroke-dashoffset:21;} to {stroke-dashoffset:0;}}
 @keyframes review-pencil {30% {transform:translate(1px,-2px) rotate(-13deg);} 65% {transform:translate(-1px,1px);}}
 @keyframes review-return {45% {transform:translateX(-3px) rotate(-12deg);}}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+@media (forced-colors:active) {
+  .build-board :is(.board-input,.board-artifact) strong {-webkit-text-fill-color:CanvasText;}
+}
 }

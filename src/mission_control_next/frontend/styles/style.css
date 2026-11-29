@@ -1110,8 +1110,6 @@ footer {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
 }
@@ -1466,4 +1464,13 @@ footer {
 }
 .platform-pair legend { margin-bottom: 8px; }
 @media (forced-colors: active) { .platform-pair select:not([hidden]) { appearance: auto; } }
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {animation-duration: 0.001ms; transition-duration: 0.001ms;}
+}
 }

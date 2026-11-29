@@ -9,8 +9,6 @@
 body[data-page] :is(main,dialog) :is(h1,h2,h3,h4):not(#intake-title):not(:has(*)),
 body[data-page] :is(main,dialog) :is(h1,h2,h3,h4) > :is(a,span):only-child:not(:has(*)),
 body[data-page] .title-ink {
-  /* Section-specific shorthands still set size and line height. */
-  font-family:var(--title-face) !important;
   font-weight:800;
   letter-spacing:-.035em;
   color:#b9ebd3;
@@ -33,7 +31,19 @@ body[data-page] .title-ink {max-width:100%;width:fit-content;}
 @media (forced-colors:active) {
   body[data-page] :is(main,dialog) :is(h1,h2,h3,h4),
   body[data-page] :is(main,dialog) :is(h1,h2,h3,h4) > *, body[data-page] .title-ink {
-    background-image:none !important;-webkit-text-fill-color:currentColor !important;
+    background-image:none !important;
   }
+}
+}
+
+/* Same cascade layer as the matching declarations in look/upgrades.css. */
+@layer look-priority {
+/* Section-specific shorthands still set size and line height. */
+body[data-page] :is(main,dialog) :is(h1,h2,h3,h4):not(#intake-title):not(:has(*)),
+body[data-page] :is(main,dialog) :is(h1,h2,h3,h4) > :is(a,span):only-child:not(:has(*)),
+body[data-page] .title-ink {font-family:var(--title-face);}
+@media (forced-colors:active) {
+  body[data-page] :is(main,dialog) :is(h1,h2,h3,h4),
+  body[data-page] :is(main,dialog) :is(h1,h2,h3,h4) > *, body[data-page] .title-ink {-webkit-text-fill-color:currentColor;}
 }
 }
