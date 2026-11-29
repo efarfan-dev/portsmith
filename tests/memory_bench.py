@@ -12,11 +12,13 @@ from test_remote_build import TEST_NAMES
 from test_whole_check import EXAMPLE, STAND_IN_ACCOUNT, StandInModel, answer, edit, the_real_fix
 
 from mission_control_next import application as app
-from mission_control_next.codex import context_memory
+from mission_control_next.ai.shared import context_memory
 from mission_control_next.github import wire
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.storage.project_store import IntegrityError
-from mission_control_next.workflow import journal, journey, journey_execution, repair
+from mission_control_next.workflow.records import journal
+from mission_control_next.workflow.guided import journey, journey_execution
+from mission_control_next.workflow.repairs import repair
 
 ACTOR = "Owner · memory bench"
 REFUSAL = "Owner said no to this change: do not cast wire_byte directly to signed char."
@@ -98,11 +100,11 @@ def create_fixture(workspace: Path) -> Fixture:
     other = app.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), "Other project", workspace, draft=True)
     project_id, revision = project["project"]["id"], project["revision"]["id"]
     with (
-        patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)),
+        patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)),
         patch("mission_control_next.github.jobs.github_account.github_binding", return_value=(binding, None)),
         patch("mission_control_next.llvm_clang.local_analysis.analyze", return_value={"findings": [], "stages": []}),
         patch("mission_control_next.github.jobs.GitHub.api", side_effect=_unexpected_call),
-        patch("mission_control_next.workflow.repair_delivery.launch", side_effect=_unexpected_call),
+        patch("mission_control_next.workflow.repairs.repair_delivery.launch", side_effect=_unexpected_call),
         patch.object(journey, "schedule", side_effect=_unexpected_call),
     ):
         refusal = record_refusal(project_id, REFUSAL)

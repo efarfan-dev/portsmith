@@ -154,7 +154,7 @@ def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, re
         target_status=("Passed" if target["passed"] else "Failed") if target else "Skipped",
         runs=runs,
     )
-    from mission_control_next.workflow.run_usage import snapshot
+    from mission_control_next.workflow.records.run_usage import snapshot
 
     summary["run_metrics"] = snapshot(con, journey_id)
     _present(con, summary, True)
@@ -261,7 +261,7 @@ def result(workspace: Path, identifier: str) -> dict[str, Any]:
             raise ValueError("Run history entry not found in this workspace.")
         summary = _present(con, json.loads(row[0]), row[1] is not None)
         if row[1] is not None:
-            from mission_control_next.workflow.run_usage import snapshot
+            from mission_control_next.workflow.records.run_usage import snapshot
 
             summary["run_metrics"] = snapshot(con, identifier)
         return dict(summary, source_available=row[1] is not None)
@@ -415,7 +415,7 @@ def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool
         summaries = list(con.execute("SELECT journey_id,summary_json FROM run_history WHERE project_id=?", (project,)))
         for journey_id, raw in summaries:
             summary = _present(con, json.loads(raw), True)
-            from mission_control_next.workflow.run_usage import snapshot
+            from mission_control_next.workflow.records.run_usage import snapshot
 
             summary["run_metrics"] = snapshot(con, journey_id)
             summary["original_skipped"] = _skipped_original(con, journey_id)

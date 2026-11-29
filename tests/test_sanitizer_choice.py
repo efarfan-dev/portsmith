@@ -25,7 +25,8 @@ from test_whole_check import EXAMPLE, PERSON
 from mission_control_next import application as app
 from mission_control_next.baseline_creation import observations
 from mission_control_next.reports.outcomes import describe
-from mission_control_next.workflow import journal, journey, journey_execution
+from mission_control_next.workflow.records import journal
+from mission_control_next.workflow.guided import journey, journey_execution
 
 SOURCE = Path(__file__).resolve().parents[1] / "examples/thermal-drift-cpp/CMakeLists.txt"
 TEST_NAMES = re.findall(r"add_test\(NAME ([a-z_0-9]+)", SOURCE.read_text())

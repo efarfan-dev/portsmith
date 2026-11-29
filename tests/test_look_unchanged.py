@@ -42,7 +42,7 @@ import look_compare
 from browser import find_chrome
 
 try:
-    from mission_control_next.api import Server
+    from mission_control_next.web_api.server import Server
 except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
     Server = None
 

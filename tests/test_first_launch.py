@@ -14,7 +14,7 @@ from mission_control_next import application as app
 from mission_control_next.storage import library
 from mission_control_next.storage.identities import identity
 from mission_control_next.storage.project_store import IntegrityError
-from mission_control_next.workflow import journal
+from mission_control_next.workflow.records import journal
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "src/mission_control_next/frontend/examples"

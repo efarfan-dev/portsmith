@@ -4,7 +4,7 @@ Portsmith serves plain HTML, CSS, and JavaScript from a Python app. A page calls
 API, which opens a project or starts an approved workflow operation. Saved checks and their
 evidence live in the workspace. Use the links below to find the file that owns a change.
 
-The [code review](code-review.md) records findings from before the frontend split.
+The [code review](code-review.md) records findings from before the frontend split. The [Python move plan](organize-python.md) records the old and new module paths.
 
 ## Contents
 
@@ -239,22 +239,36 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 **Start here**
 
-- Add or change a read endpoint in [`api_reads.py`](../src/mission_control_next/api_reads.py).
-- Add a page action or change its input in [`api_actions.py`](../src/mission_control_next/api_actions.py), [`api_requests.py`](../src/mission_control_next/api_requests.py).
-- Change status, download responses, or error wording in [`api_answers.py`](../src/mission_control_next/api_answers.py).
+- Add or change a read endpoint in [`reads.py`](../src/mission_control_next/web_api/reads.py).
+- Add a page action or change its input in [`actions.py`](../src/mission_control_next/web_api/actions.py), [`requests.py`](../src/mission_control_next/web_api/requests.py).
+- Change status, download responses, or error wording in [`answers.py`](../src/mission_control_next/web_api/answers.py).
 
 ### `src/mission_control_next`
 
 - Identifies the Portsmith Python package. [`__init__.py`](../src/mission_control_next/__init__.py)
-- Registers FastAPI routes, middleware, and browser assets. [`api.py`](../src/mission_control_next/api.py)
-- Maps named page actions to application methods. [`api_actions.py`](../src/mission_control_next/api_actions.py)
-- Shapes JSON, download, and error responses for callers. [`api_answers.py`](../src/mission_control_next/api_answers.py)
-- Reads the projects, status, files, and evidence requested by pages. [`api_reads.py`](../src/mission_control_next/api_reads.py)
-- Defines the accepted input fields for API reads and actions. [`api_requests.py`](../src/mission_control_next/api_requests.py)
-- Exposes app operations across the API, CLI, and test boundary. [`application.py`](../src/mission_control_next/application.py)
-- Provides application capabilities and workspace dependencies. [`container.py`](../src/mission_control_next/container.py)
-- Prepares JSON-safe public values and sanitizes error details. [`public_data.py`](../src/mission_control_next/public_data.py)
-- Supplies optional local weather data to the shared page shell. [`weather.py`](../src/mission_control_next/weather.py)
+
+### `src/mission_control_next/application`
+
+- Exposes app operations across the API, CLI, and test boundary. [`__init__.py`](../src/mission_control_next/application/__init__.py)
+- Opens guided checks and provider comparisons for the transports. [`checks.py`](../src/mission_control_next/application/checks.py)
+- Exposes provider sign-in, repository, and build-helper operations. [`connections.py`](../src/mission_control_next/application/connections.py)
+- Exposes saved reports and source downloads. [`exports.py`](../src/mission_control_next/application/exports.py)
+- Exposes model advice, annotations, explanations, and cancellation. [`model_requests.py`](../src/mission_control_next/application/model_requests.py)
+- Inspects, saves, and reopens projects and their workspace views. [`project_data.py`](../src/mission_control_next/application/project_data.py)
+- Exposes proposal review and candidate promotion operations. [`repairs.py`](../src/mission_control_next/application/repairs.py)
+- Exposes plan review, build, verification, and cache operations. [`runs.py`](../src/mission_control_next/application/runs.py)
+- Supplies the shared workspace default, database initialization, and status. [`workspace.py`](../src/mission_control_next/application/workspace.py)
+
+### `src/mission_control_next/web_api`
+
+- Groups the HTTP routes, requests, and response tools. [`__init__.py`](../src/mission_control_next/web_api/__init__.py)
+- Maps named page actions to application methods. [`actions.py`](../src/mission_control_next/web_api/actions.py)
+- Shapes JSON, download, and error responses for callers. [`answers.py`](../src/mission_control_next/web_api/answers.py)
+- Prepares JSON-safe public values and sanitizes error details. [`public_data.py`](../src/mission_control_next/web_api/public_data.py)
+- Reads the projects, status, files, and evidence requested by pages. [`reads.py`](../src/mission_control_next/web_api/reads.py)
+- Defines the accepted input fields for API reads and actions. [`requests.py`](../src/mission_control_next/web_api/requests.py)
+- Registers FastAPI routes, middleware, and browser assets. [`server.py`](../src/mission_control_next/web_api/server.py)
+- Supplies optional local weather data to the shared page shell. [`weather.py`](../src/mission_control_next/web_api/weather.py)
 
 ## File handling
 
@@ -304,42 +318,46 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 **Start here**
 
-- Change sign-in or model choices in [`login.py`](../src/mission_control_next/providers/login.py), [`catalog.py`](../src/mission_control_next/providers/catalog.py).
-- Change the evidence a model sees in [`context_memory.py`](../src/mission_control_next/codex/context_memory.py), [`repair.py`](../src/mission_control_next/workflow/repair.py).
-- Change usage, cancellation, or delivery tracking in [`runtime.py`](../src/mission_control_next/providers/runtime.py), [`usage.py`](../src/mission_control_next/providers/usage.py).
+- Change sign-in or model choices in [`login.py`](../src/mission_control_next/ai/shared/login.py), [`catalog.py`](../src/mission_control_next/ai/shared/catalog.py).
+- Change the evidence a model sees in [`context_memory.py`](../src/mission_control_next/ai/shared/context_memory.py), [`repair.py`](../src/mission_control_next/workflow/repairs/repair.py).
+- Change usage, cancellation, or delivery tracking in [`runtime.py`](../src/mission_control_next/ai/shared/runtime.py), [`usage.py`](../src/mission_control_next/ai/shared/usage.py).
 
-### `src/mission_control_next/codex`
+### `src/mission_control_next/ai`
 
-- Defines the package for Codex access and model-assisted source tools. [`__init__.py`](../src/mission_control_next/codex/__init__.py)
-- Routes approved model requests to the bound account and transport. [`client.py`](../src/mission_control_next/codex/client.py)
-- Records the Codex model selection policy available to the workspace. [`codex_model_policy.json`](../src/mission_control_next/codex/codex_model_policy.json)
-- Manages Codex credential roots, account identity, and readiness. [`connection.py`](../src/mission_control_next/codex/connection.py)
-- Binds curated project memory to the exact request approved for sharing. [`context_memory.py`](../src/mission_control_next/codex/context_memory.py)
-- Prepares and preserves the English source view and its archive. [`english_source.py`](../src/mission_control_next/codex/english_source.py)
-- Approves, records, and validates questions about project evidence. [`explanation.py`](../src/mission_control_next/codex/explanation.py)
-- Reads the model policy and checks allowed Codex model selections. [`policy.py`](../src/mission_control_next/codex/policy.py)
-- Previews and saves optional model-authored source annotations. [`reading_view.py`](../src/mission_control_next/codex/reading_view.py)
-- Runs the Codex repair conversation and records delivery evidence. [`repair_session.py`](../src/mission_control_next/codex/repair_session.py)
-- Requests structured advice on possible baseline checks. [`test_planner.py`](../src/mission_control_next/codex/test_planner.py)
-- Prepares, validates, and reopens proposed changes to source language. [`translation.py`](../src/mission_control_next/codex/translation.py)
+- Groups provider transports and shared model features. [`__init__.py`](../src/mission_control_next/ai/__init__.py)
 
-### `src/mission_control_next/providers`
+### `src/mission_control_next/ai/claude`
 
-- Defines the package for shared and Claude-specific provider utilities. [`__init__.py`](../src/mission_control_next/providers/__init__.py)
-- Lists model and reasoning options and saves the owner's choice. [`catalog.py`](../src/mission_control_next/providers/catalog.py)
-- Manages Claude API credentials, capabilities, and approved requests. [`claude.py`](../src/mission_control_next/providers/claude.py)
-- Uses the official Claude Code login and reads its response and usage stream. [`claude_code.py`](../src/mission_control_next/providers/claude_code.py)
-- Coordinates workspace-local sign-in flows for the supported providers. [`login.py`](../src/mission_control_next/providers/login.py)
-- Estimates model costs from reported token usage. [`pricing.py`](../src/mission_control_next/providers/pricing.py)
-- Tracks model attempts, cancellation, progress, and persisted responses. [`runtime.py`](../src/mission_control_next/providers/runtime.py)
-- Normalizes token counts, credits, and provider allowance evidence. [`usage.py`](../src/mission_control_next/providers/usage.py)
+- Groups the Claude API and Claude Code transports. [`__init__.py`](../src/mission_control_next/ai/claude/__init__.py)
+- Manages Claude API credentials, capabilities, and approved requests. [`api.py`](../src/mission_control_next/ai/claude/api.py)
+- Uses the official Claude Code login and reads its response and usage stream. [`cli.py`](../src/mission_control_next/ai/claude/cli.py)
 
-### `src/mission_control_next/workflow`
+### `src/mission_control_next/ai/codex`
 
-- Keeps live progress available during a model request. [`events.py`](../src/mission_control_next/workflow/events.py)
-- Schedules and tracks approved model operations in the background. [`model_operations.py`](../src/mission_control_next/workflow/model_operations.py)
-- Supplies bounded provider process output and cancellation. [`process_io.py`](../src/mission_control_next/workflow/process_io.py)
-- Starts deferred repair delivery and recovers its local receipt. [`repair_delivery.py`](../src/mission_control_next/workflow/repair_delivery.py)
+- Defines the package for Codex access and model-assisted source tools. [`__init__.py`](../src/mission_control_next/ai/codex/__init__.py)
+- Routes approved model requests to the bound account and transport. [`client.py`](../src/mission_control_next/ai/codex/client.py)
+- Records the Codex model selection policy available to the workspace. [`codex_model_policy.json`](../src/mission_control_next/ai/codex/codex_model_policy.json)
+- Manages Codex credential roots, account identity, and readiness. [`connection.py`](../src/mission_control_next/ai/codex/connection.py)
+- Reads the model policy and checks allowed Codex model selections. [`policy.py`](../src/mission_control_next/ai/codex/policy.py)
+- Runs the Codex repair conversation and records delivery evidence. [`repair_session.py`](../src/mission_control_next/ai/codex/repair_session.py)
+- Requests structured advice on possible baseline checks. [`test_planner.py`](../src/mission_control_next/ai/codex/test_planner.py)
+
+### `src/mission_control_next/ai/shared`
+
+- Defines the package for shared and Claude-specific provider utilities. [`__init__.py`](../src/mission_control_next/ai/shared/__init__.py)
+- Lists model and reasoning options and saves the owner's choice. [`catalog.py`](../src/mission_control_next/ai/shared/catalog.py)
+- Binds curated project memory to the exact request approved for sharing. [`context_memory.py`](../src/mission_control_next/ai/shared/context_memory.py)
+- Prepares and preserves the English source view and its archive. [`english_source.py`](../src/mission_control_next/ai/shared/english_source.py)
+- Keeps live progress available during a model request. [`events.py`](../src/mission_control_next/ai/shared/events.py)
+- Approves, records, and validates questions about project evidence. [`explanation.py`](../src/mission_control_next/ai/shared/explanation.py)
+- Coordinates workspace-local sign-in flows for the supported providers. [`login.py`](../src/mission_control_next/ai/shared/login.py)
+- Schedules and tracks approved model operations in the background. [`model_operations.py`](../src/mission_control_next/ai/shared/model_operations.py)
+- Estimates model costs from reported token usage. [`pricing.py`](../src/mission_control_next/ai/shared/pricing.py)
+- Supplies bounded provider process output and cancellation. [`process_io.py`](../src/mission_control_next/ai/shared/process_io.py)
+- Previews and saves optional model-authored source annotations. [`reading_view.py`](../src/mission_control_next/ai/shared/reading_view.py)
+- Tracks model attempts, cancellation, progress, and persisted responses. [`runtime.py`](../src/mission_control_next/ai/shared/runtime.py)
+- Prepares, validates, and reopens proposed changes to source language. [`translation.py`](../src/mission_control_next/ai/shared/translation.py)
+- Normalizes token counts, credits, and provider allowance evidence. [`usage.py`](../src/mission_control_next/ai/shared/usage.py)
 
 ## GitHub builds
 
@@ -401,7 +419,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 **Start here**
 
 - Change a saved project, revision, or library entry in [`project_store.py`](../src/mission_control_next/storage/project_store.py), [`library.py`](../src/mission_control_next/storage/library.py).
-- Change workflow record identity or visibility in [`journal.py`](../src/mission_control_next/workflow/journal.py), [`workflow_scope.py`](../src/mission_control_next/storage/workflow_scope.py).
+- Change workflow record identity or visibility in [`journal.py`](../src/mission_control_next/workflow/records/journal.py), [`workflow_scope.py`](../src/mission_control_next/storage/workflow_scope.py).
 - Change what project memory can be retrieved in [`memory.py`](../src/mission_control_next/storage/memory.py).
 
 ### `src/mission_control_next/storage`
@@ -424,9 +442,11 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Adds the saved record and evidence structures used by workflows. [`003_baseline.sql`](../src/mission_control_next/storage/migrations/003_baseline.sql)
 - Adds the saved project library and draft tracking. [`004_project_library.sql`](../src/mission_control_next/storage/migrations/004_project_library.sql)
 
-### `src/mission_control_next/workflow`
+### `src/mission_control_next/workflow/records`
 
-- Persists workflow records and evidence and checks access to them. [`journal.py`](../src/mission_control_next/workflow/journal.py)
+- Groups the retained workflow journal and usage records. [`__init__.py`](../src/mission_control_next/workflow/records/__init__.py)
+- Persists workflow records and evidence and checks access to them. [`journal.py`](../src/mission_control_next/workflow/records/journal.py)
+- Reports per-run timing, model usage, cost, and wider account allowance. [`run_usage.py`](../src/mission_control_next/workflow/records/run_usage.py)
 
 ## Reports
 
@@ -456,8 +476,8 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 **Start here**
 
 - Change the baseline evidence, test menu, or approved plan in [`planner.py`](../src/mission_control_next/baseline_creation/planner.py), [`guided_checks.py`](../src/mission_control_next/baseline_creation/guided_checks.py).
-- Change the guided check's decisions or progress in [`journey.py`](../src/mission_control_next/workflow/journey.py), [`target.py`](../src/mission_control_next/workflow/target.py).
-- Change candidate approval, revision history, or verification in [`repair.py`](../src/mission_control_next/workflow/repair.py), [`revisions.py`](../src/mission_control_next/workflow/revisions.py), [`verification.py`](../src/mission_control_next/workflow/verification.py).
+- Change the guided check's decisions or progress in [`journey.py`](../src/mission_control_next/workflow/guided/journey.py), [`target.py`](../src/mission_control_next/workflow/runs/target.py).
+- Change candidate approval, revision history, or verification in [`repair.py`](../src/mission_control_next/workflow/repairs/repair.py), [`revisions.py`](../src/mission_control_next/workflow/repairs/revisions.py), [`verification.py`](../src/mission_control_next/workflow/runs/verification.py).
 
 ### `src/mission_control_next/baseline_creation`
 
@@ -474,30 +494,47 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 ### `src/mission_control_next/workflow`
 
 - Defines the package coordinating saved checks and review decisions. [`__init__.py`](../src/mission_control_next/workflow/__init__.py)
-- Prepares scoped cancellation approval and preserves the observed result. [`cancellation.py`](../src/mission_control_next/workflow/cancellation.py)
-- Maintains isolated provider branches under common comparison conditions. [`comparison.py`](../src/mission_control_next/workflow/comparison.py)
-- Reopens execution evidence and runs or reconciles approved plans. [`execution.py`](../src/mission_control_next/workflow/execution.py)
-- Records owner decisions and advances the guided check through its stages. [`journey.py`](../src/mission_control_next/workflow/journey.py)
-- Builds execution requests and verifies evidence from guided worker runs. [`journey_execution.py`](../src/mission_control_next/workflow/journey_execution.py)
-- Selects the saved run evidence available to answer questions. [`journey_explanation.py`](../src/mission_control_next/workflow/journey_explanation.py)
-- Plans an original-platform check of the accepted candidate. [`original_recheck.py`](../src/mission_control_next/workflow/original_recheck.py)
-- Exports, imports, and compares portable original-platform evidence. [`portable_baseline.py`](../src/mission_control_next/workflow/portable_baseline.py)
-- Derives the progress and next actions shown by the older Workspace. [`presentation.py`](../src/mission_control_next/workflow/presentation.py)
-- Prepares, validates, and records model proposals and their owner reviews. [`repair.py`](../src/mission_control_next/workflow/repair.py)
-- Maintains approved decisions and related evidence for manual workflow actions. [`reviews.py`](../src/mission_control_next/workflow/reviews.py)
-- Promotes approved source edits and verifies the resulting revision ancestry. [`revisions.py`](../src/mission_control_next/workflow/revisions.py)
-- Reads remote stage progress for the matching worker attempt. [`run_progress.py`](../src/mission_control_next/workflow/run_progress.py)
-- Reports per-run timing, model usage, cost, and wider account allowance. [`run_usage.py`](../src/mission_control_next/workflow/run_usage.py)
-- Presents the saved project settings and evidence for the older Workspace. [`state.py`](../src/mission_control_next/workflow/state.py)
-- Plans target builds and verification linked to original-platform evidence. [`target.py`](../src/mission_control_next/workflow/target.py)
-- Compares recorded target behavior against the approved baseline. [`verification.py`](../src/mission_control_next/workflow/verification.py)
+- Keeps the provider-process imports used by the GitHub account service available. [`process_io.py`](../src/mission_control_next/workflow/process_io.py)
+
+### `src/mission_control_next/workflow/guided`
+
+- Groups the guided check and portable baseline workflows. [`__init__.py`](../src/mission_control_next/workflow/guided/__init__.py)
+- Records owner decisions and advances the guided check through its stages. [`journey.py`](../src/mission_control_next/workflow/guided/journey.py)
+- Builds execution requests and verifies evidence from guided worker runs. [`journey_execution.py`](../src/mission_control_next/workflow/guided/journey_execution.py)
+- Selects the saved run evidence available to answer questions. [`journey_explanation.py`](../src/mission_control_next/workflow/guided/journey_explanation.py)
+- Plans an original-platform check of the accepted candidate. [`original_recheck.py`](../src/mission_control_next/workflow/guided/original_recheck.py)
+- Exports, imports, and compares portable original-platform evidence. [`portable_baseline.py`](../src/mission_control_next/workflow/guided/portable_baseline.py)
+
+### `src/mission_control_next/workflow/repairs`
+
+- Groups proposals, delivery, and candidate revisions. [`__init__.py`](../src/mission_control_next/workflow/repairs/__init__.py)
+- Prepares, validates, and records model proposals and their owner reviews. [`repair.py`](../src/mission_control_next/workflow/repairs/repair.py)
+- Starts deferred repair delivery and recovers its local receipt. [`repair_delivery.py`](../src/mission_control_next/workflow/repairs/repair_delivery.py)
+- Promotes approved source edits and verifies the resulting revision ancestry. [`revisions.py`](../src/mission_control_next/workflow/repairs/revisions.py)
+
+### `src/mission_control_next/workflow/runs`
+
+- Groups approved execution, cancellation, and verification. [`__init__.py`](../src/mission_control_next/workflow/runs/__init__.py)
+- Prepares scoped cancellation approval and preserves the observed result. [`cancellation.py`](../src/mission_control_next/workflow/runs/cancellation.py)
+- Reopens execution evidence and runs or reconciles approved plans. [`execution.py`](../src/mission_control_next/workflow/runs/execution.py)
+- Maintains approved decisions and related evidence for manual workflow actions. [`reviews.py`](../src/mission_control_next/workflow/runs/reviews.py)
+- Reads remote stage progress for the matching worker attempt. [`run_progress.py`](../src/mission_control_next/workflow/runs/run_progress.py)
+- Plans target builds and verification linked to original-platform evidence. [`target.py`](../src/mission_control_next/workflow/runs/target.py)
+- Compares recorded target behavior against the approved baseline. [`verification.py`](../src/mission_control_next/workflow/runs/verification.py)
+
+### `src/mission_control_next/workflow/workspace`
+
+- Groups the older Workspace view and its provider comparisons. [`__init__.py`](../src/mission_control_next/workflow/workspace/__init__.py)
+- Maintains isolated provider branches under common comparison conditions. [`comparison.py`](../src/mission_control_next/workflow/workspace/comparison.py)
+- Derives the progress and next actions shown by the older Workspace. [`presentation.py`](../src/mission_control_next/workflow/workspace/presentation.py)
+- Presents the saved project settings and evidence for the older Workspace. [`state.py`](../src/mission_control_next/workflow/workspace/state.py)
 
 ## Installing and starting
 
 **Start here**
 
 - Change the installed command, desktop shortcut, or uninstall in [`portsmith_setup.py`](../install/portsmith_setup.py).
-- Change workspace discovery or server startup in [`launcher.py`](../src/mission_control_next/launcher.py).
+- Change workspace discovery or server startup in [`launcher.py`](../src/mission_control_next/startup/launcher.py).
 - Change package contents or installation checks in [`pyproject.toml`](../pyproject.toml), [`verify_install.py`](../install/verify_install.py).
 
 ### `.`
@@ -522,8 +559,14 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 ### `src/mission_control_next`
 
 - Runs the package's command-line entry point. [`__main__.py`](../src/mission_control_next/__main__.py)
-- Exposes project, connection, and evidence operations on the command line. [`cli.py`](../src/mission_control_next/cli.py)
-- Starts and stops Portsmith and chooses its persistent workspace. [`launcher.py`](../src/mission_control_next/launcher.py)
+- Keeps the desktop launcher's saved module command working. [`launcher.py`](../src/mission_control_next/launcher.py)
+
+### `src/mission_control_next/startup`
+
+- Groups the installed launcher, terminal commands, and container startup. [`__init__.py`](../src/mission_control_next/startup/__init__.py)
+- Exposes project, connection, and evidence operations on the command line. [`cli.py`](../src/mission_control_next/startup/cli.py)
+- Provides application capabilities and workspace dependencies. [`container.py`](../src/mission_control_next/startup/container.py)
+- Starts and stops Portsmith and chooses its persistent workspace. [`launcher.py`](../src/mission_control_next/startup/launcher.py)
 
 ## Self-tests
 
@@ -707,10 +750,12 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Records the expected output for steady readings. [`steady.txt`](../examples/thermal-drift-cpp/tests/expected/steady.txt)
 - Records the expected output for rising readings. [`warming.txt`](../examples/thermal-drift-cpp/tests/expected/warming.txt)
 
-## Verify the documentation change
+## Verify the labels revision
+
+Run the syntax check from the `codex/labels` worktree.
 
 ```sh
-python tests/check_comment_only.py --before main
+python tests/check_comment_only.py --before 6abf25a5944b
 ```
 
 The check compares the existing Python syntax trees, preserves type comments, and

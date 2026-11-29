@@ -14,8 +14,8 @@ from unittest.mock import patch
 
 from standin_claude_api import ANSWER, StandInClaudeAPI
 
-from mission_control_next.providers import claude
-from mission_control_next.providers.claude import ProviderError
+from mission_control_next.ai.claude import api as claude
+from mission_control_next.ai.claude.api import ProviderError
 
 MODEL = "claude-stand-in"
 KEY = "stand-in-key-not-a-real-one"

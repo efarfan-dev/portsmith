@@ -182,8 +182,8 @@ Every path below is inside `src/mission_control_next/`. These are the only copie
 | The Workbench (a run) | `frontend/workbench/journey.html` and `frontend/workbench/journey-page.js`. Look: `frontend/styles/journey.css` and `frontend/styles/mission-console.css` |
 | The terminal | `frontend/workbench/terminal.js`. Look: `frontend/styles/terminal.css` |
 | Colours, glass, buttons, the overall look | `frontend/look/upgrades.css` (see "The look" below). Older shared styles: `frontend/styles/style.css`. Fonts: `frontend/fonts/fonts.css` |
-| The backend | `api.py` is the server. `api_reads.py` has one short function per address a page asks for, `api_actions.py` lists the actions a page may send, `api_requests.py` says what each request must look like, and `api_answers.py` words the answers and errors. `application.py` lists what the app can do, `workflow/journey.py` runs a check step by step, `launcher.py` starts the server |
-| Settings and sign-ins | `frontend/settings/settings.html`, `frontend/settings/settings.js`, and `providers/` |
+| The backend | `web_api/server.py` registers routes, `web_api/reads.py` handles reads, `web_api/actions.py` lists actions, `web_api/requests.py` validates input, and `web_api/answers.py` shapes responses. `application/` exposes the shared operations, `workflow/guided/journey.py` runs a check step by step, and `startup/launcher.py` starts the server |
+| Settings and sign-ins | `frontend/settings/settings.html`, `frontend/settings/settings.js`, and `ai/` |
 
 The two built-in examples are outside `src`, as ordinary projects you can open and edit:
 

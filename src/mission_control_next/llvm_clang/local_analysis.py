@@ -18,7 +18,7 @@ from mission_control_next.github.wire import platform_id, TRIPLES
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
 from mission_control_next.llvm_clang.translation_tokens import includes_safe
 from mission_control_next.storage.identities import sha256
-from mission_control_next.workflow.process_io import capture, provider_environment
+from mission_control_next.ai.shared.process_io import capture, provider_environment
 
 
 # How much source the local analysis takes on. Each translation unit is compiled a few times

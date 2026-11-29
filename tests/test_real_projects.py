@@ -29,7 +29,7 @@ from test_whole_check import PERSON, STAND_IN_ACCOUNT, StandInModel
 from mission_control_next import application as app
 from mission_control_next.baseline_creation import cmake_reading, real_projects
 from mission_control_next.github import wire
-from mission_control_next.workflow import journey, journey_execution
+from mission_control_next.workflow.guided import journey, journey_execution
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
 TESTS = ["sum_small", "sum_empty", "sum_negative", "sum_wraps", "mean_small", "mean_empty"]
@@ -199,7 +199,9 @@ class PlanningALibrary(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         cls.workspace = Path(cls.folder.name)
         app.initialize(cls.workspace)
-        cls.account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        cls.account = patch(
+            "mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)
+        )
         cls.account.start()
         project = app.import_submission("tally.zip", archive(LIBRARY), "Tally", cls.workspace, draft=True)
         cls.started = app.start_journey(
@@ -798,7 +800,7 @@ class AskingAModelAboutALibrary(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.workspace = Path(folder.name)
         app.initialize(self.workspace)
-        account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        account = patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
         account.start()
         self.addCleanup(account.stop)
         project = app.import_submission("tally.zip", archive(self.FILES), "Tally", self.workspace, draft=True)
@@ -911,7 +913,7 @@ class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.workspace = Path(folder.name)
         app.initialize(self.workspace)
-        account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        account = patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
         account.start()
         self.addCleanup(account.stop)
         project = app.import_submission("tally.zip", archive(LIBRARY), "Tally", self.workspace, draft=True)

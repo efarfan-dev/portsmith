@@ -70,7 +70,7 @@ class CodeShape(unittest.TestCase):
 
     def test_the_server_answers_each_address_from_a_short_function(self):
         for length, path, name in functions():
-            if path.name in ("api.py", "api_reads.py", "api_requests.py", "api_actions.py"):
+            if path.parent.name == "web_api" and path.name in ("server.py", "reads.py", "requests.py", "actions.py"):
                 if name == "operations":  # the list of actions, one line each
                     continue
                 with self.subTest(name):

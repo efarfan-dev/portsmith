@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mission_control_next import application as app
-from mission_control_next.codex import english_source
+from mission_control_next.ai.shared import english_source
 from mission_control_next.file_handling.archives import pack
 from mission_control_next.llvm_clang import translation_symbols
 

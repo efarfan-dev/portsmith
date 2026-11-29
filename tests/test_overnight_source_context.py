@@ -4,7 +4,7 @@ import unittest
 
 from test_clang_analysis import AnalysisFixture
 
-from mission_control_next.codex import explanation, reading_view, translation
+from mission_control_next.ai.shared import explanation, reading_view, translation
 from mission_control_next.storage.identities import source_tree
 
 

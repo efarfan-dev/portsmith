@@ -9,7 +9,7 @@ from test_remote_build import TEST_NAMES
 
 from mission_control_next.github import wire
 from mission_control_next.storage.project_store import IntegrityError
-from mission_control_next.workflow import execution, target
+from mission_control_next.workflow.runs import execution, target
 
 
 class RetainedTargetBuild(unittest.TestCase):

@@ -9,8 +9,8 @@ from copy import deepcopy
 import time
 from uuid import uuid4
 
-import mission_control_next.workflow.execution as execution
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.runs.execution as execution
+import mission_control_next.workflow.records.journal as store
 from mission_control_next.storage import project_store
 import mission_control_next.github.wire as wire
 from mission_control_next.storage.identities import identity

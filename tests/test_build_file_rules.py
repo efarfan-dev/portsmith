@@ -8,7 +8,7 @@ or make the build run a command.
 
 import unittest
 
-from mission_control_next.workflow.repair import added_definitions, portable_build_contract
+from mission_control_next.workflow.repairs.repair import added_definitions, portable_build_contract
 
 BASE = """cmake_minimum_required(VERSION 3.20)
 project(example C)

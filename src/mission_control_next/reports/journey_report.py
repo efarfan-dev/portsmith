@@ -24,8 +24,8 @@ def generator(root: dict, value: Optional[dict] = None) -> str:
 from mission_control_next.file_handling.archives import pack
 from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import encoded, identity, sha256
-from mission_control_next.workflow import journal
-from mission_control_next.public_data import external
+from mission_control_next.workflow.records import journal
+from mission_control_next.web_api.public_data import external
 
 
 def outcome(value: dict) -> str:
@@ -134,7 +134,7 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
     members = {"source/" + name: raw for name, raw in files.items()}
     translation = None
     if root["document"].get("translation_review"):
-        from mission_control_next.workflow.revisions import journey_translation
+        from mission_control_next.workflow.repairs.revisions import journey_translation
 
         reviewed = journey_translation(workspace, root)
         translation = {
@@ -397,7 +397,7 @@ def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) 
     if sha256(raw) != doc["sha256"] or len(raw) != doc["bytes"]:
         raise project_store.IntegrityError("Retained artifact bytes changed.")
     if current_assessment and doc["kind"] != "logs":
-        from mission_control_next.workflow.journey import status
+        from mission_control_next.workflow.guided.journey import status
 
         value = status(workspace, root["id"])
         if (
@@ -413,7 +413,7 @@ def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) 
 def refresh_downloads(workspace: Path, root: dict, value: dict) -> dict:
     """Append a current local assessment version; retain every older artifact."""
     from copy import deepcopy
-    from mission_control_next.workflow.journey import _event, status
+    from mission_control_next.workflow.guided.journey import _event, status
 
     with _artifact_lock:
         value = status(workspace, root["id"])

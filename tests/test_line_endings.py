@@ -22,7 +22,8 @@ from test_sanitizer_choice import TEST_NAMES
 from test_whole_check import EXAMPLE, PERSON
 
 from mission_control_next import application as app
-from mission_control_next.workflow import journal, journey, journey_execution
+from mission_control_next.workflow.records import journal
+from mission_control_next.workflow.guided import journey, journey_execution
 
 
 def program_row(expected, actual):

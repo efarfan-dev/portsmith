@@ -6,11 +6,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import memory_bench as bench
-from mission_control_next.codex import context_memory
+from mission_control_next.ai.shared import context_memory
 from mission_control_next.github import wire
 from mission_control_next.storage import memory
 from mission_control_next.storage.identities import sha256
-from mission_control_next.workflow import journal, journey
+from mission_control_next.workflow.records import journal
+from mission_control_next.workflow.guided import journey
 
 
 class MemoryBench(unittest.TestCase):

@@ -12,7 +12,7 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.records.journal as store
 from mission_control_next.storage import project_store
 import mission_control_next.github.wire as wire
 from mission_control_next.storage.identities import identity

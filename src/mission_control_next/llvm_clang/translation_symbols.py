@@ -13,7 +13,7 @@ import tempfile
 
 from mission_control_next.llvm_clang.translation_tokens import tokens, includes_safe
 from mission_control_next.storage.identities import identity, sha256
-from mission_control_next.workflow.process_io import capture, provider_environment
+from mission_control_next.ai.shared.process_io import capture, provider_environment
 
 VERSION = "translation-symbol-bindings-v1"
 SOURCE_SUFFIXES = {

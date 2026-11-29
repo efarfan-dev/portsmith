@@ -16,7 +16,7 @@ from unittest.mock import patch
 from mission_control_next import application as app
 from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import sha256
-from mission_control_next.workflow import journey
+from mission_control_next.workflow.guided import journey
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples/thermal-drift-cpp.zip"
 PERSON = "Test · whole check"
@@ -118,7 +118,9 @@ class WholeCheck(unittest.TestCase):
         self.project = app.import_submission(
             EXAMPLE.name, EXAMPLE.read_bytes(), "Thermal Drift", self.workspace, draft=True
         )["project"]["id"]
-        self.account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        self.account = patch(
+            "mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)
+        )
         self.account.start()
 
     def tearDown(self):
@@ -243,7 +245,7 @@ class WholeCheck(unittest.TestCase):
     def test_a_workbench_question_is_asked_for_a_developer_and_stays_read_only(self):
         value = self.start_and_propose(StandInModel(the_real_fix))
         account = {"codex": {"id": "stand-in", "active": True}}
-        with patch("mission_control_next.workflow.journey_explanation.settings.load", return_value=account):
+        with patch("mission_control_next.workflow.guided.journey_explanation.settings.load", return_value=account):
             prepared = app.prepare_explanation(
                 self.project,
                 "Why does minus_one fail on ARM?",
@@ -263,8 +265,9 @@ class WholeCheck(unittest.TestCase):
         """A saved request holds the words that were sent. Opening it again never depends on today's words."""
         from contextlib import ExitStack
 
-        from mission_control_next.codex import context_memory, explanation
-        from mission_control_next.workflow import journey_explanation, repair
+        from mission_control_next.ai.shared import context_memory, explanation
+        from mission_control_next.workflow.guided import journey_explanation
+        from mission_control_next.workflow.repairs import repair
 
         value = self.start_and_propose(StandInModel(the_real_fix))
         saved = journey.status(self.workspace, self.run_id)
@@ -324,13 +327,13 @@ class SavedRequestsAndWording(unittest.TestCase):
     }
 
     def test_new_wording_a_new_version_or_a_new_answer_form_leave_an_earlier_request_valid(self):
-        from mission_control_next.codex.context_memory import same_source
+        from mission_control_next.ai.shared.context_memory import same_source
 
         today = dict(self.SAVED, instructions="Fix it. As worded today.", prompt_version="v2", response_schema={})
         self.assertTrue(same_source(self.SAVED, today))
 
     def test_changed_source_does_not(self):
-        from mission_control_next.codex.context_memory import same_source
+        from mission_control_next.ai.shared.context_memory import same_source
 
         self.assertFalse(same_source(self.SAVED, dict(self.SAVED, source_files={"src/a.c": "int b;\n"})))
         self.assertFalse(same_source(self.SAVED, dict(self.SAVED, target_analysis={"findings": []})))

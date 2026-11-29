@@ -16,7 +16,7 @@ from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.github.artifacts import read_archive
 from mission_control_next.github.data import encode as context_encode
-from mission_control_next.workflow import journal
+from mission_control_next.workflow.records import journal
 
 VERSION = "local-project-memory-v1"
 MAX_ITEMS = 6
