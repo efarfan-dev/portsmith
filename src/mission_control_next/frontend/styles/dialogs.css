@@ -48,7 +48,7 @@ body[data-page] .execution-review .dialog-body .review-intro {margin:0 0 13px;co
 body[data-page] .execution-review .dialog-body .review-limits {margin:7px 0 14px;color:#b6ced5;font-size:.79rem;}
 .execution-review .review-scope {border-block:1px solid #35525d;}
 body[data-page] .execution-review .review-disclosure {display:block;margin:0;padding:0;border:0;border-radius:0;min-width:0;background:transparent;}
-.execution-review .review-disclosure+.review-disclosure {border-top:1px solid #2d4953!important;}
+
 body[data-page] .execution-review .review-disclosure>summary {
   display:flex;align-items:center;gap:8px;min-height:41px;padding:5px 8px;list-style:none;color:#e8f5f8;background:transparent;
   font:550 .875rem/1.35 "Onest",sans-serif;cursor:pointer;
@@ -198,4 +198,9 @@ body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {
 @layer look-priority {
 body[data-page] .mc-dialog button.primary:disabled:not([aria-busy=true]) {color:#b2c9cf;}
 body[data-page] .execution-review .review-actions .primary:disabled {color:#b2c9cf;}
+}
+
+/* Borders and text shadows that need precedence over the app's base styles. */
+@layer look-edges {
+  .execution-review .review-disclosure+.review-disclosure {border-top: 1px solid #2d4953;}
 }

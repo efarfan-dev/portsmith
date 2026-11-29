@@ -12,10 +12,11 @@ import unittest
 from fastapi import Request
 
 from memory_bench import create_fixture
-from mission_control_next import api_reads, application as app
-from mission_control_next.api_requests import ById
+from mission_control_next.web_api import reads as api_reads
+from mission_control_next import application as app
+from mission_control_next.web_api.requests import ById
 from mission_control_next.storage import database
-from mission_control_next.workflow import journey
+from mission_control_next.workflow.guided import journey
 from saved_runs_compare import PLATFORMS, key
 from test_clang_analysis import AnalysisFixture
 

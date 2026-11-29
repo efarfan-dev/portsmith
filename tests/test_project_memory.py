@@ -12,7 +12,7 @@ from pathlib import Path
 from mission_control_next import application as app
 from mission_control_next.storage import memory
 from mission_control_next.storage.project_store import IntegrityError
-from mission_control_next.workflow import journal
+from mission_control_next.workflow.records import journal
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
 

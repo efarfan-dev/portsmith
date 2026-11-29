@@ -5,8 +5,8 @@ from pathlib import Path
 import io
 import zipfile
 
-import mission_control_next.workflow.execution as execution
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.runs.execution as execution
+import mission_control_next.workflow.records.journal as store
 from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import encoded
 from mission_control_next.storage.identities import identity
@@ -138,7 +138,7 @@ def read(workspace: Path, identifier: str) -> Any:
 
 
 def _candidate_package(workspace: Path, identifier: Any, branch: Any = None) -> Any:
-    from mission_control_next.workflow import repair
+    from mission_control_next.workflow.repairs import repair
 
     saved = repair.reopen(workspace, identifier)
     proposal = saved.get("proposal")

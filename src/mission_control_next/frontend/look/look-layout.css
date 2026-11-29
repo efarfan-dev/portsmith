@@ -1,0 +1,243 @@
+/* Applies responsive sizing and alignment above the base look. */
+/* Layout declarations that must also beat look-overrides, kept in their original source order.
+   This layer gives them precedence without the retired Clean mode qualifier. */
+@layer look-layout {
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {margin: 0 auto 2px; padding: 0; align-self: center; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero {margin-bottom: 14px;}
+html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-grid {row-gap: 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 18px 24px 14px; border-radius: 20px 20px 0 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {padding: 9px 20px; gap: 16px; border-radius: 0 0 20px 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .working-area {margin-top: 14px; border-radius: 20px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {align-items: center; padding: 10px 16px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {gap: 8px; align-items: center;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {min-height: 0; margin: 0; padding: 0 12px; border-radius: 9px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar select {padding-right: 28px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-menu:not([hidden]) {padding: 8px 16px;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {column-gap: 2ch; padding: 6px 10px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 10px; padding: 12px 18px 14px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 16px 18px 12px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell {flex-direction: column;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 220px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare {column-gap: 14px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 10px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {padding: 14px 18px 12px;}
+}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {padding: 0 18px; border-radius: 11px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run {border-radius: 15px; padding: 15px 17px 16px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {border-radius: 4px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {padding: 0 12px; border-radius: 9px;}
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {row-gap: 12px; padding: 13px 22px 15px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {padding: 8px 14px 10px; row-gap: 8px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {flex-wrap: nowrap; gap: 6px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, a, summary, select, input) {padding: 0 10px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {padding-right: 22px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {column-gap: 1.2ch;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {min-height: 0; padding: 16px 24px calc(var(--lane-h) + 8px); margin-bottom: calc(var(--lane-h) * -1); border-radius: 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: 0; border-radius: 0 0 20px 20px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 0;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 10px 22px 12px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {padding: 14px 18px calc(var(--lane-h) + 8px);}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 10px 18px 12px;}
+}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 12px 22px 18px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 11px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 12px 18px 18px;}
+}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .project-record {padding-left: 22px; padding-right: 22px;}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-columns {padding-left: 22px; padding-right: 22px;}
+@media (max-width: 1180px) {
+  html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list.drafts-list :is(.record-columns, .project-record) {column-gap: 14px;}
+}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record {align-items: center; gap: 1px 8px; padding: 7px 8px;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-stage {align-items: flex-end;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {padding-top: 12px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 9px 22px 14px; row-gap: 6px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding-top: 9px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 5px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {padding: 9px 18px 14px;}
+}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > :is(.terminal-output, .terminal-empty) {margin-top: 42px; border-radius: 0 0 12px 12px;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {border-radius: 12px; padding: 8px 12px;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 204px;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-right: 138px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .decision-scroll {align-self: safe center;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .journey-decision {row-gap: 7px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {align-items: center; column-gap: 14px; row-gap: 0; min-height: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {gap: 10px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact {gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {margin-left: auto; margin-right: 0;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {column-gap: 10px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] {column-gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {gap: 3px; padding: 6px 12px 7px; border-radius: 10px;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-content: start; gap: 10px 12px; padding: 16px 18px 16px; border-radius: 14px;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-self: start;}
+html[data-upgrades="on"] #comparison-overview .verdict-run.up-run-card {align-items: stretch; gap: 10px; padding: 15px 16px 16px;}
+html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-model {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision .verdict-headline h2 {padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-file {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > .overview-owner {margin: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {margin: 0;}
+@media (max-width: 620px) {
+  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {margin-top: 6px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {row-gap: 6px; column-gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-run-controls {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {min-height: calc(var(--up-stage, var(--stage-h)) + var(--up-lane, var(--lane-h))); padding-bottom: calc(var(--up-lane, var(--lane-h)) + 8px); margin-bottom: calc(var(--up-lane, var(--lane-h)) * -1); align-content: start;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench > .decision-scroll {align-self: start;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: var(--up-lane, var(--lane-h)); align-content: flex-start;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-clock {margin-left: auto;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: wrap; row-gap: 2px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: wrap; row-gap: 6px;}
+html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {padding-left: 36px;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench {padding-top: 74px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {padding-top: 12px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {margin: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {margin: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-clock {margin: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {min-height: 0; align-content: flex-start; row-gap: 8px; column-gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {padding: 0; margin-top: 2px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-has-more {padding-right: 44px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {padding: 0; margin: 0; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {min-height: 0; align-items: center;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench :is(.journey-outcome, .journey-decision) {column-gap: 14px; row-gap: 5px; align-items: center;}
+}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip {align-items: stretch;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {padding: 3px 9px;}
+}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip button .attempts-left {margin: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: nowrap; row-gap: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {margin: 0;}
+@container run-lane (max-width: 760px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {padding: 0; gap: 0;}
+}
+@container run-lane (max-width: 520px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {gap: 6px; align-items: center;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 14px 16px; row-gap: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 10px 16px 11px; row-gap: 3px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision > p {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-runs {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {column-gap: 16px; row-gap: 4px; padding: 11px 16px 12px; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {row-gap: 3px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-track {margin: 4px 0 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {min-height: 0; padding: 14px 20px 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {align-items: center; gap: 4px 12px; min-height: 32px; margin: 0 0 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head h3 {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .report-context {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head .comparison-checks {margin-left: auto;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {padding-top: 0; padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {padding-top: 0; padding-bottom: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {margin: 8px 0 0; padding: 6px 11px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update {gap: 10px;}
+@container (max-width: 520px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {padding-left: 6px; padding-right: 6px;}
+}
+@media (max-height: 860px), (max-width: 999.98px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {padding: 10px 14px; row-gap: 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision {padding: 7px 14px 8px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {padding: 8px 14px 9px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board > .comparison-panel {padding: 10px 16px 10px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head {margin-bottom: 4px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-count {align-self: center;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {margin-top: auto;}
+@container run-lane (min-width: 1100.02px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: nowrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {margin-left: 6px;}
+}
+@container run-lane (max-width: 1100px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {flex-wrap: wrap;}
+}
+@container run-lane (min-width: 1100.02px) and (max-width: 1320px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {padding: 0; gap: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {row-gap: 1px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench :is(.journey-outcome, .journey-decision) {row-gap: 4px; align-content: start; margin: 0; padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 0; margin: 0; align-items: center;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {min-height: 0;}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {min-height: 0;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .step-workbench {padding-top: 74px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity {padding-top: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {margin: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {margin: 0;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {border-radius: 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {align-items: center; gap: 8px; min-height: 0; padding: 0 13px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar .jump-latest:not([hidden]) {border-radius: 10px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {align-items: center;}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {padding: 3px 9px;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(60px, var(--up-lane, var(--lane-h)));}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {align-items: center; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {margin: 0; padding: 8px 8px 8px 14px; border-radius: 12px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 15px;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 15px;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page="workspace"] .lane-identity .choice-strip :is(button, a).quiet:not(.up-more, .primary, .secondary) {padding: 0 10px;}
+}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {align-items: center; min-height: 0; padding: 0 11px; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #journey-environments {align-self: flex-start; margin-left: 0;}
+@media (min-width: 960px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > #project-tools {margin: 0; flex-wrap: nowrap;}
+}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: nowrap; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex-wrap: nowrap; align-items: center; gap: 8px;}
+@container run-lane (max-width: 540px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading:has(> .shelf-tools > :nth-child(2)) {flex-wrap: wrap;}
+}
+}

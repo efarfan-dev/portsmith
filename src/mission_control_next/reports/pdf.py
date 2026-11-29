@@ -8,7 +8,7 @@ import io
 import json
 import shlex
 
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.records.journal as store
 from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import identity
 from mission_control_next.storage.identities import sha256
@@ -54,7 +54,7 @@ def current_report(model: dict) -> Any:
 
 def snapshot(model: dict) -> dict:
     """Capture the project evidence shown in the PDF for repeatable rendering."""
-    from mission_control_next.public_data import external
+    from mission_control_next.web_api.public_data import external
 
     view = model["project"]
     data = dict(
@@ -176,7 +176,7 @@ def _label(value: Any) -> Any:
 
 def render(data: Any) -> Any:
     """Render the saved evidence into a PDF readers can review offline."""
-    from mission_control_next.public_data import external
+    from mission_control_next.web_api.public_data import external
 
     data = external(data)
     try:

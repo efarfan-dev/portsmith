@@ -6,7 +6,8 @@ from unittest.mock import patch
 from test_clang_analysis import AnalysisFixture
 
 from mission_control_next.storage.identities import sha256
-from mission_control_next.workflow import execution, journal
+from mission_control_next.workflow.runs import execution
+from mission_control_next.workflow.records import journal
 
 
 class ReviewedExecution(unittest.TestCase):

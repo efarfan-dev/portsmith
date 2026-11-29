@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from mission_control_next import weather
+from mission_control_next.web_api import weather
 
 LOOKUP = {"city": "Lisbon", "country_code": "PT", "latitude": 38.71667, "longitude": -9.13333}
 FORECAST = {
@@ -138,7 +138,7 @@ class Weather(unittest.TestCase):
         import urllib.request
 
         try:
-            from mission_control_next.api import Server
+            from mission_control_next.web_api.server import Server
         except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
             self.skipTest("needs the app's installed packages")
         server = Server(("127.0.0.1", 0), self.workspace, initialize=True)

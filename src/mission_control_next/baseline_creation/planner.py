@@ -9,7 +9,7 @@ import re
 import time
 from uuid import uuid4
 
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.records.journal as store
 import mission_control_next.file_handling.policy as file_policy
 from mission_control_next.file_handling import encodings
 from mission_control_next.storage import project_store
@@ -115,7 +115,7 @@ def proposal(
         if key in options and not isinstance(options[key], dict):
             raise ValueError(key + " must be a JSON object.")
     view, originals, _ = project_store._load(workspace, project, revision)
-    from mission_control_next.workflow.revisions import promotion
+    from mission_control_next.workflow.repairs.revisions import promotion
 
     promoted = promotion(workspace, view["revision"]["id"])
     if promoted and promoted["document"].get("purpose") == "source_translation":

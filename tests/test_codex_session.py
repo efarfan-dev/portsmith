@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from mission_control_next.codex.repair_session import DeliveryError, complete
+from mission_control_next.ai.codex.repair_session import DeliveryError, complete
 
 STAND_IN = Path(__file__).with_name("standin_codex.py")
 QUESTION = b'{"task": "explain"}'
@@ -84,7 +84,7 @@ class CodexSession(unittest.TestCase):
         """
         ticks = iter(range(0, 10**6, 12))
         notes = []
-        with patch("mission_control_next.codex.repair_session.time.monotonic", side_effect=lambda: next(ticks)):
+        with patch("mission_control_next.ai.codex.repair_session.time.monotonic", side_effect=lambda: next(ticks)):
             with self.assertRaises(DeliveryError) as stopped:
                 self.ask("never_answers", notes=notes)
         self.assertEqual(stopped.exception.state, "status_unavailable")

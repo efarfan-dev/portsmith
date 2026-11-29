@@ -54,7 +54,9 @@ class PlannedCommands(unittest.TestCase):
         cls.folder = tempfile.TemporaryDirectory()
         cls.workspace = Path(cls.folder.name)
         app.initialize(cls.workspace)
-        cls.account = patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        cls.account = patch(
+            "mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)
+        )
         cls.account.start()
         cls.plans = {}
 
@@ -167,7 +169,8 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         self.assertIn("Several build roots", str(refused.exception))
 
     def test_a_project_that_cannot_be_planned_leaves_no_run_behind(self):
-        from mission_control_next.workflow import journal, journey
+        from mission_control_next.workflow.records import journal
+        from mission_control_next.workflow.guided import journey
 
         def two_projects():
             buffer = io.BytesIO()

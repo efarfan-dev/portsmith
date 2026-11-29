@@ -12,7 +12,7 @@ import standin_github as github
 from mission_control_next.baseline_creation import capture_kit, portable_format
 from mission_control_next.github import wire
 from mission_control_next.storage.identities import sha256
-from mission_control_next.workflow import portable_baseline
+from mission_control_next.workflow.guided import portable_baseline
 
 
 class PortableCapture(unittest.TestCase):

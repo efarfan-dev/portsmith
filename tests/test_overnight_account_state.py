@@ -7,9 +7,9 @@ from unittest.mock import Mock, patch
 
 import standin_github as github
 
-from mission_control_next.codex import connection
+from mission_control_next.ai.codex import connection
 from mission_control_next.github import account
-from mission_control_next.providers import catalog, login
+from mission_control_next.ai.shared import catalog, login
 from mission_control_next.storage import settings
 
 

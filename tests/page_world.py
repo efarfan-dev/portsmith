@@ -32,12 +32,12 @@ from test_weather import Internet
 from test_whole_check import EXAMPLE, PERSON, STAND_IN_ACCOUNT, StandInModel, answer, the_real_fix
 
 from mission_control_next import application as app
-from mission_control_next import weather
+from mission_control_next.web_api import weather
 from mission_control_next.storage import settings
-from mission_control_next.workflow import journey, journey_execution
+from mission_control_next.workflow.guided import journey, journey_execution
 
 try:
-    from mission_control_next.api import Server
+    from mission_control_next.web_api.server import Server
 except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
     Server = None
 
@@ -76,7 +76,7 @@ def stand_ins(internet, connections):
     return [
         patch.object(weather, "_fetch", internet),
         patch.dict("os.environ", {"PORTSMITH_WEATHER": ""}),
-        patch("mission_control_next.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)),
+        patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)),
         patch(
             "mission_control_next.github.jobs.github_account.github_binding",
             side_effect=lambda workspace, binding: (binding, None),

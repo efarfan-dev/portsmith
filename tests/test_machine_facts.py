@@ -22,7 +22,7 @@ from mission_control_next.github import wire
 from mission_control_next.llvm_clang import machine_facts
 
 try:
-    from mission_control_next.api import Server
+    from mission_control_next.web_api.server import Server
 except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
     Server = None
 

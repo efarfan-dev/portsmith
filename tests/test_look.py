@@ -9,6 +9,13 @@ from mission_control_next.frontend import PAGES, ROOT, read_asset, wide_rules
 LOOK_FILES = ("flag.js", "upgrades.css", "upgrades.js", "cpu3d.js", "matrix.js", "space.js", "chat3d.js", "stopped.css")
 
 
+def look_stylesheets():
+    """Follow the look's public stylesheet entry point in cascade order."""
+    entry = ROOT / "look" / "upgrades.css"
+    imports = re.findall(r'^@import "([a-z-]+\.css)";', entry.read_text(), flags=re.M)
+    return [entry, *(entry.parent / name for name in imports)]
+
+
 class Look(unittest.TestCase):
     def test_every_page_loads_the_look_once_and_before_anything_else(self):
         for name, folder in PAGES.items():
@@ -23,12 +30,22 @@ class Look(unittest.TestCase):
                 self.assertLess(head.index("/__up/upgrades.css"), first_app_sheet)
 
     def test_the_app_serves_every_look_file(self):
-        for name in LOOK_FILES:
+        for name in (*LOOK_FILES, *(sheet.name for sheet in look_stylesheets()[1:])):
             with self.subTest(name):
                 served = read_asset("/__up/" + name)
                 self.assertIsNotNone(served)
                 self.assertEqual(served[0], (ROOT / "look" / name).read_bytes())
                 self.assertIn(served[1], ("text/javascript", "application/javascript", "text/css"))
+
+    def test_each_look_fragment_is_loaded_once(self):
+        sheets = look_stylesheets()
+        content = re.sub(r"/\*.*?\*/", "", sheets[0].read_text(), flags=re.S)
+        statements = [line.strip() for line in content.splitlines() if line.strip()]
+        self.assertTrue(statements[0].startswith("@layer "))
+        self.assertTrue(all(line.startswith("@import ") for line in statements[1:]))
+        on_disk = set((ROOT / "look").glob("*.css")) - {ROOT / "look" / "stopped.css"}
+        self.assertEqual(set(sheets), on_disk)
+        self.assertEqual(len(sheets), len(on_disk))
 
     def test_each_page_gets_its_own_wide_screen_rules(self):
         for name in PAGES:
@@ -70,7 +87,7 @@ class Look(unittest.TestCase):
 
     def test_no_styles_are_kept_for_looks_and_controls_that_no_longer_exist(self):
         """Original and Clean modes, the switch and the Titles control are gone; so are their rules."""
-        sheet = re.sub(r"/\*.*?\*/", "", (ROOT / "look" / "upgrades.css").read_text(), flags=re.S)
+        sheet = re.sub(r"/\*.*?\*/", "", "\n".join(sheet.read_text() for sheet in look_stylesheets()), flags=re.S)
         for gone in (
             r'(?<!:not\()\[data-style\s*=\s*"?clean"?\]',
             r'\[data-upgrades\s*=\s*"?off"?\]',
@@ -84,11 +101,13 @@ class Look(unittest.TestCase):
 
     def test_the_leftover_not_clean_qualifier_does_not_spread(self):
         """44 rules keep it so they still beat an older rule; it must only ever go down from there."""
-        sheet = re.sub(r"/\*.*?\*/", "", (ROOT / "look" / "upgrades.css").read_text(), flags=re.S)
+        sheet = re.sub(r"/\*.*?\*/", "", "\n".join(sheet.read_text() for sheet in look_stylesheets()), flags=re.S)
         self.assertLessEqual(sheet.count(':not([data-style="clean"])'), 45)
 
     def test_reload_on_change_only_runs_under_the_preview_relay(self):
-        script = (ROOT / "look" / "upgrades.js").read_text()
+        entry = (ROOT / "look" / "upgrades.js").read_text()
+        self.assertIn('from "./look-preview.js"', entry)
+        script = (ROOT / "look" / "look-preview.js").read_text()
         guard = script.index('meta[name="portsmith-preview"]')
         self.assertLess(guard, script.index('fetch("/__up/stamp"'))
         for name, folder in PAGES.items():
@@ -132,7 +151,7 @@ class NoStyleWaitsForANameNothingUses(unittest.TestCase):
 
     def test_every_style_rule_can_still_apply_to_something(self):
         waiting = []
-        for sheet in sorted((ROOT / "styles").glob("*.css")) + [ROOT / "look" / "upgrades.css"]:
+        for sheet in sorted((ROOT / "styles").glob("*.css")) + look_stylesheets():
             css = re.sub(r"/\*.*?\*/", "", sheet.read_text(), flags=re.S)
             css = re.sub(r"\"[^\"\n]*\"|'[^'\n]*'", '""', css)
             for prelude in re.findall(r"([^{};]+)\{", css):

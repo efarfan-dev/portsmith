@@ -10,8 +10,8 @@ from typing import Any
 from pathlib import Path
 import re
 
-import mission_control_next.workflow.execution as execution
-import mission_control_next.workflow.journal as store
+import mission_control_next.workflow.runs.execution as execution
+import mission_control_next.workflow.records.journal as store
 import mission_control_next.github.wire as wire
 from mission_control_next.github.artifacts import read_archive
 from mission_control_next.storage.identities import identity

@@ -5,9 +5,11 @@ from unittest.mock import patch
 
 from test_clang_analysis import AnalysisFixture
 
-from mission_control_next import api_actions, application as app
+from mission_control_next.web_api import actions as api_actions
+from mission_control_next import application as app
 from mission_control_next.storage import settings, workflow_scope
-from mission_control_next.workflow import comparison, journal
+from mission_control_next.workflow.workspace import comparison
+from mission_control_next.workflow.records import journal
 
 
 class OlderPageComparison(unittest.TestCase):

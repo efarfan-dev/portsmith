@@ -178,8 +178,6 @@ body[data-page] .comparison-panes button[aria-controls=claude-shell][aria-presse
   body.guided-app #journey-layout.journey-layout-compare :is(#codex-workbench,#claude-workbench) .processor {display:none;}
 }
 @media(prefers-reduced-motion:no-preference) {
-  @keyframes trace-arrival {from {transform:translateX(-110%);} to {transform:translateX(110%);}}
-  @keyframes trace-inspect {from {transform:translateX(-110%);} to {transform:translateX(110%);}}
 }
 @media(forced-colors:active) {
   .journey-layout-compare .lane-identity {border-color:CanvasText;}

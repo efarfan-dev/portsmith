@@ -26,7 +26,7 @@ from test_whole_check import EXAMPLE, PERSON
 
 from mission_control_next import application as app
 from mission_control_next.reports import journey_report, outcomes
-from mission_control_next.workflow import journey, journey_execution
+from mission_control_next.workflow.guided import journey, journey_execution
 
 REMOVED = "[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]\n"
 

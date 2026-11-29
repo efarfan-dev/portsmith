@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 try:
-    from mission_control_next.api import Server
+    from mission_control_next.web_api.server import Server
 except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
     Server = None
 
@@ -167,8 +167,8 @@ class ServerRequests(unittest.TestCase):
         self.assertEqual(after, before, "a refused action changed nothing")
 
     def test_every_address_and_every_action_has_a_declared_shape(self):
-        from mission_control_next import api_reads, api_requests
-        from mission_control_next.api_actions import operations
+        from mission_control_next.web_api import reads as api_reads, requests as api_requests
+        from mission_control_next.web_api.actions import operations
 
         for address, function in api_reads.PAGES:
             with self.subTest(address):
@@ -183,8 +183,8 @@ class ServerRequests(unittest.TestCase):
 
     def test_the_source_can_no_longer_be_translated_before_a_check(self):
         """English is a reading view and a download option at the end; the check runs on the real code."""
-        from mission_control_next.api_actions import operations
-        from mission_control_next.cli import _parser
+        from mission_control_next.web_api.actions import operations
+        from mission_control_next.startup.cli import _parser
 
         key = {"Content-Type": "application/json", "X-Mission-Control-Session": self.server.session_token}
         for gone in ("prepare-translation", "request-translation", "revise-translation"):

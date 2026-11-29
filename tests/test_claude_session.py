@@ -15,8 +15,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from mission_control_next.providers import claude_code
-from mission_control_next.providers.claude import ProviderError
+from mission_control_next.ai.claude import cli as claude_code
+from mission_control_next.ai.claude.api import ProviderError
 
 STAND_IN = Path(__file__).with_name("standin_claude.py")
 MODEL = "claude-stand-in"
@@ -51,7 +51,7 @@ class ClaudeSession(unittest.TestCase):
 
         with (
             patch.object(claude_code.settings, "load", return_value=selected),
-            patch("mission_control_next.providers.claude.binding", return_value=dict(CONNECTION)),
+            patch("mission_control_next.ai.claude.api.binding", return_value=dict(CONNECTION)),
         ):
             return claude_code.complete(
                 Path(self.folder.name),

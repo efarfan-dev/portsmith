@@ -1,0 +1,652 @@
+/* Styles panel finishes, instrument controls, and the project library. */
+@layer base {
+/* ---------- Glow reduced further ----------
+   Less light behind the glass, a clearer (less milky) pane, softer rims, and a calmer processor. */
+html[data-upgrades="on"] body[data-page] {
+  background: radial-gradient(980px 600px at 14% -10%, rgba(70,150,115,.11), transparent 62%), radial-gradient(760px 520px at 82% 44%, rgba(60,140,108,.055), transparent 64%),
+    radial-gradient(900px 600px at 104% 108%, rgba(50,110,86,.085), transparent 60%),
+    radial-gradient(rgba(200,238,219,.085) 1px, transparent 1.3px) 0 0 / 26px 26px, #010403 !important;}
+html[data-upgrades="on"] .up-orb.a {background: radial-gradient(closest-side, rgba(64,190,140,.15), rgba(64,190,140,.05) 46%, transparent 72%);}
+html[data-upgrades="on"] .up-orb.b {background: radial-gradient(closest-side, rgba(120,225,180,.13), rgba(70,170,130,.045) 46%, transparent 72%);}
+html[data-upgrades="on"] .up-orb.c {background: radial-gradient(closest-side, rgba(30,150,125,.16), rgba(30,150,125,.05) 46%, transparent 72%);}
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header),
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail {
+  background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {
+  background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.012) 100%), rgba(4,11,9,.5);
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px 0 0 -.5px rgba(200,245,225,.16), inset 4px 4px 8px -4px rgba(240,255,249,.13) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {
+  background: linear-gradient(180deg, rgba(3,9,7,.2), rgba(3,9,7,.34)), rgba(4,11,9,.5);
+  box-shadow: inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 1.5px 0 0 -.5px rgba(240,255,249,.2), inset -4px -4px 8px -4px rgba(190,240,218,.08),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #journey-layout .branch-shell > .working-area {
+  background: linear-gradient(135deg, rgba(236,255,247,.04) 0, rgba(236,255,247,.012) 30%, transparent 60%), rgba(3,9,7,.68) !important;
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.1), inset -4px -4px 8px -4px rgba(190,240,218,.06),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
+/* The processor and its floor */
+html[data-upgrades="on"] .up-floor-host.up-on .up-pad {filter: brightness(1.15);}
+html[data-upgrades="on"] .up-floor-host.up-open .up-pad {filter: brightness(1.3);}
+html[data-upgrades="on"] .up-cpu.on .up-cores i {animation-name: up-core-on-soft;}
+@keyframes up-core-on-soft {0%, 100% {background: rgba(225,255,240,.14);} 9% {background: rgba(234,255,245,.8);} 18% {background: rgba(214,255,236,.34);} 55% {background: rgba(234,255,245,.6);} 64% {background: rgba(225,255,240,.14);}}
+html[data-upgrades="on"] .up-cpu.on .up-lock i {filter: none;}
+html[data-upgrades="on"] .up-scan {box-shadow: 0 0 8px rgba(120,240,190,.2), inset 0 0 12px rgba(120,240,190,.1);}
+html[data-upgrades="on"] .up-sparks i {box-shadow: 0 0 4px rgba(140,255,205,.6);}
+html[data-upgrades="on"] .up-page .pk.glow {stroke: rgba(130,235,190,.18); stroke-width: 7;}
+
+/* ---------- Side by side (Compare models) ----------
+   In Compare mode the app gives each run a different layout that outranked the stage-pane rules.
+   These carry more weight, so each run keeps the same order (stage, run bar, work pane) and
+   measures its own width, which is what switches on the narrow-column layout. */
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout .branch-shell {display: flex !important; }
+
+/* ---------- Side by side, tidied ----------
+   In a narrow run: one row for who is running, what the step is about and the clock; one row of
+   compact actions. Both runs get the same stage and bar heights, so their rows line up. */
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices:not([hidden]) {display: contents !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity :is(.lane-provider-mark, .lane-name) {order: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {order: 1; min-width: 0; justify-content: flex-end;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3;  flex-wrap: wrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {height: 32px !important; }
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start; }
+  /* The stage's main line reads the same whether the app writes it as a heading or as plain text */
+  html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input strong {
+    background-image: var(--title-foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: .1em; display: block;
+    filter: drop-shadow(0 1px 1px rgba(0,0,0,.65));}
+}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input strong {font-size: clamp(22px, 2.5vw, 34px); line-height: 1.02; letter-spacing: -.045em;
+  background-image: var(--title-foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; padding-bottom: .1em; display: block;}
+
+/* ---------- The processor is never covered ----------
+   The scan is now only a thin frame of light (it used to be a tinted square that sat over the chip),
+   and the small Workbench chips have no scan or brackets at all. */
+html[data-upgrades="on"] .up-scan {background: none; box-shadow: none; border: 1px solid rgba(190,255,225,.55);}
+html[data-upgrades="on"] .board-die :is(.up-scan, .up-lock, .up-sparks) {display: none !important;}
+
+/* ---------- Glow: a little stronger again, and it roams ----------
+   Three lights travel slowly round the whole window on different routes, so the glass panels
+   pick up light in turn instead of always in the same corners. */
+html[data-upgrades="on"] .up-orb.a {background: radial-gradient(closest-side, rgba(64,190,140,.22), rgba(64,190,140,.07) 46%, transparent 72%); animation: up-roam-a 80s ease-in-out infinite;}
+html[data-upgrades="on"] .up-orb.b {background: radial-gradient(closest-side, rgba(120,225,180,.19), rgba(70,170,130,.065) 46%, transparent 72%); animation: up-roam-b 96s ease-in-out infinite;}
+html[data-upgrades="on"] .up-orb.c {background: radial-gradient(closest-side, rgba(30,150,125,.23), rgba(30,150,125,.075) 46%, transparent 72%); animation: up-roam-c 112s ease-in-out infinite;}
+@keyframes up-roam-a {0%, 100% {transform: translate(0, 0);} 25% {transform: translate(46vw, 10vh);} 50% {transform: translate(58vw, 62vh);} 75% {transform: translate(8vw, 70vh);}}
+@keyframes up-roam-b {0%, 100% {transform: translate(0, 0);} 25% {transform: translate(-38vw, 34vh);} 50% {transform: translate(-70vw, -6vh);} 75% {transform: translate(-30vw, -26vh);}}
+@keyframes up-roam-c {0%, 100% {transform: translate(0, 0);} 25% {transform: translate(36vw, -44vh);} 50% {transform: translate(-22vw, -66vh);} 75% {transform: translate(-30vw, -18vh);}}
+
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button:not(.primary) svg {display: none !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex-wrap: nowrap; overflow: hidden;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;}
+}
+
+/* ---------- Compare models: blended colours, and a stage sized for half the window ---------- */
+/* The comparison run's colour was a separate blue. It is now a sea-glass tone next to the primary
+   run's mint, so the two runs are still told apart but belong to one palette. */
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #claude-shell :is(.lane-provider-mark) {background-color: #07110f !important;}
+/* "Pulse replay" is not shown */
+html[data-upgrades="on"] .comparison-toolbar .replay-launch {display: none !important;}
+/* Stage and run bar are one surface: the stage darkens smoothly into the bar, the board's lines
+   dissolve before they reach it, and the line between them is only a faint hairline. */
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {
+  background: linear-gradient(180deg, transparent 52%, rgba(3,9,7,.3) 100%), linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.012) 100%), rgba(4,11,9,.5) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {background: linear-gradient(rgba(3,9,7,.3), rgba(3,9,7,.3)), rgba(4,11,9,.5) !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench > .up-floor {-webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 97%); mask-image: linear-gradient(180deg, #000 50%, transparent 97%);}
+@container run-lane (max-width: 820px) {
+  /* The actions share the full width of the bar instead of bunching at the left */
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {overflow: visible;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {justify-content: center; min-width: 0;}
+  /* The stage: title and target stacked on the left, the processor on the right at a size that suits the column */
+  html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-die {height: 92px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-cpu {transform: scale(.6);}
+  html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input-caption {font-size: 11.5px;}
+  html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .journey-decision {row-gap: 10px;}
+}
+
+/* The app draws its own flat circuit picture (a chip outline with pins and traces) over each run's
+   stage. It sat on top of the 3D processor, so it is not shown in Upgraded mode; the 3D chip and
+   its own board take its place. */
+html[data-upgrades="on"] #journey-layout .branch-shell > svg.run-circuit-board {display: none !important;}
+
+/* Chat: the conversation starts below the top ruler, and its text has a faint split of colour like projected light */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {text-shadow: -.6px 0 rgba(120,255,240,.28), .6px 0 rgba(205,255,170,.2), 0 0 12px rgba(120,255,200,.18);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {-webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);}
+
+/* ---------- Compare Overview, brought up to the rest of the app ----------
+   Same glass panes, the same title lettering, the same buttons, and the comparison run in the
+   same sea-glass colour as on the side-by-side page (it was amber here). */
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {background: none !important;  box-shadow: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview :is(.comparison-verdict, .comparison-panel) {background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
+
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important; position: relative;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-verdict {align-items: center;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline {align-items: center;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline h2 {padding-bottom: .1em;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {height: 38px !important; background: linear-gradient(145deg, rgba(120,225,180,.24), rgba(120,225,180,.05)) !important;
+  box-shadow: inset 0 1px 0 rgba(240,255,249,.25) !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-file {letter-spacing: .08em; text-transform: uppercase; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {margin-top: 6px; height: 40px !important;
+  background-color: #8fe0c0 !important;  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;}
+/* The two run cards */
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run {--ink: #8ee4b5; background: linear-gradient(160deg, rgba(236,255,247,.07), rgba(236,255,247,.015)) !important;
+  box-shadow: inset 0 1px 0 rgba(240,255,249,.14) !important; transition: transform .25s cubic-bezier(.16,1,.3,1), border-color .25s, background .25s; position: relative; overflow: hidden;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run[data-lane="comparison"] {--ink: #8fe9dd;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run::before {content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--ink); opacity: .9;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run:hover {transform: translateY(-2px);  background: linear-gradient(160deg, rgba(236,255,247,.11), rgba(236,255,247,.03)) !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-name {letter-spacing: .1em; text-transform: uppercase; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {height: 4px !important; background: rgba(200,238,219,.14) !important; overflow: hidden;}
+/* Section heads inside the two lower panes */
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel h3 svg {color: #a6e6c9;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {height: 32px;  background: rgba(3,9,7,.4) !important; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover { background: rgba(200,238,219,.07) !important;}
+/* The pending checks list */
+html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li { margin-inline: -10px; border-radius: 9px; transition: background .2s, transform .25s cubic-bezier(.16,1,.3,1);}
+html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li:hover {background: rgba(200,238,219,.06); transform: translateX(3px);}
+/* The measurements table */
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead {background: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th {background: none !important;  letter-spacing: .1em; text-transform: uppercase; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th button {letter-spacing: inherit; text-transform: inherit; background: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody tr {background: none !important; transition: background .2s;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody tr:hover {background: rgba(200,238,219,.045) !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody :is(td, th) { background: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody td {font-variant-numeric: tabular-nums;}
+
+/* ---------- Pop-ups, brought up to the theme ----------
+   Every dialog except the chat is a glass pane over the dimmed, blurred app, with the same
+   title lettering, fields and buttons as the pages. */
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5);
+
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important; background: linear-gradient(135deg, rgba(236,255,247,.07) 0, rgba(236,255,247,.02) 34%, transparent 62%), rgba(4,11,9,.78) !important; color: #effcf5; overflow: hidden;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat)::backdrop {background: radial-gradient(ellipse at 50% 40%, rgba(1,7,5,.6), rgba(0,2,1,.86)) !important; -webkit-backdrop-filter: blur(7px) saturate(120%); backdrop-filter: blur(7px) saturate(120%);}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {background: none !important; }
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(button, .button, a.button) {transition: background .2s, border-color .2s, transform .15s;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary {background-color: #8fe0c0 !important;  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;
+  background-image: linear-gradient(110deg, transparent 38%, rgba(255,255,255,.55) 50%, transparent 62%); background-size: 260% 100%; background-position: 135% 0; background-repeat: no-repeat;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary:hover:not(:disabled) {background-position: -45% 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary:disabled {opacity: .5; box-shadow: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary {background: rgba(236,255,247,.06) !important;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary:hover:not(:disabled) {background: rgba(236,255,247,.11) !important; }
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet {background: none !important;  }
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet:hover:not(:disabled) {background: rgba(200,238,219,.07) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button:active:not(:disabled) {transform: translateY(1px);}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {background-color: rgba(3,9,7,.5) !important;
+  box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(.dialog-actions, footer, menu) { background: none !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(label, legend) {color: #cfe2d8;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) table thead {background: none !important;}
+
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {animation: up-dialog-in .5s cubic-bezier(.16,1,.3,1);}
+@keyframes up-dialog-in {from {opacity: 0; transform: translateY(14px) scale(.985);}}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {animation: none;}}
+
+/* ---------- Chat heading: "Portsmith Core" in place of "Explanation chat" ---------- */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {content: "Portsmith Core"; font-size: clamp(20px, 1.7vw, 25px); line-height: 1.1; letter-spacing: -.035em;}
+
+/* ---------- Transitions, simplified ----------
+   A plain fade is the only page and tab transition (see "Page changes" below). The extra entrances that
+   used to run on top of it are off: they restarted whenever the app redrew a panel, which is what
+   looked broken when clicking around quickly. */
+html[data-upgrades="on"] .up-t .up-matrix .on {animation: up-dot-sheen 10s linear infinite; animation-delay: calc(var(--x) * 60ms);}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {animation: up-dialog-in .75s cubic-bezier(.16,1,.3,1);}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat {animation: up-holo 9s steps(1, end) infinite, up-chat-in .9s cubic-bezier(.16,1,.3,1);}
+@keyframes up-chat-in {from {opacity: 0; transform: scale(.985);}}
+
+/* ---------- Hidden stays hidden ----------
+   Several rules above set how the Workbench's parts are laid out. When the app hides one of those
+   parts (for example the second run when Compare models is off), it must stay hidden: otherwise it
+   sits invisibly over the page and swallows clicks. This rule outranks every layout rule above. */
+html[data-upgrades="on"][data-upgrades] body[data-page="workspace"][data-page] #main-content#main-content #journey-layout#journey-layout
+  :is(.branch-shell, .step-workbench, .lane-identity, .working-area, .header-choices, .choice-context, .choice-strip, .run-surfaces, .run-usage)[hidden] {display: none !important;}
+
+/* ---------- Tabs inside a page ----------
+   When the app shows a different tab (Terminal, Files, Changes, Checks, history) or a different
+   Compare view, the part that has just appeared fades in. It runs only at the moment a part goes
+   from hidden to shown, it never delays a click, and the app redrawing a list does not restart it. */
+@keyframes up-pane-in {from {opacity: 0;} to {opacity: 1;}}
+html[data-upgrades="on"] body[data-page] .shelf-panel > :is(.journey-secondary, .dock-output, .shelf-checks, .shelf-history):not([hidden]) {animation: up-pane-in .6s cubic-bezier(.4, 0, .2, 1) both;}
+html[data-upgrades="on"] body[data-page] #comparison-overview:not([hidden]) > *, html[data-upgrades="on"] body[data-page] #journey-layout > .branch-shell:not([hidden]) {animation: up-pane-in .7s cubic-bezier(.4, 0, .2, 1) both;}
+html[data-upgrades="on"] body[data-page] .account-detail > :not([hidden]), html[data-upgrades="on"] body[data-page] #library-content > :not([hidden]) {animation: up-pane-in .6s cubic-bezier(.4, 0, .2, 1) both;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {display: inline-block; height: auto; background: none; transform: none !important;}
+
+/* The tab fade is applied to each glass pane itself, never to a box that contains glass panes:
+   fading a container switches off the blur of the glass inside it. It also leaves nothing behind
+   once it has finished. */
+
+/* ---------- Page changes, without the browser's own crossfade ----------
+   The browser's built-in page crossfade freezes input while it runs, so clicks made during it were
+   dropped and the two pages ghosted over each other. Instead: this page's panels fade out, the
+   next page's panels fade in. The side panel and the board never fade, and every click counts. */
+html[data-upgrades="on"].up-leaving :is(.up-host, .step-workbench, .lane-identity):not(.app-rail) {opacity: 0; }
+
+/* Chat messages: a slightly denser backing, so text stays easy to read over the brighter core */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.74);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.74);}
+
+/* ---------- File search: one field, not a box inside a box ----------
+   The search has its own frame with the icon in it. The typing area inside had picked up the
+   general field styling as well, so two borders were drawn. The frame is the field; the typing
+   area inside it is plain. */
+html[data-upgrades="on"] body[data-page] #main-content .file-search {box-sizing: border-box; height: 36px; background: rgba(3,9,7,.46) !important;
+   box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s; cursor: text;}
+
+html[data-upgrades="on"] body[data-page] #main-content .file-search:focus-within { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search svg {flex: none; color: #a9c5b7;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search input {flex: 1 1 auto; min-width: 0; height: 100% !important;  background: none !important; box-shadow: none !important;
+  color: #effcf5; font: 500 13px/1 "Onest", system-ui, sans-serif;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search input::placeholder {color: #8fa89b;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search input::-webkit-search-cancel-button {filter: invert(.8);}
+
+/* ---------- From and to, in the Workbench heading ----------
+   The join between the two platforms was a 20-pixel line with an orange dot and a tiny arrowhead
+   that did not line up. It is now a clear lead: a dot where it starts, an arrowhead where it ends,
+   and a point of light that travels along it. */
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus {height: 11px !important; align-self: center; overflow: visible;
+  background: linear-gradient(90deg, rgba(166,230,201,.95), rgba(166,230,201,.55)) 7px 50% / calc(100% - 13px) 1px no-repeat !important;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::before {inset: 50% auto auto 0 !important; height: 5px !important;
+   background: #a6e6c9 !important; box-shadow: 0 0 0 2.5px rgba(166,230,201,.22) !important; transform: none !important;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::after {inset: 50% 1px auto auto !important; height: 6px !important;
+  background: none !important;    transform: rotate(45deg) !important;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {display: block !important; top: 50% !important; left: 7px; height: 4px !important;
+  background: #f1fff8 !important; box-shadow: 0 0 6px rgba(140,255,205,.9) !important; transform: none !important; }
+@keyframes up-route-run {0% {left: 7px; opacity: 0;} 15% {opacity: 1;} 80% {opacity: 1;} 100% {left: calc(100% - 12px); opacity: 0;}}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {opacity: 0;}}
+
+/* ---------- The run bar at ordinary widths ----------
+   One row could not hold the run, the file path, four actions and the clock, so the path was cut
+   short and an action dropped to a second line. Now it is two tidy rows whenever the bar is not
+   very wide: who is running, the full path and the clock; then the actions, with the "why"
+   question set apart at the far end. */
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices:not([hidden]) {display: contents !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity :is(.lane-provider-mark, .lane-name) {order: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {order: 1; min-width: 0; align-self: center; justify-content: flex-start;
+    border-left: 1px solid rgba(200,238,219,.16); min-height: 30px;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3; }
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {flex: 0 0 auto;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {margin-left: auto;}
+}
+
+/* File search, when in use: only the frame lights up. The typing area inside never draws its own
+   ring or border, whether hovered or focused. */
+html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) { box-shadow: none !important; background: none !important;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search:focus-within { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 2px rgba(145,223,192,.2) !important;}
+
+/* Run bar actions: only the "why" question sits apart at the far end; every other action stays in line */
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {margin-left: 0;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button:is(.review-chat, .keep-reason) {margin-left: auto;}
+}
+
+/* ---------- Terminal pane in a narrow column (side by side) ----------
+   Two faults: (1) with no output yet, the pane was laid out in two columns with everything in the
+   empty first one, so the title's captions and the "output will appear" note were squeezed to one
+   letter per line; (2) the controls wrapped onto three rows and left almost no room for the log. */
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane > * {min-width: 0; max-width: 100%;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-face {min-width: 0;}
+html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-mast {min-width: 0; flex: 1 1 0;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.console-channel, .terminal-origin, .console-scale) {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-empty {white-space: normal; overflow-wrap: break-word;}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar {flex: 1 1 100%; width: 100%; }
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, a, summary, select, input) {height: 30px !important; }
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar :is(button, .log-options) {flex: 0 0 auto;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker {flex: 1 1 0; min-width: 64px;}
+  html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {text-overflow: ellipsis;}
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar input {flex: 0 1 92px; min-width: 54px;}
+  html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-output, .terminal-empty) {margin: 6px 10px 10px; padding: 10px 14px 16px;}
+}
+/* The stray scrollbar under the two runs: the runs' shadow margins made the row 14 pixels wider than its box */
+
+/* ---------- A smoother chat ----------
+   Two things made it heavy: every message blurred the moving picture behind it, and the whole app
+   kept animating underneath a blurred backdrop. Messages now have a plain dark backing, and the
+   page behind holds still while the chat is open. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {
+  background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.84);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.84);}
+
+/* ---------- Chat: no "selected evidence" ----------
+   The evidence picker and the line about selected evidence are not shown. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-evidence, html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-send .chat-hint {display: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-send {justify-content: flex-end;}
+/* A new message is swept by a band of light as it arrives */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {position: relative; overflow: hidden;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::after {content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 40%, rgba(200,255,230,.26) 50%, transparent 60%) 140% 0 / 260% 100% no-repeat; animation: up-turn-sweep 1.1s cubic-bezier(.16,1,.3,1) both;}
+@keyframes up-turn-sweep {from {background-position: 140% 0;} to {background-position: -50% 0;}}
+/* The frame's corner brackets brighten once as the chat opens */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat::after {content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(#fff, #fff) 0 0 / 38px 2px no-repeat, linear-gradient(#fff, #fff) 0 0 / 2px 38px no-repeat, linear-gradient(#fff, #fff) 100% 0 / 38px 2px no-repeat, linear-gradient(#fff, #fff) 100% 0 / 2px 38px no-repeat,
+    linear-gradient(#fff, #fff) 0 100% / 38px 2px no-repeat, linear-gradient(#fff, #fff) 0 100% / 2px 38px no-repeat, linear-gradient(#fff, #fff) 100% 100% / 38px 2px no-repeat, linear-gradient(#fff, #fff) 100% 100% / 2px 38px no-repeat;
+  filter: drop-shadow(0 0 6px rgba(160,255,215,.9)); opacity: 0; animation: up-corners 1.6s ease-out .15s both;}
+@keyframes up-corners {0% {opacity: 0;} 18% {opacity: 1;} 100% {opacity: 0;}}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::after, html[data-upgrades="on"] body[data-page] dialog.explanation-chat::after {animation: none; display: none;}}
+
+/* ---------- Stage panel: one piece, a fixed size, and a little shorter ----------
+   The stage and the run bar are now truly one panel: a single glass surface whose board of lines
+   runs from the processor across the whole of it, behind the run bar as well. Its height is fixed
+   for each layout, so it is the same on every step and never jumps as the content changes.
+   (How: the stage part is made as tall as the whole panel, and the run bar lies over its lower part.) */
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 132px; --lane-h: 62px;
+  height: calc(var(--stage-h) + var(--lane-h)) !important;
+
+
+  background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
+  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
+    0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 62px;
+  height: var(--lane-h) !important; position: relative; z-index: 2; overflow: hidden;
+  background: none !important;
+  box-shadow: none !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 66px !important; }
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.74);}
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 126px; --lane-h: 116px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; align-content: flex-start;}
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 124px; --lane-h: 114px; }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 114px; }
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 60px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.6);}
+}
+
+/* ---------- The chat's nameplate ----------
+   In place of a small icon and a plain title: a turning core emblem, a status line, the name in
+   large lettering with a lit rule under it, and the context in small type. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading {min-height: 92px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {position: relative; flex: none; height: 54px; overflow: visible;
+  background: radial-gradient(circle, rgba(160,255,215,.26) 0, rgba(160,255,215,.05) 46%, transparent 62%) !important;
+  box-shadow: 0 0 22px -4px rgba(120,255,200,.7), inset 0 0 14px rgba(120,255,200,.25);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph svg {display: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph::before {content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: #c8ffe6; border-bottom-color: rgba(166,242,207,.5);
+  animation: up-core-turn 7s linear infinite;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph::after {content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: radial-gradient(circle, #f1fff8 0, #a6f2cf 55%, rgba(166,242,207,0) 72%); box-shadow: 0 0 14px 2px rgba(140,255,205,.8); animation: up-core-beat 2.6s ease-in-out infinite;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title {display: grid !important; gap: 3px; min-width: 0; flex: 1 1 auto;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {content: "[//  AI CORE  ·  ONLINE  ]"; font: 600 11px/12px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .18em; color: #91dfc0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {position: relative; width: fit-content; max-width: 100%; filter: drop-shadow(0 0 14px rgba(120,255,200,.45)) drop-shadow(0 1px 1px rgba(0,0,0,.65));}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::after {display: block !important; left: 0; right: -60px; bottom: 0; height: 2px; transform: none !important;
+  background: linear-gradient(90deg, rgba(240,255,248,.95), rgba(240,255,248,.95)) 0 0 / 34% 100% no-repeat, linear-gradient(90deg, rgba(166,242,207,.75), rgba(166,242,207,.06)) !important;
+  animation: up-nameplate 5.5s cubic-bezier(.4, 0, .2, 1) infinite;}
+@keyframes up-nameplate {0% {background-position: -40% 0, 0 0;} 60%, 100% {background-position: 150% 0, 0 0;}}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title p {letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+
+/* ---------- The message box: one line, with Send beside it ---------- */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer::before {left: 16px !important; top: 50% !important; margin-top: -8px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {grid-column: 1; height: 44px; max-height: 132px; resize: none; font-size: 15px; line-height: 1.45;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea::placeholder {color: #9fb8ab;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {grid-column: 2;  display: flex; align-items: center;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send button {height: 40px; gap: 8px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within { box-shadow: 0 16px 34px -14px rgba(120,255,200,.75) !important;}
+
+/* ---------- Messages as projected text ---------- */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.8);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.8);}
+
+/* The processor sits a little higher so it clears the clock below it */
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {position: relative; top: -12px;}
+
+/* ---------- A small nameplate, so the core is the star ---------- */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {height: 28px !important; box-shadow: 0 0 12px -3px rgba(120,255,200,.6), inset 0 0 8px rgba(120,255,200,.2) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph::before {inset: -5px; border-width: 1px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph::after {width: 8px; height: 8px; margin: -4px 0 0 -4px; box-shadow: 0 0 8px 1px rgba(140,255,205,.8);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title {grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 14px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {grid-column: 2; grid-row: 1; font-size: 11px; letter-spacing: .16em;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {grid-column: 1; grid-row: 1; filter: drop-shadow(0 0 8px rgba(120,255,200,.35)) drop-shadow(0 1px 1px rgba(0,0,0,.65)) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::after {height: 1px; right: -24px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title p {grid-column: 1 / -1; grid-row: 2; }
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle {height: 30px; padding: 0 11px 0 9px; font-size: 11px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle svg {width: 15px; height: 15px;}
+/* Messages take a little less of the stage */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {max-width: 58ch; background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.72);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.72);}
+
+/* ---------- Room under the actions ----------
+   The action buttons were touching the bottom edge of the stage panel. The run bar is a little
+   taller so there is a clear margin under them, the same as the margin at the panel's sides. */
+@container run-lane (max-width: 1500px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 120px; --lane-h: 138px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 138px; }
+}
+@container run-lane (max-width: 820px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 118px; --lane-h: 136px;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 136px; }
+}
+
+/* ---------- The chat as one picture ----------
+   The messages and the message box used to sit on dark rectangles with hard edges, which cut the
+   globe behind them and read as boxes laid over a picture. Now there are no boxes: behind the
+   words the light simply thins out, with soft edges. One sheet of scan lines lies over words and
+   picture alike, and the flicker and the tear take both together. */
+.up-veil {display: none;}
+/* Words for a screen reader only: on the page, not on the screen. */
+.up-sr {position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil {display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 4px);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil.dim {background-color: rgba(0,0,0,.2);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil::before {content: ""; position: absolute; left: 0; right: 0; top: -140px; height: 140px; background: linear-gradient(180deg, transparent, rgba(0,0,0,.24), transparent);
+  animation: up-veil-drop 7s linear infinite; will-change: transform;}
+@keyframes up-veil-drop {to {transform: translateY(calc(100vh + 160px));}}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil::before {animation: none; display: none;}}
+
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: none !important; z-index: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::before {display: block !important; content: ""; position: absolute; inset: -22px -80px -22px -16px; width: auto; height: auto; z-index: -1; pointer-events: none; border-radius: 0;
+  background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,0) 70%), rgba(2,8,6,.7);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 130px), transparent), linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 130px), transparent), linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user::before {inset: -22px -16px -22px -80px; background: linear-gradient(270deg, rgba(170,255,220,.11), rgba(170,255,220,0) 70%), rgba(2,8,6,.7);
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 16px, #000 calc(100% - 100px), transparent), linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(270deg, transparent, #000 16px, #000 calc(100% - 100px), transparent), linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 26px), transparent);}
+
+/* The message box is the projector's base: its light gathers in the middle and dies away to
+   both ends, and its line fades out instead of stopping. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {
+  background: linear-gradient(90deg, rgba(166,242,207,0), rgba(166,242,207,.9) 18%, rgba(166,242,207,.9) 82%, rgba(166,242,207,0)) left bottom / 100% 1.5px no-repeat,
+    radial-gradient(50% 135% at 50% 100%, rgba(120,255,200,.17) 0, rgba(2,8,6,.62) 46%, rgba(2,8,6,.5) 72%, rgba(2,8,6,0) 100%) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {
+  background: linear-gradient(90deg, rgba(200,255,230,0), #dcfff0 16%, #dcfff0 84%, rgba(200,255,230,0)) left bottom / 100% 1.5px no-repeat,
+    radial-gradient(50% 135% at 50% 100%, rgba(120,255,200,.24) 0, rgba(2,8,6,.64) 46%, rgba(2,8,6,.5) 72%, rgba(2,8,6,0) 100%) !important;}
+
+/* When the projection tears for an instant, the words go with it. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear :is(.chat-thread, .dialog-heading) {transform: translate3d(5px, 0, 0) skewX(-.5deg); opacity: .84;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-composer {transform: translate3d(-4px, 0, 0);}
+
+/* The glow under the message box is drawn by the picture itself now (a pool of light on the base),
+   so the box has no rectangular glow of its own. Messages dissolve at the top and bottom of the
+   conversation as they scroll away, instead of being cut off in a straight line. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer, html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {box-shadow: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {-webkit-mask-image: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(180deg, transparent, #000 26px, #000 calc(100% - 22px), transparent);}
+
+/* ---------- The chat as one picture, second pass ----------
+   No dark bands behind the messages any more: only the faintest thinning of the light, and a close
+   dark edge round the letters themselves. The accent beside each message is drawn by the picture.
+   The words lean with the picture as the pointer moves, and a sparse layer of light and dust
+   passes in front of them. */
+.up-field-front {display: none;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-field-front {display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {transform: translate3d(calc(var(--up-px) * 1px), calc(var(--up-py) * 1px), 0);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-thread {transform: translate3d(calc(var(--up-px) * 1px + 5px), calc(var(--up-py) * 1px), 0) skewX(-.5deg);}
+
+
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::before {inset: -34px -110px -34px -30px; background: rgba(2,8,6,.34);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 170px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 170px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user::before {inset: -34px -30px -34px -110px; background: rgba(2,8,6,.34);
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 60px, #000 calc(100% - 140px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
+  mask-image: linear-gradient(270deg, transparent, #000 60px, #000 calc(100% - 140px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn, html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p, html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > small {text-shadow: 0 0 2px rgba(0,9,6,.95), 0 0 5px rgba(0,9,6,.85), 0 0 12px rgba(0,9,6,.6), 0 0 22px rgba(0,9,6,.4);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {color: #f0fff8;}
+
+/* ---------- Endless space ----------
+   The chat fills the whole window and is its own deep space: nothing of the page shows through,
+   and the picture runs off every edge instead of stopping at a frame. */
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {height: 100dvh !important; inset: 0 !important;
+  background-color: #010504 !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog::backdrop {background: #010504 !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: none !important;}
+
+/* The weather panel can be clicked to preview the other kinds of sky. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-over-sky {cursor: pointer;}
+
+/* ---------- The chat is called Portsmith, and its name is the logo ----------
+   The title is the app's own wordmark, whose first letter is the anvil mark. The separate round emblem beside
+   it is gone, so the logo leads. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {display: block !important; height: 22px !important;
+  background: url("/images/portsmith-wordmark.png") left center / contain no-repeat !important; filter: drop-shadow(0 0 7px rgba(120,255,200,.42)); box-shadow: none !important; }
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {display: none !important;}
+
+/* A preview-only button in the chat's top bar for trying the ways the side panels can be arranged. */
+
+/* In a window of middling width the conversation gives up some of its width, so there is still
+   room for the side panels (they used to vanish below about 1,200 pixels). */
+
+/* Dragging on an empty part of the chat turns the sphere. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-turning {cursor: grabbing; user-select: none; -webkit-user-select: none;}
+
+/* ---------- Easier reading ----------
+   The words come first. Behind each message the picture is shaded more deeply (still with soft
+   edges, no box); the message text is larger, heavier and pure white with a close dark edge; the
+   scan lines across the chat are much fainter; and the words no longer flicker or jolt when the
+   projection does. Small labels are larger and brighter. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil {background: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 4px);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::before {inset: -18px -84px -18px -26px; background: rgba(1,7,5,.7);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 104px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 104px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user::before {inset: -18px -26px -18px -84px; background: rgba(1,7,5,.7);
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 30px, #000 calc(100% - 84px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(270deg, transparent, #000 30px, #000 calc(100% - 84px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {font-weight: 500;
+  }
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {color: #c8f3de;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-thread {transform: translate3d(calc(var(--up-px) * 1px), calc(var(--up-py) * 1px), 0); opacity: 1;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .dialog-heading, html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-composer {transform: none; opacity: 1;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat {animation: up-chat-in .9s cubic-bezier(.16,1,.3,1);}
+
+/* ---------- The title row: the logo and one live status ----------
+   The sentence under the logo is gone. "Online" said nothing useful (the chat is open, so of
+   course it is), so in its place is a small status that tells you what Portsmith is doing right
+   now: Ready, Thinking or Speaking, with a light that beats slowly at rest and quickly at work. */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title p {display: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {justify-self: start; align-self: center; display: inline-flex; align-items: center; box-sizing: border-box; height: 24px; padding: 0 11px 0 25px;
+  border: 1px solid rgba(166,242,207,.34);
+  background: radial-gradient(circle at 12px 50%, #8dffca 0 3px, rgba(141,255,202,.32) 3.6px var(--up-beat), transparent calc(var(--up-beat) + .6px)), rgba(160,255,215,.05);
+  animation: up-status-beat 2.6s ease-in-out infinite;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat[data-voice-phase="thinking"] .dialog-heading .evidence-title::before {border-color: rgba(200,255,230,.7); background-color: rgba(160,255,215,.11); animation-duration: .7s;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat[data-voice-phase="speaking"] .dialog-heading .evidence-title::before {border-color: rgba(200,255,230,.7); background-color: rgba(160,255,215,.11); animation-duration: 1.1s;}
+@keyframes up-status-beat {0%, 100% {--up-beat: 4.2px;} 50% {--up-beat: 8px;}}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {animation: none;}}
+
+/* ---------- The app and the chat are one place ----------
+   Every page now sits in the same deep star field as the chat, under its circuit board, and the
+   button that opens the chat is the particle sphere itself, small and live. */
+html[data-upgrades="on"] .up-pageboard .up-space {position: absolute; inset: 0; width: 100%; height: 100%;}
+html[data-upgrades="on"] .up-core-button .up-orb-live {width: 40px; height: 40px; display: block;}
+html[data-upgrades="on"] .up-core-button.has-orb svg {display: none !important;}
+html[data-upgrades="on"] .up-core-button.has-orb {width: 46px; height: 46px;}
+
+/* ---------- More of the chat's look across the app ----------
+   1. Two lit corners on every glass panel, the mark the chat's panels carry (curved here, to
+      follow the panels' rounded corners).
+   2. The one status label in the app ("Connected") in the chat's chip style, with the same
+      beating light.
+   3. A shortcut on an empty Projects list to a list that has something in it. */
+.up-corners {display: none;}
+html[data-upgrades="on"] .up-corners {display: block; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; border: 1.5px solid rgba(232,255,244,.92);
+  -webkit-mask: linear-gradient(#000 0 0) top right / 34px 34px no-repeat, linear-gradient(#000 0 0) bottom left / 34px 34px no-repeat;
+  mask: linear-gradient(#000 0 0) top right / 34px 34px no-repeat, linear-gradient(#000 0 0) bottom left / 34px 34px no-repeat;
+  filter: drop-shadow(0 0 5px rgba(120,255,200,.5)); translate: 0 var(--sy, 0px);}
+html[data-upgrades="on"] #app-shell .app-rail > .up-corners {-webkit-mask-size: 24px 24px; mask-size: 24px 24px;}
+
+html[data-upgrades="on"] .connection-status {display: inline-flex !important; align-items: center; box-sizing: border-box; height: 24px;
+  text-transform: uppercase;
+   box-shadow: none !important;
+  background: radial-gradient(circle at 12px 50%, #9db8ab 0 3px, transparent 3.6px), rgba(200,238,219,.04) !important;}
+html[data-upgrades="on"] .connection-status::before, html[data-upgrades="on"] .connection-status::after {display: none !important;}
+html[data-upgrades="on"] .connection-status.success {
+  background: radial-gradient(circle at 12px 50%, #8dffca 0 3px, rgba(141,255,202,.32) 3.6px var(--up-beat), transparent calc(var(--up-beat) + .6px)), rgba(160,255,215,.06) !important;
+  animation: up-status-beat 2.6s ease-in-out infinite;}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] .connection-status.success {animation: none;}}
+
+.up-empty-jump {display: none;}
+html[data-upgrades="on"]:not([data-style="clean"]) .up-empty-jump {all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; margin: 12px 0 2px; cursor: pointer; white-space: nowrap;
+  font: 600 13px/1 var(--heading, "Outfit", system-ui, sans-serif); color: #effcf5; border: 1px solid rgba(166,242,207,.5); border-radius: 10px; background: rgba(160,255,215,.09);
+  box-shadow: inset 0 1px 0 rgba(240,255,249,.14); transition: background .2s, border-color .2s, transform .15s;}
+html[data-upgrades="on"] .up-empty-jump strong {font: 600 11px/1 "Martian Mono", "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .08em; padding: 4px 7px; border-radius: 6px; background: rgba(160,255,215,.16); color: #c8ffe6;}
+html[data-upgrades="on"] .up-empty-jump:hover {background: rgba(160,255,215,.16); border-color: #c8ffe6;}
+html[data-upgrades="on"] .up-empty-jump:active {transform: translateY(1px);}
+html[data-upgrades="on"] .up-empty-jump:focus-visible {outline: 2px solid #91dfc0; outline-offset: 3px;}
+
+/* ---------- Spacing in the Projects lists ----------
+   The rows were wider than the panel that holds them and had almost no padding of their own, so
+   project names sat against the panel's edge and the columns did not line up with their headings.
+   Rows now sit inside the panel with the same side padding as the heading row, so every column
+   starts exactly under its heading, and the stage reads on one line. */
+html[data-upgrades="on"] body[data-page="projects"] .record-list {overflow: clip;}
+html[data-upgrades="on"] body[data-page="projects"] .record-list .project-record {box-sizing: border-box; }
+html[data-upgrades="on"] body[data-page="projects"] .record-list .record-stage {white-space: nowrap;}
+html[data-upgrades="on"] body[data-page="projects"] .record-list .record-identity {min-width: 0;}
+html[data-upgrades="on"] body[data-page="projects"] .record-list .record-identity > a {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+
+}
+
+/* Borders and text shadows that need precedence over the app's base styles. */
+@layer look-edges {
+  @container run-lane (max-width: 820px) {
+    html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {border-top: 1px solid rgba(200,238,219,.12);}
+  }
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {border-top: 1px solid rgba(236,255,247,.05);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {border: 0;}
+  html[data-upgrades="on"] body[data-page] #comparison-overview :is(.comparison-verdict, .comparison-panel) {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {border: 1px solid rgba(166,230,201,.5);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {border: 1px solid rgba(225,255,240,.7);}
+  html[data-upgrades="on"]:root body[data-page] #comparison-overview .verdict-run {border: 1px solid rgba(200,238,219,.2);}
+  html[data-upgrades="on"]:root body[data-page] #comparison-overview .verdict-run:hover {border-color: color-mix(in srgb, var(--ink) 60%, transparent);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {border: 1px solid rgba(166,230,201,.4);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover {border-color: #a6e6c9;}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li {border-color: rgba(200,238,219,.08);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th {border-bottom: 1px solid rgba(200,238,219,.2);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody :is(td, th) {border-bottom: 1px solid rgba(200,238,219,.07);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {border-bottom: 1px solid rgba(200,238,219,.12);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary {border: 1px solid rgba(225,255,240,.7);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary {border: 1px solid rgba(200,238,219,.28);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary:hover:not(:disabled) {border-color: rgba(200,238,219,.55);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet {border-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {border: 1px solid rgba(200,238,219,.22);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(.dialog-actions, footer, menu) {border-top-color: rgba(200,238,219,.12);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) table :is(th, td) {border-color: rgba(200,238,219,.1);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search {border: 1px solid rgba(200,238,219,.22);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search:hover {border-color: rgba(200,238,219,.5);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search:focus-within {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search input {border: 0;}
+  html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::before {border: 0;}
+  html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::after {border: 0; border-top: 1.5px solid #dff7ec; border-right: 1.5px solid #dff7ec;}
+  @container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+    html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {border-top: 1px solid rgba(200,238,219,.12);}
+  }
+  html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) {border: 0;}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search:focus-within {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {border: 0; border-top: 1px solid rgba(236,255,247,.08);}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {border: 1px solid rgba(166,242,207,.55);}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {border: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {border-bottom-color: #c8ffe6;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {border-bottom: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {border-left-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {border-right-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {border: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {text-shadow: 0 0 2px rgb(0,8,5), 0 0 5px rgba(0,8,5,.95), 0 0 12px rgba(0,8,5,.75);}
+  html[data-upgrades="on"] .connection-status {border: 1px solid rgba(200,238,219,.3);}
+  html[data-upgrades="on"] .connection-status.success {border-color: rgba(166,242,207,.45);}
+}

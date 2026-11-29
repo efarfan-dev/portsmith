@@ -9,12 +9,15 @@ from zipfile import ZipFile
 import standin_github as github
 from test_clang_analysis import AnalysisFixture
 
-from mission_control_next import api, application as app
+from mission_control_next.web_api import server as api
+from mission_control_next import application as app
 from mission_control_next.baseline_creation import planner
-from mission_control_next.providers import runtime
+from mission_control_next.ai.shared import runtime
 from mission_control_next.storage import build_cache
 from mission_control_next.storage.project_store import IntegrityError
-from mission_control_next.workflow import journal, model_operations, revisions
+from mission_control_next.workflow.records import journal
+from mission_control_next.ai.shared import model_operations
+from mission_control_next.workflow.repairs import revisions
 
 
 class SavedArtifacts(unittest.TestCase):

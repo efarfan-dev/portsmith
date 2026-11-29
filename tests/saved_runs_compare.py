@@ -3,6 +3,8 @@
 import argparse
 from datetime import datetime
 import hashlib
+from importlib import import_module
+from importlib.util import find_spec
 import json
 from pathlib import Path
 import shutil
@@ -60,9 +62,15 @@ def fingerprint(value, workspace):
     return {"sha256": hashlib.sha256(raw.replace(path, b"<workspace>")).hexdigest()}
 
 
+def selected_module(current, earlier):
+    """Import the same Portsmith service from either supported source layout."""
+    name = current if find_spec("mission_control_next.web_api") is not None else earlier
+    return import_module("mission_control_next." + name)
+
+
 def error_fingerprint(error, workspace):
     """Record a stable, sanitized error in place of an unreadable record."""
-    from mission_control_next.public_data import safe_message
+    safe_message = selected_module("web_api.public_data", "public_data").safe_message
 
     detail = {
         "type": type(error).__name__,
@@ -117,8 +125,9 @@ def inventory(workspace):
 def page_answer(workspace, identifier):
     """Read the saved status response sent to the guided page."""
     from fastapi import Request
-    from mission_control_next.api_reads import run
-    from mission_control_next.api_requests import ById
+
+    run = selected_module("web_api.reads", "api_reads").run
+    ById = selected_module("web_api.requests", "api_requests").ById
 
     return run(workspace, ById(id=identifier), Request({"type": "http", "headers": []})).body
 
@@ -148,7 +157,8 @@ def report_paragraphs(render):
 def legacy_report(workspace, identifier):
     """Rebuild a saved older workspace report and return its ordered paragraphs."""
     from mission_control_next.reports import pdf
-    from mission_control_next.workflow import journal
+
+    journal = selected_module("workflow.records.journal", "workflow.journal")
 
     pdf.read(workspace, identifier)
     snapshot = journal.get(workspace, identifier, "pdf-report")["document"]["snapshot"]
@@ -159,7 +169,9 @@ def journey_report(workspace, identifier, row_number):
     """Rebuild the saved guided-check PDF and return its ordered paragraphs."""
     from mission_control_next.reports import journey_report as report
     from mission_control_next.storage import project_store
-    from mission_control_next.workflow import journal, journey
+
+    journal = selected_module("workflow.records.journal", "workflow.journal")
+    journey = selected_module("workflow.guided.journey", "workflow.journey")
 
     doc, _ = report.read(workspace, identifier)
     run_id = doc["journey_id"]
@@ -210,8 +222,11 @@ def journey_report(workspace, identifier, row_number):
 
 def record_entries(workspace, prefix, projects, uploads, records, output):
     """Fingerprint the saved runs, uploads, reports, analyses, and current platform plans."""
-    from mission_control_next import application as app, public_data
-    from mission_control_next.workflow import journal, journey
+    from mission_control_next import application as app
+
+    public_data = selected_module("web_api.public_data", "public_data")
+    journal = selected_module("workflow.records.journal", "workflow.journal")
+    journey = selected_module("workflow.guided.journey", "workflow.journey")
 
     def analysis(identifier, kind):
         if kind == "analysis-plan":

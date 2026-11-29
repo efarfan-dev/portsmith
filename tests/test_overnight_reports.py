@@ -7,7 +7,7 @@ from test_clang_analysis import AnalysisFixture
 
 from mission_control_next import application as app
 from mission_control_next.reports import pdf
-from mission_control_next.workflow import journal
+from mission_control_next.workflow.records import journal
 
 
 class SavedPdfReport(unittest.TestCase):
