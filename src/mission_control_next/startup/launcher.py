@@ -21,7 +21,7 @@ def default_home():
         return Path.home() / "Library/Application Support/Mission Control Next"
     if os.name == "nt":
         return Path(os.environ["LOCALAPPDATA"]) / "Mission Control Next"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "mission-control-next"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "mission-control-next"
 
 
 def workspace_for(home):

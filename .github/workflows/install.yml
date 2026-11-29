@@ -7,7 +7,7 @@
 #  - started by hand (Actions > Install > Run workflow): the whole proof above;
 #  - a push to an install work branch (claude/lane-f-install-*): the short version, which installs,
 #    starts, checks it answers and serves every file, stops and uninstalls.
-# One run is four short jobs; the macOS one counts ten times and the Windows one twice against the
+# The regular matrix is four jobs; the macOS one counts ten times and the Windows one twice against the
 # account's minutes. It builds nobody's project and makes no AI request; the only things it
 # downloads are Python and Portsmith's pinned packages.
 name: Install
@@ -47,3 +47,19 @@ jobs:
       - name: Install, start, check, upgrade and uninstall
         if: github.event_name != 'push'
         run: python install/try_install.py --scratch --port 8799
+  without-python-on-path:
+    name: ${{ matrix.os }}, no Python on PATH
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Hide Python from the installer and verify the managed installation
+        run: python install/try_install.py --scratch --no-python-on-path --port 8799

@@ -262,7 +262,7 @@ function reviewChecks(opener, value, controls, run) {
       footer.append(executionLimits(scope.limits || {}), approve);
     } else {
       const issue = scope.needs_check_worker ? "Update the execution worker to run the selected CTest checks."
-        : !scope.repository ? "Connect a GitHub execution repository in Settings."
+        : !scope.repository ? "To run the baseline, get the GitHub CLI if needed and connect GitHub in Settings."
         : !scope.runner ? "Select an original platform with a configured runner." : value.plan.missing_configuration.join(" ");
       footer.append(el("p", issue || "Execution commands are unavailable for this plan."),
         value.plan.original === "unknown" ? choosePlatform(modal.dialog) : link("Open Settings", "/settings.html"));

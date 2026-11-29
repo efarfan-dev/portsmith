@@ -1,6 +1,7 @@
 """Package one committed Portsmith checkout as a reproducible local download."""
 
 import argparse
+import hashlib
 import io
 from pathlib import Path, PurePosixPath
 import re
@@ -9,7 +10,19 @@ import tarfile
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-INCLUDE = ("src", "install", "examples", "mission_control.py", "pyproject.toml", "README.md", "LICENSE")
+INCLUDE = (
+    "src",
+    "install",
+    "examples",
+    "mission_control.py",
+    "pyproject.toml",
+    "README.md",
+    "LICENSE",
+    "install.sh",
+    "Install Portsmith.command",
+    "Install Portsmith.cmd",
+    "READ-FIRST.txt",
+)
 
 
 def public_file(name):
@@ -57,13 +70,41 @@ def write_download(output, tree):
     return destination
 
 
+def online_installers(download, tree):
+    """Make the two shell entry points for the exact ZIP that will be attached to the draft."""
+    with tarfile.open(fileobj=io.BytesIO(tree)) as files:
+        location = files.extractfile("install/release-location.txt").read().decode("ascii").strip()
+        if not re.fullmatch(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", location):
+            raise ValueError("The release location must name a GitHub repository.")
+        tag = "v" + download.stem.removeprefix("portsmith-")
+        fields = {
+            "@DOWNLOAD_URL@": f"{location}/releases/download/{tag}/{download.name}",
+            "@DOWNLOAD_SHA256@": hashlib.sha256(download.read_bytes()).hexdigest(),
+            "@ARCHIVE_ROOT@": download.stem,
+        }
+        for extension in ("sh", "ps1"):
+            bootstrap = files.extractfile(f"install/bootstrap.{extension}").read().decode("utf-8")
+            body = files.extractfile(f"install/online.{extension}.in").read().decode("utf-8")
+            for key, value in fields.items():
+                body = body.replace(key, value)
+            shebang = "#!/bin/sh\n" if extension == "sh" else ""
+            output = download.with_name(f"install-online.{extension}")
+            with output.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(shebang + bootstrap + "\n" + body)
+            print(output)
+
+
 def main():
     """Export the committed files only, following the checked-in distribution allowlist."""
     command = argparse.ArgumentParser(description=__doc__)
     command.add_argument("--output-dir", type=Path, default=Path.cwd(), help="where to write the new ZIP")
+    command.add_argument("--online-installers", action="store_true", help="also generate the two release entry points")
     args = command.parse_args()
     tree = subprocess.check_output(["git", "archive", "--format=tar", "HEAD", *INCLUDE], cwd=ROOT)
-    print(write_download(args.output_dir, tree))
+    download = write_download(args.output_dir, tree)
+    print(download)
+    if args.online_installers:
+        online_installers(download, tree)
 
 
 if __name__ == "__main__":

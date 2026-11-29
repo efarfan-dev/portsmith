@@ -1,0 +1,24 @@
+# This entry point is generated with the verified bootstrap functions above.
+set -eu
+for option in "$@"; do
+    case "$option" in
+        --no-bootstrap) export PORTSMITH_NO_BOOTSTRAP=1 ;;
+        *) boot_error "Unknown installer option: $option" ;;
+    esac
+done
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+trap 'exit 1' HUP INT TERM
+printf 'Portsmith will download the release ZIP from %s.\n' '@DOWNLOAD_URL@'
+fetch_https '@DOWNLOAD_URL@' "$scratch/portsmith.zip"
+if ! check_sha256 "$scratch/portsmith.zip" '@DOWNLOAD_SHA256@'; then
+    boot_error "The Portsmith download did not match its release SHA-256."
+    exit 1
+fi
+if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$scratch/portsmith.zip" -d "$scratch"
+else
+    if ! python=$(find_python); then python=$(bootstrap_python); fi
+    "$python" -I -m zipfile -e "$scratch/portsmith.zip" "$scratch"
+fi
+/bin/sh "$scratch/@ARCHIVE_ROOT@/install/install.sh"

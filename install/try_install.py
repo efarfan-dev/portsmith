@@ -18,8 +18,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
+import tempfile
 from urllib import request
 
 HERE = Path(__file__).resolve().parent
@@ -29,6 +31,55 @@ import verify_install as verify  # noqa: E402
 
 STEPS = []
 PORT = []  # the port in use, so a failure can stop what it started
+RUN_ENV = None
+BOOTSTRAP_NAME = "bootstrap-python"
+PYTHON_COMMANDS = (
+    "py",
+    "python",
+    "python3",
+    "python3.14",
+    "python3.13",
+    "python3.12",
+    "python3.11",
+    "python3.10",
+    "python3.9",
+)
+
+
+def without_python_on_path(folder):
+    """Give the child installer only system tools, while this trial's Python remains available."""
+    env = dict(os.environ, PORTSMITH_WEATHER="off")
+    env.pop("PORTSMITH_PYTHON", None)
+    env.pop("PORTSMITH_NO_BOOTSTRAP", None)
+    if os.name == "nt":
+        system = Path(env["SystemRoot"]) / "System32"
+        paths = [system, system / "WindowsPowerShell" / "v1.0"]
+    else:
+        paths = [folder]
+        for name in (
+            "sh",
+            "dirname",
+            "uname",
+            "ldd",
+            "curl",
+            "wget",
+            "sha256sum",
+            "shasum",
+            "tar",
+            "gzip",
+            "mktemp",
+            "mkdir",
+            "rm",
+            "cat",
+            "env",
+        ):
+            binary = shutil.which(name, path="/usr/bin:/bin")
+            if binary:
+                (folder / name).symlink_to(binary)
+    env["PATH"] = os.pathsep.join(map(str, paths))
+    if any(shutil.which(name, path=env["PATH"]) for name in PYTHON_COMMANDS):
+        fail("the bootstrap trial still has Python on PATH")
+    return env
 
 
 def step(title):
@@ -41,7 +92,9 @@ def run(command, expect_success=True, timeout=None):
     """Run a local verification command and collect its output for diagnosis."""
     print("$ " + " ".join(map(str, command)), flush=True)
     try:
-        done = subprocess.run([str(part) for part in command], capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(
+            [str(part) for part in command], capture_output=True, text=True, timeout=timeout, env=RUN_ENV
+        )
     except subprocess.TimeoutExpired:
         fail("the command timed out")
     output = done.stdout + done.stderr
@@ -83,7 +136,7 @@ def data_fingerprint(lay):
     result = {}
     for path in sorted(lay.home.rglob("*")):
         relative = path.relative_to(lay.home)
-        if relative.parts[0] in ("environment", setup.RECORD) or not path.is_file():
+        if relative.parts[0] in ("environment", setup.RECORD, BOOTSTRAP_NAME) or not path.is_file():
             continue
         if relative.name in ("launcher.log", "server.lock") or relative.name.startswith("server-"):
             continue  # written by every start and stop
@@ -104,12 +157,23 @@ def main():
     parser.add_argument("--scratch", action="store_true", help="confirm this machine or home folder is throwaway")
     parser.add_argument("--port", type=int, default=8799)
     parser.add_argument("--quick", action="store_true", help="only install, start, check, stop and uninstall")
+    parser.add_argument(
+        "--no-python-on-path", action="store_true", help="test private Python when the installer cannot find one"
+    )
     args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="portsmith-trial-path-") as folder:
+        return exercise(args, Path(folder))
+
+
+def exercise(args, folder):
+    """Run the trial with either the regular or reduced search path."""
+    global RUN_ENV
     lay = setup.layout(app=setup.default_app())
     if not args.scratch:
-        parser.error("add --scratch to confirm this is a throwaway machine or a temporary home folder")
+        raise SystemExit("Add --scratch to confirm this is a throwaway machine or a temporary home folder.")
     if lay.home.exists():
-        parser.error("%s already exists. This proof only runs where Portsmith has never been." % lay.home)
+        raise SystemExit("%s already exists. This proof only runs where Portsmith has never been." % lay.home)
+    RUN_ENV = without_python_on_path(folder) if args.no_python_on_path else dict(os.environ, PORTSMITH_WEATHER="off")
     python = setup.environment_python(lay.environment)
     port = str(args.port)
     PORT.append(port)
@@ -120,6 +184,8 @@ def main():
         fail("the start command or the environment is missing after install")
     if (lay.home / "projects").exists():
         fail("install made the saved-checks folder; only the app should")
+    if args.no_python_on_path and not (lay.home / BOOTSTRAP_NAME / "interpreter").is_file():
+        fail("the installer did not use its private Python")
 
     step("Start the installed copy through the desktop launch command")
     problems = verify.desktop_problems(lay, python)
@@ -190,7 +256,7 @@ def finish(lay, before):
     """Verify uninstall and record which installation evidence remains."""
     step("Uninstall")
     run(installer("uninstall"))
-    left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD) if p.exists()]
+    left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD, lay.home / BOOTSTRAP_NAME) if p.exists()]
     if left:
         fail("uninstall left %s" % ", ".join(map(str, left)))
     run([sys.executable, HERE / "verify_install.py", "--uninstalled"])

@@ -47,8 +47,7 @@ And this is what a suggested fix looks like before you accept it:
 
 ### What it contacts on the internet
 
-Only what you connect, plus two small extras:
-
+- **Install and updates.** The one-line installer fetches Portsmith from the owner's GitHub release. If no supported Python is installed, Portsmith downloads a pinned copy of Astral's uv and uses it to get a private Python from Astral's GitHub releases. The installer gets Portsmith's pinned packages from PyPI.
 - **GitHub and the AI model you sign in to**, when you start a build or ask for a fix. Nothing is sent before you approve it.
 - **The weather in the chat.** When you open the chat, Portsmith asks a public service which city your connection is in, then asks [open-meteo.com](https://open-meteo.com) for that city's weather. Nothing about you or your code is sent. To turn it off, start Portsmith with `PORTSMITH_WEATHER=off`.
 - **A package tool's documentation, only when you ask.** For a project that uses Conan or vcpkg, the "Get official documentation" button on a saved project's page fetches a few pages from that tool's own site ([docs.conan.io](https://docs.conan.io) or [learn.microsoft.com](https://learn.microsoft.com)). Nothing about you or your code is sent, and nothing is installed.
@@ -72,6 +71,7 @@ Portsmith comes with two small projects. Each one has a bug planted in it on pur
 | **Shopping Total** | A C checkout program, written in Spanish | The same kind of bug, in how the receipt lines are put in order. It also shows how you can read Spanish code in English. |
 
 Both are on the New check page, under "Start here". Their source is in `examples/`, as ordinary projects you can open and edit.
+You can open both examples, browse their source and checks, and export an untested result on a fresh install. Workbench and Settings point you to Clang for compiler inspection, Codex or Claude for repair, and the GitHub CLI for builds.
 
 ## The checks run by themselves
 
@@ -96,7 +96,7 @@ Portsmith works, but it's still a prototype.
 - **What kind of project:** a CMake project whose tests are registered with CTest, up to 2,000 files and 4 MB. It can be a program, or a library whose tests run through one test program or several. A run checks up to ten of its tests.
 - **Where it can check your code:** Linux (x64 and ARM64), macOS (Intel and Apple silicon) and Windows (x64 and ARM64). RISC-V Linux is analysis only: Portsmith finds and compiles a fix, but has no machine to run the tests on.
 - **What you bring:** your own Codex or Claude sign-in for the Repair step, and your own GitHub account for Build and Verify.
-- **Install:** one command, run from a copy of this project: `sh install/install.sh` on macOS and Linux, `install\install.ps1` on Windows. It is not on PyPI or a download page yet. A run on GitHub installs it from a clean start on Ubuntu, macOS and Windows, and all three pass. Portsmith itself runs on macOS and Linux; on a Windows computer it installs and starts, but it is not usable there yet. The steps are in [For developers](#for-developers), below.
+- **Install.** Open the installer for your system in an unpacked download or a copy of the project. See [Install it](#install-it) for the commands and desktop entries.
 - **Licence:** MIT. You may use, change and share Portsmith; the terms are in [LICENSE](LICENSE). The fonts that come with it keep their own licence, which sits beside the font files.
 
 For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
@@ -115,20 +115,31 @@ For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, C
 
 The [Portsmith code map](docs/where-things-are.md) explains what each file does and where to start a change.
 
-## For developers
+## Install it
 
-Everything below is for people working on Portsmith's own code.
+Unzip the download and follow `READ-FIRST.txt`. The installer uses an existing Python 3.9 or newer if it finds one. Otherwise it announces a download and puts Python in your Portsmith data folder. It needs internet access and runs without administrator rights or changes to your system Python or PATH.
 
-### Install it
+| System | Open from the download | Run in a terminal from the unzipped folder | Click after install |
+| --- | --- | --- | --- |
+| macOS | **Install Portsmith.command** | `sh install.sh` | **Portsmith** in your user's Applications folder |
+| Linux | **install.sh** (Run in Terminal) | `sh install.sh` | **Portsmith** in your applications menu |
+| Windows | **Install Portsmith.cmd** | `powershell -ExecutionPolicy Bypass -File install\install.ps1` | **Portsmith** in the Start menu |
 
-You need Python 3.9 or newer, a copy of this project, and internet access for its pinned packages.
-Run the command from the project folder.
+Once the owner makes the GitHub download public, you can install the same ZIP from a terminal.
 
-| System | Install | Click |
-| --- | --- | --- |
-| macOS | `sh install/install.sh` | **Portsmith** in your user's Applications folder |
-| Linux | `sh install/install.sh` | **Portsmith** in your applications menu |
-| Windows | `powershell -ExecutionPolicy Bypass -File install\install.ps1` | **Portsmith** in the Start menu |
+**macOS and Linux**
+
+```sh
+curl -fsSL https://github.com/efarfan-dev/portsmith/releases/latest/download/install-online.sh | sh
+```
+
+**Windows PowerShell**
+
+```powershell
+irm 'https://github.com/efarfan-dev/portsmith/releases/latest/download/install-online.ps1' -UseBasicParsing | iex
+```
+
+To refuse a private Python download, use `sh install.sh --no-bootstrap` or add `-NoBootstrap` to the Windows terminal command. For either online command, set `PORTSMITH_NO_BOOTSTRAP=1` in the environment first.
 
 The entry starts Portsmith and opens its page in your browser. Clicking it again opens the running copy.
 The installer uses a separate Python environment and writes a `portsmith` command
@@ -137,11 +148,15 @@ Closing the page leaves Portsmith running. Add `stop` to the command to stop it.
 Run `sh install/uninstall.sh` on macOS or Linux, or
 `powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` on Windows, to remove it.
 
-- **What you bring.** At the end, the install says which of these it found: Clang, which reads your code before anything is built; the GitHub CLI, which signs you in to GitHub to build and test on real machines; and Codex or Claude Code, the AI sign-in for the Repair step. Portsmith starts without any of them; a missing one only turns off its own step. The install never installs them and signs in to nothing. To ask again later: `python3 install/portsmith_setup.py check`.
+- **What you bring.** At the end, the install says which of these it found: Clang, which reads your code before anything is built; the GitHub CLI, which signs you in to GitHub to build and test on real machines; and Codex or Claude Code, the AI sign-in for the Repair step. Portsmith starts without any of them; a missing one only turns off its own step. The install never installs them and signs in to nothing. To connect GitHub or a model later, open Settings.
 - **Where your checks are kept.** In your own user folder: `~/Library/Application Support/Mission Control Next` on macOS, `~/.local/share/mission-control-next` on Linux, `%LOCALAPPDATA%\Mission Control Next` on Windows. Saved checks are in `projects` inside it (or in `~/.mission-control-next`, if an older copy of Portsmith made that folder). The environment sits in the same folder, under `environment`; `python3 mission_control.py install` uses that one too.
 - **Upgrading.** Get the new source and run the install again. It replaces Portsmith in the environment and touches nothing else, so your saved checks stay as they are. Stop Portsmith first: the install refuses while it runs.
-- **Uninstalling** removes the desktop entry it installed, the `portsmith` command, the environment, the install's own record, and any folder the install made that is now empty. Your checks, settings and sign-ins stay; delete the folder yourself if you want them gone.
+- **Uninstalling** removes the desktop entry it installed, the `portsmith` command, the environment, the install's own record, and any private Python it fetched. Your checks, settings and sign-ins stay. Delete the folder yourself if you want them gone.
 - **Installer verification.** The Install workflow runs `install/try_install.py` on Linux, macOS, and Windows when the owner starts it. See the [desktop installer verification](docs/desktop-app.md).
+
+## For developers
+
+Everything below is for people working on Portsmith's own code.
 
 ### Start it from source
 

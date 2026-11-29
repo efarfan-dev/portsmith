@@ -269,7 +269,10 @@ export function createJourneyDecisions(journeyContext) {
           },"primary"));
         } else if (scope.repository) {
           modal.body.append(el("p","No runner is configured for "+journeyContext.envName(platform)+"."));
-        } else modal.body.append(link("Connect GitHub in Settings","/settings.html"));
+        } else modal.body.append(
+          el("p","To run target tests, get the GitHub CLI if needed and connect GitHub in Settings."),
+          link("Connect GitHub in Settings","/settings.html")
+        );
       },"primary");
       build.dataset.decision="test";
       journeyContext.tip(build, "Build and test on " + journeyContext.envName(platform));
@@ -339,6 +342,16 @@ export function createJourneyDecisions(journeyContext) {
           el("p","Clang stopped" + (issue.location ? " at " + issue.location : " with exit " + issue.exit) +
             (issue.missing ? " because the local inspection could not find <" + issue.missing + ">." : ".")));
         controls.append(button("View diagnostic",() => journeyContext.openDiagnostic(issue),"primary"));
+      } else if (journeyContext.value.analysis?.limitations?.includes("Local Clang is unavailable; source inspection only.")) {
+        const guidance = el("p", "Install ");
+        const clang = link("Clang", "https://releases.llvm.org/download.html");
+        clang.target = "_blank"; clang.rel = "noopener noreferrer";
+        guidance.append(clang, " and reopen Portsmith to run compiler inspection.");
+        box.append(el("h2","Clang is missing"), guidance);
+        if (!journeyContext.value.provider_selected) {
+          guidance.append(" Sign in to Codex or Claude in Settings to request a repair.");
+          controls.append(journeyContext.rowLink("Open Settings","/settings.html?" + new URLSearchParams({journey:journeyContext.id})));
+        }
       } else box.append(el("h2","Local inspection complete"), el("p",journeyContext.value.state.message));
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());

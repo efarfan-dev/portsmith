@@ -160,7 +160,7 @@ export function signIn({ provider, row, change, currentIdentity, connected, apiK
     }
     if (!message.isConnected) return;
     if (!account.installed) {
-      message.textContent = "Install " + client + " to sign in with " + service + ".";
+      message.textContent = client + " is missing, so install it to sign in with " + service + ".";
       controls.replaceChildren(externalLink("Get " + client, installURL), button("Check again", findAccount));
       choices(controls);
       return;

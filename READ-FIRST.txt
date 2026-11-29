@@ -1,0 +1,26 @@
+Portsmith
+
+Unzip the entire download, then open the installer for your system.
+
+Mac: Double-click Install Portsmith.command. If macOS says it cannot verify
+the developer, try opening it once, then go to System Settings > Privacy &
+Security, choose Open Anyway for this file, and confirm.
+
+Windows: Double-click Install Portsmith.cmd. If SmartScreen says "Windows
+protected your PC", choose More info and then Run anyway if offered.
+If you see "Open File - Security Warning", choose Run.
+
+Linux: Open install.sh and choose Run in Terminal if offered. If the
+file manager says the script is untrusted or not executable, look in its
+Properties under Permissions for an option to allow execution. If it still
+opens as text, open a terminal in the unzipped folder and run: sh install.sh
+
+Allow a warning only for the copy you downloaded from the owner's official
+GitHub release. A managed computer may require its administrator's approval.
+
+The installer offers to use a private Python when there is no usable one
+already. To refuse that download, add --no-bootstrap to install/install.sh
+or -NoBootstrap to install\install.ps1 in a terminal.
+
+After installation, open Portsmith from Applications, the applications
+menu, or the Windows Start menu.
