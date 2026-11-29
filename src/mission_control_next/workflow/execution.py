@@ -12,6 +12,23 @@ from mission_control_next.storage.identities import identity
 from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.project_store import IntegrityError
 from mission_control_next.baseline_creation.observations import summarize as original_observations
+from mission_control_next.baseline_creation.real_projects import stays_behind
+
+
+def _not_accounted_for(value: Any, files: Any) -> set[str]:
+    """The saved files a plan neither sends nor says it leaves behind, and any it sends that were never saved.
+
+    A plan sends every file of the project except hidden and settings files, which stay behind and
+    are listed in its `left_out`. Listing a file is not enough: it must also be one the rule
+    itself leaves behind, so a plan cannot drop a source file by naming it there. A plan made
+    before files were left behind has no list, and must send everything, as it always had to.
+    """
+    sent = set(value["source_mapping"].values())
+    # Analysis and target plans, and plans saved before a build root could be chosen, name no root.
+    root = value.get("build_root") or "."
+    prefix = "" if root == "." else root + "/"
+    left_behind = {prefix + row["path"] for row in value.get("left_out", ()) if stays_behind(row["path"])}
+    return (sent - set(files)) | (set(files) - sent - left_behind)
 
 
 def _plan(workspace: Path, identifier: str) -> Any:
@@ -67,9 +84,9 @@ def _plan(workspace: Path, identifier: str) -> Any:
         or identity(view["inspection"]) != value["inspection_sha256"]
     ):
         raise IntegrityError("Plan differs from saved inspection/revision.")
-    execution = {n: files[p] for n, p in value["source_mapping"].items()}
-    if set(value["source_mapping"].values()) != set(files):
+    if _not_accounted_for(value, files):
         raise IntegrityError("The plan omitted original project files.")
+    execution = {n: files[p] for n, p in value["source_mapping"].items()}
     for path, text in value["generated_files"].items():
         if path in execution:
             raise IntegrityError("Generated harness overlaps original source.")

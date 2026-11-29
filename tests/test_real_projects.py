@@ -27,9 +27,10 @@ import standin_github as github
 from test_whole_check import PERSON, STAND_IN_ACCOUNT, StandInModel
 
 from mission_control_next import application as app
-from mission_control_next.baseline_creation import cmake_reading, real_projects
+from mission_control_next.baseline_creation import cmake_reading, planner, real_projects
 from mission_control_next.github import wire
-from mission_control_next.workflow import journey, journey_execution
+from mission_control_next.storage.project_store import IntegrityError
+from mission_control_next.workflow import execution, journey, journey_execution
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
 TESTS = ["sum_small", "sum_empty", "sum_negative", "sum_wraps", "mean_small", "mean_empty"]
@@ -766,6 +767,101 @@ class BuildingALibrary(unittest.TestCase):
         with self.assertRaises(ValueError) as stopped:
             self.baseline({"source/src/tally.c": b"int tally_sum(void) { return 42; }\n"})
         self.assertIn("Source changed before an approved command", str(stopped.exception))
+
+
+class APlanSavedOnItsOwnLeavesHiddenFilesBehindToo(unittest.TestCase):
+    """A plan made outside a guided check, as "Recheck on the original" makes one.
+
+    Such a plan is reopened by a check that every saved file is accounted for. It used to demand
+    that every file be sent, so for a library with a `.gitignore` the plan failed its own check
+    the moment it was saved, and the finished check it belonged to could no longer be opened.
+    That is what happened to mio after "Recheck on Linux x86-64" was pressed.
+    """
+
+    def setUp(self):
+        account = patch(
+            "mission_control_next.github.jobs.github_account.github_binding",
+            side_effect=lambda workspace, binding: (binding, None),
+        )
+        account.start()
+        self.addCleanup(account.stop)
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        app.initialize(self.workspace)
+        github.connect(self.workspace)
+
+    def saved_plan(self, files):
+        project = app.import_submission("tally.zip", archive(files), "Tally", self.workspace, draft=True)
+        return planner.prepare(self.workspace, project["project"]["id"], platform="linux-x64")
+
+    def test_a_plan_for_a_library_with_hidden_files_opens_again(self):
+        plan = self.saved_plan(LIBRARY)
+        self.assertIn(".gitignore", [row["path"] for row in plan["document"]["left_out"]])
+        self.assertNotIn(".gitignore", plan["document"]["source_mapping"])
+        opened = execution.reopen(self.workspace, plan["id"])
+        self.assertEqual(opened["plan"]["id"], plan["id"])
+
+    def test_a_plan_for_a_library_with_no_hidden_files_opens_as_it_always_did(self):
+        plain = {name: raw for name, raw in LIBRARY.items() if not name.startswith(".")}
+        plan = self.saved_plan(plain)
+        self.assertNotIn("left_out", plan["document"])
+        self.assertEqual(execution.reopen(self.workspace, plan["id"])["plan"]["id"], plan["id"])
+
+    def test_a_plan_that_does_not_account_for_a_saved_file_is_refused_when_it_is_opened(self):
+        plan = self.saved_plan(LIBRARY)
+        with patch.object(execution, "_not_accounted_for", return_value={"tally-main/src/tally.c"}):
+            with self.assertRaises(IntegrityError) as refused:
+                execution.reopen(self.workspace, plan["id"])
+        self.assertIn("omitted original project files", str(refused.exception))
+
+
+class WhichSavedFilesAPlanMustAccountFor(unittest.TestCase):
+    """The rule itself, tried from every side: only what the plan lists and the rule leaves behind may be missing."""
+
+    SAVED = ["lib/src/a.c", "lib/README.md", "lib/.gitignore", "lib/.github/workflows/ci.yml"]
+
+    def missing(self, sent, left_out=None, root="lib", saved=None):
+        value = {"source_mapping": {path.split("/", 1)[-1]: path for path in sent}, "build_root": root}
+        if left_out is not None:
+            value["left_out"] = [{"path": path, "reason": "hidden or settings file"} for path in left_out]
+        return execution._not_accounted_for(value, dict.fromkeys(self.SAVED if saved is None else saved, b""))
+
+    def test_hidden_files_the_plan_lists_may_stay_behind(self):
+        self.assertEqual(
+            self.missing(["lib/src/a.c", "lib/README.md"], [".gitignore", ".github/workflows/ci.yml"]), set()
+        )
+
+    def test_a_hidden_file_the_plan_does_not_list_is_missed(self):
+        self.assertEqual(
+            self.missing(["lib/src/a.c", "lib/README.md"], [".gitignore"]), {"lib/.github/workflows/ci.yml"}
+        )
+
+    def test_a_plan_with_no_list_must_send_everything_as_before(self):
+        self.assertEqual(
+            self.missing(["lib/src/a.c", "lib/README.md"]), {"lib/.gitignore", "lib/.github/workflows/ci.yml"}
+        )
+        self.assertEqual(self.missing(self.SAVED), set())
+
+    def test_a_saved_plan_that_names_no_build_root_is_read_as_before(self):
+        """Analysis plans and older plans have no build root and no list. 27 of our own saved ones do."""
+        value = {"source_mapping": {"a.c": "a.c"}}
+        self.assertEqual(execution._not_accounted_for(value, {"a.c": b""}), set())
+        self.assertEqual(execution._not_accounted_for(value, {"a.c": b"", ".gitignore": b""}), {".gitignore"})
+
+    def test_listing_a_source_file_does_not_let_a_plan_drop_it(self):
+        dropped = self.missing(["lib/README.md"], ["src/a.c", ".gitignore", ".github/workflows/ci.yml"])
+        self.assertEqual(dropped, {"lib/src/a.c"})
+
+    def test_a_file_the_plan_sends_that_was_never_saved_is_named(self):
+        sent = ["lib/src/a.c", "lib/README.md", "lib/src/extra.c"]
+        self.assertEqual(self.missing(sent, [".gitignore", ".github/workflows/ci.yml"]), {"lib/src/extra.c"})
+
+    def test_the_list_is_read_from_the_build_root_the_plan_names(self):
+        saved = ["a.c", ".gitignore"]
+        self.assertEqual(self.missing(["a.c"], [".gitignore"], root=".", saved=saved), set())
+        # The same list under another root names another file, so it accounts for nothing here.
+        self.assertEqual(self.missing(["a.c"], [".gitignore"], root="lib", saved=saved), {".gitignore"})
 
 
 def a_fix_for_the_library(context):

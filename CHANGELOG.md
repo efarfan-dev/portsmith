@@ -98,6 +98,11 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### Reliability
 
+- **A finished check stays openable after "Recheck on the original".** For a project with hidden
+  files (a `.gitignore`, for one), the recheck saved a plan that failed its own file check, and the
+  finished check could then not be opened at all. Found on mio. The check now accepts a missing
+  file only when the plan lists it as left behind and the rule itself leaves it behind; a plan
+  still cannot drop a source file.
 - **Rewording what Portsmith says to a model can no longer close an earlier saved request.** A
   saved request is compared with the saved source, not with today's wording.
 - **A check that could not be planned leaves no run behind**, and one unreadable run can no longer
