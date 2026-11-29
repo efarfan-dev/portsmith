@@ -69,8 +69,12 @@ flows, and actual third-party sign-in and build work are outside the local
 verification. Linux compatibility with older glibc versions is also unproven.
 [PyInstaller platform details](https://pyinstaller.org/en/stable/usage.html)
 
-GitHub requires a manual workflow file on the default branch. The repository
-does not yet have `.github/workflows/bundle.yml` there. No Bundle run, run URL,
-or runner-produced ZIP was available at the time of the local checks. The
-default branch and the build helper are untouched.
+The implementation was pushed as `2d8fde3` on `codex/app-bundle`. GitHub
+could read `.github/workflows/bundle.yml` on that branch, but rejected the
+single dispatch request with `HTTP 404 Not Found`. GitHub requires a manual
+workflow file on the default branch, where this file is absent. The branch
+has no workflow runs. **Zero of six Bundle runs started.** The dispatch
+stopped before creating a run address or reaching any of the three runners.
+The default branch and the build helper are untouched. Nothing was
+published or made public.
 [GitHub workflow dispatch requirements](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
