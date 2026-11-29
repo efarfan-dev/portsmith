@@ -23,6 +23,11 @@ The [code review](code-review.md) lists places we would simplify in a separate c
 
 ## The pages
 
+`frontend/look/` holds the shared Portsmith appearance, including glass, lighting, boards,
+and chat art. Pages load its CSS through `look/upgrades.css`, whose imports keep the cascade
+order explicit. `frontend/styles/` holds the page layouts and shared components. Pages link
+those sheets directly, and the server derives each generated wide stylesheet from those links.
+
 **Start here**
 
 - Change the upload form or target choices in [`setup.js`](../src/mission_control_next/frontend/new-check/setup.js).
@@ -78,13 +83,35 @@ The [code review](code-review.md) lists places we would simplify in a separate c
 
 ### `src/mission_control_next/frontend/look`
 
+- Draws the central instruments and voice effects in the shared explanation chat. [`chat-core.js`](../src/mission_control_next/frontend/look/chat-core.js)
+- Draws the six live instruments in the shared explanation chat. [`chat-instruments.js`](../src/mission_control_next/frontend/look/chat-instruments.js)
+- Draws conversation and session readouts in the shared explanation chat. [`chat-readouts.js`](../src/mission_control_next/frontend/look/chat-readouts.js)
+- Draws the background and distant particles in the shared explanation chat. [`chat-space.js`](../src/mission_control_next/frontend/look/chat-space.js)
+- Draws the particle sphere, its core, and the near and far orbits in the shared explanation chat. [`chat-sphere.js`](../src/mission_control_next/frontend/look/chat-sphere.js)
 - Draws the floating explanation chat used across Portsmith pages. [`chat3d.js`](../src/mission_control_next/frontend/look/chat3d.js)
 - Draws the interactive processor on New Check and processor floors in the Workbench. [`cpu3d.js`](../src/mission_control_next/frontend/look/cpu3d.js)
 - Applies the shared look before any Portsmith page paints. [`flag.js`](../src/mission_control_next/frontend/look/flag.js)
+- Decorates the explanation dialog and its voice controls across app pages. [`look-chat.js`](../src/mission_control_next/frontend/look/look-chat.js)
+- Adds inline connection help and account artwork on Settings. [`look-connections.js`](../src/mission_control_next/frontend/look/look-connections.js)
+- Styles the earliest glass, lights, and shared layout on all pages. [`look-foundation.css`](../src/mission_control_next/frontend/look/look-foundation.css)
+- Styles glass surfaces, the board floor, processor art, and New Check titles. [`look-glass-and-processors.css`](../src/mission_control_next/frontend/look/look-glass-and-processors.css)
+- Adds page chrome and New Check intake details. [`look-intake.js`](../src/mission_control_next/frontend/look/look-intake.js)
+- Applies responsive sizing and alignment above the base look. [`look-layout.css`](../src/mission_control_next/frontend/look/look-layout.css)
+- Coordinates tab and navigation transitions across Portsmith pages. [`look-motion.js`](../src/mission_control_next/frontend/look/look-motion.js)
+- Styles the later appearance overrides across the five pages. [`look-overrides.css`](../src/mission_control_next/frontend/look/look-overrides.css)
+- Styles page-specific headings, account help, dialogs, and narrow-panel details. [`look-page-details.css`](../src/mission_control_next/frontend/look/look-page-details.css)
+- Styles panel finishes, instrument controls, and the project library. [`look-panels-and-controls.css`](../src/mission_control_next/frontend/look/look-panels-and-controls.css)
+- Refreshes the look when an app page is open under the preview relay. [`look-preview.js`](../src/mission_control_next/frontend/look/look-preview.js)
+- Applies the highest normal cascade layer for shared look and app declarations. [`look-priority.css`](../src/mission_control_next/frontend/look/look-priority.css)
+- Registers the animated values shared by the look on all pages. [`look-properties.css`](../src/mission_control_next/frontend/look/look-properties.css)
+- Styles the Workbench stage and terminal, shared controls, and the chat projection. [`look-stage-and-chat.css`](../src/mission_control_next/frontend/look/look-stage-and-chat.css)
+- Mounts lights, titles, processor surfaces, and board art across app pages. [`look-surfaces.js`](../src/mission_control_next/frontend/look/look-surfaces.js)
+- Styles comparisons, result dialogs, terminal tools, and final Workbench layout. [`look-workbench-and-dialogs.css`](../src/mission_control_next/frontend/look/look-workbench-and-dialogs.css)
+- Fits Workbench and decorates its comparison, controls, and terminal. [`look-workbench.js`](../src/mission_control_next/frontend/look/look-workbench.js)
 - Draws the dot-matrix headlines and labels used across Portsmith pages. [`matrix.js`](../src/mission_control_next/frontend/look/matrix.js)
 - Draws the star field shared by the explanation chat and page backdrops. [`space.js`](../src/mission_control_next/frontend/look/space.js)
 - Styles the stopped-app page served by the design preview proxy. [`stopped.css`](../src/mission_control_next/frontend/look/stopped.css)
-- Styles the shared Portsmith look and its page-specific presentation. [`upgrades.css`](../src/mission_control_next/frontend/look/upgrades.css)
+- Loads the look stylesheets in cascade order. [`upgrades.css`](../src/mission_control_next/frontend/look/upgrades.css)
 - Mounts lighting, 3D surfaces, and other visual effects across Portsmith pages. [`upgrades.js`](../src/mission_control_next/frontend/look/upgrades.js)
 
 ### `src/mission_control_next/frontend/new-check`
@@ -134,7 +161,13 @@ The [code review](code-review.md) lists places we would simplify in a separate c
 - Shows project memory in the older Workspace and in Workbench consent reviews. [`memory.js`](../src/mission_control_next/frontend/source-workspace/memory.js)
 - Presents completed project results on the older Workspace page. [`results.js`](../src/mission_control_next/frontend/source-workspace/results.js)
 - Shows saved source translations and their review on the older Workspace page. [`translation.js`](../src/mission_control_next/frontend/source-workspace/translation.js)
+- Saves settings and dispatches reviewed actions in the older Workspace. [`workspace-actions.js`](../src/mission_control_next/frontend/source-workspace/workspace-actions.js)
+- Presents plans, captured output, and execution controls in the older Workspace. [`workspace-execution.js`](../src/mission_control_next/frontend/source-workspace/workspace-execution.js)
 - Mounts the older Workspace and loads the selected project and workflow. [`workspace-page.js`](../src/mission_control_next/frontend/source-workspace/workspace-page.js)
+- Renders the saved workflow and its visible panels in the older Workspace. [`workspace-render.js`](../src/mission_control_next/frontend/source-workspace/workspace-render.js)
+- Shows source and editable plan drafts in the older Workspace. [`workspace-source.js`](../src/mission_control_next/frontend/source-workspace/workspace-source.js)
+- Connects the older Workspace form and refresh controls to its saved workflow. [`workspace-start.js`](../src/mission_control_next/frontend/source-workspace/workspace-start.js)
+- Renders the manual Workspace step header and active operations. [`workspace-steps.js`](../src/mission_control_next/frontend/source-workspace/workspace-steps.js)
 - Defines the older manual project Workspace page. [`workspace.html`](../src/mission_control_next/frontend/source-workspace/workspace.html)
 - Runs the manual review and execution controls on the older Workspace page. [`workspace.js`](../src/mission_control_next/frontend/source-workspace/workspace.js)
 
@@ -180,8 +213,14 @@ The [code review](code-review.md) lists places we would simplify in a separate c
 - Opens a shared evidence panel for Workbench and explanation views. [`evidence-dialog.js`](../src/mission_control_next/frontend/workbench/evidence-dialog.js)
 - Builds Workbench's lists and links for saved run evidence. [`evidence-shelf.js`](../src/mission_control_next/frontend/workbench/evidence-shelf.js)
 - Shows the exact execution plan and review controls in Workbench. [`execution-review.js`](../src/mission_control_next/frontend/workbench/execution-review.js)
+- Sends reviewed Workbench decisions and shows the request controls. [`journey-actions.js`](../src/mission_control_next/frontend/workbench/journey-actions.js)
 - Supplies status and decision text for guided-check views in Workbench. [`journey-copy.js`](../src/mission_control_next/frontend/workbench/journey-copy.js)
+- Renders the current Workbench decision and previously recorded stages. [`journey-decisions.js`](../src/mission_control_next/frontend/workbench/journey-decisions.js)
+- Mounts the Workbench evidence shelf, terminal, and reading position. [`journey-evidence.js`](../src/mission_control_next/frontend/workbench/journey-evidence.js)
+- Presents saved execution history and machine details in Workbench. [`journey-history.js`](../src/mission_control_next/frontend/workbench/journey-history.js)
 - Mounts the Workbench and coordinates its saved run state and actions. [`journey-page.js`](../src/mission_control_next/frontend/workbench/journey-page.js)
+- Fits and animates the Workbench decisions rail. [`journey-rail.js`](../src/mission_control_next/frontend/workbench/journey-rail.js)
+- Polls saved Workbench state and updates its current view. [`journey-refresh.js`](../src/mission_control_next/frontend/workbench/journey-refresh.js)
 - Defines the guided run's Workbench page. [`journey.html`](../src/mission_control_next/frontend/workbench/journey.html)
 - Opens model selection and provider comparison setup in Workbench. [`model-picker.js`](../src/mission_control_next/frontend/workbench/model-picker.js)
 - Shows the proposed file edits and line counts in Workbench. [`patch-readout.js`](../src/mission_control_next/frontend/workbench/patch-readout.js)

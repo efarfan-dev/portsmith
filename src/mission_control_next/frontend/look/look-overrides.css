@@ -1,0 +1,397 @@
+/* Styles the later appearance overrides across the five pages. */
+/* =========================================================
+   The look's overrides
+   ========================================================= */
+@layer look-overrides {
+/* 4 · Connections: keyring account list and stacked Access plates */
+html[data-upgrades="on"] .account-inspector .connection-signals {gap: 9px;}
+html[data-upgrades="on"] .account-inspector .inspector-access dl > div {padding: 22px 26px;}
+
+/* 9 · Film-style effects: panels power on, light follows the pointer */
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-empty {max-width: none;}
+html[data-upgrades="on"], html[data-upgrades="on"] body[data-page] {overflow: hidden;}
+html[data-upgrades="on"] body:is([data-page="setup"], [data-page="projects"], [data-page="settings"]) main.app-main {padding-bottom: 16px;}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .intake-hero {margin-bottom: 12px;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .intake-hero .source-intake {padding-block: 46px 14px;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .source-actions {flex-direction: row; flex-wrap: nowrap; margin-top: 10px;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] #upload-policy {margin-block: 6px 0;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] :is(.route-controls, #recent-work) {padding-block: 14px;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] :is(.route-controls, #recent-work) > h2 {margin-bottom: 8px;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .route-controls fieldset {margin-block: 0 6px; padding-block: 0;}}
+@media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .inspect-actions {margin-top: 4px; padding: 8px 0 12px;}}
+html[data-upgrades="on"] .board-die .up-has-cpu .processor-face {overflow: visible;}
+html[data-upgrades="on"] .board-die, html[data-upgrades="on"] .board-die .processor {overflow: visible;}
+html[data-upgrades="on"] body[data-page="projects"] .library-nav a {flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 16px;}
+html[data-upgrades="on"] body[data-page="projects"] .library-nav .collection-count {padding: 0;}
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {min-height: 44px; justify-self: center; overflow: hidden;}
+html[data-upgrades="on"] body[data-page="setup"] .intake-hero .source-intake {padding-top: 30px;}
+html[data-upgrades="on"] .up-has-cpu .processor-face {-webkit-mask-image: none; mask-image: none; overflow: visible;}
+
+/* CHAT · the conversation beside a projected core */
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading {padding-inline: clamp(22px, 3.2vw, 52px);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {padding-left: 40px;}
+html[data-upgrades="on"] body[data-page="settings"] .account-detail .connection-title .provider-mark {padding: 8px;}
+
+/* One surface: every panel takes the side panel's exact colour and finish */
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header, .branch-shell) {border-radius: 15px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);}
+html[data-upgrades="on"] body[data-page="settings"] .account-inspector :is(.connection-row, #repository-settings, .inspector-access) {border-radius: 12px;}
+
+/* LIVING BOARD PASS (Upgraded) */
+html[data-upgrades="on"] body[data-page] #latest-result {border-radius: 15px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); padding-inline: 22px;}
+html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero .source-intake {padding-block: 34px 18px;}
+html[data-upgrades="on"] body[data-page="setup"] #latest-result {padding-block: 8px;}
+html[data-upgrades="on"] body[data-page="setup"] :is(.route-controls, #recent-work) > h2 {margin-bottom: 10px;}
+html[data-upgrades="on"]:is([data-headline="title"], [data-headline="title-line"], [data-headline="caps"], [data-headline="outline"], [data-headline="terminal"]) body[data-page="setup"] #invitation em {letter-spacing: inherit; margin: 0; padding: 0;}
+html[data-upgrades="on"]:is([data-headline="title"], [data-headline="title-line"], [data-headline="caps"]) body[data-page="setup"] #invitation {letter-spacing: -.045em;}
+html[data-upgrades="on"][data-headline="outline"] body[data-page="setup"] #invitation {letter-spacing: -.03em;}
+html[data-upgrades="on"][data-headline="terminal"] body[data-page="setup"] #invitation {letter-spacing: -.02em;}
+html[data-upgrades="on"] body[data-page] #main-content .up-t-src {position: absolute; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;}
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header, .branch-shell), html[data-upgrades="on"] body[data-page] #app-shell .app-rail {border-radius: 16px; -webkit-backdrop-filter: blur(24px) saturate(165%); backdrop-filter: blur(24px) saturate(165%);}
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header, .branch-shell), html[data-upgrades="on"] body[data-page] #app-shell .app-rail {border-radius: 16px; -webkit-backdrop-filter: blur(9px) saturate(175%); backdrop-filter: blur(9px) saturate(175%);}
+html[data-upgrades="on"] body[data-page="setup"] #latest-result .history-record {column-gap: 22px;}
+html[data-upgrades="on"] body[data-page="setup"] #latest-result .record-outcomes {gap: 16px;}
+html[data-upgrades="on"] body[data-page="setup"] #latest-result .outcome-track {column-gap: 12px; row-gap: 1px; padding: 0; border-radius: 0;}
+@media (max-width: 1100px) {html[data-upgrades="on"] body[data-page="setup"] #latest-result :is(.history-record, .record-outcomes) {column-gap: 14px;}}
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header, .branch-shell), html[data-upgrades="on"] body[data-page] #app-shell .app-rail {border-radius: 20px; -webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.06); backdrop-filter: blur(20px) saturate(190%) brightness(1.06);}
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail {border-radius: 18px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 2px 14px 22px; margin: -2px -14px -22px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > :is(.step-workbench, .lane-identity, .working-area) {-webkit-backdrop-filter: blur(20px) saturate(190%) brightness(1.06); backdrop-filter: blur(20px) saturate(190%) brightness(1.06);}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {overflow: hidden;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench :is(.decision-scroll, .journey-decision) {overflow: visible;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .workflow-readout {gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .build-board {column-gap: 26px; align-items: center; padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input {gap: 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input h2 {letter-spacing: -.045em;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-die {overflow: visible;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {min-height: 62px;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {padding: 0; gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {flex-direction: column;}
+html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-artifact > div {max-width: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {order: 1;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {order: 2;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .working-area {order: 3;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {overflow: auto;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {letter-spacing: 0; text-decoration: none;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {flex-direction: row; align-items: center; gap: 12px;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {margin: 0; padding: 0; position: static;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {min-height: 0; padding: 0 15px; border-radius: 10px; gap: 8px;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {padding-inline: 10px;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {flex-wrap: nowrap;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {flex: 1 1 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {border-radius: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {border-radius: 0; padding: 11px 16px 12px 18px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {border-radius: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-send button {border-radius: 2px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat :is(.voice-read, .up-voice select) {border-radius: 2px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {border-radius: 0;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {flex-wrap: wrap;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {flex: 1 1 100%; margin: 0; padding: 10px 0 0; row-gap: 8px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {gap: 8px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {padding: 0 12px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .build-board {grid-template-areas: "inputs die" "artifact die"; row-gap: 8px; column-gap: 14px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {flex-flow: row wrap; align-items: center; justify-content: flex-start; border-radius: 0; position: static; max-width: none;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {flex: 1 1 100%; max-width: 100%;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex: 1 1 100%; justify-content: flex-start;}}
+html[data-upgrades="on"] body[data-page] #main-content :is(select, input[type="text"], input[type="search"], input:not([type]), textarea) {border-radius: 10px;}
+html[data-upgrades="on"] body[data-page] #main-content :is(select, input[type="text"], input[type="search"], input:not([type]), textarea):focus-visible {outline: none;}
+html[data-upgrades="on"] body[data-page] :is(#recent-work, .record-list) .project-record {padding-inline: 8px;}
+html[data-upgrades="on"] body[data-page] :is(a, button, summary, [tabindex]):focus-visible {outline: 2px solid #91dfc0;}
+@media (min-width: 930px) {html[data-upgrades="on"] body[data-page] dialog.explanation-chat :is(.chat-presence, .chat-evidence, .chat-thread, .chat-composer) {margin-left: auto; margin-right: auto; align-self: center;}}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {margin-bottom: 44px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-presence {position: absolute; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {padding-top: 26px;}
+html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #latest-result, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header), html[data-upgrades="on"] body[data-page] #app-shell .app-rail {-webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > :is(.step-workbench, .lane-identity, .working-area) {-webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {order: 1;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {order: 2;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {order: 3; flex: 1 1 180px;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {flex: 1 1 0; max-width: none; padding-right: 4px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex: 1 1 100%; gap: 6px; padding-top: 10px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {padding: 0 11px; gap: 6px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {padding-inline: 8px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {min-height: 112px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {min-height: 166px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-input strong {letter-spacing: -.04em;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {padding: 0 10px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {padding-inline: 7px;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #claude-shell {--lane-ink: #8fe9dd;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex-wrap: nowrap; gap: 8px;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {flex: 1 1 auto;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.primary {flex-grow: 1.5;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .build-board {column-gap: 12px; row-gap: 10px; align-items: center;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {min-height: 158px;}}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {padding-top: 34px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {border-radius: 0; gap: 14px; padding: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-board {gap: 14px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview :is(.comparison-verdict, .comparison-panel) {border-radius: 20px; -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-verdict {padding: 24px 26px; column-gap: 28px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel {padding: 22px 24px 20px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline {gap: 14px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline h2 {letter-spacing: -.045em;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {border-radius: 11px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-file {margin-top: 12px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-runs {gap: 12px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel h3 {letter-spacing: -.035em; gap: 10px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {text-decoration: none;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li {padding-inline: 10px;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures {border-collapse: separate; border-spacing: 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {border-radius: 20px; -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {padding: 20px 22px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(button, .button, a.button) {border-radius: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {border-radius: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible {outline: none;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {position: static; margin: 0;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search {padding: 0 12px; gap: 9px; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search input {padding: 0; border-radius: 0; outline: none;}
+html[data-upgrades="on"] body[data-page] .platform-route-display {column-gap: 11px; align-items: center;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus {position: relative;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::before {content: ""; position: absolute; margin: -2.5px 0 0; border-radius: 50%;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::after {content: ""; position: absolute; margin: -3.75px 0 0; border-radius: 0;}
+html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {position: absolute; margin: -2px 0 0; border-radius: 50%;}
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {flex-wrap: wrap;}}
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {flex: 1 1 0; max-width: none; margin-left: 8px; padding-left: 20px;}}
+@container run-lane (min-width: 820.02px) and (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {flex: 1 1 100%; flex-wrap: nowrap; gap: 8px; padding-top: 13px;}}
+html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) {outline: none;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-toolbar .output-picker select {min-width: 0;}}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {-webkit-backdrop-filter: none; backdrop-filter: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {flex: none; -webkit-backdrop-filter: none; backdrop-filter: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench > .up-floor {-webkit-mask-image: none; mask-image: none;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading {align-items: center; gap: 16px; padding: 18px clamp(22px, 3.2vw, 52px) 14px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {border-radius: 50%;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {padding-bottom: 7px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {content: "PORTSMITH CORE"; font-size: clamp(26px, 2.5vw, 36px); line-height: 1; letter-spacing: -.02em;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::after {content: ""; position: absolute; margin: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title p {margin: 2px 0 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {padding-top: 22px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {padding: 8px 12px 8px 14px; margin-bottom: 44px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {min-height: 44px; padding: 12px 8px 10px 26px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {margin: 0; padding: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send button {padding: 0 18px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading {gap: 11px; padding: 10px clamp(18px, 2.6vw, 40px) 6px; min-height: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title {row-gap: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {padding-bottom: 3px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {font-size: 17px; letter-spacing: .01em;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title p {margin: 1px 0 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {padding-top: 30px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {overflow: visible;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {max-width: none; max-height: none; margin: 0; -webkit-backdrop-filter: none; backdrop-filter: none;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog::backdrop {-webkit-backdrop-filter: none; backdrop-filter: none;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {content: ""; border-radius: 0;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {content: "[//  ONLINE  ]";}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > small {letter-spacing: .13em;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {font-size: 11px;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea::placeholder {color: #b9cfc4;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title {align-items: center;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {content: "READY"; font: 600 11px/10.5px "Martian Mono", "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .15em; color: #e6fbf1;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat[data-voice-phase="thinking"] .dialog-heading .evidence-title::before {content: "THINKING";}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat[data-voice-phase="speaking"] .dialog-heading .evidence-title::before {content: "SPEAKING";}
+html[data-upgrades="on"] .connection-status {padding: 0 11px 0 25px; border-radius: 0; font: 600 11px/10.5px "Martian Mono", "IBM Plex Mono", ui-monospace, monospace; letter-spacing: .15em;}
+html[data-upgrades="on"] body[data-page="projects"] .record-list .record-columns {padding: 12px 22px;}
+html[data-upgrades="on"] body[data-page="projects"] .record-list .project-record {margin: 0; padding: 14px 22px;}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .project-record {padding-inline: 22px;}
+html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-columns {padding-inline: 22px;}
+html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav {flex-wrap: nowrap;}
+@media (max-width: 1180px) {html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav a span {letter-spacing: .06em;}}
+html[data-upgrades="on"] body[data-page="workspace"] #workbench-header #journey-name {-webkit-line-clamp: unset; line-clamp: unset; max-width: 100%; white-space: nowrap; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page="workspace"] #workbench-header .mast-title {min-width: 0;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work {overflow: hidden;}
+html[data-upgrades="on"] body[data-page="workspace"] #workbench-header #journey-name {max-width: min(100%, 21ch);}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record :is(.record-route, .record-time) {text-align: left;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-identity {flex-wrap: nowrap;}
+html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .shelf-list[hidden]) > :is(.terminal-output, .terminal-empty) {justify-self: stretch; max-width: none;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .dialog-body {padding: 16px 22px 6px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-run-scope {border-radius: 14px; padding: 14px 18px 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .review-commands {border-radius: 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-check-list > li {padding: 5px 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .case-actions button.quiet {padding: 0 11px 0 9px; border-radius: 999px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-footer {padding: 12px 22px 14px; align-items: center;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-limits {gap: 8px; margin: 0;}
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {position: relative; overflow: visible;}
+html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand::after {content: "";}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .dialog-body {padding: 18px 24px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .model-reference {border-radius: 12px; padding: 10px 14px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .effort-picker {padding: 0; margin: 4px 0 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .effort-options {gap: 6px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .effort-options label > span {padding: 0 13px; border-radius: 999px;}
+html[data-upgrades="on"] body[data-page="settings"] .up-howto-why {margin: 0 0 14px;}
+html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {margin-inline: 0;}
+html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker {padding: 10px 20px 10px 11px; border-radius: 16px;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {white-space: nowrap; -webkit-line-clamp: unset; line-clamp: unset; max-width: none;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {-webkit-line-clamp: 2; line-clamp: 2; white-space: normal;}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {max-width: calc(100% - 128px);}}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {flex-wrap: nowrap; max-width: calc(100% - 112px);}}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip > .up-run-controls {margin-right: auto; margin-left: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip > .up-run-controls button {flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-name {flex: 0 1 auto; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {flex-wrap: nowrap;}
+@container run-lane (max-width: 820px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-artifact {max-width: 100%; min-width: 0;}}
+@container run-lane (min-width: 821px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {white-space: nowrap; text-overflow: ellipsis;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] > .branch-shell {min-width: 0;}
+@container run-lane (max-width: 470px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {max-width: calc(100% - 92px);}}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case > strong {justify-self: stretch; max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] > .branch-shell {max-width: none;}
+html[data-upgrades="on"] #comparison-overview .verdict-runs {align-items: stretch; gap: 12px;}
+html[data-upgrades="on"] #comparison-overview .verdict-runs {grid-auto-rows: auto; align-items: start; align-content: start;}
+html[data-upgrades="on"] #comparison-overview .comparison-verdict {align-items: center; gap: 18px 24px;}
+html[data-upgrades="on"] #comparison-overview .verdict-runs {gap: 12px; align-self: center;}
+@media (max-width: 1180px) {html[data-upgrades="on"] #comparison-overview .comparison-verdict {gap: 14px;}}
+@media (max-width: 1180px) {html[data-upgrades="on"] #comparison-overview .verdict-runs {grid-column: 1 / -1;}}
+html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-run-name {text-align: left;}
+html[data-upgrades="on"] #comparison-overview .comparison-verdict {gap: 12px; align-items: stretch;}
+html[data-upgrades="on"] #comparison-overview .verdict-runs {grid-column: 1 / -1;}
+html[data-upgrades="on"] #comparison-overview .overview-decision {padding: 14px 18px 15px;}
+html[data-upgrades="on"] #comparison-overview .overview-decision > .verdict-headline {gap: 0;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision .verdict-headline h2 {letter-spacing: -.02em;}
+html[data-upgrades="on"] #comparison-overview .overview-decision > p:not(.overview-owner) {margin: 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .dialog-body {padding: 16px 22px 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .dialog-body > p:first-child {margin: 0; padding: 13px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .dialog-body > h3 {margin: 4px 0 -4px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .baseline-check-list {margin: 0; padding: 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .baseline-check-list > li {margin: 0; padding: 6px 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .baseline-case > strong {justify-self: stretch;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .dialog-body > p:not(:first-child) {margin: 0; padding: 2px 0 2px 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .review-commands {margin: 0; border-radius: 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .model-picker-actions {padding: 12px 22px 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {flex-wrap: wrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {flex: 0 0 auto; min-width: 0; max-width: 100%;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-overview {padding: 16px 22px 10px; gap: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-overview > div {padding: 12px 16px; border-radius: 14px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-tools {padding: 0 22px 12px; gap: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-search, html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-tools select {min-height: 0; margin: 0; border-radius: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-search {padding: 0 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-search input {outline: 0; border-radius: 0; padding: 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-search input::placeholder {color: #8fa99c;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-search:focus-within, html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-tools select:focus-visible {outline: 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-tools select {padding: 0 32px 0 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-feedback {margin: 0 22px 12px; padding: 7px 8px 7px 14px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-reset {border-radius: 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-readings {margin: 0 22px 18px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table {border-collapse: separate;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table thead th {padding: 10px 14px 9px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table thead th:first-child {padding-left: 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table thead th:last-child {padding-right: 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-shared-field {padding: 9px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table tbody :is(th, td) {padding-top: 7px; padding-bottom: 7px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table tbody th {padding-left: 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table tbody td:last-child {padding-right: 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table .report-case {column-gap: 10px; padding: 3px 0; border-radius: 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-table tr.report-detail > td {padding: 2px 16px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-observations h4 {margin: 0 0 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs {gap: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs > div {padding: 11px 13px 12px; border-radius: 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs dd {margin: 7px 0 0;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs pre {max-height: 15rem;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs small {margin-top: 9px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-input {align-items: center;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-empty {margin: 0; padding: 26px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-downloads {padding: 12px 22px 14px; gap: 10px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-downloads a {min-height: 32px; text-decoration: none;}
+@media (max-width: 720px) {html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report :is(.report-overview, .report-tools) {padding-left: 14px; padding-right: 14px;}}
+@media (max-width: 720px) {html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report :is(.report-readings, .report-feedback) {margin-left: 14px; margin-right: 14px;}}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-name {flex: 1 1 96px; min-width: 0;}}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-clock {flex: none;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-mast {flex: 1 1 auto; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {flex: 0 1 auto;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker {flex: 1 1 140px; min-width: 120px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {flex: 0 1 92px; min-width: 92px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .log-options {flex: none;}
+@container run-lane (max-width: 520px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {flex: 1 1 92px;}}
+@container run-lane (max-width: 520px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker {flex: 1 1 55%;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-identity {flex: 1 1 auto; min-width: 0; max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-hardware {flex: 0 0 auto;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > #project-tools {flex: 0 1 auto;}
+html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {position: fixed; z-index: 70; margin: 0; padding: 12px 46px 12px 16px; border-radius: 14px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading {-webkit-line-clamp: none; line-clamp: none;}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {position: absolute;}}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {position: absolute; min-width: 0;}}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-clock {position: absolute;}}
+@container run-lane (max-width: 400px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .workflow-readout, html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .workflow-position {max-width: 100%;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {flex-wrap: wrap; max-height: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {box-sizing: border-box;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {white-space: nowrap; max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {position: absolute;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity:has(.up-more-open) {z-index: 6;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip a {white-space: nowrap; max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-die .up-label {letter-spacing: 0;}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .workflow-readout {max-width: 100%;}}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .workflow-readout .workflow-position {max-width: 100%; letter-spacing: .14em;}}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {min-width: 0; white-space: normal; text-align: center; justify-content: center;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .explanation-trigger {flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker {flex: 1 1 0; min-width: 56px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {flex: 0 1 150px; min-width: 72px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {flex: 0 1 auto; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest, html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .log-options {flex: none;}
+@container run-lane (max-width: 760px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {justify-content: center;}}
+@container run-lane (max-width: 520px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker {min-width: 0;}}
+@container run-lane (max-width: 520px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {min-width: 0;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {flex-direction: column; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-verdict {flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {position: static;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-board {flex: 1 1 0; min-height: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .report-section-head > .report-context {flex-wrap: nowrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table {flex: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {white-space: nowrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table {table-layout: fixed;}
+@container (max-width: 520px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table thead :is(th, td) {letter-spacing: .04em;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {flex-wrap: nowrap;}
+@media (max-width: 999.98px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {max-width: 62%;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content {overflow: hidden;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {flex: 1 1 0;}
+@container run-lane (min-width: 1100.02px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex: 0 0 auto;}}
+@container run-lane (min-width: 1100.02px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {flex: none;}}
+@container run-lane (min-width: 1100.02px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex: 1 1 0; min-width: 0;}}
+@container run-lane (max-width: 1100px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex: 1 1 100%;}}
+@container run-lane (max-width: 1100px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex: 1 1 100%;}}
+@container run-lane (min-width: 1100.02px) and (max-width: 1320px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest {justify-content: center;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {flex-wrap: wrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {flex: 1 1 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {white-space: nowrap; -webkit-line-clamp: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {max-height: 54px;}
+@container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {max-height: 54px;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {position: absolute;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {position: absolute; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {position: absolute;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {position: absolute;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {min-width: 0; max-width: 100%;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong, p) {min-width: 0; max-width: 100%;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {letter-spacing: normal; text-transform: none; text-decoration: none;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {box-sizing: border-box;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):focus-visible, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary:focus-visible, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a:focus-visible {outline: 2px solid rgba(143,233,221,.7);}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {box-sizing: border-box;}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {white-space: normal;}}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {box-sizing: border-box; letter-spacing: normal; text-decoration: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {position: absolute;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body {padding: 16px 22px 8px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body > p {margin: 0 0 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body > p.confirm-consequence, html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-body .action-error {margin: 4px 0 12px; padding: 12px 14px 12px 36px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .baseline-footer {padding: 12px 22px 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-heading > .dialog-close:not(:has(svg)) {padding: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td), html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td) > * {white-space: normal;}
+html[data-upgrades="on"] body.guided-app .open-failure {margin: clamp(24px, 8vh, 80px) auto 0; max-width: none; padding: 24px 26px 22px; border-radius: 20px;}
+html[data-upgrades="on"] body.guided-app .open-failure h2 {margin: 0 0 10px;}
+html[data-upgrades="on"] body.guided-app .open-failure p {margin: 0 0 18px;}
+html[data-upgrades="on"] body.guided-app #main-content > .open-failure {margin-top: clamp(20px, 6vh, 64px);}
+html[data-upgrades="on"] body[data-page="projects"] .open-failure {margin: clamp(24px, 8vh, 80px) auto 0; max-width: none; padding: 24px 26px 22px; border-radius: 20px;}
+html[data-upgrades="on"] body[data-page="projects"] .open-failure h2 {margin: 0 0 10px;}
+html[data-upgrades="on"] body[data-page="projects"] .open-failure p {margin: 0 0 18px;}
+html[data-upgrades="on"] body[data-page="projects"] .open-failure {margin-top: 18px; margin-bottom: 18px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field {margin: 6px 0 16px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field textarea {min-height: 104px; margin: 0; padding: 11px 13px; border-radius: 12px;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field textarea::placeholder {color: rgba(200,238,219,.42);}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-chat, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest) {text-decoration: none;}
+html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {box-sizing: border-box;}
+@media (min-width: 960px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > .mast-identity {max-width: none;}}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell :is(.console-mast h2, .console-mast .title-ink, .shelf-heading h3) {white-space: nowrap;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-mast {flex: 1 1 0; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip {flex: 0 0 auto; max-width: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip .console-scale {max-width: none;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {flex: 0 1 104px; min-width: 72px;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-identity {flex: 1 1 0; min-width: 0;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-identity > :is(h3, small) {white-space: nowrap; text-overflow: ellipsis;}
+html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex: 0 0 auto;}
+@container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip {flex: 0 1 auto;}}
+@container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools:has(> :nth-child(2)) {flex: 1 0 100%; justify-content: flex-start;}}
+}

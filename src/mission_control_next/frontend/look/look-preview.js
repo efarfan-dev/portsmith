@@ -20,8 +20,11 @@ export function watchPreviewLook({ h }) {
     const stamp = async () => {
       // The relay stamps only the three entry files. Read their parts so an edit to a moved file still reloads the preview.
       const quick = await fetch("/__up/stamp", {cache: "no-store"}).catch(() => null);
-      const names = quick?.ok ? splitLook : ["upgrades.js", "upgrades.css", "chat3d.js", ...splitLook];
-      const texts = await Promise.all(names.map(name => fetch("/__up/" + name, {cache: "no-store"}).then(r => r.ok ? r.text() : "")));
+      const entry = [...document.styleSheets].find(sheet => sheet.href?.endsWith("/__up/upgrades.css"));
+      const cssParts = [...(entry?.cssRules || [])].filter(rule => rule instanceof CSSImportRule).map(rule => rule.href);
+      const parts = [...splitLook, ...cssParts];
+      const names = quick?.ok ? parts : ["upgrades.js", "upgrades.css", "chat3d.js", ...parts];
+      const texts = await Promise.all(names.map(name => fetch(new URL(name, import.meta.url), {cache: "no-store"}).then(r => r.ok ? r.text() : "")));
       return JSON.stringify([quick?.ok ? await quick.text() : "", ...texts]);
     };
     const look = async () => {

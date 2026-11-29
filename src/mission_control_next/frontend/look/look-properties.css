@@ -1,0 +1,5 @@
+/* Registers the animated values shared by the look on all pages. */
+@property --up-angle {syntax: "<angle>"; inherits: false; initial-value: 0deg;}
+@property --up-px {syntax: "<number>"; inherits: false; initial-value: 0;}
+@property --up-py {syntax: "<number>"; inherits: false; initial-value: 0;}
+@property --up-beat {syntax: "<length>"; inherits: false; initial-value: 5px;}
