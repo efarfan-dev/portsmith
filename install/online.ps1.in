@@ -9,7 +9,7 @@
             throw 'The Portsmith download did not match its release SHA-256.'
         }
         Expand-Archive -LiteralPath $archive -DestinationPath $scratch -ErrorAction Stop
-        $entry = Join-Path $scratch '@ARCHIVE_ROOT@\install\install.ps1'
+        $entry = Join-Path $scratch 'install\install.ps1'
         & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $entry
         if ($LASTEXITCODE -ne 0) { throw 'The Portsmith installer stopped.' }
     } finally {

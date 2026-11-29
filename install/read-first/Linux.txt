@@ -1,0 +1,15 @@
+Portsmith for Linux
+
+Extract everything into a folder, open install.sh, and choose Run in Terminal
+if offered. If the file manager says the script is untrusted or cannot run,
+look under Properties and Permissions for an option to allow execution.
+If it opens as text, open a terminal in this folder and run sh install.sh.
+
+Allow the warning only for a copy from the official Portsmith release.
+
+Portsmith will appear in your applications menu. The installer offers to open
+it when it finishes. You can then delete this extracted folder.
+
+To decline a private Python download, run sh install.sh --no-bootstrap.
+To uninstall later, stop Portsmith and run sh install/uninstall.sh.
+If you removed this folder, extract the download again to run that command.

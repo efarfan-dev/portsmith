@@ -6,12 +6,17 @@ for option in "$@"; do
         *) boot_error "Unknown installer option: $option" ;;
     esac
 done
+case "$(uname -s)" in
+    Darwin) url='@MACOS_URL@'; digest='@MACOS_SHA256@' ;;
+    Linux) url='@LINUX_URL@'; digest='@LINUX_SHA256@' ;;
+    *) boot_error "The online shell installer needs macOS or Linux." ;;
+esac
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 trap 'exit 1' HUP INT TERM
-printf 'Portsmith will download the release ZIP from %s.\n' '@DOWNLOAD_URL@'
-fetch_https '@DOWNLOAD_URL@' "$scratch/portsmith.zip"
-if ! check_sha256 "$scratch/portsmith.zip" '@DOWNLOAD_SHA256@'; then
+printf 'Portsmith will download the release ZIP from %s.\n' "$url"
+fetch_https "$url" "$scratch/portsmith.zip"
+if ! check_sha256 "$scratch/portsmith.zip" "$digest"; then
     boot_error "The Portsmith download did not match its release SHA-256."
     exit 1
 fi
@@ -21,4 +26,8 @@ else
     if ! python=$(find_python); then python=$(bootstrap_python); fi
     "$python" -I -m zipfile -e "$scratch/portsmith.zip" "$scratch"
 fi
-/bin/sh "$scratch/@ARCHIVE_ROOT@/install/install.sh"
+if ( : </dev/tty ) 2>/dev/null; then
+    /bin/sh "$scratch/install/install.sh" </dev/tty
+else
+    /bin/sh "$scratch/install/install.sh" </dev/null
+fi

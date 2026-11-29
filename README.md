@@ -6,6 +6,14 @@
 
 It runs on your own computer and opens in your browser.
 
+## Download
+
+Get the ZIP for your system from [Portsmith Releases](https://github.com/efarfan-dev/portsmith/releases). Extract it into a folder first.
+
+- **macOS** — Download `Portsmith-<version>-macOS.zip`, double-click `Install Portsmith.command`, then open **Portsmith** from your Applications folder.
+- **Windows** — Download `Portsmith-<version>-Windows.zip`, double-click `Install Portsmith.cmd`, then open **Portsmith** from the Start menu.
+- **Linux** — Download `Portsmith-<version>-Linux.zip`, open `install.sh` in a terminal, then open **Portsmith** from your applications menu.
+
 ![The New check page: upload a project and pick where it should run](docs/screenshots/new-check.webp)
 
 ## Why we built it
@@ -125,7 +133,7 @@ Unzip the download and follow `READ-FIRST.txt`. The installer uses an existing P
 | Linux | **install.sh** (Run in Terminal) | `sh install.sh` | **Portsmith** in your applications menu |
 | Windows | **Install Portsmith.cmd** | `powershell -ExecutionPolicy Bypass -File install\install.ps1` | **Portsmith** in the Start menu |
 
-Once the owner makes the GitHub download public, you can install the same ZIP from a terminal.
+Once the owner makes the GitHub download public, the one-line installer fetches the ZIP for your system.
 
 **macOS and Linux**
 
@@ -141,12 +149,14 @@ irm 'https://github.com/efarfan-dev/portsmith/releases/latest/download/install-o
 
 To refuse a private Python download, use `sh install.sh --no-bootstrap` or add `-NoBootstrap` to the Windows terminal command. For either online command, set `PORTSMITH_NO_BOOTSTRAP=1` in the environment first.
 
-The entry starts Portsmith and opens its page in your browser. Clicking it again opens the running copy.
+The installer tells you where Portsmith is and offers to open it. You can delete the extracted folder when it finishes.
+The desktop entry opens Portsmith in your browser. Clicking it again opens the running copy.
 The installer uses a separate Python environment and writes a `portsmith` command
 (`%LOCALAPPDATA%\Programs\Portsmith\portsmith.cmd` on Windows, `~/.local/bin/portsmith` elsewhere).
 Closing the page leaves Portsmith running. Add `stop` to the command to stop it.
 Run `sh install/uninstall.sh` on macOS or Linux, or
 `powershell -ExecutionPolicy Bypass -File install\uninstall.ps1` on Windows, to remove it.
+If you removed the extracted folder, extract the ZIP again to run the uninstall command.
 
 - **What you bring.** At the end, the install says which of these it found: Clang, which reads your code before anything is built; the GitHub CLI, which signs you in to GitHub to build and test on real machines; and Codex or Claude Code, the AI sign-in for the Repair step. Portsmith starts without any of them; a missing one only turns off its own step. The install never installs them and signs in to nothing. To connect GitHub or a model later, open Settings.
 - **Where your checks are kept.** In your own user folder: `~/Library/Application Support/Mission Control Next` on macOS, `~/.local/share/mission-control-next` on Linux, `%LOCALAPPDATA%\Mission Control Next` on Windows. Saved checks are in `projects` inside it (or in `~/.mission-control-next`, if an older copy of Portsmith made that folder). The environment sits in the same folder, under `environment`; `python3 mission_control.py install` uses that one too.

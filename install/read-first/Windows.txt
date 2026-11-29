@@ -1,0 +1,19 @@
+Portsmith for Windows
+
+Extract everything into a folder and double-click Install Portsmith.cmd.
+If SmartScreen says "Windows protected your PC", choose More info and then
+Run anyway if offered. If you see "Open File - Security Warning", choose Run.
+
+Allow the warning only for a copy from the official Portsmith release.
+A managed computer may require its administrator's approval.
+
+Portsmith will appear in your Start menu. The installer offers to open it
+when it finishes. You can then delete this extracted folder.
+
+To decline a private Python download, open a terminal in the extracted folder
+and run ".\Install Portsmith.cmd" -NoBootstrap in Command Prompt, or
+& ".\Install Portsmith.cmd" -NoBootstrap in PowerShell.
+
+To uninstall later, stop Portsmith. Then run this command from this folder.
+powershell -ExecutionPolicy Bypass -File install\uninstall.ps1
+If you removed this folder, extract the download again to run that command.

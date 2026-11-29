@@ -11,7 +11,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 
-from test_install import ROOT, download
+from test_install import ROOT, download, release_tree
 
 FAKE_UV = """#!/bin/sh
 set -eu
@@ -154,35 +154,86 @@ class InstallerWithoutPython(unittest.TestCase):
 
 
 class ReleaseEntrypoints(unittest.TestCase):
-    def test_both_online_entry_points_name_and_verify_the_same_zip(self):
-        tree = io.BytesIO()
-        names = (
-            "src/mission_control_next/__init__.py",
-            "Install Portsmith.command",
-            "Install Portsmith.cmd",
-            "install.sh",
-            "READ-FIRST.txt",
-            "install/release-location.txt",
-            "install/bootstrap.sh",
-            "install/bootstrap.ps1",
-            "install/online.sh.in",
-            "install/online.ps1.in",
-        )
-        with tarfile.open(fileobj=tree, mode="w") as archive:
-            for name in names:
-                raw = (ROOT / name).read_bytes()
-                entry = tarfile.TarInfo(name)
-                entry.size = len(raw)
-                entry.mode = 0o755 if name.endswith((".sh", ".command")) else 0o644
-                archive.addfile(entry, io.BytesIO(raw))
+    def test_online_entry_points_bind_the_correct_members_and_notes_name_each_entry(self):
+        tree = release_tree()
         with TemporaryDirectory() as folder:
-            archive = download.write_download(Path(folder), tree.getvalue())
-            download.online_installers(archive, tree.getvalue())
-            digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            directory = Path(folder)
+            archives = download.write_downloads(directory, tree)
+            download.release_files(archives, tree)
             origin = (ROOT / "install/release-location.txt").read_text().strip()
-            url = f"{origin}/releases/download/v{archive.stem.removeprefix('portsmith-')}/{archive.name}"
-            for extension in ("sh", "ps1"):
-                raw = (Path(folder) / f"install-online.{extension}").read_text()
-                self.assertIn(url, raw)
-                self.assertIn(digest, raw)
-                self.assertNotIn("@DOWNLOAD", raw)
+            notes = (directory / "release-notes.md").read_text()
+            shell = (directory / "install-online.sh").read_text()
+            powershell = (directory / "install-online.ps1").read_text()
+            for system, entry, place, expected, unexpected in (
+                ("macOS", "Install Portsmith.command", "your Applications folder", shell, powershell),
+                ("Linux", "install.sh", "your applications menu", shell, powershell),
+                ("Windows", "Install Portsmith.cmd", "the Start menu", powershell, shell),
+            ):
+                with self.subTest(system=system):
+                    archive = archives[system]
+                    url = f"{origin}/releases/download/v1.2.3/{archive.name}"
+                    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+                    self.assertIn(url, expected)
+                    self.assertIn(digest, expected)
+                    self.assertNotIn(url, unexpected)
+                    self.assertNotIn(digest, unexpected)
+                    line = next(line for line in notes.splitlines() if line.startswith(f"- **{system}**"))
+                    for detail in (archive.name, entry, place):
+                        self.assertIn(detail, line)
+
+    @unittest.skipUnless(os.name == "posix", "runs the POSIX release entry point with stand-ins")
+    def test_online_shell_selects_by_system_and_rejects_the_other_zip(self):
+        tree = release_tree()
+        with TemporaryDirectory(prefix="portsmith online test ") as folder:
+            root = Path(folder).resolve()
+            archives = download.write_downloads(root, tree)
+            download.release_files(archives, tree)
+            scripts = {
+                "uname": 'printf "%s\\n" "$PORTSMITH_TEST_SYSTEM"\n',
+                "curl": (
+                    'printf "%s\\n" "$*" > "$PORTSMITH_TEST_FETCH"\n'
+                    "for argument; do destination=$argument; done\n"
+                    'cp "$PORTSMITH_TEST_ZIP" "$destination"\n'
+                ),
+                "python fixture": (
+                    'if [ "$2" = -c ]; then exit 0; fi\n'
+                    'test -f "$2" || exit 3\n'
+                    'printf "%s\\n" "$3" > "$PORTSMITH_TEST_SETUP"\n'
+                ),
+            }
+            for name, lines in scripts.items():
+                program = root / name
+                program.write_text("#!/bin/sh\n" + lines)
+                program.chmod(0o755)
+            fetched, setup = root / "fetched", root / "setup"
+            env = dict(
+                os.environ,
+                PATH=str(root) + os.pathsep + "/usr/bin:/bin",
+                HOME=str(root),
+                XDG_DATA_HOME=str(root),
+                PORTSMITH_PYTHON=str(root / "python fixture"),
+                PORTSMITH_TEST_FETCH=str(fetched),
+                PORTSMITH_TEST_SETUP=str(setup),
+            )
+            for uname, system, wrong in (("Darwin", "macOS", "Linux"), ("Linux", "Linux", "macOS")):
+                with self.subTest(system=system):
+                    env["PORTSMITH_TEST_SYSTEM"] = uname
+                    for asset, expected_status in ((system, 0), (wrong, 1)):
+                        env["PORTSMITH_TEST_ZIP"] = str(archives[asset])
+                        result = subprocess.run(
+                            ["/bin/sh", str(root / "install-online.sh")],
+                            cwd=root,
+                            env=env,
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
+                            timeout=30,
+                        )
+                        self.assertIn(f"/download/v1.2.3/{archives[system].name}", fetched.read_text())
+                        self.assertEqual(result.returncode, expected_status, result.stderr)
+                        if expected_status == 0:
+                            self.assertEqual(setup.read_text(), "install\n")
+                            setup.unlink()
+                        else:
+                            self.assertIn("did not match its release SHA-256", result.stderr)
+                            self.assertFalse(setup.exists())

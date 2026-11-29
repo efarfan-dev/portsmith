@@ -16,6 +16,7 @@ from pathlib import Path
 import plistlib
 import re
 import shlex
+import shutil
 import socket
 import struct
 import subprocess
@@ -177,9 +178,9 @@ class InstallAndUninstall(unittest.TestCase):
     def tearDown(self):
         self.folder.cleanup()
 
-    def install(self, lay=None):
+    def install(self, lay=None, source=ROOT):
         with mock.patch("sys.stdout"):
-            return setup.install(lay or self.lay, prepare=fake_prepare)
+            return setup.install(lay or self.lay, source=source, prepare=fake_prepare)
 
     def uninstall(self, lay=None):
         with mock.patch("sys.stdout"):
@@ -324,10 +325,15 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertFalse(setup.start_advice(self.lay)[0].startswith("Open Portsmith"))
 
     @unittest.skipIf(os.name == "nt", "a shell script is what a Mac runs")
-    def test_double_clicking_runs_exactly_what_the_start_command_runs(self):
-        """The environment's Python is replaced by a script that writes down how it was called."""
+    def test_double_clicking_runs_the_installed_command_after_the_extraction_is_deleted(self):
+        """A desktop launch must work even when the source and original icon have gone."""
         lay = self.with_app()
-        self.install(lay)
+        extracted = self.root / "Unzipped Portsmith"
+        picture = extracted / setup.ICON
+        picture.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / setup.ICON, picture)
+        self.install(lay, source=extracted)
+        shutil.rmtree(extracted)
         called = self.root / "called.txt"
         python = setup.environment_python(lay.environment)
         python.write_text('#!/bin/sh\necho "$@" > %s\n' % shlex.quote(str(called)))
@@ -537,12 +543,34 @@ class DesktopLocationsAndReuse(unittest.TestCase):
             opened.assert_called_once_with("http://127.0.0.1:8921/")
 
 
-class SourceDownload(unittest.TestCase):
-    def test_the_zip_has_fixed_bytes_and_excludes_private_paths(self):
-        tree = io.BytesIO()
-        files = {
+def release_tree():
+    """Supply a committed-tree stand-in with real installer files and some private paths."""
+    names = (
+        "Install Portsmith.command",
+        "Install Portsmith.cmd",
+        "install.sh",
+        "LICENSE",
+        "pyproject.toml",
+        "install/portsmith_setup.py",
+        "install/bootstrap.sh",
+        "install/install.sh",
+        "install/uninstall.sh",
+        "install/bootstrap.ps1",
+        "install/install.ps1",
+        "install/uninstall.ps1",
+        "install/Portsmith.ico",
+        "install/read-first/macOS.txt",
+        "install/read-first/Windows.txt",
+        "install/read-first/Linux.txt",
+        "install/online.sh.in",
+        "install/online.ps1.in",
+        "install/release-location.txt",
+        "install/try_install.py",
+    )
+    files = {name: (ROOT / name).read_bytes() for name in names}
+    files.update(
+        {
             "src/mission_control_next/__init__.py": b'__version__ = "1.2.3"\n',
-            "install/install.sh": b"install\n",
             "src/mission_control_next/github/worker_template/.github/workflows/build.yml": b"worker\n",
             "src/mission_control_next/.local/auth.json": b"private",
             "src/mission_control_next/credentials.json": b"private",
@@ -550,23 +578,107 @@ class SourceDownload(unittest.TestCase):
             "src/mission_control_next/saved.sqlite3": b"private",
             "docs/private.txt": b"private",
         }
-        with tarfile.open(fileobj=tree, mode="w") as source:
-            for name, content in files.items():
-                member = tarfile.TarInfo(name)
-                member.size = len(content)
-                member.mtime = 1744268711
-                member.mode = 0o755 if name.endswith(".sh") else 0o644
-                source.addfile(member, io.BytesIO(content))
+    )
+    tree = io.BytesIO()
+    with tarfile.open(fileobj=tree, mode="w") as source:
+        for name, content in files.items():
+            member = tarfile.TarInfo(name)
+            member.size = len(content)
+            member.mtime = 1744268711
+            member.mode = 0o755 if name.endswith((".sh", ".command")) else 0o644
+            source.addfile(member, io.BytesIO(content))
+    return tree.getvalue()
+
+
+class SourceDownload(unittest.TestCase):
+    def test_each_zip_has_fixed_bytes_and_only_the_install_files_for_its_system(self):
+        tree = release_tree()
+        common = {
+            "LICENSE",
+            "READ-FIRST.txt",
+            "pyproject.toml",
+            "install/portsmith_setup.py",
+            "src/mission_control_next/__init__.py",
+            "src/mission_control_next/github/worker_template/.github/workflows/build.yml",
+        }
+        shell = {"install/install.sh", "install/uninstall.sh", "install/bootstrap.sh"}
+        windows = {"install/install.ps1", "install/uninstall.ps1", "install/bootstrap.ps1", "install/Portsmith.ico"}
+        entries = {
+            "macOS": ("Install Portsmith.command", shell, 0o100755),
+            "Windows": ("Install Portsmith.cmd", windows, 0o100644),
+            "Linux": ("install.sh", shell, 0o100755),
+        }
         with tempfile.TemporaryDirectory() as folder:
-            first = download.write_download(Path(folder) / "first", tree.getvalue())
-            second = download.write_download(Path(folder) / "second", tree.getvalue())
-            self.assertEqual(first.name, "portsmith-1.2.3.zip")
-            self.assertEqual(first.read_bytes(), second.read_bytes())
-            with zipfile.ZipFile(first) as archive:
-                self.assertEqual(archive.namelist(), ["portsmith-1.2.3/" + name for name in sorted(list(files)[:3])])
-                installer = archive.getinfo("portsmith-1.2.3/install/install.sh")
-                self.assertEqual(installer.external_attr >> 16, 0o100755)
-                self.assertEqual(installer.date_time, (1980, 1, 1, 0, 0, 0))
+            first = download.write_downloads(Path(folder) / "first", tree)
+            second = download.write_downloads(Path(folder) / "second", tree)
+            self.assertEqual(set(first), set(entries))
+            for system, (entry, helpers, mode) in entries.items():
+                with self.subTest(system=system), zipfile.ZipFile(first[system]) as archive:
+                    self.assertEqual(first[system].name, f"Portsmith-1.2.3-{system}.zip")
+                    self.assertEqual(first[system].read_bytes(), second[system].read_bytes())
+                    self.assertEqual(archive.namelist(), sorted(common | {entry} | helpers))
+                    installer = archive.getinfo(entry)
+                    self.assertEqual(installer.external_attr >> 16, mode)
+                    self.assertEqual(installer.date_time, (1980, 1, 1, 0, 0, 0))
+                    guide = archive.read("READ-FIRST.txt").decode()
+                    self.assertTrue(guide.startswith(f"Portsmith for {system}\n"))
+                    self.assertIn(entry, guide)
+                    for other, (other_entry, _, _) in entries.items():
+                        if other != system:
+                            self.assertNotRegex(guide, rf"(?<![\w/]){re.escape(other_entry)}")
+
+
+class InstallCompletion(unittest.TestCase):
+    def test_success_shows_the_location_and_opens_only_the_installed_copy_on_yes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            installed = setup.layout(root / "installed data", root / "bin", root / "menu" / "portsmith.desktop")
+            terminal = mock.Mock()
+            terminal.isatty.return_value = True
+            output = io.StringIO()
+            with (
+                mock.patch.object(setup, "layout", return_value=installed),
+                mock.patch.object(setup, "install", side_effect=lambda lay: setup.write_app(lay, root)),
+                mock.patch.object(setup, "tool_report", return_value=[]),
+                mock.patch.object(setup.sys, "stdin", terminal),
+                mock.patch("builtins.input", return_value="yes") as prompt,
+                mock.patch.object(setup.subprocess, "run") as launched,
+                redirect_stdout(output),
+            ):
+                installed.app.parent.mkdir()
+                installed.home.mkdir()
+                self.assertEqual(setup.main(["install"]), 0)
+            self.assertIn("your applications menu", output.getvalue())
+            self.assertIn("delete the unzipped installer folder", output.getvalue())
+            prompt.assert_called_once_with("Open Portsmith now? [y/N] ")
+            launched.assert_called_once_with(
+                [
+                    str(setup.environment_python(installed.environment)),
+                    "-I",
+                    "-m",
+                    "mission_control_next.launcher",
+                    "start",
+                    "--desktop",
+                ],
+                cwd=installed.home,
+                stdin=subprocess.DEVNULL,
+                check=True,
+            )
+
+    def test_unattended_install_never_prompts_and_enter_leaves_portsmith_closed(self):
+        with (
+            mock.patch.object(setup.sys, "stdin", io.StringIO()),
+            mock.patch("builtins.input", return_value="") as prompt,
+            mock.patch.object(setup.subprocess, "run") as launched,
+        ):
+            setup.offer_to_open(None)
+            prompt.assert_not_called()
+            terminal = mock.Mock()
+            terminal.isatty.return_value = True
+            with mock.patch.object(setup.sys, "stdin", terminal):
+                setup.offer_to_open(None)
+            prompt.assert_called_once()
+            launched.assert_not_called()
 
 
 # ----- where the start command keeps data -----

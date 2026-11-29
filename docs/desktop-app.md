@@ -14,45 +14,37 @@ entry shows a plain repair message if the Python environment cannot start.
 The Linux menu entry quotes paths according to the desktop entry format.
 [Desktop Entry command format](https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html)
 
-## Make the download
+## Make the downloads
 
-From a Git checkout, run the following command. It packages the committed
-source, examples, and installers in `portsmith-<version>.zip`. The archive
-uses fixed metadata and includes only the distribution paths. Workspaces,
-credentials, and untracked changes stay outside it. Two exports of the same
-source produced byte-identical 386-file ZIPs.
+From a Git checkout, export the committed source and installers.
 
 ```sh
-python3 install/make_download.py --output-dir /path/to/downloads
+python3 install/make_download.py --output-dir /path/to/downloads --online-installers
 ```
 
-## Verification
+| Download | Open after extracting | Portsmith appears in |
+| --- | --- | --- |
+| `Portsmith-<version>-macOS.zip` | `Install Portsmith.command` | Your Applications folder |
+| `Portsmith-<version>-Windows.zip` | `Install Portsmith.cmd` | The Start menu |
+| `Portsmith-<version>-Linux.zip` | `install.sh` | Your applications menu |
 
-The installer self-tests use stand-ins for environment preparation, Windows
-shortcut operations, and missing-Python alerts. They check the commands,
-paths, icon, install record, cleanup, and preservation of a replaced shortcut.
-Deleting each platform's expected launch setting caused its corresponding
-self-test to fail. Other planted faults covered losing the visible error,
-removing a replaced shortcut, missing the running server, and including a
-credential file. All eight planted faults caused the selected self-test to fail.
+Each ZIP has its own `READ-FIRST.txt` at the top level beside its installer.
+It contains Portsmith's source, bundled examples, and the files needed to
+install and uninstall on that system. The exporter fixes the file order,
+timestamps, and permissions. It leaves workspaces, credentials, and
+untracked files out of the downloads.
 
-We also ran the macOS bundle's launcher and the Linux entry's shell command
-on macOS with a scratch copy of Portsmith and existing dependencies. Each
-served all five pages on loopback, reused the original process on a second
-launch, and was removed by uninstall. We started no browser during that check.
-The saved-run comparison also matched all 69 fingerprints across six stand-in
-workspaces against `main`.
+The optional flag also writes release notes and the two one-line scripts.
+The shell script checks the operating system and fetches the macOS or Linux
+ZIP. PowerShell uses the Windows ZIP. Each checks the SHA-256 for that file
+before extracting it. Both get their URLs from `install/release-location.txt`.
+The README commands require a public release and public assets.
 
-`install/try_install.py` and `install/verify_install.py` now check the desktop
-entry on each runner, start the installed copy through its launch command,
-check reuse, and verify removal. **Nothing has been tried on a real Windows
-or Linux machine.** The owner can run the Install workflow for that proof.
-We did not start that workflow, run any real build or AI request, or publish
-the download.
-
-All 544 repository self-tests passed. The 30 installer self-tests also passed
-on their own. Ruff, Black on the six changed Python files, and mypy for Linux
-and Darwin passed.
+The **Release** workflow is manual. It attaches the three ZIPs and the two
+one-line scripts to a draft and uses the generated notes to tell people
+what to download, open, and click after setup. Use a fresh version for a
+new draft.
+[GitHub CLI draft release](https://cli.github.com/manual/gh_release_create)
 
 ## Install on a machine without Python
 
@@ -76,52 +68,52 @@ On Linux, the bootstrap uses the system's curl or wget.
 [Pinned uv release](https://github.com/astral-sh/uv/releases/tag/0.13.10) ·
 [Astral's Python storage documentation](https://docs.astral.sh/uv/reference/storage/)
 
-### Prepare the download
+## After installation
 
-```sh
-python3 install/make_download.py --output-dir /path/to/downloads --online-installers
-```
+The installer prints where Portsmith appears and asks whether to open it
+when you run it in a terminal. Press Enter to leave it closed. You can
+delete the extracted folder. Keep the ZIP if you want to extract just the
+installer again and run the uninstall command in `READ-FIRST.txt`.
 
-This writes `portsmith-<version>.zip` and both one-line entry scripts. Each
-script has the SHA-256 of that exact ZIP and uses the repository location in
-`install/release-location.txt`. The commands in the README can install only
-after the owner makes the release and its assets public. Use a fresh version
-for a new draft.
+`install/try_install.py` now makes the release ZIPs and extracts the one for
+its own system into a folder with spaces. It deletes the extraction before
+starting the desktop entry, then checks the installed pages, fonts, and
+examples. It makes a new extraction for upgrade or uninstall and checks
+that saved data survives. The **Install** workflow has manual jobs that run
+this proof with Python hidden from the installer.
 
-The **Release** workflow runs only when the owner starts it by hand. It
-attaches the three files to a draft. The **Install** workflow has three
-additional manual jobs that hide Python from the installer and check that
-Portsmith uses its private copy, launches, upgrades and removes it. Both
-workflows still need an owner-run verification.
-[GitHub CLI draft release](https://cli.github.com/manual/gh_release_create)
+## Verification
 
-### What we verified
+The self-tests cover ZIP contents and reproducibility, wrong-system downloads,
+and the completion prompt. They check the installed Mac launch command after
+deleting the original folder. The installer tests also check private Python
+reuse and cleanup, preservation of a replaced shortcut, and visible errors
+for a missing interpreter. The browser self-test opens both built-in examples
+and shows how to get missing optional tools.
 
-- Installer self-tests run from a path with spaces. They check that the
-  installer refuses a mismatched checksum, honors the download opt-out, reuses
-  its private interpreter, leaves saved files alone, and removes the
-  interpreter on uninstall. The two generated entry scripts name the same
-  versioned ZIP and contain its checksum.
-- A browser self-test opens Thermal Drift and Shopping Total with no Clang,
-  GitHub CLI or model sign-in. It reaches the untested download and checks
-  guidance on Workbench and Settings. Neither example's C or C++ code ran.
-- One Apple silicon Mac check used the reviewed uv archive to download and
-  start Python 3.13.18 in a scratch folder, then removed it. This covered
-  Python provisioning only.
-- Two exports produced identical 395-file ZIPs. With a stand-in downloader,
-  the online shell entry opened the right ZIP and refused wrong bytes
-  before setup. PowerShell parsed all four scripts and honored the opt-out
-  and checksum checks with a stand-in downloader. A stand-in for the GitHub
-  CLI received all three assets and the `--draft` flag.
-- All 69 saved-run fingerprints across six stand-in workspaces still match
-  `main`. Six faults planted in isolated copies were caught by the
-  corresponding self-tests. They covered the uv checksum, opt-out,
-  uninstall cleanup, a download during uninstall, the online ZIP
-  checksum, and missing GitHub CLI guidance.
-- All 550 self-tests passed. Ruff, Black on the five changed Python files,
-  and mypy for Linux and Darwin also passed.
+Two exports produced three matching pairs of ZIPs. The macOS and Linux ZIPs
+each held 327 files. The Windows ZIP held 328. A stand-in for the GitHub CLI
+received all five assets, the generated notes, and the draft flag. Removing
+one ZIP stopped the release step before it reached the stand-in. Seven
+planted faults were caught by self-tests, including an extra installer, the
+wrong guide or checksum, and a launcher that still needed its extraction.
 
-We have yet to try the new installer on real Windows or Linux, complete a
-no-Python Portsmith install on any of the three systems, or test a public
-one-line URL. Neither workflow was started. We published nothing and ran no
-real project build or AI request.
+All 553 repository self-tests passed, including 38 installer self-tests.
+Ruff, Black on the five changed Python files, and mypy for Linux and Darwin
+also passed.
+
+On an Apple silicon Mac we extracted and installed from the actual macOS ZIP
+with a stand-in for building the Python package. After deleting the
+extraction, the installed bundle served all five pages and 158 frontend
+files. A fresh extraction uninstalled it. This check used existing Python
+dependencies and skipped opening a real browser.
+
+On an earlier check, the pinned uv archive installed and started Python
+3.13.18 on an Apple silicon Mac, then the bootstrap removed it. That covered
+Python provisioning. One earlier saved-run comparison matched all 69
+fingerprints across six stand-in workspaces against `main`.
+
+The owner still needs to verify a complete no-Python installation on all
+three systems, native Windows and Linux desktop launch, and the public
+one-line URLs. Neither workflow was started. We published nothing and ran
+no real project build or AI request.

@@ -712,6 +712,35 @@ def _command_advice(lay: Layout) -> List[str]:
     ]
 
 
+def offer_to_open(lay: Layout) -> None:
+    """Let a person in a terminal open the installed copy after setup."""
+    if not sys.stdin.isatty():
+        return
+    try:
+        choice = input("Open Portsmith now? [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return
+    if choice not in ("y", "yes"):
+        return
+    try:
+        subprocess.run(
+            [
+                str(environment_python(lay.environment)),
+                "-I",
+                "-m",
+                "mission_control_next.launcher",
+                "start",
+                "--desktop",
+            ],
+            cwd=lay.home,
+            stdin=subprocess.DEVNULL,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        print("Portsmith is installed. Try opening it from the location shown above.", file=sys.stderr)
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     """Run the requested install, check, location, or removal command."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -731,12 +760,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         print()
         print("Portsmith %s is %s." % (__version__, "upgraded" if upgrade else "installed"))
         print("\n".join(start_advice(lay)))
-        print("It opens in your browser at http://127.0.0.1:8765/")
         print()
         print("\n".join(where_lines(lay)))
         print("Your saved checks are never touched by install, upgrade or uninstall.")
         print()
         print("\n".join(tool_report()))
+        print("\nYou can now delete the unzipped installer folder. Keep the ZIP if you want to uninstall later.")
+        offer_to_open(lay)
     else:
         removed = uninstall(lay)
         for path in removed:

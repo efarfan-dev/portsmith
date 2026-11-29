@@ -1,0 +1,17 @@
+Portsmith for macOS
+
+Extract everything into a folder and double-click Install Portsmith.command.
+If macOS says it cannot verify the developer, open System Settings, go to
+Privacy & Security, choose Open Anyway for this file, and confirm.
+
+Allow the warning only for a copy from the official Portsmith release.
+If this Mac is managed, its administrator may need to approve the installer.
+
+Portsmith will appear in your Applications folder. The installer offers
+to open it when it finishes. You can then delete this extracted folder.
+
+To decline a private Python download, open Terminal in the extracted folder
+and run sh "Install Portsmith.command" --no-bootstrap.
+
+To uninstall later, stop Portsmith and run sh install/uninstall.sh.
+If you removed this folder, extract the download again to run that command.

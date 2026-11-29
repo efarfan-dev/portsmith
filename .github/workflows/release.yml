@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Package the committed source and prepare the install entry points
+      - name: Make the three downloads, online installers, and release notes
         run: python install/make_download.py --output-dir "$RUNNER_TEMP/portsmith-release" --online-installers
       - name: Attach the files to a draft release
         env:
@@ -19,12 +19,18 @@ jobs:
         run: |
           set -eu
           directory="$RUNNER_TEMP/portsmith-release"
-          set -- "$directory"/portsmith-*.zip
-          test "$#" -eq 1 && test -f "$1"
-          zip="$1"
-          version="${zip##*/portsmith-}"
-          version="${version%.zip}"
+          set -- "$directory"/Portsmith-*-macOS.zip
+          test "$#" -eq 1
+          test -f "$1"
+          macos="$1"
+          version="${macos##*/Portsmith-}"
+          version="${version%-macOS.zip}"
+          windows="$directory/Portsmith-$version-Windows.zip"
+          linux="$directory/Portsmith-$version-Linux.zip"
+          test -f "$windows"
+          test -f "$linux"
           test "$(cat install/release-location.txt)" = "https://github.com/$GITHUB_REPOSITORY"
-          gh release create "v$version" "$zip" "$directory/install-online.sh" "$directory/install-online.ps1" \
+          gh release create "v$version" "$macos" "$windows" "$linux" \
+            "$directory/install-online.sh" "$directory/install-online.ps1" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
-            --title "Portsmith $version" --notes "Install instructions are in READ-FIRST.txt inside the ZIP."
+            --title "Portsmith $version" --notes-file "$directory/release-notes.md"

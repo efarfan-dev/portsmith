@@ -1,4 +1,4 @@
-"""Install Portsmith from scratch, use it, upgrade it and uninstall it, checking every step.
+"""Install Portsmith from its release ZIP, use it, upgrade it and uninstall it.
 
     python3 install/try_install.py --scratch [--quick] [--port 8799]
 
@@ -23,11 +23,13 @@ import subprocess
 import sys
 import tempfile
 from urllib import request
+from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import portsmith_setup as setup  # noqa: E402
 import verify_install as verify  # noqa: E402
+from make_download import platform_name  # noqa: E402
 
 STEPS = []
 PORT = []  # the port in use, so a failure can stop what it started
@@ -93,7 +95,12 @@ def run(command, expect_success=True, timeout=None):
     print("$ " + " ".join(map(str, command)), flush=True)
     try:
         done = subprocess.run(
-            [str(part) for part in command], capture_output=True, text=True, timeout=timeout, env=RUN_ENV
+            [str(part) for part in command],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env=RUN_ENV,
         )
     except subprocess.TimeoutExpired:
         fail("the command timed out")
@@ -118,12 +125,18 @@ def fail(reason):
     raise SystemExit("FAILED at step %d (%s): %s" % (len(STEPS), STEPS[-1] if STEPS else "-", reason))
 
 
-def installer(action):
-    """Select the host's command for the requested setup action."""
-    if os.name == "nt":
-        script = HERE / ("%s.ps1" % action)
-        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
-    return ["sh", HERE / ("%s.sh" % action)]
+def run_packaged(download, action, expect_success=True):
+    """Run the installer from a folder with spaces, then remove that entire extraction."""
+    with tempfile.TemporaryDirectory(dir=download.parent, prefix="Unzipped Portsmith ") as folder:
+        with ZipFile(download) as bundle:
+            bundle.extractall(folder)
+        install = Path(folder) / "install"
+        if os.name == "nt":
+            command = [setup.windows_powershell(), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+            command.append(install / f"{action}.ps1")
+        else:
+            command = ["/bin/sh", install / f"{action}.sh"]
+        return run(command, expect_success=expect_success)
 
 
 def start_command(lay, *args):
@@ -173,13 +186,19 @@ def exercise(args, folder):
         raise SystemExit("Add --scratch to confirm this is a throwaway machine or a temporary home folder.")
     if lay.home.exists():
         raise SystemExit("%s already exists. This proof only runs where Portsmith has never been." % lay.home)
-    RUN_ENV = without_python_on_path(folder) if args.no_python_on_path else dict(os.environ, PORTSMITH_WEATHER="off")
+    RUN_ENV = dict(os.environ, PORTSMITH_WEATHER="off")
     python = setup.environment_python(lay.environment)
     port = str(args.port)
     PORT.append(port)
 
-    step("Install with the one command")
-    run(installer("install"))
+    step("Package the committed release for this system")
+    run([sys.executable, HERE / "make_download.py", "--output-dir", folder])
+    (download,) = folder.glob(f"Portsmith-*-{platform_name()}.zip")
+    if args.no_python_on_path:
+        RUN_ENV = without_python_on_path(folder)
+
+    step("Install from the ZIP and remove the extracted folder")
+    run_packaged(download, "install")
     if not setup.is_our_command(lay.command) or not python.is_file():
         fail("the start command or the environment is missing after install")
     if (lay.home / "projects").exists():
@@ -187,7 +206,7 @@ def exercise(args, folder):
     if args.no_python_on_path and not (lay.home / BOOTSTRAP_NAME / "interpreter").is_file():
         fail("the installer did not use its private Python")
 
-    step("Start the installed copy through the desktop launch command")
+    step("Start the installed copy after deleting the extraction")
     problems = verify.desktop_problems(lay, python)
     if problems:
         fail("; ".join(problems))
@@ -204,10 +223,10 @@ def exercise(args, folder):
         step("Stop it")
         run(start_command(lay, "stop", "--port", port))
         before = data_fingerprint(lay)
-        return finish(lay, before)
+        return finish(lay, before, download)
 
     step("An install while it runs is refused")
-    output = run(installer("install"), expect_success=False)
+    output = run_packaged(download, "install", expect_success=False)
     if "Portsmith is running" not in output:
         fail("the refusal did not say why")
 
@@ -231,7 +250,7 @@ def exercise(args, folder):
     print("data folder: %d files" % len(before))
 
     step("Upgrade: run the install again over it")
-    output = run(installer("install"))
+    output = run_packaged(download, "install")
     if "upgraded" not in output:
         fail("the second install did not say it upgraded")
     if data_fingerprint(lay) != before:
@@ -249,13 +268,13 @@ def exercise(args, folder):
     run(start_command(lay, "stop", "--port", port))
     before = data_fingerprint(lay)  # running the app may update its own records; compare from here
 
-    return finish(lay, before)
+    return finish(lay, before, download)
 
 
-def finish(lay, before):
+def finish(lay, before, download):
     """Verify uninstall and record which installation evidence remains."""
     step("Uninstall")
-    run(installer("uninstall"))
+    run_packaged(download, "uninstall")
     left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD, lay.home / BOOTSTRAP_NAME) if p.exists()]
     if left:
         fail("uninstall left %s" % ", ".join(map(str, left)))
