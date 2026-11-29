@@ -860,6 +860,7 @@ def _run(args: argparse.Namespace) -> object:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Run the requested Portsmith operation and give the shell its result status."""
     parser = _parser()
     args = parser.parse_args(argv)
     try:

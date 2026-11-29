@@ -1,3 +1,4 @@
+/* Mounts the older Workspace and loads the selected project and workflow. */
 import { renderPlatformRoute } from "../shared/platform-route.js";
 // Page ownership is separate from the one shared workflow renderer.
 import * as api from "../shared/api-client.js";

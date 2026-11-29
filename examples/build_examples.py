@@ -29,6 +29,7 @@ INPUTS = (
 
 
 def archive(name):
+    """Package the named example's source files into an upload fixture."""
     source = ROOT / "examples" / name
     members = {}
     for pattern in INPUTS:

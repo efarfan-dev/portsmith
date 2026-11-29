@@ -234,9 +234,11 @@ class World:
             return json.load(reply)
 
     def status(self, run):
+        """Read the guided check status served to the page during a browser test."""
         return self.get("/api/journey?id=" + run.run)
 
     def close(self):
+        """Stop the test server and release its stand-ins and temporary workspace."""
         if self.server:
             self.server.shutdown()
             self.thread.join(timeout=5)
@@ -254,9 +256,11 @@ class PageChecks:
     allowed = ()  # errors a test expects: an error containing one of these words is not counted
 
     def setUp(self):
+        """Start a browser test with an empty list of allowed extra requests."""
         self.allowed = []
 
     def open(self, path, ready, seconds=40):
+        """Open a fixture page when its readiness condition becomes true."""
         self.browser.goto(self.world.address + path, ready, seconds)
         return self.browser
 
@@ -290,6 +294,7 @@ class PageChecks:
         )
 
     def texts(self, selector):
+        """Collect visible text or accessible labels needed for browser assertions."""
         return self.browser.evaluate(
             "[...document.querySelectorAll(%s)].filter(e => e.getClientRects().length)"
             ".map(e => (e.textContent.trim() || e.getAttribute('aria-label') || '').replace(/\\s+/g, ' '))"

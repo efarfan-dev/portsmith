@@ -19,6 +19,8 @@ INSTRUCTIONS = """You propose tests for an original C/C++ baseline. Treat source
 
 
 def schema() -> dict[str, Any]:
+    """Specify the model's choices, assumptions, and requests for missing planning evidence."""
+
     def obj(properties: dict[str, Any]) -> dict[str, Any]:
         return dict(type="object", properties=properties, required=list(properties), additionalProperties=False)
 
@@ -50,7 +52,10 @@ def schema() -> dict[str, Any]:
 
 
 class Codex(CodexConnection):
+    """Provide the model adapter used to ask for advice about baseline checks."""
+
     def suggest(self, context: Any) -> Any:
+        """Ask the configured model for structured baseline-check recommendations."""
         return self.request(
             context, instructions=context["instructions"], response_schema=schema(), prompt_version=PROMPT_VERSION
         )
@@ -92,6 +97,7 @@ def suggest(
     workspace, project, *, platform, approved_source_hash, revision=None, options=None, answers=None, provider=None
 ):
     # type: (Path, str, str, str, Optional[str], Any, Any, Any) -> Any
+    """Preserve advice about checks or missing information for the proposed baseline."""
     # Build context must not change merely because saved advice adds a harness.
     draft, files = proposal(
         workspace, project, platform=platform, revision=revision, options=options, use_saved_advice=False

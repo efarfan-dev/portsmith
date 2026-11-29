@@ -61,6 +61,7 @@ def hunks(diff: str) -> list:
 
 
 def branch_revisions(root: Any, events: Any) -> Any:
+    """Identify the source revisions belonging to a guided check's recorded branch."""
     return {
         root["revision_id"],
         root["document"].get("initial_candidate", root["revision_id"]),
@@ -69,6 +70,7 @@ def branch_revisions(root: Any, events: Any) -> Any:
 
 
 def saved_questions(workspace: Path, project: str, revision: Any, identifier: Any) -> Any:
+    """List the archived questions and answers belonging to a guided check."""
     root = journal.get(workspace, identifier, "journey")
     events = (r for r in journey.history(workspace, root) if r["kind"] == "journey-state")
     revisions = branch_revisions(root, events)
@@ -88,6 +90,7 @@ def prepare(
     previous: Any = None,
     greeting: Any = None,
 ) -> Any:
+    """Show the saved run evidence that would be sent to answer an owner's question."""
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2048:
         raise ValueError("Ask a question of at most 2048 characters.")
     value = journey.status(workspace, identifier)

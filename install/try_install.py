@@ -31,11 +31,13 @@ PORT = []  # the port in use, so a failure can stop what it started
 
 
 def step(title):
+    """Mark the start of a numbered installer verification step."""
     STEPS.append(title)
     print("\n== %d. %s" % (len(STEPS), title), flush=True)
 
 
 def run(command, expect_success=True):
+    """Run a local verification command and collect its output for diagnosis."""
     print("$ " + " ".join(map(str, command)), flush=True)
     done = subprocess.run([str(part) for part in command], capture_output=True, text=True)
     output = done.stdout + done.stderr
@@ -48,6 +50,7 @@ def run(command, expect_success=True):
 
 
 def fail(reason):
+    """Stop the installer trial and identify the failed step."""
     lay = setup.layout()
     log = lay.home / "launcher.log"
     if log.is_file():
@@ -58,6 +61,7 @@ def fail(reason):
 
 
 def installer(action):
+    """Select the host's command for the requested setup action."""
     if os.name == "nt":
         script = HERE / ("%s.ps1" % action)
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
@@ -65,6 +69,7 @@ def installer(action):
 
 
 def start_command(lay, *args):
+    """Build the installed launch command for the host under test."""
     return (["cmd", "/c", lay.command] if os.name == "nt" else [lay.command]) + list(args)
 
 
@@ -82,12 +87,14 @@ def data_fingerprint(lay):
 
 
 def get_json(port, path):
+    """Read a loopback endpoint while verifying a clean installation."""
     opener = request.build_opener(request.ProxyHandler({}))
     with opener.open("http://127.0.0.1:%d%s" % (port, path), timeout=20) as response:
         return json.loads(response.read())
 
 
 def main():
+    """Exercise an install and launch on a disposable host or home."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scratch", action="store_true", help="confirm this machine or home folder is throwaway")
     parser.add_argument("--port", type=int, default=8799)
@@ -167,6 +174,7 @@ def main():
 
 
 def finish(lay, before):
+    """Verify uninstall and record which installation evidence remains."""
     step("Uninstall")
     run(installer("uninstall"))
     left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD) if p.exists()]

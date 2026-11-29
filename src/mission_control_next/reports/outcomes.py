@@ -15,10 +15,12 @@ PLATFORMS = {
 
 
 def platform_name(key: Any) -> str:
+    """Turn a target identifier into the platform label used in reports."""
     return PLATFORMS.get(key, "the selected platform")
 
 
 def check_statuses(doc: dict) -> list:
+    """Collect the checks and recorded outcomes visible in a build report."""
     checks = []
     for step in doc.get("stages", []):
         if step.get("phase") != "check":
@@ -124,6 +126,7 @@ def compare_outputs(left: dict, right: dict, names: list, not_kept: Optional[set
 def describe(
     root: Any, original_key: Any, revision: Any, runs: Any, imported: Any, target_decision: Any, changed: Any
 ) -> dict:
+    """Explain what can be concluded from the original and target check results."""
     original_name = platform_name(original_key)
     target_name = platform_name(root.get("target"))
     provider = "Claude" if root.get("provider") == "claude" else "Codex"

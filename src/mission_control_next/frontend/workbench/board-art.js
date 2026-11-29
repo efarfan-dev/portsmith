@@ -1,3 +1,4 @@
+/* Draws dot patterns, plates, and other build-board art in Workbench. */
 // Dot patterns and object plates from the selected Workbench instrument.
 const letters={
   ' ': Array(7).fill('00000'),

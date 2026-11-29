@@ -22,6 +22,7 @@ CONTEXTS = 2000
 
 
 def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2) -> Any:
+    """Project Clang diagnostics and limitations into the analysis view shown to the owner."""
     if projection_version not in (1, 2):
         raise IntegrityError("Unsupported analysis projection version.")
     request = plan["request"]

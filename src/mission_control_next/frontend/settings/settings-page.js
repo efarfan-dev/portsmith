@@ -1,3 +1,4 @@
+/* Mounts the Settings page and its connection controls. */
 import { mountShell } from "../shared/app-shell.js";
 import { button, el } from "../shared/ui.js";
 import { mountSettingsPage } from "./settings.js";

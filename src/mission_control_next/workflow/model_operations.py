@@ -28,10 +28,12 @@ _lock = Lock()
 
 
 def current() -> Optional[dict[str, Any]]:
+    """Return the background model operation governing the current work."""
     return _context.get()
 
 
 def status(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Read a model operation's saved status, request link, and outcome."""
     record = journal.get(workspace, identifier, "model-operation")
     outcome = journal.child(workspace, record, "model-operation-outcome")
     canceled = journal.child(workspace, record, "model-operation-cancellation")
@@ -61,6 +63,7 @@ def status(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def inventory(workspace: Path, project: str, revision: Optional[str] = None) -> list[dict[str, Any]]:
+    """List model operations visible for the selected project or revision."""
     project_store.open_project(workspace, project, revision)  # refuses a project or revision that is not here
     from mission_control_next.storage import workflow_scope
 
@@ -78,6 +81,7 @@ def inventory(workspace: Path, project: str, revision: Optional[str] = None) -> 
 
 
 def cancel(workspace: Path, identifier: str, actor: str) -> dict[str, Any]:
+    """Record the owner's cancellation request for a model operation."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is canceling this exact request.")
     value = status(workspace, identifier)
@@ -102,6 +106,7 @@ def cancel(workspace: Path, identifier: str, actor: str) -> dict[str, Any]:
 
 
 def schedule(workspace: Path, operation: str, arguments: dict[str, Any], actor: str) -> dict[str, Any]:
+    """Save and start an approved model operation with a recoverable identity."""
     if operation not in OPERATIONS:
         raise ValueError("This operation cannot start an asynchronous model request.")
     if not isinstance(actor, str) or not actor.strip():

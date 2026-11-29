@@ -1,3 +1,4 @@
+/* Renders the Settings page's account, model, and repository controls. */
 import { savedAttempt, signIn } from "./account-signin.js";
 import { openAccountUsage } from "../workbench/run-usage.js";
 import { providerMark } from "../shared/provider-marks.js";

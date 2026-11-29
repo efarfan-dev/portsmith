@@ -53,6 +53,7 @@ def current_report(model: dict) -> Any:
 
 
 def snapshot(model: dict) -> dict:
+    """Capture the project evidence shown in the PDF for repeatable rendering."""
     from mission_control_next.public_data import external
 
     view = model["project"]
@@ -174,6 +175,7 @@ def _label(value: Any) -> Any:
 
 
 def render(data: Any) -> Any:
+    """Render the saved evidence into a PDF readers can review offline."""
     from mission_control_next.public_data import external
 
     data = external(data)
@@ -496,6 +498,7 @@ def _write_repair_and_identities(data: Any, heading: Any, p: Any, block: Any) ->
 
 
 def generate(workspace: Path, model: Any) -> Any:
+    """Save a PDF report tied to the evidence it presents."""
     data = snapshot(model)
     key = "pdf-report:" + identity(data)
     for old in store.records(workspace, data["revision"]["id"]):
@@ -523,6 +526,7 @@ def generate(workspace: Path, model: Any) -> Any:
 
 
 def read(workspace: Path, identifier: Any) -> Any:
+    """Retrieve the PDF bytes identified by a saved report record."""
     record = store.get(workspace, identifier, "pdf-report")
     doc = record["document"]
     data = doc["snapshot"]

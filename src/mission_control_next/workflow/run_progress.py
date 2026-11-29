@@ -12,6 +12,7 @@ def _timestamp(value: Any) -> Any:
 
 
 def published_run(client: Any, run: dict, previous: Optional[dict] = None) -> Any:
+    """Read trustworthy job-step progress for the matching GitHub run attempt."""
     run_id = run.get("id")
     if (
         type(run_id) is not int

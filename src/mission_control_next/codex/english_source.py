@@ -217,6 +217,7 @@ def _translated_files(files: Any, translate: Any) -> Any:
 
 
 def prepare(workspace: Path, project: str, revision: Optional[str]) -> dict[str, str]:
+    """Save the English source view for the selected project revision."""
     view, files, _ = project_store._load(workspace, project, revision)
     revision = view["revision"]["id"]
     with _locks[hash((str(workspace), revision)) % len(_locks)]:
@@ -255,6 +256,7 @@ def _index(workspace: Path, identifier: str, revision: str) -> dict:
 
 
 def read(workspace: Path, identifier: str, project: str, revision: str, path: str) -> Any:
+    """Read a file in the saved English view for the owning project."""
     index = _index(workspace, identifier, revision)
     if index["project"] != project:
         raise ValueError("This translation belongs to another project.")
@@ -264,6 +266,7 @@ def read(workspace: Path, identifier: str, project: str, revision: str, path: st
 
 
 def archive(workspace: Path, raw: bytes, identifier: str, revision: str) -> bytes:
+    """Package the saved English source view for download."""
     index = _index(workspace, identifier, revision)
     with zipfile.ZipFile(io.BytesIO(raw)) as source:
         files = {i.filename: source.read(i) for i in source.infolist() if not i.is_dir()}

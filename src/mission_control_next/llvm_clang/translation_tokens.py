@@ -24,6 +24,7 @@ INCLUDE_CHECK_TOKENS = 1000000
 
 
 def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
+    """Identify C and C++ tokens and their byte spans for reviewing source edits."""
     text = raw.decode("utf-8")
     offsets = [0]
     for char in text:
@@ -113,6 +114,7 @@ def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
 
 
 def comment_editable(token: dict) -> bool:
+    """Check whether a comment can be changed without disturbing nearby code."""
     return (
         not token["text"].rstrip().endswith("\\")
         and not CONTROL.search(token["text"])

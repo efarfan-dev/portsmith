@@ -1,3 +1,4 @@
+/* Reads observed case outputs shown by Workbench comparisons and reports. */
 // Read observations from the selected receipt. A case inventory alone supplies no output.
 export function observedCases(run) {
   const values=new Map();

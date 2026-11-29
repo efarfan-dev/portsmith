@@ -27,6 +27,7 @@ CLI_VERSION = "codex-cli 0.167.1"
 
 
 def prepare_signin(workspace: Path, change: bool = False) -> dict[str, Any]:
+    """Issue a workspace sign-in command tied to a single pending attempt."""
     if type(change) is not bool:
         raise ValueError("Choose whether to change the Codex account.")
     value = load(workspace)
@@ -55,6 +56,7 @@ def prepare_signin(workspace: Path, change: bool = False) -> dict[str, Any]:
 
 
 def finish_signin(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Accept the completed sign-in only for the pending workspace attempt."""
     pending = load(workspace).get("codex_signin")
     if not pending or pending["id"] != identifier:
         raise ValueError("This sign-in request changed. Open Settings and use the current sign-in step.")
@@ -93,6 +95,7 @@ def run_prepared_signin(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def codex_environment(home: Union[str, Path]) -> dict[str, str]:
+    """Point the Codex process at the credentials selected for this workspace."""
     env = provider_environment()
     env["CODEX_HOME"] = str(home)
     return env
@@ -302,6 +305,7 @@ def codex_account(home, refresh=False, *, models=False, usage_threads=None, expe
 
 
 def account_key(status: Any) -> str:
+    """Identify the signed-in account so an approval cannot follow an account switch."""
     a = status.get("account") or {}
     return identity({k: a.get(k) for k in ("type", "email", "workspaceName")})
 
@@ -309,6 +313,7 @@ def account_key(status: Any) -> str:
 def connect_codex(
     workspace: Path, home: Union[str, Path], label: str, *, expected_email: Optional[str] = None
 ) -> dict[str, Any]:
+    """Select a Codex credential directory and report the resulting connection."""
     home = credential_home(home, workspace)
     cast(Path, home).mkdir(mode=0o700, parents=True, exist_ok=True)
     status = codex_account(home)
@@ -332,6 +337,7 @@ def connect_codex(
 
 
 def codex_status(workspace: Path, refresh: bool = False) -> dict[str, Any]:
+    """Report whether the selected Codex account is still available and signed in."""
     selected = load(workspace).get("codex")
     if not selected or not selected.get("active"):
         return {
@@ -364,6 +370,7 @@ def codex_status(workspace: Path, refresh: bool = False) -> dict[str, Any]:
 
 
 def codex_binding(workspace: Path) -> dict[str, Any]:
+    """Resolve the approved account identity for the current operation."""
     # Legacy field name is retained; new branch bindings identify their provider.
     from mission_control_next.storage import workflow_scope
 
@@ -396,6 +403,7 @@ def codex_binding(workspace: Path) -> dict[str, Any]:
 
 
 def require_codex(workspace: Path, snapshot: Any) -> dict[str, Any]:
+    """Check that the active connection still matches the saved account approval."""
     current = codex_binding(workspace)
     if current["id"] != snapshot["id"] or current["account_key"] != snapshot["account_key"]:
         raise ValueError("The model request belongs to a different Codex connection; no account was substituted.")
@@ -403,6 +411,7 @@ def require_codex(workspace: Path, snapshot: Any) -> dict[str, Any]:
 
 
 def codex_login(workspace: Path, logout: bool = False) -> dict[str, Any]:
+    """Run the sign-in process for the workspace's selected Codex credentials."""
     selected = load(workspace)["codex"]
     if not selected:
         raise ValueError("Select/create an explicit Codex credential home first.")

@@ -1,3 +1,4 @@
+/* Sends requests to Portsmith's web API for all app pages. */
 let session;
 async function read(path, format, signal) {
   try {

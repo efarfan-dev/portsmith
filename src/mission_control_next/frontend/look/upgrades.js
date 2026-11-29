@@ -1,3 +1,4 @@
+/* Mounts lighting, 3D surfaces, and other visual effects across Portsmith pages. */
 /* Portsmith's look, the part that styles alone cannot do. Presentation only: edge light on
    the panels, stacked Access plates, the 3D chip and its floor, the dot-matrix titles, and the
    particle field behind the chat. The look is always on. */

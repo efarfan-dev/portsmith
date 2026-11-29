@@ -1,3 +1,4 @@
+/* Routes decorative wires around panels through the shared page shell. */
 // Wires follow the actual panel edges. All coordinates are in the main element's CSS pixels.
 const svgNS = "http://www.w3.org/2000/svg";
 const stationSelector = [

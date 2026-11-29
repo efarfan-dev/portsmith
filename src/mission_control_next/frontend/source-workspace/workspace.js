@@ -1,3 +1,4 @@
+/* Runs the manual review and execution controls on the older Workspace page. */
 import { icon } from "../shared/icons.js";
 import { openEvidence } from "./evidence.js";
 import { capturedStages } from "../shared/readable.js";

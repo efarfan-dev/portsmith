@@ -1,3 +1,4 @@
+/* Draws processor and platform connections on New Check and Workbench. */
 import { el } from "./ui.js";
 import { environmentName } from "./environments.js";
 

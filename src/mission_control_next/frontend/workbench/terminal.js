@@ -1,3 +1,4 @@
+/* Displays commands, output, and error details in Workbench's terminal. */
 import { el, button, link } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 import { saveReadingPosition, restoreReadingPosition } from "../shared/view-tools.js";

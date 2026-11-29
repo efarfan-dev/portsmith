@@ -11,10 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class PublicModel(BaseModel):
+    """Defines the fields a service may include when it exposes account information."""
+
     model_config = ConfigDict(extra="ignore")
 
 
 class PublicRepository(PublicModel):
+    """Carries the repository identity and helper status safe for the browser."""
+
     full_name: str
     private: bool
     owner: str
@@ -22,6 +26,8 @@ class PublicRepository(PublicModel):
 
 
 class PublicConnection(PublicModel):
+    """Carries the selected provider's public account, model, and readiness."""
+
     provider: Literal["codex", "github", "claude"]
     selected: bool = False
     identity: Optional[str] = None
@@ -37,6 +43,8 @@ class PublicConnection(PublicModel):
 
 
 class PublicSettings(PublicModel):
+    """Carries the connection and comparison choices the settings page may show."""
+
     codex: PublicConnection
     github: PublicConnection
     claude: PublicConnection
@@ -45,6 +53,7 @@ class PublicSettings(PublicModel):
 
 
 def repository(selected: Any) -> Any:
+    """Extract the selected repository fields the browser is allowed to display."""
     repo = (selected or {}).get("repository")
     if not repo:
         return None
@@ -58,6 +67,7 @@ def repository(selected: Any) -> Any:
 
 
 def connection(provider: Any, value: Any = None, selected: Any = None, *, checked: Any = True) -> Any:
+    """Project a provider's private state into the browser's public connection view."""
     value = value or {}
     selected = selected if selected is not None else value.get("selection")
     active = bool(selected and selected.get("active"))
@@ -140,6 +150,7 @@ def connection(provider: Any, value: Any = None, selected: Any = None, *, checke
 
 
 def settings(value: Any) -> Any:
+    """Expose saved account choices before the user asks for a fresh connection check."""
     return PublicSettings(
         **{p: connection(p, selected=value.get(p), checked=False) for p in ("codex", "github", "claude")},
         repository=repository(value.get("github")),

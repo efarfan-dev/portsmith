@@ -1,3 +1,4 @@
+/* Applies the shared look before any Portsmith page paints. */
 /* Runs before the app's own scripts.
    Switches the look on before the first paint, and routes the chat's existing
    "Read aloud" voice through the on-device neural voice when one is available. */

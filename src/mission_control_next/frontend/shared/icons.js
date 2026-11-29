@@ -1,3 +1,4 @@
+/* Supplies the line icons for controls and readouts across Portsmith pages. */
 // One authored 20px line-icon family.
 const paths = {
   speaker: "M2 8h4l4-4v12l-4-4H2zM13 7a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",

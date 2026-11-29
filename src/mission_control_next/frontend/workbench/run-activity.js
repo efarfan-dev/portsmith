@@ -1,3 +1,4 @@
+/* Reads the events and timestamps shown in the Workbench activity and terminal views. */
 // Only records belonging to this journey and attempt can supply terminal timestamps.
 // Lifecycle times are local observations. Step times come from the selected runner.
 // Keep the source identity stable for existing journal consumers.

@@ -31,6 +31,7 @@ SETTINGS = '{"disableAllHooks":true,"autoMemoryEnabled":false,"disableAutomaticU
 
 
 def environment(directory: Any = None) -> Any:
+    """Set the Claude Code environment for the workspace's selected login directory."""
     env = provider_environment()
     env.update(
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
@@ -44,6 +45,7 @@ def environment(directory: Any = None) -> Any:
 
 
 def executable() -> Any:
+    """Find the official Claude Code command needed for sign-in and requests."""
     binary = shutil.which("claude")
     if not binary:
         raise ValueError("Install Claude Code from Anthropic, then check again.")
@@ -51,6 +53,7 @@ def executable() -> Any:
 
 
 def discover(directory: Any = None, binary: Any = None) -> Any:
+    """Read the Claude Code login identity and capabilities without inference."""
     binary = binary or executable()
     env = environment(directory)
     with tempfile.TemporaryDirectory(prefix="mc-claude-status-") as empty:
@@ -89,6 +92,7 @@ def discover(directory: Any = None, binary: Any = None) -> Any:
 
 
 def preview(workspace: Path, directory: Any = None) -> Any:
+    """Expose the login details an owner needs before selecting a Claude Code account."""
     result = discover(directory)
     return {
         k: result[k]
@@ -100,6 +104,7 @@ def preview(workspace: Path, directory: Any = None) -> Any:
 def connect(
     workspace: Path, expected_identity: Any, actor: Any, directory: Any = None, expected_version: Any = None
 ) -> Any:
+    """Select the Claude Code credentials and verify the recorded account identity."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this connection.")
     binary = executable()
@@ -133,6 +138,7 @@ def connect(
 
 
 def check(selected: Any) -> Any:
+    """Report whether the selected Claude Code login is still usable."""
     try:
         current = discover(selected.get("config_dir"), selected.get("executable_path"))
         if not current["authenticated"]:
@@ -172,6 +178,7 @@ def check(selected: Any) -> Any:
 
 
 def parse_result(raw: Any, model: Any, *, allow_substitution: Any = False) -> tuple:
+    """Recover the structured answer and usage from a Claude Code response stream."""
     messages = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if not messages or not all(isinstance(event, dict) for event in messages):
         raise ValueError("Claude Code returned an invalid event stream.")
@@ -232,6 +239,7 @@ class StreamMeter:
         self.usage: dict[Any, Any] = {}
 
     def feed(self, chunk: bytes) -> None:
+        """Accept a chunk of Claude Code output so its events can be metered."""
         self.pending.extend(chunk)
         lines = self.pending.split(b"\n")
         self.pending = lines.pop()
@@ -239,6 +247,7 @@ class StreamMeter:
             self.record(line)
 
     def record(self, raw: Any) -> Any:
+        """Collect usage and model evidence from a Claude Code stream event."""
         try:
             event = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
@@ -290,6 +299,7 @@ class StreamMeter:
 
     @property
     def model(self) -> Any:
+        """Identify the assistant model reported by the available stream evidence."""
         if len(self.models) == 1:
             return next(iter(self.models))
         return "Multiple models" if self.models else None
@@ -305,6 +315,7 @@ def complete(
     cancel: Any = None,
     progress: Any = None,
 ) -> tuple:
+    """Run the approved request through Claude Code and preserve the answer and metering."""
     from mission_control_next.providers.claude import binding
 
     selected = settings.load(workspace)["claude"]

@@ -1,3 +1,4 @@
+/* Draws and updates the stage diagrams on Workbench. */
 // The edit marks are HTML because they describe the source. Route their physical
 // contacts to the die in the same coordinate system as the evidence connector.
 const svgNS = "http://www.w3.org/2000/svg";

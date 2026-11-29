@@ -12,12 +12,14 @@ from mission_control_next.workflow import journal
 
 
 def marker(workspace: Path, request: Any) -> Any:
+    """Locate the private delivery receipt for a saved repair request."""
     folder = Path(workspace) / ".local" / "delivery"
     folder.mkdir(mode=0o700, exist_ok=True)  # owner-only, like the rest of the workspace's private files
     return folder / (request["id"] + ".json")
 
 
 def launch(workspace: Path, request: Any) -> None:
+    """Start background delivery of an approved repair request once."""
     path = marker(workspace, request)
     path.touch(mode=0o600, exist_ok=False)
     process = subprocess.Popen(
@@ -31,6 +33,7 @@ def launch(workspace: Path, request: Any) -> None:
 
 
 def collect(workspace: Path, request: Any, token: Any) -> Any:
+    """Wait for the recorded outcome of a background repair request."""
     from .journey import finish_proposal
 
     path = marker(workspace, request)
@@ -51,6 +54,7 @@ def collect(workspace: Path, request: Any, token: Any) -> Any:
 
 
 def run(workspace: Path, identifier: Any) -> Any:
+    """Deliver a saved repair request and leave a receipt the parent process can recover."""
     from .journey import deliver_proposal
     from .repair import RepairEngineer
 

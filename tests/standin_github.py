@@ -104,6 +104,8 @@ def tests(names, failing=(), build_fails=False):
 
 
 class Outcome(SimpleNamespace):
+    """Hold the simulated output and exit state of a stand-in job step."""
+
     def __init__(self, exit_code=0, stdout=b"", stderr=b"", reason=None):
         super().__init__(exit_code=exit_code, stdout=stdout, stderr=stderr, reason=reason)
 
@@ -267,6 +269,7 @@ class StandInGitHub(GitHub):
         self.checksums = {}
 
     def published(self):
+        """Describe the pretend published helper bound to the simulated repository."""
         return dict(
             repository=self.repository,
             workflow=wire.WORKFLOW,
@@ -276,6 +279,7 @@ class StandInGitHub(GitHub):
         )
 
     def api(self, route, *, data=None, raw=False, limit=8 * 1048576, method=None):
+        """Serve the recorded GitHub behavior expected by the build operation under test."""
         workflow = Path(wire.WORKFLOW).name
         if route == "git/blobs":
             raw_file = base64.b64decode(data["content"])

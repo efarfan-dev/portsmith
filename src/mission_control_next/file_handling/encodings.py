@@ -144,6 +144,7 @@ ENOUGH = 4  # with fewer non-English characters than this in all, there is too l
 
 
 def is_utf8(raw: bytes) -> bool:
+    """Check whether source bytes can be read as UTF-8."""
     try:
         raw.decode("utf-8-sig")
     except UnicodeDecodeError:

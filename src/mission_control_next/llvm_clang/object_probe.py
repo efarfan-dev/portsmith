@@ -10,6 +10,7 @@ from typing import Any, cast
 
 
 def restrict_files(directory: Path) -> None:
+    """Limit the object inspection process to files it is allowed to read or write."""
     # Linux UAPI landlock.h. These syscall numbers are shared by the two release architectures.
     if platform.machine().lower() not in ("x86_64", "amd64", "aarch64", "arm64"):
         raise OSError("This host has no supported object-probe sandbox.")

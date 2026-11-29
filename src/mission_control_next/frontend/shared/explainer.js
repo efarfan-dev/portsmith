@@ -1,3 +1,4 @@
+/* Opens the saved-evidence question and answer panel in Workspace and Workbench. */
 import { el, details, link } from "./ui.js";
 import { chatPresence } from "./chat-presence.js";
 import { evidenceDialog } from "../workbench/evidence-dialog.js";

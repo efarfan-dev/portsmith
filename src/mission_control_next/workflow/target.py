@@ -33,6 +33,7 @@ def _reference(saved: Any) -> Any:
 
 
 def validate_binding(workspace: Path, plan: Any) -> Any:
+    """Require target execution to match the approved source and baseline evidence."""
     doc = plan["document"]
     capture = doc["request"]["capture_plan"]
     baseline = execution.reopen(workspace, doc["baseline_plan_id"])
@@ -129,6 +130,7 @@ def validate_binding(workspace: Path, plan: Any) -> Any:
 def prepare_build(
     workspace: Any, project: str, *, analysis_plan: Any, revision: Any = None, renew: bool = False
 ) -> Any:
+    """Save a target build plan linked to the original baseline and Clang analysis."""
     view, files, _ = project_store._load(workspace, project, revision)
     analysis = execution.reopen(workspace, analysis_plan)
     if analysis["plan"]["kind"] != "analysis-plan" or analysis["plan"]["document"]["project_id"] != project:
@@ -164,6 +166,7 @@ def prepare_build(
 
 
 def prepare_verification(workspace: Path, build_plan: Any, *, renew: bool = False) -> Any:
+    """Save verification for the exact target build artifact selected for comparison."""
     identifier = store.get(workspace, build_plan)
     cached = None
     if identifier["kind"] == "cached-build-association":
@@ -294,6 +297,7 @@ def _prepare(
 
 
 def summarize_build(plan: Any, report: Any, files: Any) -> Any:
+    """Explain the target build outcome supported by its recorded worker stages."""
     from mission_control_next.llvm_clang.diagnostics import summarize
 
     result = summarize(plan, report, files)
@@ -327,6 +331,7 @@ def summarize_build(plan: Any, report: Any, files: Any) -> Any:
 
 
 def project_targets(workspace: Path, revision: str) -> Any:
+    """Read target build and verification plans saved for the selected revision."""
     return [
         execution.reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

@@ -1,3 +1,4 @@
+/* Opens model selection and provider comparison setup in Workbench. */
 import * as api from "../shared/api-client.js";
 import {button, dialog, el, link} from "../shared/ui.js";
 import {icon} from "../shared/icons.js";

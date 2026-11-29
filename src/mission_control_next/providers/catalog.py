@@ -19,6 +19,7 @@ def preferred_effort(levels: Any, fallback: Any = None) -> Any:
 
 
 def read(workspace: Path, provider: Any) -> Any:
+    """List the available model choices and controls for the selected provider."""
     if provider not in ("codex", "claude"):
         raise ValueError("Choose Codex or Claude.")
     selected = settings.load(workspace).get(provider) or {}
@@ -94,6 +95,7 @@ def read(workspace: Path, provider: Any) -> Any:
 
 
 def choose(workspace: Path, provider: Any, model: Any, effort: Any = None) -> Any:
+    """Resolve a supported model and reasoning choice before the workspace saves it."""
     option = next((item for item in read(workspace, provider) if item["id"] == model), None)
     if not option:
         raise ValueError("Choose a model listed by the connected provider.")

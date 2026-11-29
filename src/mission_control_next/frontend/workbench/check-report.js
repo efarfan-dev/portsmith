@@ -1,3 +1,4 @@
+/* Opens Workbench's check report with recorded cases and evidence links. */
 import { commonField, outputField } from "./check-observations.js";
 import { evidenceDialog } from "./evidence-dialog.js";
 import { checkPairs, checkSummary, targetCheckFailed, LINE_ENDINGS_LABEL, LINE_ENDINGS_NOTE } from "./check-tracks.js";

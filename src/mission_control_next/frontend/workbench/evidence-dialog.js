@@ -1,3 +1,4 @@
+/* Opens a shared evidence panel for Workbench and explanation views. */
 import { dialog, el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 

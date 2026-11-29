@@ -1,3 +1,4 @@
+/* Connects processor and stage indicators to Workbench's current run phase. */
 import { mountStageInputs } from "./stage-art.js";
 import { processorConnection } from "../shared/cpu.js";
 

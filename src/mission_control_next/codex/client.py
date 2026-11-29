@@ -22,6 +22,8 @@ CLI_VERSION = "codex-cli 0.167.1"
 
 
 class CodexConnection:
+    """Provide model access bound to the workspace account and its recorded attempts."""
+
     def __init__(self, workspace: Any) -> None:
         self.workspace = workspace
 
@@ -29,6 +31,7 @@ class CodexConnection:
     def request(
         self, context: Any, *, instructions: Any, response_schema: Any, prompt_version: Any, retain_events: Any = False
     ) -> Any:
+        """Send an approved model request under the correct account and operation scope."""
         from mission_control_next.storage import workflow_scope
         from mission_control_next.workflow import model_operations
 

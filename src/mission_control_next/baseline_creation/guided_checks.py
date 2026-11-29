@@ -11,6 +11,7 @@ MAXIMUM = 10
 
 
 def declarations(plan: dict) -> dict:
+    """Index source-declared tests so the review can distinguish them from suggested checks."""
     result: dict[Any, Any] = {}
     for entry in plan["inspection"]["tests"]["declarations"]:
         if entry["system"] != "ctest":
@@ -60,6 +61,7 @@ def add_own_test(plan: dict) -> None:
 
 
 def cases(plan: dict) -> list:
+    """Present declared, selected, and available cases for the baseline check review."""
     declared = declarations(plan)
     rows = []
     for check in plan["checks"]:
@@ -144,6 +146,7 @@ def candidates(plan: dict, files: dict) -> Iterator[Any]:
 
 
 def add_case(plan: dict, files: dict) -> None:
+    """Add a distinct input to give an executable another useful check."""
     used = {(tuple(c["command"]), c["inputs"]["stdin"]) for c in plan["checks"]}
     names = {c["name"] for c in plan["checks"]} | set(declarations(plan))
     for i, (args, stdin, purpose) in enumerate(candidates(plan, files), 1):
@@ -156,6 +159,7 @@ def add_case(plan: dict, files: dict) -> None:
 
 
 def select(plan: dict, ids: list) -> None:
+    """Retain the owner's selected checks so only approved cases run."""
     keep = set(ids)
     retained = []
     declared = declarations(plan)
@@ -182,6 +186,7 @@ def select(plan: dict, ids: list) -> None:
 
 
 def prepare(original: dict, files: dict, operation: Any = None, identifier: Any = None) -> Any:
+    """Apply the owner's case selections and additions to a copy of the proposed plan."""
     plan = deepcopy(original)
     rows = cases(plan)
     if not plan.get("check_policy"):

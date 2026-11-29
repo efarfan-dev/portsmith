@@ -38,11 +38,13 @@ ACTION_LABELS: dict[Optional[str], str] = {
 
 
 def display_name(name: str) -> str:
+    """Present a project name without its temporary execution status suffix."""
     # Old labels remain in the saved record.
     return name.replace(" (pending execution)", "")
 
 
 def inspection_summary(view: Mapping[str, Any]) -> dict[str, Any]:
+    """Present project contents and inspection findings in the workspace's overview."""
     report = view["inspection"]
     files = report["files"]
     tests = report["tests"]["declarations"]
@@ -70,6 +72,7 @@ def inspection_summary(view: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def execution_state(saved: Optional[Mapping[str, Any]], phase: str) -> str:
+    """Describe the current execution state for display in the selected phase."""
     if not saved:
         return "ready"
     if saved.get("result"):
@@ -91,6 +94,7 @@ def execution_state(saved: Optional[Mapping[str, Any]], phase: str) -> str:
 
 
 def confirmed(saved: Optional[Mapping[str, Any]], phase: str) -> bool:
+    """Check whether a phase has a completed result backed by verified evidence."""
     # Reopen validates the receipt against the saved logs and source.
     return bool(
         saved
@@ -101,6 +105,7 @@ def confirmed(saved: Optional[Mapping[str, Any]], phase: str) -> bool:
 
 
 def required_step(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]]) -> int:
+    """Identify the first workspace step that still needs the owner's attention."""
     settings = model.get("settings", {})
     if not settings.get("original") or not settings.get("target"):
         return 0
@@ -125,6 +130,7 @@ def required_step(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]
 
 
 def run_links(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Show the run links available for the project's recorded phases."""
     rows = []
     for phase, label, saved in (
         ("baseline", "Original results", baseline),
@@ -141,6 +147,7 @@ def run_links(model: Mapping[str, Any], baseline: Optional[Mapping[str, Any]]) -
 
 
 def describe(model: Mapping[str, Any]) -> dict[str, Any]:
+    """Describe the workspace's overview, stages, current status, and next action."""
     view = model["project"]
     summary = inspection_summary(view)
     stages = [dict(name=name, explanation=why, status="ready") for name, why in STEPS]

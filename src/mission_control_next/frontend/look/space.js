@@ -1,3 +1,4 @@
+/* Draws the star field shared by the explanation chat and page backdrops. */
 /* What the rest of the app shares with the chat.
    The chat is set in deep space with a sphere of particles at its heart. These two pieces carry
    that into every page, so the app and the chat are one place:

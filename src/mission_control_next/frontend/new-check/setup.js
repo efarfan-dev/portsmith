@@ -1,3 +1,4 @@
+/* Handles uploads, platform choices, and check creation on New Check. */
 import { projectRow, historyRow } from "../projects/library-rows.js";
 import * as api from "../shared/api-client.js";
 import { $, el, link, notice, dialog, platforms, run } from "../shared/ui.js";

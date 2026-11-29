@@ -181,6 +181,7 @@ async def act(request: Request) -> Response:
 
 
 async def unknown_action(request: Request) -> Response:
+    """Return the browser's standard missing-endpoint reply for an unrecognized action."""
     await _body_in_time(request)
     return answer(404, {"error": "Unknown endpoint"})
 
@@ -306,6 +307,7 @@ class Server:
             raise
 
     def serve_forever(self) -> None:
+        """Run the local web server until the host requests a shutdown."""
         self._serving = True
         try:
             self.engine.run(sockets=[self.socket])
@@ -316,9 +318,11 @@ class Server:
             self.socket.close()
 
     def shutdown(self) -> None:
+        """Ask the running web server to finish serving and exit."""
         self.engine.should_exit = True
 
     def server_close(self) -> None:
+        """Release the listener used by the local web server."""
         if self._serving:
             # Uvicorn must unregister its listening socket before it is closed.
             self.shutdown()
@@ -333,6 +337,7 @@ class Server:
 
 
 def serve(workspace: Union[str, Path], port: int = 8765) -> None:
+    """Serve Portsmith from a loopback address for the desktop browser."""
     with Server(("127.0.0.1", port), workspace) as server:
         print(
             json.dumps(

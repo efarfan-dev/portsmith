@@ -1,3 +1,4 @@
+/* Offers English source preparation and downloads in Workbench. */
 import { action } from "./api-client.js";
 import { button, dialog, el, link } from "./ui.js";
 

@@ -1,3 +1,4 @@
+/* Loads the Projects library, run history, usage, and project actions. */
 import { icon } from "../shared/icons.js";
 import { createRunUsage } from "../workbench/run-usage.js";
 import { environmentName } from "../shared/environments.js";

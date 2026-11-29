@@ -1,3 +1,4 @@
+/* Derives display state and safe controls from the saved Workbench run. */
 import { el } from "../shared/ui.js";
 
 export const stages = ["Upload", "Baseline", "Analyze", "Repair", "Review", "Build", "Verify"];

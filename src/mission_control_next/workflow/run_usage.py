@@ -65,6 +65,7 @@ def snapshot(
     *,
     bindings: Optional[list[tuple[str, str, Optional[str], Optional[str], str]]] = None,
 ) -> dict[str, Any]:
+    """Summarize the saved timing, usage, and costs attributable to a guided check."""
     root = con.execute(
         "SELECT created_at_utc,json_extract(document_json,'$.provider') "
         "FROM baseline_records WHERE id=? AND kind='journey'",
@@ -166,11 +167,13 @@ def snapshot(
 
 
 def local(workspace: Path, identifier: str) -> dict[str, Any]:
+    """Read locally recorded usage and timing for a guided check."""
     with _read_connection(workspace) as con:
         return snapshot(con, identifier)
 
 
 def read_provider(workspace: Path, provider: str, journey_id: Optional[str] = None) -> dict[str, Any]:
+    """Read provider account usage separately from the current guided check."""
     if provider not in ("codex", "claude"):
         raise ValueError("Select a supported provider.")
     selected = settings.load(workspace).get(provider) or {}

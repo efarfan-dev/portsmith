@@ -18,6 +18,7 @@ from mission_control_next.storage.project_store import IntegrityError
 
 
 def validate_baseline_binding(workspace: Path, plan: Any) -> Any:
+    """Require a frozen baseline for the exact source and plan being analyzed."""
     value = plan["document"]
     baseline = execution.reopen(workspace, value["baseline_plan_id"])
     if baseline["plan"]["kind"] != "plan" or not baseline["result"] or not baseline["result"]["document"]["frozen"]:
@@ -59,6 +60,7 @@ def prepare(
     options: Any = None,
     renew: bool = False,
 ) -> Any:
+    """Save the Clang analysis plan and evidence for the selected target."""
     if target not in wire.PLATFORMS:
         raise ValueError("Select a supported target operating system and CPU.")
     options = deepcopy({} if options is None else options)
@@ -259,6 +261,7 @@ def _analysis_request(baseline: Any, capture: Any, connection: Any, workspace: P
 
 
 def project_analyses(workspace: Path, revision: str) -> Any:
+    """Retrieve the saved analyses associated with a project revision."""
     return [
         execution.reopen(workspace, r["id"]) for r in store.records(workspace, revision) if r["kind"] == "analysis-plan"
     ]

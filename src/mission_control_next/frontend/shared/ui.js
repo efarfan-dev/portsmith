@@ -1,3 +1,4 @@
+/* Supplies DOM elements, controls, and status helpers for all app pages. */
 import { readable, present } from "./readable.js";
 export const $ = (selector) => document.querySelector(selector);
 export function el(tag, text, cls) {

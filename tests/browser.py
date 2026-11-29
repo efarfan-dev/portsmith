@@ -196,6 +196,7 @@ class Browser:
         self.wait_for(ready, seconds)
 
     def wait_for(self, condition, seconds=15):
+        """Wait for the page to reach the state required by the assertion."""
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             self.settle(0.2)
@@ -208,6 +209,7 @@ class Browser:
         raise AssertionError("The page never reached: " + condition)
 
     def click(self, selector):
+        """Activate the selected page control and let the resulting state settle."""
         clicked = self.evaluate(
             "(() => { const e = document.querySelector(%s); if (!e) return false; e.click(); return true; })()"
             % json.dumps(selector)
@@ -225,4 +227,5 @@ class Browser:
         return self._command("Page.addScriptToEvaluateOnNewDocument", source=script)["identifier"]
 
     def stop_before_every_page(self, name):
+        """Remove a setup script from future document loads in this browser."""
         self._command("Page.removeScriptToEvaluateOnNewDocument", identifier=name)

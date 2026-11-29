@@ -35,54 +35,76 @@ class Asked(BaseModel):
 
 
 class ById(Asked):
+    """Carries the saved record identifier required by a lookup."""
+
     id: str
 
 
 class ByProject(Asked):
+    """Carries a project identifier for reads that span its revisions."""
+
     project: str
 
 
 class ByProjectRevision(Asked):
+    """Lets a lookup use a particular revision or the project's current source."""
+
     project: str
     revision: Optional[str] = None
 
 
 class Events(Asked):
+    """Lets the page narrow its active-operation feed to one project."""
+
     project: Optional[str] = None
 
 
 class ComparisonStatus(Asked):
+    """Carries the page's choice to refresh provider availability before a comparison."""
+
     refresh: Optional[str] = None
 
 
 class Explanations(Asked):
+    """Scopes a request for past answers to a project, revision, or guided check."""
+
     project: str
     revision: Optional[str] = None
     journey: Optional[str] = None
 
 
 class ProviderUsage(Asked):
+    """Chooses the provider and optional check shown in the usage panel."""
+
     provider: str
     journey: Optional[str] = None
 
 
 class BaselineKit(Asked):
+    """Selects a saved check and the capture format the person wants to download."""
+
     id: str
     format: Optional[str] = None
 
 
 class RunDownload(Asked):
+    """Selects an artifact and any requested assessment version or source translation."""
+
     id: str
     assessment: Optional[str] = None
     translation: Optional[str] = None
 
 
 class CompiledObject(Asked):
+    """Identifies the retained analysis and the object file within it."""
+
     id: str
     unit: int
 
 
 class Memory(Asked):
+    """Bounds the project history selection by revision, query, and context size."""
+
     project: str
     revision: Optional[str] = None
     query: Optional[str] = None
@@ -91,6 +113,8 @@ class Memory(Asked):
 
 
 class MemorySource(Asked):
+    """Identifies the exact source record behind a memory citation in a revision."""
+
     project: str
     revision: str
     record: str
@@ -104,17 +128,23 @@ class MachineDifferences(Asked):
 
 
 class ModelRequestContext(Asked):
+    """Identifies a model request in the project and revision that own it."""
+
     project: str
     request: str
     revision: Optional[str] = None
 
 
 class OpenProject(Asked):
+    """Selects the project and optional saved revision to open."""
+
     id: str
     revision: Optional[str] = None
 
 
 class SourceFile(Asked):
+    """Selects the source path, revision, and optional translation shown in the reader."""
+
     translation: Optional[str] = None
     id: str
     path: str
@@ -122,24 +152,34 @@ class SourceFile(Asked):
 
 
 class ByProvider(Asked):
+    """Selects the integration whose available models the page needs."""
+
     provider: str
 
 
 class Connections(Asked):
+    """Lets the settings page ask for every integration or a single provider."""
+
     provider: Optional[str] = None
 
 
 class SystemInfo(Asked):
+    """Carries the page's choice to refresh the host memory reading."""
+
     detect: Optional[str] = None
 
 
 class Export(Asked):
+    """Selects a saved source ZIP and any approved English source revision to include."""
+
     id: str
     translation: Optional[str] = None
     english_revision: Optional[str] = None
 
 
 class Evidence(Asked):
+    """Identifies the exact member to return from a saved execution archive."""
+
     plan: str
     member: str
 

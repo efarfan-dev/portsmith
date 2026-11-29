@@ -66,6 +66,7 @@ OPERATIONS = READ_OPERATIONS | {
 
 
 def availability(workspace: Path, refresh: bool = False) -> Any:
+    """Report whether both provider connections support starting a comparison."""
     config = settings.load(workspace)
     selected = config.get("claude")
     if refresh:
@@ -98,6 +99,7 @@ def availability(workspace: Path, refresh: bool = False) -> Any:
 
 
 def set_mode(workspace: Path, enabled: Any) -> Any:
+    """Save the owner's preference for showing provider comparisons."""
     if type(enabled) is not bool:
         raise ValueError("Choose comparison mode on or off explicitly.")
     if enabled:
@@ -122,6 +124,7 @@ def _all_records(workspace: Path, project: str) -> Any:
 
 
 def sessions(workspace: Path, project: str) -> Any:
+    """List the saved comparisons belonging to the selected project."""
     with scopes.suspend():
         project_store.open_project(workspace, project)
         return [
@@ -142,6 +145,7 @@ def _descendants(records: Any, roots: Any) -> Any:
 
 
 def prepare(workspace: Path, project: str, revision: Any = None, attempt: Any = None) -> Any:
+    """Show the common comparison conditions and participating model accounts for approval."""
     if attempt is not None and (
         not isinstance(attempt, str) or len(attempt) != 32 or any(c not in "0123456789abcdef" for c in attempt)
     ):
@@ -263,6 +267,7 @@ def prepare(workspace: Path, project: str, revision: Any = None, attempt: Any = 
 def create(
     workspace: Path, project: str, approved_hash: Any, actor: Any, revision: Any = None, attempt: Any = None
 ) -> Any:
+    """Start a saved comparison with independently scoped provider branches."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who prepared the independent workflow branches.")
     prepared = prepare(workspace, project, revision, attempt)
@@ -341,6 +346,7 @@ def create(
 
 
 def scope(workspace: Path, session: Any, provider: Any) -> Any:
+    """Recover the approved project context for one provider's comparison branch."""
     if provider not in ("codex", "claude"):
         raise ValueError("Choose the Codex or Claude branch.")
     with scopes.suspend():
@@ -357,6 +363,7 @@ def scope(workspace: Path, session: Any, provider: Any) -> Any:
 
 
 def open_branch(workspace: Path, session: Any, provider: Any) -> Any:
+    """Read one provider's working revision and progress inside its comparison branch."""
     from mission_control_next import application as app
 
     with scopes.use(scope(workspace, session, provider)) as current:
@@ -423,6 +430,7 @@ def dependency_comparison(workspace: Path, project: str, original: Any, model: A
 
 
 def open_session(workspace: Path, session: Any) -> Any:
+    """Read both branches and whether their results support a comparison."""
     with scopes.suspend():
         record = journal.get(workspace, session, "comparison-session")
     branches = {p: open_branch(workspace, session, p) for p in ("codex", "claude")}
@@ -485,6 +493,7 @@ def open_session(workspace: Path, session: Any) -> Any:
 
 
 def perform(workspace: Path, session: Any, provider: Any, operation: Any, arguments: Any) -> Any:
+    """Apply a permitted operation within the selected provider's comparison branch."""
     from mission_control_next import api
 
     if operation not in OPERATIONS:
@@ -547,10 +556,12 @@ def perform(workspace: Path, session: Any, provider: Any, operation: Any, argume
 
 
 def material(context: Any) -> Any:
+    """Extract the common request content used to establish equivalent starting conditions."""
     return {k: v for k, v in context.items() if k not in ("model", "client", "comparison_scope")}
 
 
 def check_initial_context(workspace: Any, document: Any) -> Any:
+    """Verify that the first model request matches the approved comparison conditions."""
     current = scopes.active()
     context = document.get("context", document)
     if (

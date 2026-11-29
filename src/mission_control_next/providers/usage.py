@@ -6,10 +6,12 @@ from decimal import Decimal, InvalidOperation
 
 
 def count(value: Optional[int]) -> Any:
+    """Accept a token count only when it is a nonnegative integer."""
     return value if type(value) is int and value >= 0 else None
 
 
 def amount(value: Any) -> Any:
+    """Accept only finite, nonnegative usage or cost amounts."""
     return value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
 
 
@@ -27,6 +29,7 @@ def claude_metering(usage: Any) -> Any:
 
 
 def thread_credits(response: Any, thread_id: Any) -> Any:
+    """Read credit usage that belongs to the current Codex thread."""
     row = response.get("threadUsage") if isinstance(response, dict) else None
     if thread_id and isinstance(row, dict) and row.get("threadId") == thread_id:
         return count(row.get("estimatedUsageCreditsMicros"))
@@ -34,6 +37,7 @@ def thread_credits(response: Any, thread_id: Any) -> Any:
 
 
 def allowance(response: Any) -> Any:
+    """Summarize the credit and time-window evidence reported by Codex."""
     limits = (response.get("rateLimitsByLimitId") or {}).get("codex") or response.get("rateLimits") or {}
     credits = limits.get("credits") or {}
     balance = None
@@ -80,4 +84,5 @@ def token_counts(usage: Any, provider: str) -> Any:
 
 
 def tokens(usage: Any, provider: Any) -> Any:
+    """Read the total reported token usage for a provider."""
     return token_counts(usage, provider)["tokens"]

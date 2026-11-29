@@ -1,3 +1,4 @@
+/* Styles Workbench's build phases, runner readouts, and build history. */
 /* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
    lifts its overriding declarations above it; see the note at the top of that file. */
 @layer base {

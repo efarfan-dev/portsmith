@@ -70,6 +70,7 @@ def page(address: str) -> Callable[[PageFunction], PageFunction]:
 
 @page("/api/state")
 def state(workspace: Path, asked: Asked, request: Request) -> Json:
+    """Give a page the session token, intake rules, and platform choices needed to start."""
     return {
         "status": app.status(workspace),
         "session_token": request.app.state.session_token,
@@ -85,11 +86,13 @@ def state(workspace: Path, asked: Asked, request: Request) -> Json:
 
 @page("/api/events")
 def events(workspace: Path, asked: Events) -> Json:
+    """List active operations so the page can show progress for the chosen project."""
     return task_events.active(workspace, asked.project)
 
 
 @page("/api/settings")
 def settings(workspace: Path, asked: Asked) -> Json:
+    """Return saved connection choices in the form the browser may display."""
     return {"selections": public_data.settings(load_settings(workspace))}
 
 
@@ -103,6 +106,7 @@ def weather_now(workspace: Path, asked: Asked) -> Json:
 
 @page("/api/system-info")
 def system_information(asked: SystemInfo) -> Json:
+    """Tell the page how much memory this computer has for the system display."""
     return system_info.local_memory(asked.detect == "true")
 
 
@@ -116,6 +120,7 @@ def machine_differences(asked: MachineDifferences) -> Json:
 
 @page("/api/reviews")
 def reviews(workspace: Path, asked: Asked) -> Json:
+    """List saved decisions that still need a person to review them."""
     return app.pending_reviews(workspace)
 
 
@@ -124,6 +129,7 @@ def reviews(workspace: Path, asked: Asked) -> Json:
 
 @page("/api/connections")
 def connections(workspace: Path, asked: Connections) -> Json:
+    """Give the connections panel the public state of one provider or all providers."""
     selected = load_settings(workspace)
     if asked.provider:
         found = app.connection_check(asked.provider, workspace)
@@ -136,6 +142,7 @@ def connections(workspace: Path, asked: Connections) -> Json:
 
 @page("/api/comparison-status")
 def comparison_status(workspace: Path, asked: ComparisonStatus) -> Json:
+    """Tell the comparison controls whether Claude is available for a parallel check."""
     value = app.comparison_availability(asked.refresh == "true", workspace)
     value["claude"] = public_data.connection("claude", value["claude"], load_settings(workspace).get("claude"))
     return value
@@ -143,6 +150,7 @@ def comparison_status(workspace: Path, asked: ComparisonStatus) -> Json:
 
 @page("/api/model-options")
 def model_options(workspace: Path, asked: ByProvider) -> Json:
+    """Give the provider picker the models currently available in its saved catalog."""
     from mission_control_next.providers import catalog
 
     return {"models": catalog.read(workspace, asked.provider)}
@@ -150,6 +158,7 @@ def model_options(workspace: Path, asked: ByProvider) -> Json:
 
 @page("/api/provider-usage")
 def provider_usage(workspace: Path, asked: ProviderUsage) -> Json:
+    """Return retained usage for the provider and optional check selected in the page."""
     from mission_control_next.workflow import run_usage
 
     return run_usage.read_provider(workspace, asked.provider, asked.journey)
@@ -160,27 +169,32 @@ def provider_usage(workspace: Path, asked: ProviderUsage) -> Json:
 
 @page("/api/library")
 def project_library(workspace: Path, asked: Asked) -> Json:
+    """Give the Projects page its drafts, saved projects, and run history."""
     return library.inventory(workspace)
 
 
 @page("/api/projects")
 def projects(workspace: Path, asked: Asked) -> Json:
+    """List saved projects for callers that show drafts separately."""
     drafts = {draft["id"] for draft in library.inventory(workspace)["drafts"]}
     return [project for project in app.project_summaries(workspace) if project["id"] not in drafts]
 
 
 @page("/api/run-history")
 def run_history(workspace: Path, asked: ById) -> Json:
+    """Open the retained result behind one entry in the Projects history."""
     return library.result(workspace, asked.id)
 
 
 @page("/api/project-retention")
 def project_retention(workspace: Path, asked: ById) -> Json:
+    """Tell the page whether the workspace currently holds a draft or a saved project."""
     return {"state": library.footprint(workspace, asked.id)}
 
 
 @page("/api/project-history")
 def project_history(workspace: Path, asked: ByProject) -> Json:
+    """List the source revisions and retained work associated with one project."""
     return app.project_history(asked.project, workspace)
 
 
@@ -189,16 +203,19 @@ def project_history(workspace: Path, asked: ByProject) -> Json:
 
 @page("/api/project")
 def project(workspace: Path, asked: OpenProject) -> Json:
+    """Open the requested source revision with the saved evidence that belongs to it."""
     return app.open_project(asked.id, asked.revision, workspace)
 
 
 @page("/api/workspace")
 def project_workspace(workspace: Path, asked: ByProjectRevision) -> Json:
+    """Give the older project page its source, evidence, actions, and available downloads."""
     return app.project_workspace(asked.project, asked.revision, workspace)
 
 
 @page("/api/source")
 def source_file(workspace: Path, asked: SourceFile) -> Response:
+    """Serve one retained source file or its approved English reading for the source browser."""
     if asked.translation:
         from mission_control_next.codex import english_source
 
@@ -212,6 +229,7 @@ def source_file(workspace: Path, asked: SourceFile) -> Response:
 
 @page("/api/export")
 def export(workspace: Path, asked: Export) -> Response:
+    """Deliver the retained source ZIP in the requested approved language."""
     raw = app.read_export(asked.id, workspace)
     if asked.translation:
         from mission_control_next.codex import english_source
@@ -228,21 +246,25 @@ def export(workspace: Path, asked: Export) -> Response:
 
 @page("/api/report")
 def report(workspace: Path, asked: ById) -> Response:
+    """Send the saved assessment as a PDF download."""
     return answer(200, app.read_report(asked.id, workspace), "application/pdf", "portsmith-assessment.pdf")
 
 
 @page("/api/cache")
 def cached_build(workspace: Path, asked: ById) -> Response:
+    """Deliver the retained target build archive selected in the workspace."""
     return answer(200, app.read_build_cache(asked.id, workspace), "application/zip", "portsmith-cached-build.zip")
 
 
 @page("/api/repair-diff")
 def repair_diff(workspace: Path, asked: ById) -> Response:
+    """Send the retained patch as readable text for the review page."""
     return answer(200, app.repair_diff(asked.id, workspace), "text/plain; charset=utf-8", "proposed.diff")
 
 
 @page("/api/evidence")
 def evidence(workspace: Path, asked: Evidence) -> Response:
+    """Deliver one named file from the retained execution evidence."""
     raw = app.read_execution_evidence(asked.plan, asked.member, workspace)
     return answer(200, raw, "application/octet-stream", "execution-evidence.bin")
 
@@ -252,21 +274,25 @@ def evidence(workspace: Path, asked: Evidence) -> Response:
 
 @page("/api/memory")
 def memory(workspace: Path, asked: Memory) -> Json:
+    """Return a bounded selection of project history relevant to the page's query."""
     return app.retrieve_memory(asked.project, asked.revision, asked.query, asked.max_items, asked.max_bytes, workspace)
 
 
 @page("/api/memory-source")
 def memory_source(workspace: Path, asked: MemorySource) -> Json:
+    """Open the saved evidence behind a project memory citation."""
     return app.memory_source(asked.project, asked.revision, asked.record, workspace)
 
 
 @page("/api/codex-context")
 def model_request_context(workspace: Path, asked: ModelRequestContext) -> Json:
+    """Show the retained context that went with the selected model request."""
     return app.codex_request_context(asked.project, asked.request, asked.revision, workspace)
 
 
 @page("/api/explanations")
 def explanations(workspace: Path, asked: Explanations) -> Json:
+    """List prior answers for the selected project revision or guided check."""
     view = app.open_project(asked.project, asked.revision, workspace)
     if asked.journey:
         from mission_control_next.workflow import journey_explanation
@@ -285,6 +311,7 @@ def explanations(workspace: Path, asked: Explanations) -> Json:
 
 @page("/api/model-operations")
 def model_operations(workspace: Path, asked: ByProjectRevision) -> Json:
+    """List the project's model requests so the page can show their progress."""
     from mission_control_next.workflow.model_operations import inventory
 
     return inventory(workspace, asked.project, asked.revision)
@@ -295,6 +322,7 @@ def model_operations(workspace: Path, asked: ByProjectRevision) -> Json:
 
 @page("/api/journeys")
 def runs(workspace: Path, asked: ByProject) -> Json:
+    """Give the Workbench every saved guided check for the chosen project."""
     from mission_control_next.workflow import journey
 
     return [journey.status(workspace, root["id"]) for root in journey.roots(workspace, asked.project)]
@@ -322,6 +350,7 @@ def run(workspace: Path, asked: ById, request: Request) -> Response:
 
 @page("/api/journey-translation")
 def run_translation(workspace: Path, asked: ById) -> Json:
+    """Open the approved source translation associated with the selected check."""
     from mission_control_next.workflow import journal, revisions
 
     return revisions.journey_translation(workspace, journal.get(workspace, asked.id, "journey"))
@@ -329,6 +358,7 @@ def run_translation(workspace: Path, asked: ById) -> Json:
 
 @page("/api/baseline-file")
 def baseline_file(workspace: Path, asked: ById) -> Response:
+    """Deliver the portable observations saved for the selected original run."""
     from mission_control_next.workflow import journey
 
     filename, raw = portable_baseline.download(workspace, journey.status(workspace, asked.id))
@@ -337,6 +367,7 @@ def baseline_file(workspace: Path, asked: ById) -> Response:
 
 @page("/api/baseline-kit")
 def baseline_kit(workspace: Path, asked: BaselineKit) -> Response:
+    """Deliver the capture kit or exact source archive needed to record an original baseline."""
     from mission_control_next.workflow import journey
 
     value = journey.status(workspace, asked.id)
@@ -348,6 +379,7 @@ def baseline_kit(workspace: Path, asked: BaselineKit) -> Response:
 
 @page("/api/journey-artifact")
 def run_download(workspace: Path, asked: RunDownload) -> Response:
+    """Serve a retained guided-run download with the requested assessment or source-language choice."""
     from mission_control_next.reports import journey_report
 
     document, raw = journey_report.read(workspace, asked.id, current_assessment=asked.assessment == "current")
@@ -362,6 +394,7 @@ def run_download(workspace: Path, asked: RunDownload) -> Response:
 
 @page("/api/journey-object")
 def compiled_object(workspace: Path, asked: CompiledObject) -> Response:
+    """Deliver one object file retained by target-aware compiler analysis."""
     from mission_control_next.workflow import journal
 
     record = journal.get(workspace, asked.id, "journey-analysis")
@@ -374,6 +407,7 @@ def compiled_object(workspace: Path, asked: CompiledObject) -> Response:
 
 @page("/api/journey-evidence")
 def run_evidence(workspace: Path, asked: ById) -> Response:
+    """Deliver the verified archive behind a retained Workbench execution receipt."""
     from mission_control_next.workflow import journey_execution
 
     document, raw = journey_execution.evidence(workspace, asked.id)
@@ -385,6 +419,7 @@ def run_evidence(workspace: Path, asked: ById) -> Response:
 
 @page("/api/comparisons")
 def comparisons(workspace: Path, asked: ByProject) -> Json:
+    """List the retained paired checks for the selected project."""
     from mission_control_next.workflow.comparison import sessions
 
     return sessions(workspace, asked.project)
@@ -392,6 +427,7 @@ def comparisons(workspace: Path, asked: ByProject) -> Json:
 
 @page("/api/comparison")
 def comparison(workspace: Path, asked: ById) -> Json:
+    """Open both sides of the retained provider comparison for the browser."""
     return app.open_comparison(asked.id, workspace)
 
 

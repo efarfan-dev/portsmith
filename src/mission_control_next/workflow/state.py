@@ -25,6 +25,7 @@ def configure(
     target_options: object = None,
     target_memory_gib: Optional[float] = None,
 ) -> dict[str, Any]:
+    """Save approved original and target settings for the selected project revision."""
     view = project_store.open_project(workspace, project, revision)
     if original not in worker_wire.PLATFORMS or target not in worker_wire.PLATFORMS:
         raise ValueError("Select supported OS and CPU environments; equal CPUs are permitted.")
@@ -98,6 +99,7 @@ def configure(
 
 
 def present(workspace: Path, view: dict[str, Any]) -> dict[str, Any]:
+    """Assemble the older workspace view from the project's saved records."""
     view = deepcopy(view)
     revision = view["revision"]["id"]
     records = store.records(workspace, revision)

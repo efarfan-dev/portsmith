@@ -1,3 +1,4 @@
+/* Shows saved source translations and their review on the older Workspace page. */
 // Source translations accepted in the past, shown as they were saved.
 //
 // Portsmith used to offer translating a project's source before checking it. That is no longer

@@ -28,6 +28,7 @@ TRANSLATE_FIRST_RETIRED = (
 
 
 def promotion(workspace: Any, revision: Any) -> Any:
+    """Find the proposal acceptance record that created a source revision."""
     values = [r for r in store.records(workspace, revision) if r["kind"] == "source-promotion"]
     if len(values) > 1:
         raise project_store.IntegrityError("Multiple source promotions identify this revision.")
@@ -35,6 +36,7 @@ def promotion(workspace: Any, revision: Any) -> Any:
 
 
 def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
+    """Save an approved proposal as a new revision with its original evidence intact."""
     saved = repair_service.reopen(workspace, identifier)
     proposal, review = saved["proposal"], saved["review"]
     if (
@@ -176,6 +178,7 @@ def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
 
 
 def reopen(workspace: Any, project: str, revision: Any) -> Any:
+    """Read a promoted source revision and verify its saved provenance."""
     view, files, _ = project_store._load(workspace, project, revision)
     record = promotion(workspace, revision)
     if not record:
@@ -237,6 +240,7 @@ def comparison_revision(workspace: Any, project: str, revision: Any) -> Any:
 
 
 def accepted_ancestor(workspace: Path, project: str, revision: Any, ancestor: Any) -> Any:
+    """Find the accepted source ancestor within the revision verification bound."""
     for _ in range(16):
         if revision == ancestor:
             return True

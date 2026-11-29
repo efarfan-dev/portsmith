@@ -113,6 +113,8 @@ For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, C
 | `mission_control.py` | Install, start, stop, `dev` and `test` |
 | `pyproject.toml` | Version, dependencies and which files are packaged |
 
+The [Portsmith code map](docs/where-things-are.md) explains what each file does and where to start a change.
+
 ## For developers
 
 Everything below is for people working on Portsmith's own code.
