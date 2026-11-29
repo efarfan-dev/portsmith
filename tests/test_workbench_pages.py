@@ -14,7 +14,6 @@ They skip where Chrome, the app's packages or clang are missing.
 
 import json
 import shutil
-import time
 import unittest
 
 from browser import Browser
@@ -170,17 +169,16 @@ class WorkbenchPage(PageChecks):
     def panel_text(self):
         return self.browser.evaluate("document.querySelector('#codex-workbench-reader').innerText")
 
-    def steady(self, script, seconds=30):
-        """The value of `script` once it has stopped changing (an entrance movement has ended)."""
-        deadline, last, same = time.monotonic() + seconds, None, 0
-        while time.monotonic() < deadline:
-            self.browser.settle(0.25)
-            now = self.browser.evaluate(script)
-            same = same + 1 if now == last else 0
-            last = now
-            if same >= 3:
-                return now
-        self.fail("%s never settled; last seen %r" % (script, last))
+    def panel_and_page(self):
+        """Measure after the entrance ends and the look has measured the run lane."""
+        self.browser.evaluate("document.fonts.ready.then(() => true)")
+        self.browser.wait_for(
+            "document.documentElement.matches('.up-settled') && "
+            """document.querySelector('#journey-layout[data-up-lanes="1"]')
+                ?.style.getPropertyValue('--up-stage')""",
+            30,
+        )
+        return self.browser.evaluate(PANEL_AND_PAGE)
 
 
 @unittest.skipIf(MISSING, MISSING)
@@ -279,11 +277,11 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
                 for name in STAGES:
                     with self.subTest(stage=name, window="%d by %d" % (width, height)):
                         self.stage(name)
-                        seen = self.steady(PANEL_AND_PAGE)
+                        seen = self.panel_and_page()
                         sizes[name] = seen.pop("panel")
                         self.assertEqual(seen, {"scrolls_down": False, "scrolls_across": False}, "the page scrolls")
                 self.workbench(self.world.library, "baseline")
-                sizes["library waiting at Baseline"] = self.steady(PANEL_AND_PAGE)["panel"]
+                sizes["library waiting at Baseline"] = self.panel_and_page()["panel"]
                 first = sizes["waiting at Baseline"]
                 self.assertEqual(sizes, {name: first for name in sizes}, "the run panel changes size between stages")
         finally:
@@ -527,23 +525,31 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def test_six_side_panels_are_drawn_beside_a_wide_chat_and_not_beside_a_narrow_one(self):
-        """By design the panels need room. They are a picture, so what is drawn is recorded, not compared.
-
-        Every piece of text the page draws on a canvas is noted, and the frames are counted. The
-        panel titles are drawn at a width of 1201; at 870, with the picture still running (other
-        words drawn, frames counted), they are not.
-
-        The panels come in one after another on the picture's own clock, so a wide chat is given
-        until all six have been drawn, not a fixed number of frames: on one of GitHub's machines 90
-        frames had passed with only the first four in. The narrow chat is then watched for half as
-        long again as the wide one needed, so "none drawn" is not read too early either.
-        """
-        record = """(() => { window.__drawn = new Set(); window.__frames = 0;
+        """Watch the wide chat draw its panels and step the narrow chat through its entrance."""
+        record = """(() => { window.__drawn = new Set(); window.__chatReady = false;
             const fill = CanvasRenderingContext2D.prototype.fillText;
             CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
-                window.__drawn.add(String(text)); return fill.call(this, text, ...rest); };
-            const frame = window.requestAnimationFrame.bind(window);
-            window.requestAnimationFrame = step => frame(t => { window.__frames++; step(t); }); })()"""
+                window.__drawn.add(String(text));
+                if (text === 'READY' && this.globalAlpha === 1 && this.canvas.matches('.up-field')) {
+                    window.__chatReady = true;
+                }
+                return fill.call(this, text, ...rest);
+            };
+        })()"""
+        # The chat exposes upFrame for stepping its picture. Its entrance uses 3.2 seconds
+        # of animation time and caps a step at 50 ms. Advance through it even if Chrome
+        # would normally deliver frames slowly or skip drawing some of its callbacks.
+        finish_entrance = """(() => {
+            const frame = document.querySelector('dialog.explanation-chat[open] canvas.up-field').upFrame;
+            const next = window.requestAnimationFrame, start = performance.now();
+            window.__chatReady = false;
+            window.requestAnimationFrame = step => step === frame ? 0 : next.call(window, step);
+            try {
+                for (let ms = 0; ms <= 4000; ms += 50) frame(start + ms);
+            } finally {
+                window.requestAnimationFrame = next;
+            }
+        })()"""
         titles = {"WEATHER", "RUN", "VOICE", "CLOCK", "MODEL"}
         here = {"THIS MAC", "THIS PC", "THIS COMPUTER"}
         all_six = "(%s.every(t => window.__drawn.has(t)) && %s.some(t => window.__drawn.has(t)))" % (
@@ -552,21 +558,23 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         )
         recording = self.browser.before_every_page(record)
         try:
-            drawn, needed = {}, 90
+            drawn = {}
             for width in (1201, 870):
                 self.browser.resize(width, 900)
                 self.open_chat()
-                self.browser.evaluate("window.__drawn.clear(); window.__frames = 0")
-                self.browser.wait_for("window.__frames > %d" % needed, 120)  # the picture has run for a while
                 if width == 1201:
                     try:
-                        self.browser.wait_for(all_six, 30)
+                        self.browser.wait_for(all_six + " && window.__chatReady", 120)
                     except AssertionError:
                         pass  # what was drawn is compared below, so the failure names the panels that are missing
-                    needed = min(max(needed, int(self.browser.evaluate("window.__frames") * 1.5)), 900)
+                else:
+                    self.browser.wait_for("document.querySelector('dialog[open] canvas.up-field')?.upFrame")
+                    self.browser.evaluate(finish_entrance)
                 seen = set(self.browser.evaluate("[...window.__drawn]"))
                 drawn[width] = sorted(seen & titles) + sorted(seen & here)[:1]
-                self.assertIn("READY", seen, "the picture is running and drawing words at %d" % width)
+                self.assertTrue(
+                    self.browser.evaluate("window.__chatReady"), "the main picture drew READY at %d" % width
+                )
                 self.assertNoErrors()
             self.assertEqual(len(drawn[1201]), 6, drawn[1201])
             self.assertEqual(drawn[870], [], "no side panel is drawn beside a narrow chat")
