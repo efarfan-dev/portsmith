@@ -15,10 +15,10 @@ html[data-upgrades="on"] body[data-page] #app-shell .app-rail {
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {
-  background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.012) 100%), rgba(4,11,9,.5) !important;
+  background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.012) 100%), rgba(4,11,9,.5);
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px 0 0 -.5px rgba(200,245,225,.16), inset 4px 4px 8px -4px rgba(240,255,249,.13) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {
-  background: linear-gradient(180deg, rgba(3,9,7,.2), rgba(3,9,7,.34)), rgba(4,11,9,.5) !important;
+  background: linear-gradient(180deg, rgba(3,9,7,.2), rgba(3,9,7,.34)), rgba(4,11,9,.5);
   box-shadow: inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 1.5px 0 0 -.5px rgba(240,255,249,.2), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #journey-layout .branch-shell > .working-area {
@@ -49,7 +49,7 @@ html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity :is(.lane-provider-mark, .lane-name) {order: 0;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {order: 1; min-width: 0; justify-content: flex-end;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: 0;}
-  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3; border-top: 1px solid rgba(200,238,219,.12) !important; flex-wrap: wrap;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3;  flex-wrap: wrap;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {height: 32px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {align-content: flex-start; }
   /* The stage's main line reads the same whether the app writes it as a heading or as plain text */
@@ -92,7 +92,7 @@ html[data-upgrades="on"] .comparison-toolbar .replay-launch {display: none !impo
    dissolve before they reach it, and the line between them is only a faint hairline. */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {
   background: linear-gradient(180deg, transparent 52%, rgba(3,9,7,.3) 100%), linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.012) 100%), rgba(4,11,9,.5) !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {background: linear-gradient(rgba(3,9,7,.3), rgba(3,9,7,.3)), rgba(4,11,9,.5) !important; border-top: 1px solid rgba(236,255,247,.05) !important;}
+html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {background: linear-gradient(rgba(3,9,7,.3), rgba(3,9,7,.3)), rgba(4,11,9,.5) !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench > .up-floor {-webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 97%); mask-image: linear-gradient(180deg, #000 50%, transparent 97%);}
 @container run-lane (max-width: 820px) {
   /* The actions share the full width of the bar instead of bunching at the left */
@@ -117,69 +117,69 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {-we
 /* ---------- Compare Overview, brought up to the rest of the app ----------
    Same glass panes, the same title lettering, the same buttons, and the comparison run in the
    same sea-glass colour as on the side-by-side page (it was amber here). */
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {background: none !important; border: 0 !important; box-shadow: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {background: none !important;  box-shadow: none !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview :is(.comparison-verdict, .comparison-panel) {background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
-  border: 1px solid rgba(236,255,247,.13) !important;
+
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important; position: relative;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-verdict {align-items: center;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline {align-items: center;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-headline h2 {padding-bottom: .1em;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {height: 38px !important; background: linear-gradient(145deg, rgba(120,225,180,.24), rgba(120,225,180,.05)) !important; border: 1px solid rgba(166,230,201,.5) !important;
+html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {height: 38px !important; background: linear-gradient(145deg, rgba(120,225,180,.24), rgba(120,225,180,.05)) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.25) !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .overview-file {letter-spacing: .08em; text-transform: uppercase; }
 html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {margin-top: 6px; height: 40px !important;
-  background-color: #8fe0c0 !important; border: 1px solid rgba(225,255,240,.7) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;}
+  background-color: #8fe0c0 !important;  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;}
 /* The two run cards */
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run {--ink: #8ee4b5; background: linear-gradient(160deg, rgba(236,255,247,.07), rgba(236,255,247,.015)) !important; border: 1px solid rgba(200,238,219,.2) !important;
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run {--ink: #8ee4b5; background: linear-gradient(160deg, rgba(236,255,247,.07), rgba(236,255,247,.015)) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.14) !important; transition: transform .25s cubic-bezier(.16,1,.3,1), border-color .25s, background .25s; position: relative; overflow: hidden;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run[data-lane="comparison"] {--ink: #8fe9dd;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run::before {content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 2px; border-radius: 2px; background: var(--ink); opacity: .9;}
-html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run:hover {transform: translateY(-2px); border-color: color-mix(in srgb, var(--ink) 60%, transparent) !important; background: linear-gradient(160deg, rgba(236,255,247,.11), rgba(236,255,247,.03)) !important;}
+html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #comparison-overview .verdict-run:hover {transform: translateY(-2px);  background: linear-gradient(160deg, rgba(236,255,247,.11), rgba(236,255,247,.03)) !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-name {letter-spacing: .1em; text-transform: uppercase; }
 html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-run .verdict-run-track {height: 4px !important; background: rgba(200,238,219,.14) !important; overflow: hidden;}
 /* Section heads inside the two lower panes */
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel h3 svg {color: #a6e6c9;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {height: 32px; border: 1px solid rgba(166,230,201,.4) !important; background: rgba(3,9,7,.4) !important; }
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover {border-color: #a6e6c9 !important; background: rgba(200,238,219,.07) !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {height: 32px;  background: rgba(3,9,7,.4) !important; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover { background: rgba(200,238,219,.07) !important;}
 /* The pending checks list */
-html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li {border-color: rgba(200,238,219,.08) !important; margin-inline: -10px; border-radius: 9px; transition: background .2s, transform .25s cubic-bezier(.16,1,.3,1);}
+html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li { margin-inline: -10px; border-radius: 9px; transition: background .2s, transform .25s cubic-bezier(.16,1,.3,1);}
 html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li:hover {background: rgba(200,238,219,.06); transform: translateX(3px);}
 /* The measurements table */
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead {background: none !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th {background: none !important; border-bottom: 1px solid rgba(200,238,219,.2) !important; letter-spacing: .1em; text-transform: uppercase; }
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th {background: none !important;  letter-spacing: .1em; text-transform: uppercase; }
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th button {letter-spacing: inherit; text-transform: inherit; background: none !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody tr {background: none !important; transition: background .2s;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody tr:hover {background: rgba(200,238,219,.045) !important;}
-html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody :is(td, th) {border-bottom: 1px solid rgba(200,238,219,.07) !important; background: none !important;}
+html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody :is(td, th) { background: none !important;}
 html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody td {font-variant-numeric: tabular-nums;}
 
 /* ---------- Pop-ups, brought up to the theme ----------
    Every dialog except the chat is a glass pane over the dimmed, blurred app, with the same
    title lettering, fields and buttons as the pages. */
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
-  border: 1px solid rgba(236,255,247,.13) !important;
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5);
+
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important; background: linear-gradient(135deg, rgba(236,255,247,.07) 0, rgba(236,255,247,.02) 34%, transparent 62%), rgba(4,11,9,.78) !important; color: #effcf5; overflow: hidden;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat)::backdrop {background: radial-gradient(ellipse at 50% 40%, rgba(1,7,5,.6), rgba(0,2,1,.86)) !important; -webkit-backdrop-filter: blur(7px) saturate(120%); backdrop-filter: blur(7px) saturate(120%);}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {background: none !important; border-bottom: 1px solid rgba(200,238,219,.12) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {background: none !important; }
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(button, .button, a.button) {transition: background .2s, border-color .2s, transform .15s;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary {background-color: #8fe0c0 !important; border: 1px solid rgba(225,255,240,.7) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary {background-color: #8fe0c0 !important;  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 8px 20px -10px rgba(111,202,167,.7) !important;
   background-image: linear-gradient(110deg, transparent 38%, rgba(255,255,255,.55) 50%, transparent 62%); background-size: 260% 100%; background-position: 135% 0; background-repeat: no-repeat;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary:hover:not(:disabled) {background-position: -45% 0;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary:disabled {opacity: .5; box-shadow: none !important;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary {background: rgba(236,255,247,.06) !important; border: 1px solid rgba(200,238,219,.28) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary:hover:not(:disabled) {background: rgba(236,255,247,.11) !important; border-color: rgba(200,238,219,.55) !important;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet {background: none !important; border-color: transparent !important; }
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary {background: rgba(236,255,247,.06) !important;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary:hover:not(:disabled) {background: rgba(236,255,247,.11) !important; }
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet {background: none !important;  }
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet:hover:not(:disabled) {background: rgba(200,238,219,.07) !important;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button:active:not(:disabled) {transform: translateY(1px);}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {background-color: rgba(3,9,7,.5) !important; border: 1px solid rgba(200,238,219,.22) !important;
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {background-color: rgba(3,9,7,.5) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible {border-color: #91dfc0 !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(.dialog-actions, footer, menu) {border-top-color: rgba(200,238,219,.12) !important; background: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
+html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(.dialog-actions, footer, menu) { background: none !important;}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(label, legend) {color: #cfe2d8;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) table thead {background: none !important;}
-html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) table :is(th, td) {border-color: rgba(200,238,219,.1) !important;}
+
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {animation: up-dialog-in .5s cubic-bezier(.16,1,.3,1);}
 @keyframes up-dialog-in {from {opacity: 0; transform: translateY(14px) scale(.985);}}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {animation: none;}}
@@ -211,7 +211,7 @@ html[data-upgrades="on"][data-upgrades] body[data-page="workspace"][data-page] #
 html[data-upgrades="on"] body[data-page] .shelf-panel > :is(.journey-secondary, .dock-output, .shelf-checks, .shelf-history):not([hidden]) {animation: up-pane-in .6s cubic-bezier(.4, 0, .2, 1) both;}
 html[data-upgrades="on"] body[data-page] #comparison-overview:not([hidden]) > *, html[data-upgrades="on"] body[data-page] #journey-layout > .branch-shell:not([hidden]) {animation: up-pane-in .7s cubic-bezier(.4, 0, .2, 1) both;}
 html[data-upgrades="on"] body[data-page] .account-detail > :not([hidden]), html[data-upgrades="on"] body[data-page] #library-content > :not([hidden]) {animation: up-pane-in .6s cubic-bezier(.4, 0, .2, 1) both;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {display: inline-block !important; height: auto !important; background: none !important; transform: none !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {display: inline-block; height: auto; background: none; transform: none !important;}
 
 /* The tab fade is applied to each glass pane itself, never to a box that contains glass panes:
    fading a container switches off the blur of the glass inside it. It also leaves nothing behind
@@ -221,22 +221,22 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading
    The browser's built-in page crossfade freezes input while it runs, so clicks made during it were
    dropped and the two pages ghosted over each other. Instead: this page's panels fade out, the
    next page's panels fade in. The side panel and the board never fade, and every click counts. */
-html[data-upgrades="on"].up-leaving :is(.up-host, .step-workbench, .lane-identity):not(.app-rail) {opacity: 0 !important; }
+html[data-upgrades="on"].up-leaving :is(.up-host, .step-workbench, .lane-identity):not(.app-rail) {opacity: 0; }
 
 /* Chat messages: a slightly denser backing, so text stays easy to read over the brighter core */
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.74) !important;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.74) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.74);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.74);}
 
 /* ---------- File search: one field, not a box inside a box ----------
    The search has its own frame with the icon in it. The typing area inside had picked up the
    general field styling as well, so two borders were drawn. The frame is the field; the typing
    area inside it is plain. */
 html[data-upgrades="on"] body[data-page] #main-content .file-search {box-sizing: border-box; height: 36px; background: rgba(3,9,7,.46) !important;
-  border: 1px solid rgba(200,238,219,.22) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s; cursor: text;}
-html[data-upgrades="on"] body[data-page] #main-content .file-search:hover {border-color: rgba(200,238,219,.5) !important;}
-html[data-upgrades="on"] body[data-page] #main-content .file-search:focus-within {border-color: #91dfc0 !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
+   box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s; cursor: text;}
+
+html[data-upgrades="on"] body[data-page] #main-content .file-search:focus-within { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
 html[data-upgrades="on"] body[data-page] #main-content .file-search svg {flex: none; color: #a9c5b7;}
-html[data-upgrades="on"] body[data-page] #main-content .file-search input {flex: 1 1 auto; min-width: 0; height: 100% !important; border: 0 !important; background: none !important; box-shadow: none !important;
+html[data-upgrades="on"] body[data-page] #main-content .file-search input {flex: 1 1 auto; min-width: 0; height: 100% !important;  background: none !important; box-shadow: none !important;
   color: #effcf5; font: 500 13px/1 "Onest", system-ui, sans-serif;}
 html[data-upgrades="on"] body[data-page] #main-content .file-search input::placeholder {color: #8fa89b;}
 html[data-upgrades="on"] body[data-page] #main-content .file-search input::-webkit-search-cancel-button {filter: invert(.8);}
@@ -248,9 +248,9 @@ html[data-upgrades="on"] body[data-page] #main-content .file-search input::-webk
 html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus {height: 11px !important; align-self: center; overflow: visible;
   background: linear-gradient(90deg, rgba(166,230,201,.95), rgba(166,230,201,.55)) 7px 50% / calc(100% - 13px) 1px no-repeat !important;}
 html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::before {inset: 50% auto auto 0 !important; height: 5px !important;
-  border: 0 !important; background: #a6e6c9 !important; box-shadow: 0 0 0 2.5px rgba(166,230,201,.22) !important; transform: none !important;}
+   background: #a6e6c9 !important; box-shadow: 0 0 0 2.5px rgba(166,230,201,.22) !important; transform: none !important;}
 html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::after {inset: 50% 1px auto auto !important; height: 6px !important;
-  background: none !important; border: 0 !important; border-top: 1.5px solid #dff7ec !important; border-right: 1.5px solid #dff7ec !important; transform: rotate(45deg) !important;}
+  background: none !important;    transform: rotate(45deg) !important;}
 html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {display: block !important; top: 50% !important; left: 7px; height: 4px !important;
   background: #f1fff8 !important; box-shadow: 0 0 6px rgba(140,255,205,.9) !important; transform: none !important; }
 @keyframes up-route-run {0% {left: 7px; opacity: 0;} 15% {opacity: 1;} 80% {opacity: 1;} 100% {left: calc(100% - 12px); opacity: 0;}}
@@ -268,15 +268,15 @@ html[data-upgrades="on"] body[data-page] .platform-route-display .route-signal {
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {order: 1; min-width: 0; align-self: center; justify-content: flex-start;
     border-left: 1px solid rgba(200,238,219,.16); min-height: 30px;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: 0;}
-  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3; border-top: 1px solid rgba(200,238,219,.12) !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {order: 3; }
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button {flex: 0 0 auto;}
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip button.quiet {margin-left: auto;}
 }
 
 /* File search, when in use: only the frame lights up. The typing area inside never draws its own
    ring or border, whether hovered or focused. */
-html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) {border: 0 !important; box-shadow: none !important; background: none !important;}
-html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search:focus-within {border-color: #91dfc0 !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 2px rgba(145,223,192,.2) !important;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) { box-shadow: none !important; background: none !important;}
+html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search:focus-within { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 2px rgba(145,223,192,.2) !important;}
 
 /* Run bar actions: only the "why" question sits apart at the far end; every other action stays in line */
 @container run-lane (min-width: 820.02px) and (max-width: 1500px) {
@@ -309,8 +309,8 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
    kept animating underneath a blurred backdrop. Messages now have a plain dark backing, and the
    page behind holds still while the chat is open. */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {
-  background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.84) !important;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.84) !important;}
+  background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.84);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.84);}
 
 /* ---------- Chat: no "selected evidence" ----------
    The evidence picker and the line about selected evidence are not shown. */
@@ -337,13 +337,13 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat::after {content
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 132px; --lane-h: 62px;
   height: calc(var(--stage-h) + var(--lane-h)) !important;
 
-  border: 1px solid rgba(236,255,247,.13) !important;
+
   background: linear-gradient(135deg, rgba(236,255,247,.06) 0, rgba(236,255,247,.02) 34%, rgba(236,255,247,.008) 62%, rgba(236,255,247,.03) 100%), rgba(4,11,9,.5) !important;
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.34), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.2), inset 4px 4px 8px -4px rgba(240,255,249,.13), inset -4px -4px 8px -4px rgba(190,240,218,.08),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 62px;
   height: var(--lane-h) !important; position: relative; z-index: 2; overflow: hidden;
-  background: none !important; border: 0 !important; border-top: 1px solid rgba(236,255,247,.08) !important;
+  background: none !important;
   box-shadow: none !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 66px !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.74);}
@@ -354,7 +354,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 124px; --lane-h: 114px; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 114px; }
-  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 60px !important;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {height: 60px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.6);}
 }
 
@@ -362,9 +362,9 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
    In place of a small icon and a plain title: a turning core emblem, a status line, the name in
    large lettering with a lit rule under it, and the context in small type. */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading {min-height: 92px;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {position: relative; flex: none; height: 54px !important; overflow: visible;
-  background: radial-gradient(circle, rgba(160,255,215,.26) 0, rgba(160,255,215,.05) 46%, transparent 62%) !important; border: 1px solid rgba(166,242,207,.55) !important;
-  box-shadow: 0 0 22px -4px rgba(120,255,200,.7), inset 0 0 14px rgba(120,255,200,.25) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {position: relative; flex: none; height: 54px; overflow: visible;
+  background: radial-gradient(circle, rgba(160,255,215,.26) 0, rgba(160,255,215,.05) 46%, transparent 62%) !important;
+  box-shadow: 0 0 22px -4px rgba(120,255,200,.7), inset 0 0 14px rgba(120,255,200,.25);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph svg {display: none !important;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph::before {content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: #c8ffe6; border-bottom-color: rgba(166,242,207,.5);
   animation: up-core-turn 7s linear infinite;}
@@ -372,7 +372,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading
   background: radial-gradient(circle, #f1fff8 0, #a6f2cf 55%, rgba(166,242,207,0) 72%); box-shadow: 0 0 14px 2px rgba(140,255,205,.8); animation: up-core-beat 2.6s ease-in-out infinite;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title {display: grid !important; gap: 3px; min-width: 0; flex: 1 1 auto;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {content: "[//  AI CORE  ·  ONLINE  ]"; font: 600 11px/12px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .18em; color: #91dfc0;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {position: relative; width: fit-content; max-width: 100%; filter: drop-shadow(0 0 14px rgba(120,255,200,.45)) drop-shadow(0 1px 1px rgba(0,0,0,.65)) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2 {position: relative; width: fit-content; max-width: 100%; filter: drop-shadow(0 0 14px rgba(120,255,200,.45)) drop-shadow(0 1px 1px rgba(0,0,0,.65));}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::after {display: block !important; left: 0; right: -60px; bottom: 0; height: 2px; transform: none !important;
   background: linear-gradient(90deg, rgba(240,255,248,.95), rgba(240,255,248,.95)) 0 0 / 34% 100% no-repeat, linear-gradient(90deg, rgba(166,242,207,.75), rgba(166,242,207,.06)) !important;
   animation: up-nameplate 5.5s cubic-bezier(.4, 0, .2, 1) infinite;}
@@ -384,13 +384,13 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer 
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer::before {left: 16px !important; top: 50% !important; margin-top: -8px;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {grid-column: 1; height: 44px; max-height: 132px; resize: none; font-size: 15px; line-height: 1.45;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea::placeholder {color: #9fb8ab;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {grid-column: 2; border: 0 !important; display: flex; align-items: center;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {grid-column: 2;  display: flex; align-items: center;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send button {height: 40px; gap: 8px;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {border-bottom-color: #c8ffe6 !important; box-shadow: 0 16px 34px -14px rgba(120,255,200,.75) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within { box-shadow: 0 16px 34px -14px rgba(120,255,200,.75) !important;}
 
 /* ---------- Messages as projected text ---------- */
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.8) !important;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.8) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.8);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.8);}
 
 /* The processor sits a little higher so it clears the clock below it */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {position: relative; top: -12px;}
@@ -407,8 +407,8 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle {height: 30px; padding: 0 11px 0 9px; font-size: 11px;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle svg {width: 15px; height: 15px;}
 /* Messages take a little less of the stage */
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {max-width: 58ch; background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.72) !important;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.72) !important;}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {max-width: 58ch; background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(90deg, rgba(120,255,200,.1), rgba(120,255,200,.012) 85%), rgba(2,8,6,.72);}
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: repeating-linear-gradient(0deg, rgba(150,255,210,.04) 0 1px, transparent 1px 3px), linear-gradient(270deg, rgba(170,255,220,.15), rgba(170,255,220,.015) 85%), rgba(2,8,6,.72);}
 
 /* ---------- Room under the actions ----------
    The action buttons were touching the bottom edge of the stage panel. The run bar is a little
@@ -450,7 +450,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from
 
 /* The message box is the projector's base: its light gathers in the middle and dies away to
    both ends, and its line fades out instead of stopping. */
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {border-bottom: 0 !important;
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {
   background: linear-gradient(90deg, rgba(166,242,207,0), rgba(166,242,207,.9) 18%, rgba(166,242,207,.9) 82%, rgba(166,242,207,0)) left bottom / 100% 1.5px no-repeat,
     radial-gradient(50% 135% at 50% 100%, rgba(120,255,200,.17) 0, rgba(2,8,6,.62) 46%, rgba(2,8,6,.5) 72%, rgba(2,8,6,0) 100%) !important;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {
@@ -476,8 +476,8 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {-
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-field-front {display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {transform: translate3d(calc(var(--up-px) * 1px), calc(var(--up-py) * 1px), 0);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-thread {transform: translate3d(calc(var(--up-px) * 1px + 5px), calc(var(--up-py) * 1px), 0) skewX(-.5deg);}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {border-left-color: transparent !important;}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {border-right-color: transparent !important;}
+
+
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn::before {inset: -34px -110px -34px -30px; background: rgba(2,8,6,.34);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 170px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 60px, #000 calc(100% - 170px), transparent), linear-gradient(180deg, transparent, #000 44px, #000 calc(100% - 44px), transparent);}
@@ -502,7 +502,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-over-sky {cu
    The title is the app's own wordmark, whose first letter is the anvil mark. The separate round emblem beside
    it is gone, so the logo leads. */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {display: block !important; height: 22px !important;
-  background: url("/images/portsmith-wordmark.png") left center / contain no-repeat !important; filter: drop-shadow(0 0 7px rgba(120,255,200,.42)); box-shadow: none !important; border: 0 !important;}
+  background: url("/images/portsmith-wordmark.png") left center / contain no-repeat !important; filter: drop-shadow(0 0 7px rgba(120,255,200,.42)); box-shadow: none !important; }
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {display: none !important;}
 
 /* A preview-only button in the chat's top bar for trying the ways the side panels can be arranged. */
@@ -526,7 +526,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from
   -webkit-mask-image: linear-gradient(270deg, transparent, #000 30px, #000 calc(100% - 84px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(270deg, transparent, #000 30px, #000 calc(100% - 84px), transparent), linear-gradient(180deg, transparent, #000 22px, #000 calc(100% - 22px), transparent);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {font-weight: 500;
-  text-shadow: 0 0 2px rgb(0,8,5), 0 0 5px rgba(0,8,5,.95), 0 0 12px rgba(0,8,5,.75) !important;}
+  }
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-title::before {color: #c8f3de;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-thread {transform: translate3d(calc(var(--up-px) * 1px), calc(var(--up-py) * 1px), 0); opacity: 1;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .dialog-heading, html[data-upgrades="on"] body[data-page] dialog.explanation-chat.up-tear .chat-composer {transform: none; opacity: 1;}
@@ -569,10 +569,10 @@ html[data-upgrades="on"] #app-shell .app-rail > .up-corners {-webkit-mask-size: 
 
 html[data-upgrades="on"] .connection-status {display: inline-flex !important; align-items: center; box-sizing: border-box; height: 24px;
   text-transform: uppercase;
-  border: 1px solid rgba(200,238,219,.3) !important; box-shadow: none !important;
+   box-shadow: none !important;
   background: radial-gradient(circle at 12px 50%, #9db8ab 0 3px, transparent 3.6px), rgba(200,238,219,.04) !important;}
 html[data-upgrades="on"] .connection-status::before, html[data-upgrades="on"] .connection-status::after {display: none !important;}
-html[data-upgrades="on"] .connection-status.success {border-color: rgba(166,242,207,.45) !important;
+html[data-upgrades="on"] .connection-status.success {
   background: radial-gradient(circle at 12px 50%, #8dffca 0 3px, rgba(141,255,202,.32) 3.6px var(--up-beat), transparent calc(var(--up-beat) + .6px)), rgba(160,255,215,.06) !important;
   animation: up-status-beat 2.6s ease-in-out infinite;}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] .connection-status.success {animation: none;}}
@@ -597,4 +597,56 @@ html[data-upgrades="on"] body[data-page="projects"] .record-list .record-stage {
 html[data-upgrades="on"] body[data-page="projects"] .record-list .record-identity {min-width: 0;}
 html[data-upgrades="on"] body[data-page="projects"] .record-list .record-identity > a {white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 
+}
+
+/* Borders and text shadows that need precedence over the app's base styles. */
+@layer look-edges {
+  @container run-lane (max-width: 820px) {
+    html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {border-top: 1px solid rgba(200,238,219,.12);}
+  }
+  html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {border-top: 1px solid rgba(236,255,247,.05);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-sheet {border: 0;}
+  html[data-upgrades="on"] body[data-page] #comparison-overview :is(.comparison-verdict, .comparison-panel) {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .verdict-mark {border: 1px solid rgba(166,230,201,.5);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision button.primary {border: 1px solid rgba(225,255,240,.7);}
+  html[data-upgrades="on"]:root body[data-page] #comparison-overview .verdict-run {border: 1px solid rgba(200,238,219,.2);}
+  html[data-upgrades="on"]:root body[data-page] #comparison-overview .verdict-run:hover {border-color: color-mix(in srgb, var(--ink) 60%, transparent);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks {border: 1px solid rgba(166,230,201,.4);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-panel .comparison-checks:hover {border-color: #a6e6c9;}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .pending-inventory li {border-color: rgba(200,238,219,.08);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures thead th {border-bottom: 1px solid rgba(200,238,219,.2);}
+  html[data-upgrades="on"] body[data-page] #comparison-overview .comparison-measures tbody :is(td, th) {border-bottom: 1px solid rgba(200,238,219,.07);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) .dialog-heading {border-bottom: 1px solid rgba(200,238,219,.12);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.primary {border: 1px solid rgba(225,255,240,.7);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary {border: 1px solid rgba(200,238,219,.28);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.secondary:hover:not(:disabled) {border-color: rgba(200,238,219,.55);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) button.quiet {border-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input:not([type]), textarea) {border: 1px solid rgba(200,238,219,.22);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(select, input, textarea):focus-visible {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) :is(.dialog-actions, footer, menu) {border-top-color: rgba(200,238,219,.12);}
+  html[data-upgrades="on"] body[data-page] dialog.mc-dialog:not(.explanation-chat) table :is(th, td) {border-color: rgba(200,238,219,.1);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search {border: 1px solid rgba(200,238,219,.22);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search:hover {border-color: rgba(200,238,219,.5);}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search:focus-within {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search input {border: 0;}
+  html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::before {border: 0;}
+  html[data-upgrades="on"] body[data-page] .platform-route-display .route-bus::after {border: 0; border-top: 1.5px solid #dff7ec; border-right: 1.5px solid #dff7ec;}
+  @container run-lane (min-width: 820.02px) and (max-width: 1500px) {
+    html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {border-top: 1px solid rgba(200,238,219,.12);}
+  }
+  html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search input:is(:hover, :focus, :focus-visible, :active) {border: 0;}
+  html[data-upgrades="on"] body[data-page] #main-content .file-search.file-search:focus-within {border-color: #91dfc0;}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {border: 1px solid rgba(236,255,247,.13);}
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {border: 0; border-top: 1px solid rgba(236,255,247,.08);}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .evidence-glyph {border: 1px solid rgba(166,242,207,.55);}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer .chat-send {border: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:focus-within {border-bottom-color: #c8ffe6;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer {border-bottom: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {border-left-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {border-right-color: transparent;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading h2::before {border: 0;}
+  html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {text-shadow: 0 0 2px rgb(0,8,5), 0 0 5px rgba(0,8,5,.95), 0 0 12px rgba(0,8,5,.75);}
+  html[data-upgrades="on"] .connection-status {border: 1px solid rgba(200,238,219,.3);}
+  html[data-upgrades="on"] .connection-status.success {border-color: rgba(166,242,207,.45);}
 }

@@ -11,10 +11,11 @@
    * `@layer look-priority` holds the next former priority declarations, including matching
      declarations in the app sheets. The selectors, conditions and stylesheet order still
      govern ties within the layer. Move a property together with its competing shorthands.
+   * `@layer look-edges` keeps border and text-shadow declarations above the earlier layers.
    Keep !important where a declaration must beat an inline style, an animation, or an app rule
    that remains important. Some base selectors still carry the retired Clean mode qualifier.
    Moved selectors use :root in its place to preserve specificity. */
-@layer base, look-overrides, look-layout, look-priority;
+@layer base, look-overrides, look-layout, look-priority, look-edges;
 @import "look-properties.css";
 @import "look-foundation.css";
 @import "look-glass-and-processors.css";

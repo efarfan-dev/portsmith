@@ -27,7 +27,7 @@ body #app-shell .app-rail {
 h1,h2,h3,.guided-app :is(h1,h2,h3),.guided-setup h1 {font-family:var(--heading);font-weight:600;letter-spacing:-.018em;}
 code,pre,.mono,.terminal-output,.source-lines,.patch-lines {font-family:var(--mono);}
 button,.secondary,.primary,.quiet,select,.file-picker {min-height:34px;border-radius:5px;padding:6px 11px;font-size:13px;}
-.primary,.primary-download,.file-picker.primary,button.primary {background:var(--action-fill,var(--green))!important;border:1px solid var(--action-line,#beef86)!important;font-weight:650;}
+.primary,.primary-download,.file-picker.primary,button.primary {background:var(--action-fill,var(--green))!important;font-weight:650;}
 :focus-visible {outline:2px solid var(--green);outline-offset:2px;}
 body.guided-app {background:#0a0c0b;height:100dvh;overflow:hidden;display:flex;flex-direction:column;}
 .guided-app .app-main {flex:1;min-height:0;display:flex;flex-flow:column;gap:0;padding:0 var(--gutter) 20px;}
@@ -353,7 +353,7 @@ body .app-main:is(.library-main,.settings-main,.setup-main) h1 { margin:0; font:
 .guided-setup .platform-pair { padding-block:16px; border-block:1px solid var(--hair); }
 .guided-setup .inspect-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
 .guided-setup .inspect-actions button { width:auto; }
-.guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled { background:#242b24!important; border-color:#394239!important; opacity:1; }
+.guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled { background:#242b24!important;  opacity:1; }
 .inspect-actions p { margin:0; }
 .guided-setup #recent-work { display:block; }
 .guided-setup #recent-work .draft-record { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px 12px; padding:12px 0; align-items:baseline; }
@@ -561,4 +561,10 @@ body[data-page] :is(pre,.patch-lines,.check-scroll,.source-lines) {scrollbar-col
   .guided-app #journey-layout.journey-layout-compare {grid-template:"left" auto "right" auto / minmax(0,1fr);}
 }
 .guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled {color:#aab5a7;}
+}
+
+/* Borders and text shadows that need precedence over the app's base styles. */
+@layer look-edges {
+  .primary,.primary-download,.file-picker.primary,button.primary {border: 1px solid var(--action-line,#beef86);}
+  .guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled {border-color: #394239;}
 }

@@ -57,7 +57,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat :is(.chat-prese
   width: min(780px, 72%); margin-inline: auto; box-sizing: border-box; align-self: center;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-thread {background: none; padding: 10px 6px 20px; gap: 14px;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 9%, #000 100%);}
-html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {max-width: 64ch; padding: 14px 16px 15px; border: 0 !important; border-radius: 14px;
+html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {max-width: 64ch; padding: 14px 16px 15px; border: 0; border-radius: 14px;
   background: rgba(2,6,5,.76); box-shadow: inset 0 0 0 1px rgba(167,214,190,.15), 0 10px 30px -18px #000;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: rgba(14,30,24,.84); box-shadow: inset 0 0 0 1px rgba(145,223,192,.3);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn > p {font-size: .97rem; line-height: 1.6;}
@@ -214,7 +214,7 @@ html[data-upgrades="on"] body[data-page="settings"] :is(.connection-directory, .
    larger titles, the 3D chip as the Workbench's one object,
    a prompt line over the New check headline, counts as stat cells.
    ========================================================= */
-html[data-upgrades="on"] .board-die .up-has-cpu .processor-face {background: none !important; box-shadow: none !important; border-color: transparent !important;}
+html[data-upgrades="on"] .board-die .up-has-cpu .processor-face {background: none !important; box-shadow: none !important; }
 html[data-upgrades="on"] .board-die .up-has-cpu .processor-face::before, html[data-upgrades="on"] .board-die .up-has-cpu .processor-face::after,
 html[data-upgrades="on"] .board-die .up-has-cpu .processor-trace, html[data-upgrades="on"] .board-die .up-socket {display: none !important;}
 html[data-upgrades="on"] .board-die .up-cpu {transform: scale(.56);}
@@ -225,6 +225,12 @@ html[data-upgrades="on"] body[data-page="setup"] .upload-invitation::before {con
 @keyframes up-prompt {50% {background-size: 0 0;}}
 html[data-upgrades="on"] body[data-page="projects"] .library-nav a {height: auto !important;}
 html[data-upgrades="on"] body[data-page="projects"] .library-nav a > span {font: 500 11px/1.3 "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #a9c5b8;}
-html[data-upgrades="on"] body[data-page="projects"] .library-nav .collection-count {background: none !important; border: 0 !important; box-shadow: none !important; letter-spacing: -.04em; color: #effcf5;}
+html[data-upgrades="on"] body[data-page="projects"] .library-nav .collection-count {background: none !important;  box-shadow: none !important; letter-spacing: -.04em; color: #effcf5;}
 
+}
+
+/* Borders and text shadows that need precedence over the app's base styles. */
+@layer look-edges {
+  html[data-upgrades="on"] .board-die .up-has-cpu .processor-face {border-color: transparent;}
+  html[data-upgrades="on"] body[data-page="projects"] .library-nav .collection-count {border: 0;}
 }

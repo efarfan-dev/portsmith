@@ -102,7 +102,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Styles page-specific headings, account help, dialogs, and narrow-panel details. [`look-page-details.css`](../src/mission_control_next/frontend/look/look-page-details.css)
 - Styles panel finishes, instrument controls, and the project library. [`look-panels-and-controls.css`](../src/mission_control_next/frontend/look/look-panels-and-controls.css)
 - Refreshes the look when an app page is open under the preview relay. [`look-preview.js`](../src/mission_control_next/frontend/look/look-preview.js)
-- Applies the highest normal cascade layer for shared look and app declarations. [`look-priority.css`](../src/mission_control_next/frontend/look/look-priority.css)
+- Applies shared typography and priority layout rules above the earlier layers. [`look-priority.css`](../src/mission_control_next/frontend/look/look-priority.css)
 - Registers the animated values shared by the look on all pages. [`look-properties.css`](../src/mission_control_next/frontend/look/look-properties.css)
 - Styles the Workbench stage and terminal, shared controls, and the chat projection. [`look-stage-and-chat.css`](../src/mission_control_next/frontend/look/look-stage-and-chat.css)
 - Mounts lights, titles, processor surfaces, and board art across app pages. [`look-surfaces.js`](../src/mission_control_next/frontend/look/look-surfaces.js)
