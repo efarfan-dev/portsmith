@@ -354,7 +354,39 @@ from here never set it. Reading it is undefined on every system; on Linux the le
 happened to be 0 or 1, and on Windows it was 72. Portsmith reported it as the sanitizer's report
 of undefined behaviour, not as an ordinary test failure. Two builds.
 
-This is one run on one version of mio. We have not reported it to mio's authors or tried a fix.
+This is one run on one version of mio. We have not reported it to mio's authors.
+
+### mio: the fix, proposed by a model and proven on Windows
+
+The same run was then taken through the model step, with Codex.
+
+The first answer was right and Portsmith refused it. The model named the cause, "reads an
+uninitialized is_handle_internal_ flag while moving an unmapped basic_mmap", and proposed to
+give the field a starting value. It left the plain-char warnings alone and said why. But mio
+ships its code twice, as separate headers and as one all-in-one header, and the model fixed
+both. The all-in-one header is 59 KB. A file a model may replace is limited to 32 KB here, and an
+answer is accepted or refused whole, so a correct fix was refused. Portsmith said so in plain
+words and used nothing from the answer.
+
+We asked again, with a note to change only `include/mio/mmap.hpp`, the header the test uses.
+The second answer changed one line:
+
+    -    bool is_handle_internal_;
+    +    bool is_handle_internal_ = false;
+
+We compared the proposed file with mio's original ourselves; that line is the only difference.
+We accepted it, and Portsmith built and ran the test again on Windows with the change. It passed,
+and the result matches the original run on Linux. The run's history shows all three: Linux
+passing, Windows stopped by the sanitizer, Windows passing with the fix.
+
+Two model requests and one build. What this does not show:
+
+- **Linux was not run again with the fix.** The Windows result was compared with the original
+  Linux run of the unchanged code.
+- **The 32 KB limit stopped a correct answer**, and is unchanged. A library that ships an
+  all-in-one header larger than that cannot have it fixed by a model here. The person has to tell
+  the model to leave it, as we did.
+- **It is one fault in one library.**
 
 ### What this does not do yet
 
@@ -463,7 +495,8 @@ them, and each is now fixed and covered by a self-test:
 - **CMake only**, with tests registered through CTest.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
-- **Seven AI requests on real libraries, on two failures,** with two models. They went well. That
+- **Nine AI requests on real libraries, on three failures,** with two models. On one of them, mio,
+  the fix was then proven on the target machine. They went well. That
   is not a track record.
 - **File names in plain ASCII.** A file whose name has other letters is left out and listed.
 - **Source in an older encoding is converted, when Portsmith can tell which.** It recognises

@@ -6,6 +6,11 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### Real projects
 
+- **One real fault, found and fixed end to end.** On mio, as published: the test passes on Linux,
+  the sanitizer stops it on Windows at a field the library never set, a model proposes a one-line
+  fix, and with it the Windows test passes. The model's first answer was correct and was refused,
+  because it also edited a header larger than the 32 KB a model may replace. See
+  [docs/real-projects.md](docs/real-projects.md).
 - **A library's tests can run through several programs.** xml.c has four test programs and mio up
   to four; each used to need a person to pick one. Portsmith now builds and runs all of them and
   keeps one for analysis, the one built under the fewest conditions. A test the project builds
