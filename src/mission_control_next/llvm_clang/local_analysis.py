@@ -1583,7 +1583,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
     )
     not_checked = result["not_checked"]
     units = whole = []
-    compiler = shutil.which("clang")
+    compiler = None if os.environ.get("PORTSMITH_SOURCE_ONLY") == "1" else shutil.which("clang")
     if not compiler:
         result["limitations"].append("Local Clang is unavailable; source inspection only.")
         return result
@@ -1677,7 +1677,13 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                         raise ValueError("Object probe output conflicts with an input file.")
                     output.write_bytes(b"")
                     args = ["-c" if a == "-fsyntax-only" else a for a in argv] + ["-o", str(output)]
-                    launcher = [sys.executable, "-I", str(Path(__file__).with_name("object_probe.py"))]
+                    from mission_control_next.startup.processes import probe_command
+
+                    launcher = probe_command(
+                        "mission_control_next.llvm_clang.object_probe",
+                        Path(__file__).with_name("object_probe.py"),
+                        "-I",
+                    )
                     rc, out, err = capture(
                         launcher + args,
                         seconds=15,

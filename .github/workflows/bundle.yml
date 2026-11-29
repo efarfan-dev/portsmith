@@ -1,0 +1,43 @@
+name: Bundle
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: macOS
+            runner: macos-latest
+          - system: Windows
+            runner: windows-latest
+          - system: Linux
+            runner: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the packaging tools and Portsmith dependencies
+        run: python -m pip install PyInstaller==6.22.3 .
+      - name: Build the bundle
+        run: python install/build_bundle.py build --bundle bundle --work bundle-work
+      - name: Try the bundle in a throwaway home
+        run: python install/try_bundle.py --bundle bundle
+      - name: Archive and record the ZIP size
+        run: python install/build_bundle.py zip --bundle bundle --output-dir bundle-download
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Portsmith-${{ matrix.system }}
+          path: bundle-download/*.zip
+          if-no-files-found: error

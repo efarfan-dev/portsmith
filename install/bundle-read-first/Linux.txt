@@ -1,0 +1,10 @@
+Portsmith for Linux (x86-64)
+
+Extract the entire ZIP and open the Portsmith folder. Double-click the
+Portsmith program, or open Portsmith.desktop if your desktop supports it.
+Keep the _internal folder beside the program. Portsmith opens in your browser.
+
+A desktop may say that the launcher is untrusted or ask if you want to
+run it. Choose Allow Launching or Run for a copy you trust. If the file
+manager lost the executable permission, open Properties, then Permissions,
+and allow the program to run.

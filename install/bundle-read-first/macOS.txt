@@ -1,0 +1,8 @@
+Portsmith for macOS (Apple silicon)
+
+Extract the entire ZIP, then double-click Portsmith.app. It opens in your
+browser. You can move the app to your Applications folder if you like.
+
+If macOS says it cannot verify the developer, try to open the app once,
+then go to System Settings, Privacy & Security, and choose Open Anyway.
+Confirm the prompt only for a download you trust.

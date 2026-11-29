@@ -1,0 +1,9 @@
+Portsmith for Windows
+
+Extract the entire ZIP, open the Portsmith folder, then double-click
+Portsmith.exe. Keep the _internal folder beside it. Portsmith opens in
+your browser.
+
+If SmartScreen says "Windows protected your PC", choose More info and
+Run anyway if offered. Allow it only for a download you trust. A managed
+computer may need its administrator to allow the app.

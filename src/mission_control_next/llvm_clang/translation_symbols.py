@@ -185,8 +185,12 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
             for folder in sorted({str((root / n).parent) for n in files}):
                 flags += ["-I", folder]
             data = dict(library=str(library), root=str(root), units=units, flags=flags)
+            from mission_control_next.startup.processes import probe_command
+
             code, raw, errors = capture(
-                [sys.executable, "-B", str(Path(__file__).with_name("symbol_probe.py"))],
+                probe_command(
+                    "mission_control_next.llvm_clang.symbol_probe", Path(__file__).with_name("symbol_probe.py"), "-B"
+                ),
                 stdin=json.dumps(data).encode(),
                 seconds=30,
                 limit=2 * 1048576,

@@ -169,9 +169,11 @@ def public_result(workspace: Path, operation: str, value: Any, arguments: Any = 
         selected = load(workspace).get(provider)
         return public_data.connection(provider, value, selected)
     if operation in ("codex-signin", "github-signin"):
-        import shlex, sys
+        import shlex
 
-        argv = [sys.executable, "-m", "mission_control_next", "--workspace", str(workspace)]
+        from mission_control_next.startup.processes import module_command
+
+        argv = module_command("mission_control_next", "--workspace", str(workspace))
         argv += ["codex-device-signin", "--request", value["id"]] if operation == "codex-signin" else ["github-login"]
         return dict(
             id=value.get("id"),

@@ -13,6 +13,7 @@ from urllib import error, request
 import webbrowser
 
 from mission_control_next import __version__
+from mission_control_next.startup.processes import desktop_path, module_command
 
 
 def default_home():
@@ -174,21 +175,8 @@ def main():
             if os.name == "nt"
             else {"start_new_session": True}
         )
-        search = list(os.get_exec_path())
-        if sys.platform == "darwin":
-            locations = [Path.home() / ".local/bin", Path("/opt/homebrew/bin"), Path("/usr/local/bin")]
-        elif os.name == "nt":
-            locations = [
-                Path(os.environ["LOCALAPPDATA"]) / "Microsoft/WinGet/Links",
-                Path(os.environ["APPDATA"]) / "npm",
-            ]
-        else:
-            locations = [Path.home() / ".local/bin"]
-        search.extend(str(p) for p in locations if p.is_dir() and str(p) not in search)
-        child_env = dict(os.environ, PATH=os.pathsep.join(search))
-        cmd = [
-            sys.executable,
-            "-m",
+        child_env = dict(os.environ, PATH=desktop_path())
+        cmd = module_command(
             "mission_control_next.launcher",
             "_serve",
             "--home",
@@ -197,7 +185,7 @@ def main():
             str(workspace),
             "--port",
             str(args.port),
-        ]
+        )
         with (home / "launcher.log").open("ab") as log:
             child = subprocess.Popen(
                 cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=home, env=child_env, **flags

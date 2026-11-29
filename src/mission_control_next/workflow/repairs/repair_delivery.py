@@ -9,6 +9,7 @@ import threading
 import time
 
 from mission_control_next.workflow.records import journal
+from mission_control_next.startup.processes import module_command
 
 
 def marker(workspace: Path, request: Any) -> Any:
@@ -23,7 +24,7 @@ def launch(workspace: Path, request: Any) -> None:
     path = marker(workspace, request)
     path.touch(mode=0o600, exist_ok=False)
     process = subprocess.Popen(
-        [sys.executable, "-m", __name__, str(workspace), request["id"]],
+        module_command(__name__, str(workspace), request["id"]),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
