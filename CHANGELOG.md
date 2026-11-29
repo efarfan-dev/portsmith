@@ -106,6 +106,15 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ### For developers
 
+- **A tool that shows saved runs still read the same.** `tests/saved_runs_compare.py` reads every
+  saved plan, upload, run page and report with the code before a change and the code after it, and
+  lists what differs. It works on copies, offline, and runs nothing. On our own saved data: 1,003
+  items, no difference between two readings with the same code, and a planted one-character change
+  is found in exactly the plans or reports it touches. See
+  [docs/saved-runs-compare.md](docs/saved-runs-compare.md).
+- The style files force 763 values where they forced 1,334, and the pages measure the same,
+  property by property, on stand-in pages in Chrome. See
+  [docs/style-cleanup-2.md](docs/style-cleanup-2.md).
 - The build helper that runs on GitHub is at release `native-compiler-short-names-v17`.
   Everyone approves the update once, in Settings, before their next build. Earlier releases stay
   recognised, so saved runs open as before.
