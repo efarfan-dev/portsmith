@@ -3,6 +3,6 @@ Type=Application
 Name=Portsmith
 Comment=Check C and C++ portability
 Exec=/bin/sh -c "exec \\"\\$(dirname \\"\\$1\\")/Portsmith\\"" Portsmith %k
-Icon=applications-development
+Icon=portsmith
 Terminal=false
 Categories=Development;

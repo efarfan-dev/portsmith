@@ -112,7 +112,7 @@ scratch checkout to verify the self-tests catch it.
 
 ## Verification
 
-The [saved-run comparison](saved-runs-compare.md) reported zero differences across 31
+The [saved-run comparison](../saved-runs-compare.md) reported zero differences across 31
 fingerprints, with no record errors. The same three workspaces were recorded against
 `main` at `01534ad` and this branch. They contain a retained target failure, both report
 formats, a retained older analysis, and saved uploads. The tool's two output files also

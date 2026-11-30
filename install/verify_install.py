@@ -110,6 +110,12 @@ def desktop_problems(lay, python):
                 or section.get("Terminal") != "false"
             ):
                 return ["the Linux menu entry does not point to the installed graphical command"]
+            icon = setup.linux_icon(lay)
+            if (
+                section.get("Icon") != setup.desktop_value(str(icon))
+                or icon.read_bytes() != (setup.SOURCE / setup.ICON).read_bytes()
+            ):
+                return ["the Linux menu entry does not point to the installed Portsmith mark"]
             wired = "exec %s -I -m mission_control_next.launcher" % shlex.quote(str(python))
             if not setup.is_our_command(command[0]) or wired not in command[0].read_text():
                 return ["the Linux command does not start the installed environment"]

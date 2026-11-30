@@ -12,7 +12,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from make_download import MAC_BUNDLES, platform_name
-from portsmith_setup import make_icon
+from portsmith_setup import ICON, make_icon
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/mission_control_next"
@@ -108,6 +108,13 @@ def finish_mac_app(destination, architecture):
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 
 
+def install_linux_desktop_assets(folder):
+    """Add the portable desktop entry and its Portsmith mark to the bundle."""
+    shutil.copyfile(ROOT / ICON, folder / "portsmith.png")
+    shutil.copyfile(ROOT / "install/bundle-linux.desktop", folder / "Portsmith.desktop")
+    (folder / "Portsmith.desktop").chmod(0o755)
+
+
 def resource_files():
     """Find committed paths that the app reads as files at runtime."""
     names = subprocess.check_output(["git", "ls-files", "-z", "--", "src/mission_control_next"], cwd=ROOT)
@@ -129,7 +136,7 @@ def build(destination, work, system):
     if architecture:
         icon = work / "Portsmith.icns"
         work.mkdir(parents=True, exist_ok=True)
-        if not make_icon(PACKAGE / "frontend/images/portsmith-mark.png", icon):
+        if not make_icon(ROOT / ICON, icon):
             raise SystemExit("Could not make the macOS app icon.")
     else:
         icon = ROOT / "install/Portsmith.ico"
@@ -157,10 +164,7 @@ def build(destination, work, system):
         finish_mac_app(destination, architecture)
         shutil.rmtree(destination / "Portsmith")
     if system == "Linux":
-        folder = destination / "Portsmith"
-        shutil.copyfile(PACKAGE / "frontend/images/portsmith-mark.png", folder / "portsmith.png")
-        shutil.copyfile(ROOT / "install/bundle-linux.desktop", folder / "Portsmith.desktop")
-        (folder / "Portsmith.desktop").chmod(0o755)
+        install_linux_desktop_assets(destination / "Portsmith")
     guide = ROOT / f"install/bundle-read-first/{system}.txt"
     read_first = destination / "READ-FIRST.txt"
     if architecture:

@@ -8,6 +8,7 @@ Each small project below copies a shape we met in the nineteen trial libraries (
 """
 
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -19,9 +20,6 @@ from mission_control_next.github import wire
 from mission_control_next.llvm_clang import local_analysis
 
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
-TRIAL = Path(__file__).resolve().parents[1].parent / "portsmith-outside-app" / "trial-libraries"
-if not TRIAL.is_dir():
-    TRIAL = Path.home() / "Projects/army-portability-skeleton-verify/portsmith-outside-app/trial-libraries"
 
 
 def analyze(files, platform="linux-arm64"):
@@ -268,12 +266,16 @@ class MissingHeadersAreNotFindings(unittest.TestCase):
         causes = {e["path"]: e["cause"] for e in result["not_checked"]}
         self.assertEqual(causes, {"lib/codec.c": "target-system-header", "lib/enc_loop.c": "included-file"})
 
-    @unittest.skipUnless(TRIAL.is_dir(), "the trial libraries are outside the repository")
     def test_real_libraries_give_no_missing_header_findings(self):
+        configured = os.environ.get("PORTSMITH_TRIAL_LIBRARIES")
+        if not configured:
+            self.skipTest("Set PORTSMITH_TRIAL_LIBRARIES to the folder containing the trial library ZIPs.")
+        trial = Path(configured).expanduser()
+        self.assertTrue(trial.is_dir(), "PORTSMITH_TRIAL_LIBRARIES must point to a directory.")
         for library in ("cwalk", "cargs", "mio"):
-            archive = zipfile.ZipFile(TRIAL / (library + ".zip"))
-            files = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/")}
             with self.subTest(library):
+                with zipfile.ZipFile(trial / (library + ".zip")) as archive:
+                    files = {n: archive.read(n) for n in archive.namelist() if not n.endswith("/")}
                 result = local_analysis.analyze(files, wire.PLATFORMS["windows-x64"])
                 self.assertEqual(missing_header_findings(result), [])
                 self.assertTrue(result["not_checked"] or result["findings"] or result["stages"])

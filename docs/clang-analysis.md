@@ -10,6 +10,19 @@ intermediate form to compare plain `char` signed against unsigned, and Clang's o
 Nothing was linked or executed, no library's build script was used, and no GitHub machine or AI
 model was involved. Clang was Apple clang 21.0.0 on an ARM Mac.
 
+## Rerun the trial library self-test
+
+The sample self-tests run with the regular suite. To also check the optional
+trial archives, point `PORTSMITH_TRIAL_LIBRARIES` at the directory containing
+`cwalk.zip`, `cargs.zip`, and `mio.zip`. Run the self-tests from the checkout.
+
+```sh
+PORTSMITH_TRIAL_LIBRARIES=/path/to/trial-library-zips PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p test_local_analysis_real_code.py
+```
+
+With no directory configured, the archive self-test reports a skip. The rest
+of the local analysis self-tests still run.
+
 ## The short answer
 
 | | Libraries with at least one file compiled | Findings (57 library × target runs) | Real, and different on the target | True, but the same everywhere | Noise from this computer | False alarm | Unknown |

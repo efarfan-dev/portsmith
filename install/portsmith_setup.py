@@ -144,11 +144,21 @@ printf '%s\\n' "$1" >&2
     )
 
 
+def desktop_value(value: str) -> str:
+    """Escape a string in a Desktop Entry field."""
+    return value.replace("\\", "\\\\").replace("\n", r"\n").replace("\t", r"\t").replace("\r", r"\r")
+
+
 def desktop_exec(path: Path) -> str:
     """Quote a path using Desktop Entry escaping, which is separate from shell quoting."""
     value = str(path).replace("%", "%%")
     quoted = '"' + "".join("\\" + char if char in ("\\", '"', "$", "`") else char for char in value) + '"'
-    return quoted.replace("\\", "\\\\").replace("\n", r"\n").replace("\t", r"\t").replace("\r", r"\r")
+    return desktop_value(quoted)
+
+
+def linux_icon(lay: Layout) -> Path:
+    """Keep the menu icon inside the managed environment so uninstall removes it."""
+    return lay.environment / "share" / "portsmith" / "portsmith-mark.png"
 
 
 def is_our_command(path: Path) -> bool:
@@ -301,7 +311,7 @@ def make_icon(picture: Path, icon: Path) -> bool:
     if not picture.is_file() or not all(Path(tool).is_file() for tool in ("/usr/bin/sips", "/usr/bin/iconutil")):
         return False
     sizes = [(16, "16x16"), (32, "16x16@2x"), (32, "32x32"), (64, "32x32@2x"), (128, "128x128")]
-    sizes += [(256, "128x128@2x"), (256, "256x256"), (512, "256x256@2x"), (512, "512x512")]
+    sizes += [(256, "128x128@2x"), (256, "256x256"), (512, "256x256@2x"), (512, "512x512"), (1024, "512x512@2x")]
     with tempfile.TemporaryDirectory() as folder:
         pictures = Path(folder) / "Portsmith.iconset"
         pictures.mkdir()
@@ -337,11 +347,14 @@ def write_app(lay: Layout, source: Path) -> dict:
     if lay.app.suffix.lower() == ".lnk":
         return write_windows_app(lay, source, lay.app)
     if lay.app.suffix != ".app":
+        icon = linux_icon(lay)
+        icon.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / ICON, icon)
         entry = (
             "[Desktop Entry]\n# %s. Remove it with install/uninstall.sh.\nType=Application\nName=Portsmith\n"
             "Comment=Check that a C or C++ project behaves the same on another system\n"
-            "Exec=%s start --desktop\nTerminal=false\nCategories=Development;\n"
-        ) % (APP_MARKER, desktop_exec(lay.command))
+            "Exec=%s start --desktop\nIcon=%s\nTerminal=false\nCategories=Development;\n"
+        ) % (APP_MARKER, desktop_exec(lay.command), desktop_value(str(icon)))
         temporary = lay.app.with_name(lay.app.name + ".new")
         temporary.write_text(entry)
         os.replace(temporary, lay.app)

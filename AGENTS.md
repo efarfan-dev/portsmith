@@ -13,7 +13,7 @@ this says how to work on it without breaking what people rely on.
    stand-ins (`tests/standin_github.py`, `StandInModel`) and need no permission.
 3. **Commit only when the owner says "commit". Push only when they say so, and only `main` or
    your own work branch.** Never push the local `history/` branches or `backup/` branches, and
-   never use `--all` or `--mirror`. The repository stays private.
+   never use `--all` or `--mirror`. The owner decides when it is public, and no tool makes it public.
 4. **Saved runs must still open.** People have months of saved checks. A change that makes an
    earlier run, report or plan read differently is a bug, however good the reason.
 5. **Never weaken a check to make it pass.** No deleted assertions, no skipped tests, no widened

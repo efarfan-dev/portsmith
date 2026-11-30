@@ -16,7 +16,7 @@ still uses the original rules.
 The stand-in sent different CMake times from Linux x64 and Linux ARM64. The
 new check matched, saved v3 in its result, and kept the original output.
 The same fixture saved by `main` still reports the differences and reopens
-with its original PDF. The [saved-run comparison](saved-runs-compare.md)
+with its original PDF. The [saved-run comparison](../saved-runs-compare.md)
 recorded six stand-in workspaces on `main` at `bd02eb4` and this branch.
 All 69 fingerprints matched byte for byte with no record errors.
 

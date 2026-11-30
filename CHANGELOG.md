@@ -132,7 +132,7 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   [docs/saved-runs-compare.md](docs/saved-runs-compare.md).
 - The style files force 763 values where they forced 1,334, and the pages measure the same,
   property by property, on stand-in pages in Chrome. See
-  [docs/style-cleanup-2.md](docs/style-cleanup-2.md).
+  [the second style cleanup notes](docs/working-notes/style-cleanup-2.md).
 - The build helper that runs on GitHub is at release `native-runtime-evidence-v18b`. A project
   with an optional outside package, or with up to 20 include folders, can be planned; a test
   program is found where the project's own build files put it; and a missing program or

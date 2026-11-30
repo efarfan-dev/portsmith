@@ -1,5 +1,6 @@
 """Check the boundaries that make a Portsmith bundle relocatable."""
 
+from configparser import ConfigParser
 import os
 from pathlib import Path
 import stat
@@ -56,6 +57,21 @@ class BundleProcesses(unittest.TestCase):
 
 
 class BundleContents(unittest.TestCase):
+    def test_packed_linux_desktop_entry_names_the_shipped_portsmith_mark(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            bundle = root / "Unpacked bundle"
+            apps = bundle / "Portsmith"
+            apps.mkdir(parents=True)
+            pack.install_linux_desktop_assets(apps)
+            packed = root / "Portsmith-Linux.zip"
+            pack.write_zip(bundle, packed)
+            with ZipFile(packed) as archive:
+                entry = ConfigParser(interpolation=None)
+                entry.read_string(archive.read("Portsmith/Portsmith.desktop").decode("utf-8"))
+                icon = entry["Desktop Entry"]["Icon"]
+                self.assertEqual(archive.read(f"Portsmith/{icon}.png"), (pack.ROOT / setup.ICON).read_bytes())
+
     def test_mac_archive_names_follow_the_runtime_architecture(self):
         for architecture, expected in (
             ("arm64", "Portsmith-1.2.3-macOS-AppleSilicon.zip"),

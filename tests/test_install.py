@@ -305,6 +305,9 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertTrue(entry.startswith("[Desktop Entry]\n"))
         self.assertIn('Exec="' + str(lay.command) + '" start --desktop\n', entry)
         self.assertIn("Terminal=false\n", entry)
+        icon = setup.linux_icon(lay)
+        self.assertIn("Icon=" + setup.desktop_value(str(icon)) + "\n", entry)
+        self.assertEqual(icon.read_bytes(), (ROOT / setup.ICON).read_bytes())
         if os.name != "nt":
             self.assertEqual(verify.desktop_problems(lay, setup.environment_python(lay.environment)), [])
         self.assertTrue(setup.is_our_app(lay.app))
@@ -429,9 +432,15 @@ class InstallAndUninstall(unittest.TestCase):
             self.assertIn("System.Windows.Forms.MessageBox", script.read_text(encoding="utf-8-sig"))
             self.assertIn(setup.ps_string(setup.MISSING_PYTHON), script.read_text(encoding="utf-8-sig"))
             raw = icon.read_bytes()
-            self.assertEqual(struct.unpack_from("<HHH", raw), (0, 1, 1))
-            self.assertEqual(raw[22:30], b"\x89PNG\r\n\x1a\n")
-            self.assertEqual(struct.unpack_from(">II", raw, 38), (256, 256))
+            sizes = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 192, 256)
+            self.assertEqual(struct.unpack_from("<HHH", raw), (0, 1, len(sizes)))
+            self.assertEqual(raw, (ROOT / setup.WINDOWS_ICON).read_bytes())
+            for index, size in enumerate(sizes):
+                width, height, _, _, _, depth, length, offset = struct.unpack_from("<BBBBHHII", raw, 6 + 16 * index)
+                self.assertEqual((width or 256, height or 256, depth), (size, size, 32))
+                png = raw[offset : offset + length]
+                self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+                self.assertEqual(struct.unpack_from(">II", png, 16), (size, size))
             installed_python = lay.environment / "Scripts/python.exe"
             with mock.patch.object(setup, "environment_python", return_value=installed_python):
                 self.assertEqual(verify.desktop_problems(lay, installed_python), [])
@@ -633,6 +642,9 @@ class InstallCompletion(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             installed = setup.layout(root / "installed data", root / "bin", root / "menu" / "portsmith.desktop")
+            mark = root / setup.ICON
+            mark.parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / setup.ICON, mark)
             terminal = mock.Mock()
             terminal.isatty.return_value = True
             output = io.StringIO()

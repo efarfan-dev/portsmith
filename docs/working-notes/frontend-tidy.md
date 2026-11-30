@@ -24,7 +24,7 @@ under the preview relay's existing page marker. There are 88 scripts after clean
 
 The stylesheet entry point imports ten sheets in order. We compared 2,176 parsed rules and
 registrations at the split, including their layer and source order. The ten new sheets bring
-the stylesheet count from 28 to 38. The [file map](where-things-are.md#the-pages) explains
+the stylesheet count from 28 to 38. The [file map](../where-things-are.md#the-pages) explains
 the roles of `look/` and `styles/`. The five generated `wide-*.css` responses match
 `main` byte for byte.
 

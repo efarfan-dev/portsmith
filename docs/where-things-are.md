@@ -4,7 +4,7 @@ Portsmith serves plain HTML, CSS, and JavaScript from a Python app. A page calls
 API, which opens a project or starts an approved workflow operation. Saved checks and their
 evidence live in the workspace. Use the links below to find the file that owns a change.
 
-The [code review](code-review.md) records findings from before the frontend split. The [Python move plan](organize-python.md) records the old and new module paths.
+The [code review](working-notes/code-review.md) records findings from before the frontend split. The [Python move plan](working-notes/organize-python.md) records the old and new module paths.
 
 ## Contents
 

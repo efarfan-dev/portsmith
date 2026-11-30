@@ -80,7 +80,7 @@ archives by their original fingerprints. V17 retains its original limits and
 commands. The archived v18 receipt was produced and verified with the stand-in
 using the exact old worker.
 
-The [saved-run comparison tool](saved-runs-compare.md) recorded five stand-in
+The [saved-run comparison tool](../saved-runs-compare.md) recorded five stand-in
 workspaces against `main` and this branch. All 62 fingerprints matched and no
 record produced an error. These workspaces cover retained guided results, saved
 analyses, uploads, reports, and plans. A separate workspace with six planning

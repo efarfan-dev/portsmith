@@ -15,11 +15,13 @@ is limited to that branch, and manual dispatch is also configured.
 
 Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel".
 The Mac jobs use `macos-latest` for Apple silicon and `macos-26-intel`
-for Intel. [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-private-repositories)
+for Intel. [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for--private-repositories)
 
 Each ZIP has a `READ-FIRST.txt` for its system. Keep the Windows and Linux
-program beside its `_internal` directory. Linux includes Portsmith's PNG
-beside the launcher. Its portable desktop entry uses a desktop theme icon.
+program beside its `_internal` directory. The portable Linux entry names
+`portsmith` and ships the matching `portsmith.png` beside the launcher. A file
+manager resolves symbolic icon names through its desktop theme. The Linux
+installer uses the managed PNG's absolute path for the menu entry. [Linux installation](desktop-app.md#after-installation) · [Desktop Entry icon field](https://specifications.freedesktop.org/desktop-entry/latest/recognized-keys.html)
 The macOS ZIP preserves the app's links and executable permissions. The
 bundled app uses the same data folder and workspace selection as the installed
 app, including existing saved checks. It starts on loopback and opens its

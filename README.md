@@ -17,7 +17,7 @@ Choose the ready-to-run ZIP for your system when it is available, then extract i
 
 Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel". For the source installer, see [Install it](#install-it).
 
-![The New check page: upload a project and pick where it should run](docs/screenshots/new-check.webp)
+![The New check page with the built-in Thermal Drift example selected](docs/screenshots/new-check.webp)
 
 ## Why we built it
 
@@ -41,11 +41,11 @@ You give Portsmith your project and tell it where you want it to run. Then it go
 | 6. Build | Your code is built on a real machine of the kind you're moving to. |
 | 7. Verify | The same tests run there, and the results are compared with the answer key. |
 
-You can also put two AI models on the same project and watch them side by side. Same answer key, same tests, so it's a fair comparison:
+You can also put two AI models on the same project and watch them side by side. Both use the same answer key and tests. The screenshots below use stand-ins with the built-in Thermal Drift example.
 
 ![Two models working on the same project side by side](docs/screenshots/side-by-side.webp)
 
-And this is what a suggested fix looks like before you accept it:
+You can read a suggested fix line by line before you accept it.
 
 ![A suggested fix, shown line by line](docs/screenshots/reviewed-change.webp)
 
@@ -124,7 +124,7 @@ For the developers: it's Python, FastAPI and SQLite on the server; plain HTML, C
 | `mission_control.py` | Install, start, stop, `dev` and `test` |
 | `pyproject.toml` | Version, dependencies and which files are packaged |
 
-The [Portsmith code map](docs/where-things-are.md) explains what each file does and where to start a change.
+The [Portsmith code map](docs/where-things-are.md) explains what each file does and where to start a change. The [working notes](docs/working-notes/index.md) record earlier changes and how we checked them.
 
 ## Install it
 
