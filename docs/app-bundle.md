@@ -43,11 +43,21 @@ model requests.
 
 ## Verification
 
-| System | GitHub machine | Run address | ZIP size |
+**One of six Bundle runs used.** Push `333310c` started the only run. All
+three jobs passed, so we stopped pushing.
+[Bundle run 46350581210](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210)
+
+| System | GitHub job | ZIP size in bytes | Private artifact |
 | --- | --- | --- | --- |
-| Apple silicon macOS | No run | None | 26,158,994 bytes from the local build |
-| Windows | No run | None | No ZIP |
-| Linux x86-64 | No run | None | No ZIP |
+| Apple silicon macOS | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622917920) | 27,293,159 | [Portsmith-macOS](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15346211724) |
+| Windows x64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622917793) | 30,134,903 | [Portsmith-Windows](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15345893098) |
+| Linux x86-64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622918033) | 52,294,224 | [Portsmith-Linux](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15346251249) |
+
+Each GitHub job verified seven helper fingerprints, opened 18 archived
+helpers, matched 197 resources, and served all five pages. Both examples
+finished in source-only mode with ZIP and PDF downloads. The replacement
+app opened both saved checks. The downloaded archives passed ZIP integrity
+checks, and the Windows executable declares the graphical subsystem.
 
 The local Apple silicon bundle passed the trial both before zipping and
 after extracting into a folder with spaces. It served 197 matching resources
@@ -63,16 +73,19 @@ across six stand-in workspaces.
 
 All 558 self-tests passed. Ruff, Black, and mypy for Linux and Darwin also passed.
 
-Windows and Linux still need native bundle verification, including their
-graphical launch and optional tool paths. The macOS bundle has an ad hoc
-signature. Gatekeeper on an internet-downloaded copy, the installer warning
-flows, and actual third-party sign-in and build work are outside the local
-verification. Linux compatibility with older glibc versions is also unproven.
+The GitHub runner trials suppress browser opening. Actual double-click launch
+from Windows Explorer or a Linux file manager, download warnings on all
+three systems, and optional tool discovery on a user's machine remain
+unverified. The macOS bundle has an ad hoc signature. Older Linux glibc
+versions, real project builds, and AI sign-in and requests are outside these
+results.
 [PyInstaller platform details](https://pyinstaller.org/en/stable/usage.html)
 
 The first manual dispatch on `codex/app-bundle` returned
 `HTTP 404 Not Found` before creating a run. GitHub requires a manual workflow
-file on the default branch, where this file is absent. That request used zero
-of the six available runs. The branch-only push trigger starts the runner
-verification.
+file on the default branch, where this file is absent. That request used
+zero of the six available runs. The push trigger remains in place. Every
+push to `codex/app-bundle` starts a Bundle run, so the final results were
+committed locally. The default branch and build helper are untouched.
+The repository and artifacts remain private. No release was created.
 [GitHub workflow dispatch requirements](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
