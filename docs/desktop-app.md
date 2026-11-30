@@ -82,8 +82,9 @@ installer again and run the uninstall command in `READ-FIRST.txt`.
 its own system into a folder with spaces. It deletes the extraction before
 starting the desktop entry, then checks the installed pages, fonts, and
 examples. It makes a new extraction for upgrade or uninstall and checks
-that saved data survives. The **Install** workflow has manual jobs that run
-this proof with Python hidden from the installer.
+that saved data survives. The **Install** workflow runs all seven cases
+when dispatched with `only` left at `all`. To run just the Windows case
+that hides Python from the installer, select `windows-latest-no-python`.
 
 ## Verification
 
@@ -116,7 +117,14 @@ On an earlier check, the pinned uv archive installed and started Python
 Python provisioning. One earlier saved-run comparison matched all 69
 fingerprints across six stand-in workspaces against `main`.
 
-The owner still needs to verify a complete no-Python installation on all
-three systems, native Windows and Linux desktop launch, and the public
-one-line URLs. Neither workflow was started. We published nothing and ran
-no real project build or AI request.
+The owner's run at `2793872` passed six cases. The Windows no-Python trial
+stopped before it reached the installer because the copied environment
+held `SYSTEMROOT` in uppercase. The self-test reproduces that failure
+and passes with the case-independent lookup. The workflow linter passed,
+and a local evaluation selected one job for each of the seven choices,
+seven for all or omitted input, and four quick jobs for an install-branch
+push. The updated workflow and Windows no-Python install still need a run
+on GitHub. The public one-line
+URLs also need verification after the owner makes a download public.
+We started neither workflow, published nothing, and ran no real project
+build or AI request.

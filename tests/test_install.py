@@ -12,7 +12,7 @@ import io
 import json
 import importlib.util
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import plistlib
 import re
 import shlex
@@ -23,6 +23,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 import venv
@@ -46,6 +47,42 @@ setup = install_module("portsmith_setup")
 with mock.patch.dict(sys.modules, portsmith_setup=setup):
     verify = install_module("verify_install")
 download = install_module("make_download")
+
+
+class NoPythonInstallTrial(unittest.TestCase):
+    def test_windows_system_path_when_environment_names_are_uppercase(self):
+        with (
+            mock.patch.object(sys, "path", sys.path[:]),
+            mock.patch.dict(sys.modules, portsmith_setup=setup, verify_install=verify, make_download=download),
+        ):
+            trial = install_module("try_install")
+        system_root = r"D:\Windows Folder"
+        system_path = system_root + r"\System32"
+        expected = system_path + ";" + system_path + r"\WindowsPowerShell\v1.0"
+        for key in ("SYSTEMROOT", "SystemRoot"):
+            with self.subTest(system_root_key=key):
+                env = {
+                    key: system_root,
+                    "PATH": r"C:\Python313",
+                    "PORTSMITH_PYTHON": r"C:\Python313\python.exe",
+                    "PORTSMITH_NO_BOOTSTRAP": "1",
+                }
+                windows = SimpleNamespace(name="nt", environ=env, pathsep=";")
+                tools = mock.Mock(spec=shutil)
+                tools.which.return_value = None
+                with (
+                    mock.patch.object(trial, "os", windows),
+                    mock.patch.object(trial, "Path", PureWindowsPath),
+                    mock.patch.object(trial, "shutil", tools),
+                ):
+                    result = trial.without_python_on_path(PureWindowsPath(r"D:\Trial Folder"))
+                self.assertEqual(result["PATH"], expected)
+                self.assertNotIn("PORTSMITH_PYTHON", result)
+                self.assertNotIn("PORTSMITH_NO_BOOTSTRAP", result)
+                self.assertEqual(env["PATH"], r"C:\Python313")
+                self.assertEqual(
+                    tools.which.call_args_list, [mock.call(name, path=expected) for name in trial.PYTHON_COMMANDS]
+                )
 
 
 # ----- what pyproject.toml packages -----

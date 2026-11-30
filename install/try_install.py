@@ -54,7 +54,9 @@ def without_python_on_path(folder):
     env.pop("PORTSMITH_PYTHON", None)
     env.pop("PORTSMITH_NO_BOOTSTRAP", None)
     if os.name == "nt":
-        system = Path(env["SystemRoot"]) / "System32"
+        # A plain dict loses the case-insensitive lookup in Windows' os.environ.
+        system_root = {name.upper(): value for name, value in env.items()}["SYSTEMROOT"]
+        system = Path(system_root) / "System32"
         paths = [system, system / "WindowsPowerShell" / "v1.0"]
     else:
         paths = [folder]
