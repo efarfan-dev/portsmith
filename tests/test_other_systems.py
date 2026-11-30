@@ -11,6 +11,7 @@ from unittest.mock import patch
 from mission_control_next.ai.shared import process_io
 from mission_control_next.file_handling import archives
 from mission_control_next.llvm_clang import local_analysis, translation_symbols
+import saved_runs_compare
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src/mission_control_next"
@@ -155,6 +156,65 @@ class WhatWasNotRead(unittest.TestCase):
         self.assertTrue(any("The plain char check could not read 1 of 2 files" in line for line in said), said)
         clean = local_analysis.analyze({"b.c": b"int b;\n"}, {"os": "linux", "cpu": "arm64"})["limitations"]
         self.assertFalse(any("could not read" in line for line in clean), clean)
+
+
+class TheSavedRunsComparison(unittest.TestCase):
+    """The tool that compares saved data starts nothing and contacts nothing, with one exception on Windows."""
+
+    SYSTEM = "C:\\Windows\\System32\\"
+
+    def allowed(self, command, system="nt", executable=None):
+        here = SimpleNamespace(name=system, environ={"SystemRoot": "C:\\Windows"})
+        with patch.object(saved_runs_compare, "os", here):
+            try:
+                saved_runs_compare.refuse_online("subprocess.Popen", (executable, command, None, None))
+            except saved_runs_compare.OfflineError:
+                return False
+        return True
+
+    def test_only_the_three_windows_tools_the_privacy_check_uses_may_start(self):
+        for tool in ("whoami.exe /user", "icacls.exe file", "WindowsPowerShell\\v1.0\\powershell.exe -NoProfile"):
+            with self.subTest(tool=tool):
+                self.assertTrue(self.allowed(self.SYSTEM + tool))
+                self.assertFalse(self.allowed(self.SYSTEM + tool, system="posix"), "only on Windows")
+                self.assertFalse(self.allowed(self.SYSTEM + tool, executable="C:\\other.exe"))
+                self.assertFalse(self.allowed("C:\\Users\\me\\" + tool), "only from the system folder")
+                self.assertFalse(self.allowed(tool), "only by its full path")
+
+    def test_every_other_program_and_every_connection_is_still_refused(self):
+        for command in (self.SYSTEM + "cmd.exe /c x", self.SYSTEM + "curl.exe x", "git status", ["whoami.exe"], ""):
+            with self.subTest(command=command):
+                self.assertFalse(self.allowed(command))
+        for event in ("socket.connect", "urllib.Request", "os.system", "os.startfile"):
+            with self.subTest(event=event), self.assertRaises(saved_runs_compare.OfflineError):
+                saved_runs_compare.refuse_online(event, (None, self.SYSTEM + "whoami.exe"))
+
+    def test_the_private_copy_is_removed_even_when_a_file_is_in_use_for_a_moment(self):
+        remove, tries = shutil.rmtree, []
+
+        def busy_twice(folder):
+            tries.append(folder)
+            if len(tries) < 3:
+                raise PermissionError("in use")
+            remove(folder)
+
+        with tempfile.TemporaryDirectory() as parent:
+            with patch.object(saved_runs_compare, "shutil", SimpleNamespace(rmtree=busy_twice)):
+                with self.assertRaisesRegex(ValueError, "stopped"):
+                    with saved_runs_compare.private_scratch(Path(parent)) as scratch:
+                        (scratch / "private").write_text("x", encoding="utf-8")
+                        raise ValueError("stopped")
+            self.assertEqual((len(tries), scratch.exists()), (3, False))
+
+    def test_a_private_copy_that_cannot_be_removed_is_an_error(self):
+        def in_use(folder):
+            raise PermissionError("in use")
+
+        with tempfile.TemporaryDirectory() as parent:
+            with patch.object(saved_runs_compare, "shutil", SimpleNamespace(rmtree=in_use)):
+                with self.assertRaises(PermissionError):
+                    with saved_runs_compare.private_scratch(Path(parent), seconds=0):
+                        pass
 
 
 class ZipsAreTheSameEverywhere(unittest.TestCase):

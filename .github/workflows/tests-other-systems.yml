@@ -92,7 +92,7 @@ jobs:
           sys.exit(not result.wasSuccessful())
           RUN
           status=$?
-          python - <<'PY'
+          PYTHONIOENCODING=utf-8 python - <<'PY'
           import re
           text = open("self-tests.txt", encoding="utf-8", errors="replace").read()
           blocks = re.split(r"\n={70}\n", text)

@@ -3,8 +3,8 @@
 The Bundle workflow packages Portsmith with PyInstaller 6.22.3. It uses a
 directory bundle and uploads a ZIP for each system as a private workflow
 artifact. It has read-only repository permissions and does not create a
-release. A push to `codex/app-bundle` starts a Bundle run. The push trigger
-is limited to that branch, and manual dispatch is also configured. The
+release. It is started by hand. While it was being made, a push to
+`codex/app-bundle` also started it, as the results below say. The
 **Release** workflow runs the same jobs on `main` and attaches the four ZIPs
 they make to its draft. The installers in that draft have `Installer` in
 their names, so no two downloads share one.

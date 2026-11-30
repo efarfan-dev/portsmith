@@ -1,15 +1,19 @@
 """Compare what trusted Portsmith source trees make of the same retained workspaces."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
+import gc
 import hashlib
 from importlib import import_module
 from importlib.util import find_spec
 import json
-from pathlib import Path
+import os
+from pathlib import Path, PureWindowsPath
 import shutil
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 from urllib.parse import quote
 
@@ -24,8 +28,23 @@ class OfflineError(RuntimeError):
     pass
 
 
+def windows_privacy_tool(args):
+    """True for the three tools of Windows itself that the app asks whether its own file is private.
+
+    By the time Python reports it, a command on Windows is one line of text. Only a full path in the
+    system folder is accepted, so a program of the same name anywhere else is still refused.
+    """
+    if os.name != "nt" or len(args) < 2 or args[0] is not None or not isinstance(args[1], str):
+        return False
+    system = PureWindowsPath(os.environ["SystemRoot"]) / "System32"
+    tools = ("whoami.exe", "icacls.exe", "WindowsPowerShell/v1.0/powershell.exe")
+    return PureWindowsPath(args[1].split(" ", 1)[0]) in [system / tool for tool in tools]
+
+
 def refuse_online(event, args):
     """Installed before the selected app is imported, for this command process only."""
+    if event == "subprocess.Popen" and windows_privacy_tool(args):
+        return
     # ctypes initialization opens the existing process handle. Lookups and calls are blocked.
     if event == "ctypes.dlopen" and args == (None,):
         return
@@ -304,6 +323,30 @@ def workspace_version(workspace):
     return version
 
 
+@contextmanager
+def private_scratch(parent, seconds=10):
+    """A folder for copies of private data, always removed at the end.
+
+    On Windows a file another program has open for a moment, a virus scanner for one, cannot be
+    removed yet, so removing it is tried again. If it cannot be removed at all, that is an error:
+    a private copy must never be left behind without a word.
+    """
+    folder = Path(tempfile.mkdtemp(prefix="portsmith-saved-runs-", dir=parent))
+    try:
+        yield folder
+    finally:
+        give_up = time.monotonic() + seconds
+        while True:
+            try:
+                shutil.rmtree(folder)
+                break
+            except PermissionError:
+                if time.monotonic() > give_up:
+                    raise
+                gc.collect()
+                time.sleep(0.2)
+
+
 def copy_workspace(original, copied):
     """Copy a stable workspace into scratch space for read verification."""
     version = workspace_version(original)
@@ -338,8 +381,7 @@ def record(source, originals, destination):
     entries = {}
     workspaces = set()
     # The output directory has already been checked against all protected inputs.
-    with tempfile.TemporaryDirectory(prefix="portsmith-saved-runs-", dir=destination.parent) as folder:
-        scratch = Path(folder)
+    with private_scratch(destination.parent) as scratch:
         sys.pycache_prefix = str(scratch / "bytecode")
         for index, original in enumerate(originals):
             copied = scratch / str(index)

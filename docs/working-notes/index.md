@@ -10,3 +10,4 @@ the current package layout and entry points, see the [code map](../where-things-
 | Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [CMake output timings](output-timings.md) |
 | Project memory | [Memory bench](memory-bench.md) |
 | Onboarding | [Documentation, screenshots, and desktop icons](ready-for-users.md) |
+| Downloads | [Installers](desktop-app.md), [Ready-to-run apps](app-bundle.md) |
