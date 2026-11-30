@@ -311,8 +311,10 @@ export function mountChat(dialog) {
     /* 60 pictures a second is plenty for motion this slow, and half the work of 120; a machine
        that is struggling gets a steady 30. So does the chat at rest: when nothing is being said,
        thought, typed, dragged or pointed at for a few seconds, the slow drift is drawn 30 times a
-       second, which is half the work for the same picture. Any movement brings 60 straight back. */
-    const resting = restful && now - activeAt > 3000;
+       second, which is half the work for the same picture. Any movement brings 60 straight back.
+       While frames are arriving late it does not rest until that has been dealt with. */
+    const judging = trial || (slowFrames > 0 && quality > 0 && !locked);
+    const resting = restful && !judging && now - activeAt > 3000;
     const gap = quality === 0 || resting ? 31 : 15;
     if (gap && now - last < gap) {requestAnimationFrame(frame); return;}
     const began = performance.now(), nowS = now / 1000;
@@ -324,16 +326,21 @@ export function mountChat(dialog) {
       /* Step down only when frames keep arriving late for seconds on end. But late frames do not
          always mean a slow machine: a laptop saving power holds every page to about 30 frames a
          second whatever it draws. So a step down is a trial: if the frames come no faster at the
-         lower level, the picture was never the cause, and the fuller picture is restored for good. */
-      const limit = quality === 0 || resting ? 55 : Math.max(26, heldPace * 1.35);     // once the display is known to be held back, "late" is judged against the pace it allows
-      slowFrames = took > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-      calm = lastCost < 6 && took <= limit ? calm + 1 : Math.max(0, calm - 20);
+         lower level, the picture was never the cause, and the fuller picture is restored for good.
+         A chat at rest is drawn slowly on purpose, so it says nothing about the machine: it is
+         never counted as slow, and never as fast enough for more. */
+      const limit = quality === 0 ? 55 : Math.max(26, heldPace * 1.35);     // once the display is known to be held back, "late" is judged against the pace it allows
+      if (!resting) {
+        slowFrames = took > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+        calm = lastCost < 6 && took <= limit ? calm + 1 : Math.max(0, calm - 20);
+      }
       if (trial) {
         if (++trial.n > 100) {
-          if (pace > trial.pace * .8) {quality = 2; heldPace = trial.pace; slowFrames = 0; calm = 0;}     // no faster at the lower level: the display is held back, so show the full picture
+          if (pace > trial.pace * .8) {quality = trial.from; heldPace = trial.pace; slowFrames = 0; calm = 0;}     // no faster at the lower level: the display is held back, so show the full picture
           keep(); trial = null;
         }
-      } else if (slowFrames > 90 && quality > 0 && !locked) {trial = {from: quality, pace, n: 0}; quality--; slowFrames = 0; calm = 0;}
+      } else if (slowFrames > 90 && quality === 1 && pace < 40 && !locked) {heldPace = pace; slowFrames = 0;}     // level 0 draws about 30 a second, so it would be no faster than this
+      else if (slowFrames > 90 && quality > 0 && !locked) {trial = {from: quality, pace, n: 0}; quality--; slowFrames = 0; calm = 0;}
       else if (calm > 300 && quality < 2 && !locked) {quality++; calm = 0; keep();}
     }
     if (dialog.open && w && h) {
@@ -470,6 +477,7 @@ export function mountChat(dialog) {
   }
   new MutationObserver(() => {if (dialog.open && !running) {running = true; last = settleAt = performance.now(); requestAnimationFrame(frame);}}).observe(dialog, {attributes: true, attributeFilter: ["open"]});
   c.upFrame = frame;      // lets the picture be stepped by hand when checking it in a tab that is not in front
+  c.upLevel = () => quality;      // for checking which level it has chosen
   c.upQuality = q => {quality = q; locked = true; trial = null; slowFrames = 0; calm = 0;};      // for checking each level by hand
   requestAnimationFrame(frame);
 }

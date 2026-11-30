@@ -60,7 +60,7 @@ Give Portsmith your project and tell it which computer you want it to run on. It
 
 | Step | What happens |
 | --- | --- |
-| 1. Inspect | You upload your code. Portsmith turns away anything risky, like saved passwords. |
+| 1. Upload | You upload your code. Portsmith turns away anything risky, like saved passwords. |
 | 2. Baseline | It runs your tests on the kind of computer your code was made for and saves the results. This is the answer key. |
 | 3. Analyze | It reads your code, without running it, and looks for things that could change on the other computer. |
 | 4. Repair | Codex or Claude suggests a fix. |
@@ -106,13 +106,15 @@ Want to know what it connects to? [See the full list](docs/good-to-know.md#what-
 Portsmith works, but it's still a prototype.
 
 **What works**
-- We tried it on nineteen real open-source libraries. It can set up a check for nine of them on its own.
+- We tried it on nineteen real open-source libraries. It can set up a check for thirteen of them on its own. The four newest haven't been built on real computers yet.
 - **Our best result so far is a real bug in a library called mio.** Its test passed on Linux but was stopped on Windows, because the library used a value it never set. Portsmith found it without any special setup. An AI model suggested a one-line fix, and now the test passes on both.
 - It can check code for Linux, Mac and Windows, on both Intel/AMD and ARM.
+- **It works in the five most used desktop browsers.** We tried Chrome, Edge, Firefox and Opera on a Mac, plus the engine Safari uses. We haven't tried them all on Windows and Linux yet. In Firefox and Safari, the chat may leave out some glow so it stays smooth.
 
 **What doesn't work yet**
-- Your project has to use CMake, with tests set up in CTest. The limit is 2,000 files and 4 MB, and each check runs up to ten tests.
-- It can't set up the other ten libraries on its own yet.
+- Your project has to use CMake. Its tests should be set up in CTest, or it needs one clear test program that Portsmith can run.
+- It can have up to 2,000 files and 4 MB in total, and each file can be up to 1 MB. Each check runs up to ten tests, and you can choose which ones.
+- It can't set up the other six libraries on its own yet. For example, some need outside packages, and one is missing files its tests need.
 - **The Windows app is new.** We test it on GitHub's Windows computers, but we haven't done a full check on a Windows PC with real GitHub and AI accounts yet.
 - For RISC-V Linux, it can only analyze code. We don't have a RISC-V computer to run the tests on.
 - We've only run most of our real-library checks once, so we can't promise the same results every time.

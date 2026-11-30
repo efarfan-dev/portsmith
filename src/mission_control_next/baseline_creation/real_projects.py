@@ -1,21 +1,32 @@
 """What a real repository needs before it can be planned like one of the examples.
 
-Two things, both decided from the saved files alone:
+Four things, both decided from the saved files alone:
 
 * Hidden and settings files (`.github/`, `.gitignore`, `.clang-format`) are left out of what is
   sent to the build machine, and listed, so they no longer stop the whole project. Data files
   travel as they are, text or not: a test may read them.
 * A library's tests, declared through its own helper functions and switched on by its own option,
   are read (see cmake_reading), its test program becomes the program that is built and run, and
-  the option is turned on for the build. Each of these is written into the plan as a note.
+  the option is turned on for the build.
+* A test program the project builds but never lists in CTest is run as it is, when there is
+  exactly one and the project keeps its tests in files of their own.
+* A Conan recipe that asks for no packages only says how to publish the library. It is read as
+  data, never run, and left out of the build.
+
+Each of these is written into the plan as a note. Anything that is not plain is left alone, and
+the plan stops and says what is missing.
 """
 
+import ast
+
 from pathlib import PurePosixPath
+import posixpath
 import re
 from typing import Any, Optional
 
 import mission_control_next.file_handling.policy as file_policy
 from mission_control_next.baseline_creation import cmake_reading
+from mission_control_next.github import wire
 
 PART = r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}"  # the same rule as wire.path
 TARGET = r"[A-Za-z_][A-Za-z0-9_.-]{0,79}"  # the same rule as wire.configuration has for a target
@@ -29,12 +40,69 @@ MANY = {
         "file with a name the build machine does not accept",
         "files with names the build machine does not accept",
     ),
+    "Conan recipe that asks for no packages": (
+        "Conan recipe that asks for no packages",
+        "Conan recipes that ask for no packages",
+    ),
 }
+RECIPE = "conanfile.py"
+RECIPE_BYTES = 65536
+# How a recipe asks for other packages, by any of the names Conan 1 and 2 give it.
+ASKS = re.compile(r"(?:\w+_)?requires(?:_\w+)?|(?:\w+_)?requirements|__\w+")
+# Python's own ways to run text as code, or to reach a name without writing it.
+REACHES = frozenset("exec eval compile setattr getattr vars globals locals type open input".split())
 
 
-def stays_behind(name: str) -> Optional[str]:
-    """Why a file is not sent to the build machine, or None when it is sent."""
+def asks_for_no_packages(raw: bytes) -> bool:
+    """True only when a Conan recipe, read as data and never run, plainly asks for no other package.
+
+    It must be ordinary classes built on ConanFile and nothing else, must import only Conan and `os`,
+    and must not name any of Conan's ways to ask for a package, even inside text. A recipe that
+    reaches for anything that could add one while it runs is not plain, and the answer is False.
+    """
+    if len(raw) > RECIPE_BYTES:
+        return False
+    try:
+        tree = ast.parse(raw)
+        classes = 0
+        for node in ast.walk(tree):
+            names: list[Any] = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+                if any(name.split(".")[0] not in ("conan", "conans", "os") for name in names):
+                    return False
+            elif isinstance(node, ast.ImportFrom):
+                names = [alias.name for alias in node.names]
+                if node.level or (node.module or "").split(".")[0] not in ("conan", "conans", "os") or "*" in names:
+                    return False
+            elif isinstance(node, ast.ClassDef):
+                classes += 1
+                if node.keywords or node.decorator_list or len(node.bases) != 1:
+                    return False
+                parent = node.bases[0]
+                if not isinstance(parent, ast.Name) or parent.id != "ConanFile":
+                    return False
+            elif isinstance(node, ast.Name) and node.id in REACHES:
+                return False
+            for field in ("id", "attr", "name", "arg", "asname"):
+                names.append(getattr(node, field, None))
+            if isinstance(node, ast.Constant):
+                names.append(node.value)
+            if any(isinstance(name, str) and ASKS.fullmatch(name) for name in names):
+                return False
+        return classes == 1
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+
+
+def stays_behind(name: str, raw: Optional[bytes] = None) -> Optional[str]:
+    """Why a file is not sent to the build machine, or None when it is sent.
+
+    A Conan recipe is decided by what is in it, so it only ever stays behind when `raw` is given.
+    """
     parts = PurePosixPath(name).parts
+    if parts[-1] == RECIPE and raw is not None and asks_for_no_packages(raw):
+        return "Conan recipe that asks for no packages"
     if any(part.startswith(".") for part in parts) or parts[-1] == "auth.json":
         return "hidden or settings file"
     if file_policy.classify(name).get("kind") in BUILD_KINDS:
@@ -44,11 +112,30 @@ def stays_behind(name: str) -> Optional[str]:
     return None
 
 
+def recipes_only_publish(files: dict[str, bytes]) -> bool:
+    """True when every Conan recipe asks for nothing, no package list sits beside them, and no build file uses Conan.
+
+    A recipe's own `test_package` folder tries out the published package; the project's build never enters it.
+    """
+    recipes = [name for name in files if PurePosixPath(name).name == RECIPE]
+    if not recipes or any(PurePosixPath(n).name in wire.DEPENDENCY_MANIFESTS and n not in recipes for n in files):
+        return False
+    trials = {posixpath.join(posixpath.dirname(name), "test_package") for name in recipes}
+    for name, raw in files.items():
+        path = PurePosixPath(name)
+        if path.name != "CMakeLists.txt" and path.suffix.lower() != ".cmake":
+            continue
+        if b"conan" in raw.lower() and posixpath.dirname(name) not in trials:
+            return False
+    return all(asks_for_no_packages(files[name]) for name in recipes)
+
+
 def leave_out(files: dict[str, bytes], mapping: dict[str, str]) -> list[dict[str, str]]:
     """Remove the files that stay behind from both tables and say which, and why."""
     left = []
+    recipes = recipes_only_publish(files)
     for name in sorted(files):
-        reason = stays_behind(name)
+        reason = stays_behind(name, files[name] if recipes else None)
         if reason:
             left.append({"path": name, "reason": reason})
             del files[name]
@@ -131,6 +218,34 @@ def built_for(conditions: list[str], system: Optional[str]) -> bool:
     return True
 
 
+TEST_WORDS = {"test", "tests", "unittest", "unittests"}
+
+
+def unlisted_test_program(reading: Any, literal_targets: list, test_files: set[str]) -> Optional[str]:
+    """The one test program a project builds without ever listing a test in CTest, or None when that is not plain.
+
+    Its name must say it is a test, and it must be built from the files the project keeps its tests in. It must
+    be built under nothing but the project's own switches, so it is the same on both machines: `if(WIN32)`
+    is not a switch. Two such programs, or one
+    product beside it that is already the program being checked, is a choice for a person.
+    """
+    found = []
+    for name, built in reading.executables.items():
+        if not re.fullmatch(TARGET, name) or not TEST_WORDS & set(re.split(r"[^a-z0-9]+", name.lower())):
+            continue
+        sources = {posixpath.normpath(posixpath.join(built["folder"], source)) for source in built["sources"]}
+        folder = posixpath.normpath(built["folder"] or ".")
+        own_folder = posixpath.basename(folder) in ("test", "tests") and any(
+            posixpath.dirname(path) == folder for path in test_files
+        )
+        if sources & test_files or own_folder:
+            found.append(name)
+    if len(found) != 1 or (len(literal_targets) == 1 and literal_targets != found):
+        return None
+    conditions = reading.executables[found[0]]["conditions"]
+    return None if cmake_reading.switches(reading, conditions)[1] else found[0]
+
+
 def library_tests(
     files: dict[str, bytes],
     declarations: list,
@@ -138,6 +253,7 @@ def library_tests(
     chosen_target: Any,
     system: Optional[str] = None,
     target_system: Optional[str] = None,
+    test_files: Optional[set[str]] = None,
 ) -> dict:
     """What reading the build files adds to a plan. Empty when it adds nothing.
 
@@ -147,6 +263,7 @@ def library_tests(
     options:      the project's own switches to turn on so those tests are built.
     program:      the test program, when the project has no single literal executable.
     test_program: its name, when the build files show it is built only together with the tests.
+    test_run:     a test program the project builds and never lists in CTest, run as it is.
     notes:        one sentence for each of the above, for the person reviewing the plan.
     """
     try:
@@ -230,9 +347,19 @@ def library_tests(
     several = [] if program else _test_programs(reading, named)
     if several:
         program = several[0]
+    unlisted = None
+    if not reading.tests and not listed and not chosen_target and test_files:
+        unlisted = unlisted_test_program(reading, literal_targets, test_files)
+    if unlisted:
+        program = result["test_run"] = unlisted
+        conditions = list(reading.executables[unlisted]["conditions"])
+        result["notes"].append(
+            "The project builds one test program, %s, and does not list it in CTest. It is run as it is, with no "
+            "input, and has to finish without an error." % unlisted
+        )
     built = reading.executables.get(program) if program else None
     # A project with one named product keeps that product, even when its tests run another program.
-    selected = chosen_target or (literal_targets[0] if len(literal_targets) == 1 else program)
+    selected = chosen_target or unlisted or (literal_targets[0] if len(literal_targets) == 1 else program)
     if isinstance(selected, str) and (selected_build := reading.executables.get(selected)):
         output = cmake_reading.runtime_executable(selected, selected_build)
         if output is None:
@@ -243,7 +370,7 @@ def library_tests(
             )
         elif output != selected or (not chosen_target and len(literal_targets) != 1):
             result["program"] = {"target": selected, "executable": output}
-    if program and built and not chosen_target and len(literal_targets) != 1:
+    if program and built and not unlisted and not chosen_target and len(literal_targets) != 1:
         if several:
             result["programs"] = several
             result["notes"].append(

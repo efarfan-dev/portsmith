@@ -117,8 +117,11 @@ class Look(unittest.TestCase):
 class Opening(unittest.TestCase):
     """The short opening must never get in the way of the page it opens."""
 
+    BOXES = ("reveal", "glass", "shine")
+
     def setUp(self):
         self.script = (ROOT / "look" / "opening.js").read_text(encoding="utf-8")
+        self.styles = (ROOT / "look" / "look-opening.css").read_text(encoding="utf-8")
 
     def body_of(self, name):
         """One function's own lines, from its opening line to the brace at the same indent."""
@@ -167,6 +170,29 @@ class Opening(unittest.TestCase):
         for line in self.script.splitlines():
             if "localStorage." in line:
                 self.assertRegex(line, r"\btry \{", "a browser that blocks storage must still open the page")
+
+    def test_the_dark_stays_still_while_its_soft_edge_moves(self):
+        """Two moves cancel out, so both need the same timing, and the widths need to agree."""
+        moves = re.findall(
+            r'move\((back|dark), \{transform: \["none", "translateX\((-?\d+)%\)"\]\}, (\d+, \d+, \w+)\)', self.script
+        )
+        self.assertEqual([name for name, _, _ in moves], ["back", "dark"])
+        self.assertEqual(moves[0][2], moves[1][2])
+        back = float(re.search(r"^\.opening-back \{[^}]*\bwidth: ([\d.]+)%", self.styles, re.M).group(1))
+        dark = float(re.search(r"^\.opening-dark \{[^}]*\bwidth: ([\d.]+)%", self.styles, re.M).group(1))
+        self.assertAlmostEqual(back * dark / 100, 100, msg="the dark must be as wide as the screen")
+        moved = [int(moves[0][1]) * back / 100, int(moves[1][1]) * back * dark / 10000]
+        self.assertAlmostEqual(sum(moved), 0)
+        self.assertLessEqual(moved[0], -back, "all of it must leave the screen")
+
+    def test_nothing_bright_reaches_the_edge_of_the_ps_box(self):
+        """A thin bright line used to show for a frame or two at the edges of the P's box."""
+        rule = {name: re.search(r"^\.opening-%s \{[^}]*\}" % name, self.styles, re.M).group(0) for name in self.BOXES}
+        self.assertRegex(rule["reveal"], r"\binset: -\d+%;", "the box must be larger than the P")
+        kept_off = re.search(r"\bpadding: ([\d.]+)% ([\d.]+)%; background-clip: content-box !important;", rule["glass"])
+        self.assertGreater(min(map(float, kept_off.groups())), 5)
+        self.assertIn("inset: %s%% %s%%; overflow: hidden;" % kept_off.groups(), rule["shine"])
+        self.assertIn('add(add(add(reveal, "opening-glass"), "opening-shine"), "opening-glare")', self.script)
 
 
 class NoStyleWaitsForANameNothingUses(unittest.TestCase):

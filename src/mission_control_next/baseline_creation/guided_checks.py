@@ -24,6 +24,16 @@ def declarations(plan: dict) -> dict:
     return result
 
 
+def runs_its_test_program(plan: dict) -> bool:
+    """True when the check is the project's own test program, which CTest does not know about.
+
+    The project's test files must be known too: they are what makes an error exit a failed test
+    (see observations.summarize) instead of something the program is simply allowed to do.
+    """
+    target = (plan.get("configuration") or {}).get("build", {}).get("target")
+    return bool(target and plan.get("test_run") == target and plan.get("existing_test_files"))
+
+
 def own_tests_only(plan: dict) -> bool:
     """True when the program that is built is the project's own test program.
 
@@ -33,6 +43,8 @@ def own_tests_only(plan: dict) -> bool:
     """
     declared = declarations(plan)
     target = (plan.get("configuration") or {}).get("build", {}).get("target")
+    if runs_its_test_program(plan):
+        return True
     # Either the build files say so (the program is only built together with the tests), or the
     # project keeps its tests in files of their own. A program that is the project's product and is
     # also run by its tests is neither, and keeps its input checks.
@@ -52,6 +64,8 @@ def own_tests_only(plan: dict) -> bool:
 
 def add_own_test(plan: dict) -> None:
     """Select the next of the project's own tests that is not yet a check."""
+    if runs_its_test_program(plan):
+        raise ValueError("The project has one test program, and it is already the check.")
     declared = list(declarations(plan))
     chosen = {row["name"] for row in cases(plan) if row["id"].startswith("ctest:")}
     later = next((name for name in declared if name not in chosen), None)

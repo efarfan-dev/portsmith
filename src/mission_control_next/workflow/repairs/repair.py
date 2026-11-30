@@ -4,6 +4,7 @@ from typing import Any, Optional, cast
 from pathlib import Path
 
 import mission_control_next.ai.codex.connection as codex_connection
+import mission_control_next.file_handling.policy as file_policy
 
 import ast
 from copy import deepcopy
@@ -139,6 +140,10 @@ def comparison_policy(binding: Any) -> dict[str, Any]:
     }
 
 
+# A model replaces a whole file, and a replacement larger than this is refused.
+LARGEST_EDIT = 32768
+
+
 def prepare(
     workspace: Path,
     project: str,
@@ -177,7 +182,9 @@ def prepare(
         and set(r["roles"]) & {"source", "header", "included_implementation", "documentation"}
         and not set(r["roles"]) & {"build_file", "dependency_manifest", "prebuilt_artifact"}
     ]
-    editable = sorted(eligible if editable_paths is None else editable_paths)
+    # Opening a saved request passes the list it was made with, so only a new request is narrowed here.
+    tests = file_policy.tests_by_name(view["inspection"]["files"])
+    editable = sorted([path for path in eligible if path not in tests] if editable_paths is None else editable_paths)
     if not editable or len(editable) != len(set(editable)) or not set(editable) <= set(eligible):
         raise ValueError(
             "Select existing production source/header/documentation paths only; tests/build/dependency files stay read-only."
@@ -502,7 +509,11 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
             raise ValueError("Edit path is read-only, absent or duplicated.")
         if edit["source_sha256"] != sha256(files[name]):
             raise IntegrityError("Repair edit differs from its exact original file hash.")
-        if not isinstance(edit["content"], str) or len(edit["content"].encode()) > 32768 or "\0" in edit["content"]:
+        if (
+            not isinstance(edit["content"], str)
+            or len(edit["content"].encode()) > LARGEST_EDIT
+            or "\0" in edit["content"]
+        ):
             raise ValueError("Replacement file must be bounded UTF-8 source.")
         if edit["content"].encode() == files[name]:
             raise ValueError("A patch edit must change the named file.")

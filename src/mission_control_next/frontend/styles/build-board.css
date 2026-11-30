@@ -107,9 +107,11 @@
       grid-template-areas:"inputs artifact die";align-items:center;column-gap:clamp(10px,2cqw,32px);
       min-width:0;padding-block:4px;--die-size:clamp(62px,7.9cqw,100px);
     }
+    /* justify-self makes each block as wide as its words. Adding width:fit-content as well made
+       Firefox and Safari give the first block's column more than its share of the row. */
     .board-input,.board-artifact {
       display:flex;align-items:center;justify-self:start;gap:clamp(6px,.9cqw,13px);
-      min-width:0;max-width:100%;width:fit-content;color:var(--board-ink);
+      min-width:0;max-width:100%;color:var(--board-ink);
     }
     .board-input {grid-area:inputs;}
     .board-input-caption {display:flex;align-items:baseline;gap:3px 8px;flex-wrap:wrap;}
@@ -119,7 +121,7 @@
     .board-edit-delta span:first-child {color:var(--board-metal);}
     .board-edit-delta span:last-child {color:var(--board-muted);}
     .board-artifact {grid-area:artifact;}
-    :is(.board-input,.board-artifact) > div {display:grid;gap:4px;min-width:0;}
+    :is(.board-input,.board-artifact) > div {display:grid;grid-template-columns:minmax(0,auto);gap:4px;min-width:0;}
     .board-input h2:not(.result-reading) {
       margin:0;color:var(--board-ink);overflow-wrap:anywhere;text-wrap:pretty;
       font:610 clamp(.94rem,1.85cqw,1.46rem)/1.12 var(--console-sans);letter-spacing:-.035em;

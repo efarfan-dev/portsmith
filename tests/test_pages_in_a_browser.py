@@ -257,6 +257,62 @@ class PagesInABrowser(unittest.TestCase):
             self.assertEqual(page.errors, [], "opening " + name + " reported errors")
         self.assertNoErrors(page)
 
+    def test_the_terminal_stays_at_the_newest_line_unless_a_person_scrolls(self):
+        """On a slow computer the page's layout could move the output a few pixels while it loaded.
+        That was taken for a person scrolling up, so the newest lines stayed out of sight."""
+        page = self.workbench(self.finished_project, self.finished, "complete")
+        page.settle(1.5)
+        page.evaluate(
+            """(() => {
+            window.out = [...document.querySelectorAll('.terminal-output')].find(e => e.clientHeight);
+            window.jump = out.closest('.terminal-pane').querySelector('.jump-latest');
+            window.above = document.createElement('span');
+            above.style.cssText = 'display: block; height: 60px';
+            out.prepend(above);
+            window.tall = out.offsetHeight;
+            window.shorten = by => out.style.setProperty('max-height', tall - by + 'px', 'important');
+            out.scrollTop = out.scrollHeight;
+        })()"""
+        )
+        page.settle(0.4)
+        state = "({short: Math.round(out.scrollHeight - out.clientHeight - out.scrollTop), jump: !jump.hidden})"
+        at_the_end = {"short": 0, "jump": False}
+        self.assertEqual(page.evaluate(state), at_the_end)
+        self.assertGreater(page.evaluate("out.scrollTop"), 150, "there must be enough output to scroll")
+
+        # The output goes to its newest line. The browser reports that a moment later, and on a slow
+        # computer the layout has moved it by then: the lines above and its own box are now shorter.
+        before, moved = page.evaluate(
+            """(() => {
+            out.scrollTop -= 100;
+            jump.click();
+            const before = out.scrollTop;
+            above.style.height = '30px';
+            const moved = out.scrollTop;
+            shorten(20);
+            return [before, Math.max(moved, out.scrollTop)];
+        })()"""
+        )
+        self.assertLess(moved, before, "the layout did not move the output, so this proves nothing")
+        page.settle(0.6)
+        self.assertEqual(page.evaluate(state), at_the_end, "the page's own layout was taken for a person scrolling")
+
+        # A person scrolls up: it stops following, and the layout no longer moves it.
+        x, y = page.evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(out.getBoundingClientRect())")
+        page._command("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=-90)
+        page.settle(0.8)
+        scrolled = page.evaluate(state)
+        self.assertTrue(scrolled["jump"], "a person's own scrolling must still stop it following")
+        self.assertGreater(scrolled["short"], 40)
+        top = page.evaluate("out.scrollTop")
+        page.evaluate("shorten(40)")
+        page.settle(0.6)
+        self.assertEqual(page.evaluate("out.scrollTop"), top, "it moved a person away from what they were reading")
+        page.evaluate("jump.click()")
+        page.settle(0.6)
+        self.assertEqual(page.evaluate(state), at_the_end)
+        self.assertNoErrors(page)
+
     def test_the_accepted_change_is_shown_line_by_line(self):
         page = self.workbench(self.finished_project, self.finished, "complete")
         page.evaluate(

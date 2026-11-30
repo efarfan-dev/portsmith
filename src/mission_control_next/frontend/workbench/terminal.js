@@ -252,7 +252,8 @@ export function createTerminal(host) {
     url,
     query = "";
   const blocks = new Map();
-  let lastTop = 0, lastScope = "";
+  let lastTop = 0, lastSize = "", lastScope = "";
+  const size = () => screen.scrollHeight + " " + screen.clientHeight;
   function jumpToCommand(number) {
     const record = screen.querySelector('[data-command="' + number + '"]');
     if (!record) return;
@@ -297,6 +298,7 @@ export function createTerminal(host) {
     if (following && screen.clientHeight) {
       screen.scrollTop = screen.scrollHeight;
       lastTop = screen.scrollTop;
+      lastSize = size();
     }
   };
   const resize = new ResizeObserver(followTail);
@@ -381,12 +383,16 @@ export function createTerminal(host) {
     }
   };
   screen.onscroll = () => {
+    // The page's layout can also move the output, when the output or its box changes size.
+    // Only a person scrolling up stops it following the newest line.
+    if (following && size() !== lastSize) followTail();
     const top = screen.scrollTop;
     const atEnd = screen.scrollHeight - top - screen.clientHeight < 12;
     if (atEnd) following = true;
     else if (top < lastTop) following = false;
     latest.hidden = atEnd || following;
     lastTop = top;
+    lastSize = size();
   };
   let afterglow;
   const motion = matchMedia("(prefers-reduced-motion:no-preference) and (forced-colors:none)");

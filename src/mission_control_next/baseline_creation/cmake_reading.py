@@ -33,6 +33,8 @@ NAME = r"[A-Za-z0-9_.+:-]{1,96}"
 HERE = "/portsmith-project"
 BINARY = "/portsmith-build"
 RUNTIME = ("RUNTIME_OUTPUT_DIRECTORY", "RUNTIME_OUTPUT_DIRECTORY_RELEASE")
+OUTPUT_NAME = "OUTPUT_NAME"  # what the finished program is called, when it is not the target's own name
+PLACED = (*RUNTIME, OUTPUT_NAME)
 RUNTIME_VARIABLES = tuple("CMAKE_" + name for name in RUNTIME)
 RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
 BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
@@ -205,7 +207,7 @@ class Reading:
     ) -> None:
         """Set supported target properties, preserving any uncertainty from conditional assignments."""
         for prop, words in assignments:
-            if prop not in RUNTIME:
+            if prop not in PLACED:
                 continue
             for target, executable in self.executables.items():
                 uncertain_target = any("$" in value for value in targets)
@@ -312,6 +314,7 @@ class Reading:
                     conditions=conditions,
                     path=path,
                     line=line,
+                    sources=values[1:],
                 ),
             )
         elif name == "set_target_properties" and "PROPERTIES" in values:
@@ -319,7 +322,7 @@ class Reading:
             if len(tokens) == len(values):
                 assignments = [(prop, [word]) for prop, word in zip(values[split + 1 :: 2], tokens[split + 2 :: 2])]
             else:
-                assignments = [(prop, []) for prop in RUNTIME if prop in values[split + 1 :]]
+                assignments = [(prop, []) for prop in PLACED if prop in values[split + 1 :]]
                 self.runtime_properties(
                     values[:split], [(prop, ["${unresolved}"]) for prop, _ in assignments], conditions
                 )
@@ -412,7 +415,10 @@ def runtime_executable(target: str, declaration: dict[str, Any]) -> Optional[str
     directory = posixpath.normpath(posixpath.join(binary, output))
     if directory != BINARY and not directory.startswith(BINARY + "/"):
         return None
-    relative = posixpath.relpath(posixpath.join(directory, target), BINARY)
+    called = runtime.get(OUTPUT_NAME, target)
+    if called is None or "/" in called:
+        return None
+    relative = posixpath.relpath(posixpath.join(directory, called or target), BINARY)
     if len(relative) > 180 or not all(
         re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}", part) for part in relative.split("/")
     ):

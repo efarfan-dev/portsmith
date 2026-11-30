@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import socket
 import subprocess
@@ -180,6 +181,15 @@ def check_mac_launchers(entry, root, env):
     print(f"Wrong Mac download exits before the runtime and says: {expected}", flush=True)
 
 
+def check_mac_version(entry, running):
+    """Require the version Finder shows to be the one the running app reports."""
+    details = plistlib.loads((entry.parents[1] / "Info.plist").read_bytes())
+    for name in ("CFBundleShortVersionString", "CFBundleVersion"):
+        if details.get(name) != running:
+            raise RuntimeError(f"The Mac app's {name} is {details.get(name)}, but the running app is {running}.")
+    print(f"Finder and the running app both say version {running}.", flush=True)
+
+
 def run(bundle):
     """Launch, exercise, replace, and stop a bundle without touching the user's home."""
     system = platform_name()
@@ -214,6 +224,8 @@ def run(bundle):
             launch(*start)
             app = Loopback(port)
             identity = app.json("/_launcher/identity")
+            if system == "macOS":
+                check_mac_version(entry, identity["version"])
             launch(*start)
             if app.json("/_launcher/identity") != identity:
                 raise RuntimeError("Launching the same app twice started another server.")

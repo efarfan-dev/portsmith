@@ -20,14 +20,19 @@ def _not_accounted_for(value: Any, files: Any) -> set[str]:
 
     A plan sends every file of the project except hidden and settings files, which stay behind and
     are listed in its `left_out`. Listing a file is not enough: it must also be one the rule
-    itself leaves behind, so a plan cannot drop a source file by naming it there. A plan made
+    itself leaves behind, from its name or from what was saved in it, so a plan cannot drop a source
+    file, or a Conan recipe that asks for packages, by naming it there. A plan made
     before files were left behind has no list, and must send everything, as it always had to.
     """
     sent = set(value["source_mapping"].values())
     # Analysis and target plans, and plans saved before a build root could be chosen, name no root.
     root = value.get("build_root") or "."
     prefix = "" if root == "." else root + "/"
-    left_behind = {prefix + row["path"] for row in value.get("left_out", ()) if stays_behind(row["path"])}
+    left_behind = {
+        prefix + row["path"]
+        for row in value.get("left_out", ())
+        if stays_behind(row["path"], files.get(prefix + row["path"]))
+    }
     return (sent - set(files)) | (set(files) - sent - left_behind)
 
 

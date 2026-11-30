@@ -3,6 +3,7 @@
 from configparser import ConfigParser
 import os
 from pathlib import Path
+import plistlib
 import stat
 import sys
 from tempfile import TemporaryDirectory
@@ -10,6 +11,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from mission_control_next import __version__
 from mission_control_next.llvm_clang import local_analysis
 from mission_control_next.startup import processes
 from test_install import download, install_module, setup
@@ -71,6 +73,31 @@ class BundleContents(unittest.TestCase):
                 entry.read_string(archive.read("Portsmith/Portsmith.desktop").decode("utf-8"))
                 icon = entry["Desktop Entry"]["Icon"]
                 self.assertEqual(archive.read(f"Portsmith/{icon}.png"), (pack.ROOT / setup.ICON).read_bytes())
+
+    def test_mac_app_has_portsmiths_version_before_it_is_sealed(self):
+        with TemporaryDirectory() as folder:
+            info = Path(folder) / "Portsmith.app/Contents/Info.plist"
+            info.parent.mkdir(parents=True)
+            packed = dict(
+                CFBundleExecutable="Portsmith-runtime",
+                CFBundleIconFile="Portsmith.icns",
+                CFBundleShortVersionString="0.0.0",
+            )
+            info.write_bytes(plistlib.dumps(packed))
+            sealed = []
+
+            def record(command, **_):
+                sealed.append((command[1], plistlib.loads(info.read_bytes())))
+
+            with patch.object(pack, "build_mac_launcher"), patch.object(pack.subprocess, "run", side_effect=record):
+                pack.finish_mac_app(Path(folder), "arm64")
+            expected = dict(
+                packed,
+                CFBundleExecutable="Portsmith",
+                CFBundleShortVersionString=__version__,
+                CFBundleVersion=__version__,
+            )
+            self.assertEqual(sealed, [("--force", expected)] * 3 + [("--verify", expected)])
 
     def test_mac_archive_names_follow_the_runtime_architecture(self):
         for architecture, expected in (

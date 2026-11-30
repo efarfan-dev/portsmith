@@ -52,6 +52,8 @@ If you've already unzipped the installer, you can also open a terminal in that f
 
 Open Portsmith like any other app. It opens in your browser. If it's already running, opening it again takes you back to it.
 
+**Want it full screen?** Press **Control+Command+F** on a Mac, or **F11** on Windows and Linux. You can still switch apps with **Command+Tab** or **Alt+Tab**. Press the same keys again to leave full screen.
+
 **Closing the page doesn't stop Portsmith.** To stop it, run the command for your computer:
 
 | Your computer | Command |

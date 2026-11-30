@@ -13,6 +13,8 @@ const examples = [
   {name:"Thermal Drift", glyph:"sensor", description:"C++ sensor monitor · English", file:"thermal-drift-cpp.zip", original:["windows","x86_64"]},
   {name:"Shopping Total", glyph:"receipt", description:"C checkout · Spanish", file:"shopping-total.zip", original:["windows","x86_64"]},
 ];
+// The example being loaded, and the one whose draft is open: choosing it again makes no second draft.
+let exampleLoading = null, exampleOpen = null;
 let profiles, draft, generation = 0, uploading = false, opening = false, routeWrites = Promise.resolve();
 const route = () => ({original:$("#original").value, target:$("#target").value});
 function setPair(original, target) {
@@ -94,9 +96,25 @@ function showDraft(view) {
   $("#source-drop").classList.add("source-ready");
   $("#source-help").textContent="";
 }
+/* The open draft can have been deleted, or its check started, in another tab. Then the example is loaded again. */
+async function draftStillWaits() {
+  try {
+    const {drafts}=await api.get("/api/library");
+    return drafts.some(item => item.id===draft.project.id && !item.journey);
+  } catch {
+    return false;   // loading it again says what is wrong
+  }
+}
 async function select(file, example) {
   if (opening || (!file && !example)) return;
+  if (example) {
+    if (uploading && example.file===exampleLoading) return;
+    const asked = generation;
+    if (!uploading && example.file===exampleOpen && await draftStillWaits()) return;
+    if (opening || asked !== generation) return;   // something else was chosen while we asked
+  }
   const ticket = ++generation;
+  exampleLoading = example ? example.file : null;
   $("#source-help").textContent="";
   $("#source-help").classList.remove("error");
   $("#source-help").setAttribute("role","status");
@@ -116,6 +134,7 @@ async function select(file, example) {
     const view=await api.upload(file,example?.name,{intake:crypto.randomUUID().replaceAll("-",""),...scope});
     if (ticket !== generation) return;
     uploading=false;
+    exampleOpen=exampleLoading;
     if (example) setPair(scope.original,scope.target);
     routeWrites=Promise.resolve();
     showDraft(view);

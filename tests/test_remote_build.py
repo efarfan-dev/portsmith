@@ -12,6 +12,7 @@ project is a separate question that only a real remote run answers.
 
 import copy
 import importlib.util
+import io
 import json
 import re
 import shutil
@@ -20,11 +21,13 @@ import unittest
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
+from zipfile import ZipFile
 
 import standin_github as github
 from test_whole_check import EXAMPLE, PERSON, STAND_IN_ACCOUNT, StandInModel, the_real_fix
 
 from mission_control_next import application as app
+from mission_control_next.github import artifacts
 from mission_control_next.workflow.guided import journey, journey_execution
 
 SOURCE = Path(__file__).resolve().parents[1] / "examples/thermal-drift-cpp/CMakeLists.txt"
@@ -181,6 +184,102 @@ class RemoteBuild(unittest.TestCase):
 
     def test_a_run_that_leaves_no_results_is_not_a_result(self):
         self.refused(lambda archive: None, "without a final worker receipt")
+
+    # ----- a run GitHub never started -----
+
+    BILLING = (
+        "The job was not started because recent account payments have failed or your spending limit "
+        "needs to be increased."
+    )
+
+    def never_started(self, conclusion="failure", jobs=None, notes=None):
+        """The target run, as GitHub reports one it gave no machine: no results and an empty log ZIP."""
+        workspace, client, model = self.continue_from_ready(spoil=lambda archive: None)
+        usual, asked = client.api, []
+        stopped = dict(id=71, conclusion="failure", steps=[], runner_name="")
+        skipped = dict(id=72, conclusion="skipped", steps=[], runner_name=None)
+
+        def api(route, **options):
+            asked.append(route)
+            if route.endswith("/attempts/1/jobs?per_page=100"):
+                return {"jobs": [stopped, skipped] if jobs is None else jobs}
+            if route == "check-runs/71/annotations?per_page=10":
+                if notes is ValueError:
+                    raise ValueError("not available")
+                return [dict(annotation_level="failure", message=self.BILLING)] if notes is None else notes
+            if route.endswith("/attempts/1/logs"):
+                empty = io.BytesIO()
+                ZipFile(empty, "w").close()
+                return empty.getvalue()
+            answer = usual(route, **options)
+            if isinstance(answer, dict) and "workflow_runs" in answer:
+                return {"workflow_runs": [dict(run, conclusion=conclusion) for run in answer["workflow_runs"]]}
+            return dict(answer, conclusion=conclusion) if re.fullmatch(r"actions/runs/\d+", route) else answer
+
+        client.api = api
+        return workspace, client, model, asked
+
+    def stopped_by(self, workspace, client, model):
+        with self.assertRaises(ValueError) as stopped:
+            self.advance(workspace, client, model)
+        value = journey.status(workspace, self.run_id)
+        self.assertEqual(results(value), [("Original baseline", True, len(TEST_NAMES))], "nothing was recorded")
+        self.assertEqual(client.dispatches, 2, "and the build is not sent again")
+        return str(stopped.exception)
+
+    def test_a_build_github_never_started_gives_githubs_reason(self):
+        workspace, client, model, asked = self.never_started()
+        said = self.stopped_by(workspace, client, model)
+        self.assertIn("GitHub did not start this build", said)
+        self.assertIn(f"GitHub says: “{self.BILLING}” Checking this run again", said)
+        self.assertIn("start a new check", said)
+        self.assertFalse([route for route in asked if route.endswith("/logs")], "there is no log to read")
+
+    def test_githubs_words_are_kept_short_and_on_one_line(self):
+        long = "First\nsecond\x1b[31m\u202e " + "x" * 900
+        workspace, client, model, _ = self.never_started(notes=[dict(annotation_level="failure", message=long)])
+        said = self.stopped_by(workspace, client, model)
+        self.assertIn("First second", said)
+        self.assertTrue(said.isprintable())
+        self.assertLess(len(said), 700)
+
+    def test_no_reason_is_made_up(self):
+        for notes in ([], [dict(annotation_level="warning", message="Something else")]):
+            with self.subTest(notes):
+                workspace, client, model, _ = self.never_started(notes=notes)
+                self.assertIn("GitHub gave no reason.", self.stopped_by(workspace, client, model))
+
+    def test_a_failed_run_that_did_start_is_not_called_not_started(self):
+        ran = dict(id=71, conclusion="failure", steps=[dict(number=1)], runner_name="")
+        given = dict(id=71, conclusion="failure", steps=[], runner_name="GitHub Actions 7")
+        later = [dict(id=71, conclusion="failure", steps=[], runner_name=""), dict(id=72, steps=[dict(number=1)])]
+        for jobs in ([ran], [given], later, []):
+            with self.subTest(jobs):
+                workspace, client, model, _ = self.never_started(jobs=jobs)
+                self.assertIn("without a final worker receipt", self.stopped_by(workspace, client, model))
+
+    def test_when_githubs_reason_cannot_be_read_the_run_is_reported_as_before(self):
+        workspace, client, model, _ = self.never_started(notes=ValueError)
+        self.assertIn("without a final worker receipt", self.stopped_by(workspace, client, model))
+
+    def test_a_build_cancelled_before_it_started_finishes_cancelling(self):
+        workspace, client, model, _ = self.never_started(conclusion="cancelled")
+        self.advance(workspace, client, model)
+        self.assertEqual(journey.status(workspace, self.run_id)["state"]["stage"], "canceled")
+
+    def test_an_empty_zip_is_not_called_too_large(self):
+        def archive(count):
+            raw = io.BytesIO()
+            with ZipFile(raw, "w") as packed:
+                for number in range(count):
+                    packed.writestr("f%d" % number, b"")
+            return raw.getvalue()
+
+        with self.assertRaisesRegex(artifacts.EmptyArchive, "empty ZIP"):
+            artifacts.read_archive(archive(0))
+        with self.assertRaisesRegex(ValueError, "entry count exceeds its bound"):
+            artifacts.read_archive(archive(artifacts.ENTRIES + 1))
+        self.assertEqual(len(artifacts.read_archive(archive(artifacts.ENTRIES))), artifacts.ENTRIES)
 
     def test_a_results_package_with_an_edited_test_output_is_refused(self):
         def edit(files):

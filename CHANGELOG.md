@@ -11,10 +11,11 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   no command to type. Each one was built, opened and tried by a script on GitHub's own computers.
 - **The desktop and browser tab icons match the app:** the side panel's P on a dark green glass
   tile. They were the flat green logo. Very small sizes have a larger P so it can be read.
-- **A short opening plays the first time the desktop app opens** (about three seconds). A pulse goes
-  from one processor to another, and the P moves to its place in the side panel. Any click or key
-  skips it. It does not play if your computer is set to show less motion. To see it again, add
-  `#intro` to the New check address.
+- **A short opening plays the first time the desktop app opens** (about four seconds). A laser
+  engraves x64 on a titanium processor. Its light reaches the P, then a second processor, where
+  the laser engraves ARM64. The page appears as the P moves to its place in the side panel. Any click or key skips
+  it. It does not play if your computer is set to show less motion. To see it again, add `#intro`
+  to the New check address.
 - **The main page starts with the downloads**, one link for each computer, and is short. Commands
   and notes for developers moved to guides in `docs/`. It now says which Codex version is needed.
 - **The installer works without Python**, on Windows, Mac and Linux. It tells you what it will
@@ -38,8 +39,35 @@ checks could not work. These are the faults we found and fixed:
 
 - **The plain char check and the bug check say how many files they could not read.** They only
   wrote it down before, and with nothing found the result looked clean.
+- **More test files are locked when a model is asked for a fix.** A code file whose name ends in
+  `_test` or `_tests`, kept outside a test folder, was not recognised as a test, so a model was
+  allowed to change it. It is now read-only in every new request, including for projects saved
+  before this. If it would be the only code in the project, it can still be repaired.
+- **A build that GitHub never started says why.** When GitHub gave a build no machine, for example
+  because of a spending limit, Portsmith stopped with "entry count exceeds its bound". It now gives
+  GitHub's own reason, and a build cancelled before it started finishes cancelling.
+- **The terminal stays at the newest line.** On a slow computer, the page's own layout could move
+  the output as it loaded. That was taken for a person scrolling up, so the newest lines stayed out
+  of sight. Scrolling up yourself still stops it, until you go back to the end.
+- **Tried in the five most used desktop browsers** (Chrome, Edge, Firefox, Safari's engine and
+  Opera), on a Mac. In Firefox and Safari's engine, a long result title pushed the icon beside it
+  under the processor picture in a small window. It now lines up the same way in all five.
+- **The chat is smoother in Firefox and Safari.** It is meant to leave out some glow when it is
+  choppy, but it rested before it could decide to. Resting could also look like a fast computer,
+  so it could keep changing its mind. Chrome, Edge and Opera keep the full picture.
+- **Choosing an example again leaves one draft.** Every click on Thermal Drift or Shopping Total made
+  another one, so quick clicks left many. Choosing it again now does nothing while its draft is
+  loading or open. If that draft is gone or its check was started, the example opens again.
+- **A model is told which files are too large for it to replace.** Before, one of them in an answer
+  meant that the whole answer was refused and the request was wasted.
 
 ### Real projects
+
+- **Four more of the nineteen trial libraries can be planned** (argh, argparse, Mustache and
+  termcolor), thirteen in all. They have not been built on real machines yet. Portsmith now runs a
+  project's one test program when CTest does not list it, uses the name the project gives a
+  finished program, and leaves out a Conan recipe that asks for no packages. Nothing changed in
+  the plans of the other nine. See [docs/real-projects.md](docs/real-projects.md).
 
 - **One real fault, found and fixed end to end.** On mio, as published: the test passes on Linux,
   the sanitizer stops it on Windows at a field the library never set, a model proposes a one-line

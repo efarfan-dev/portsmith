@@ -57,6 +57,9 @@ saved checks again. The trial checks that the bundle's file contents and
 permissions are unchanged. The examples use neither outside builds nor
 model requests.
 
+On Mac, the trial checks that the version in the app's `Info.plist`, which
+Finder shows, is the one the running app reports.
+
 On Mac, the trial also checks that its own entry accepts the host and
 runs a copy of the opposite entry in diagnostic mode on real hardware.
 The diagnostic checks the exact sentence and exit before Python starts.

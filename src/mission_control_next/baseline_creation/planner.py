@@ -94,6 +94,39 @@ def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any)
     return "\n".join(bridge) + "\n", tests
 
 
+def _test_files(report: Any) -> set[str]:
+    """The project's own test sources: those the saved inspection calls tests, and those named like one."""
+    saved = {r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]}
+    return saved | file_policy.tests_by_name(report["files"])
+
+
+def _existing_test_files(report: Any, library: Any) -> list[str]:
+    """The test sources a plan records. They are what make an error exit of a test program a failed test."""
+    if library.get("test_run"):
+        return sorted(_test_files(report))
+    return [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
+
+
+def _test_program_check(program: str) -> dict[str, Any]:
+    """The check that runs a project's own test program, which CTest does not list."""
+    return dict(
+        name="project_test_program",
+        command=["{program}"],
+        inputs={"stdin": ""},
+        behavior="Run the project's own test program, %s, with no input. An error exit is a failed test." % program,
+    )
+
+
+def _optional_package_notes(config: Any, detected: Any) -> list[str]:
+    """Say which optional packages the project is built without."""
+    if not config or config["dependencies"]["manager"] != "none":
+        return []
+    return [
+        f"Optional CMake package {name} is not fetched. The project is built without it."
+        for name in detected["dependencies"].get("optional_packages", [])
+    ]
+
+
 def proposal(
     workspace: Path,
     project: str,
@@ -160,6 +193,7 @@ def proposal(
     test_questions: list[dict[str, Any]]
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
+    test_files = _test_files(report)
     library = (
         real_projects.library_tests(
             files,
@@ -168,6 +202,7 @@ def proposal(
             options.get("build", {}).get("target"),
             wire.PLATFORMS[platform]["os"],
             wire.PLATFORMS[target]["os"] if target in wire.PLATFORMS else None,
+            {name for name, saved in mapping.items() if saved in test_files},
         )
         if config and "CMakeLists.txt" in files
         else {}
@@ -190,15 +225,13 @@ def proposal(
     checks = _note_missing_build_details(
         config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
     )
-    if config and config["dependencies"]["manager"] == "none":
-        optional_notes = [
-            f"Optional CMake package {name} is not fetched. The project is built without it."
-            for name in detected["dependencies"].get("optional_packages", [])
-        ]
-        notes.extend(optional_notes)
-        warnings.extend(optional_notes)
+    if config and not checks and library.get("test_run"):
+        checks = [_test_program_check(library["test_run"])]
+    optional_notes = _optional_package_notes(config, detected)
+    notes.extend(optional_notes)
+    warnings.extend(optional_notes)
     # Reuse existing individual test executables as well as declared suites.
-    existing_test_files = [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
+    existing_test_files = _existing_test_files(report, library)
     if not checks and existing_test_files:
         missing.append(
             "Existing test sources were found without a supported suite declaration. Configure their complete entry point/consumer and checks; no tests were discarded."
@@ -283,6 +316,7 @@ def proposal(
         ),
         **({"left_out": left_out} if left_out else {}),
         **({"test_program": library["test_program"]} if library.get("test_program") else {}),
+        **({"test_run": library["test_run"]} if library.get("test_run") else {}),
         **({"test_programs": library["programs"]} if library.get("programs") else {}),
         **({"tests_elsewhere": library["elsewhere"]} if library.get("elsewhere") else {}),
         **({"notes": notes} if notes else {}),

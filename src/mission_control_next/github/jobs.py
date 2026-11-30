@@ -1,6 +1,6 @@
 """Unchanged published worker, existing gh authentication, exact run receipts."""
 
-from typing import Any
+from typing import Any, Optional
 import mission_control_next.github.account as github_account
 
 import base64
@@ -9,7 +9,7 @@ import re
 
 import mission_control_next.github.wire as wire
 import mission_control_next.github.worker as worker_setup
-from mission_control_next.github.artifacts import read_archive
+from mission_control_next.github.artifacts import EmptyArchive, read_archive
 from mission_control_next.storage.identities import sha256
 
 
@@ -56,9 +56,36 @@ class GitHub:
         wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid saved run ID for log retrieval.")
         # Same pinned account/repository and first attempt; no gh filesystem cache.
         raw = self.api("actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576)
-        text = log_archive_text(raw)
+        try:
+            text = log_archive_text(raw)
+        except EmptyArchive:
+            text = b""  # nothing ran, so nothing was written; it never counts as a result
         self.log_archive = raw
         return text
+
+    def not_started(self, run: dict) -> Optional[str]:
+        """Why GitHub never started a failed run, in GitHub's own words. None when any of it started.
+
+        A job that never started has no steps and was given no machine. GitHub gives the reason, such
+        as a spending limit, as a note on the job. When that cannot be read, nothing is made up.
+        """
+        if run.get("conclusion") not in ("failure", "startup_failure"):
+            return None
+        try:
+            jobs = self.api("actions/runs/" + str(run["id"]) + "/attempts/1/jobs?per_page=100")["jobs"]
+            if not jobs or any(job.get("steps") or job.get("runner_name") for job in jobs):
+                return None
+            notes = [
+                note["message"]
+                for job in jobs
+                if job.get("conclusion") == "failure" and type(job.get("id")) is int
+                for note in self.api("check-runs/" + str(job["id"]) + "/annotations?per_page=10")
+                if note.get("annotation_level") == "failure" and isinstance(note.get("message"), str)
+            ]
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            return None
+        words = " ".join("".join(c if c.isprintable() else " " for c in notes[0]).split()) if notes else ""
+        return f"GitHub says: “{words[:400]}”" if words else "GitHub gave no reason."
 
     def dispatch(self, request: dict) -> None:
         github_account.github_binding(self.workspace, self.binding)

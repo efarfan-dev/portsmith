@@ -3,43 +3,87 @@
 /* It sits outside the page's body and over everything. The P is the one in the side panel, made
    larger: the same shape and the same glass (see .brand::after in look-page-details.css), with
    its edges made larger by the same amount, so that it matches when it lands. */
-#portsmith-opening {--mark: clamp(112px, 15.5vw, 168px); --middle: 45%; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; contain: strict; cursor: default; user-select: none; -webkit-user-select: none;}
+#portsmith-opening {--u: max(.667px, min(1.5px, 100vw / 1240, 100vh / 860)); --mark: calc(var(--u) * 168); --middle: 45%; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; contain: strict; cursor: default; user-select: none; -webkit-user-select: none;}
+/* --u is one step of the 1440 by 900 board that everything is drawn on. It follows the size of
+   the window, so it all stays together. */
 #portsmith-opening * {box-sizing: border-box;}
-.opening-back {position: absolute; inset: 0; background: radial-gradient(58% 62% at 50% var(--middle), #0c1d16 0%, #07110d 46%, #030605 100%);}
-.opening-stage {position: absolute; left: 50%; top: var(--middle); width: max(720px, min(1080px, 94vw)); aspect-ratio: 1080 / 300; translate: -50% -50%; opacity: 0;}
-.opening-board {position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: rgba(145,223,192,.17); stroke-width: 1.5; stroke-linejoin: round;}
-.opening-board .opening-pad {stroke-width: 2;}
+/* The dark metal behind everything. Its last part, off the right of the screen, is the soft edge. */
+.opening-back {position: absolute; left: 0; top: 0; width: 160%; height: 100%; -webkit-mask: linear-gradient(90deg, #000 62.5%, rgba(0,0,0,.9) 69%, rgba(0,0,0,.5) 81%, rgba(0,0,0,.1) 93%, transparent); mask: linear-gradient(90deg, #000 62.5%, rgba(0,0,0,.9) 69%, rgba(0,0,0,.5) 81%, rgba(0,0,0,.1) 93%, transparent);}
+.opening-dark {position: absolute; left: 0; top: 0; width: 62.5%; height: 100%; background:
+  radial-gradient(95% 95% at 50% var(--middle), transparent 42%, rgba(1,4,3,.72) 100%),
+  radial-gradient(44% 52% at 50% var(--middle), rgba(34,92,70,.34), transparent),
+  linear-gradient(112deg, transparent 22%, rgba(205,232,220,.06) 40%, rgba(205,232,220,.025) 52%, transparent 66%),
+  repeating-linear-gradient(0deg, rgba(222,244,234,.014) 0 1px, transparent 1px 3px),
+  repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0 1px, transparent 1px 7px),
+  repeating-linear-gradient(0deg, rgba(222,244,234,.012) 0 2px, transparent 2px 11px),
+  linear-gradient(165deg, #17211d, #0d1412 48%, #111a17);}
+.opening-grooves, .opening-stage {position: absolute; left: 50%; top: var(--middle); width: calc(var(--u) * 1440); height: calc(var(--u) * 900); translate: -50% -45%; opacity: 0;}
+.opening-grooves, .opening-wires {fill: none; stroke-linejoin: round; overflow: visible;}
+.opening-cut {stroke: rgba(0,2,1,.8); stroke-width: 4;}
+.opening-cut-edge {stroke: rgba(222,244,234,.1); stroke-width: 1;}
+.opening-groove {stroke: rgba(112,214,174,.36); stroke-width: 1.5;}
+.opening-groove.opening-main {stroke: rgba(164,243,211,.72);}
+.opening-head {stroke: #f2fff9; stroke-width: 2.25; stroke-linecap: round;}
+.opening-wires {position: absolute; inset: 0; display: block; width: 100%; height: 100%; stroke: rgba(176,214,197,.2); stroke-width: 1.5;}
 .opening-live {position: absolute; inset: 0; clip-path: inset(0 100% 0 0);}
-.opening-live .opening-board {stroke: rgba(126,232,190,.3);}
-.opening-live .opening-main {stroke: #8ff0c9; stroke-width: 2;}
-.opening-live .opening-pad {stroke: rgba(150,240,206,.75);}
-/* The two processors */
-.opening-chip {position: absolute; top: 50%; width: 8.2%; aspect-ratio: 1; translate: 0 -50%; border: 1px solid rgba(167,214,190,.34); border-radius: 12px; background: linear-gradient(150deg, rgba(26,58,45,.9), rgba(8,20,15,.95) 62%); box-shadow: inset 0 1px 0 rgba(232,255,246,.16), 0 14px 34px rgba(0,0,0,.45);}
-.opening-chip.opening-left {left: 3.65%;}
-.opening-chip.opening-right {right: 3.65%;}
-.opening-core {position: absolute; inset: 27%; border: 1px solid rgba(167,214,190,.3); border-radius: 5px; background: rgba(3,9,7,.65);}
-.opening-lit {position: absolute; inset: -1px; border: 1px solid rgba(160,245,212,.85); border-radius: 12px; opacity: 0; box-shadow: inset 0 0 18px rgba(90,220,170,.28), 0 0 24px rgba(90,220,170,.26);}
-.opening-lit::after {content: ""; position: absolute; inset: 27%; border-radius: 5px; background: linear-gradient(150deg, #d6ffee, #5fd0a5 55%, #1f8263);}
+.opening-live .opening-wires {stroke: rgba(126,232,190,.46);}
+.opening-live .opening-main {stroke: #9cf3d0; stroke-width: 2;}
+/* The two processors. Each part is placed in steps of the board. */
+.opening-chip {position: absolute; top: 45%; width: calc(var(--u) * 228); height: calc(var(--u) * 228); translate: -50% -50%;}
+.opening-chip.opening-left {left: 17.708%;}
+.opening-chip.opening-right {left: 82.292%;}
+.opening-halo {position: absolute; inset: -46%; border-radius: 50%; background: radial-gradient(closest-side, rgba(84,214,166,.34), rgba(60,180,138,.11) 58%, transparent); opacity: 0;}
+.opening-ring {position: absolute; inset: 0; border: 1px solid rgba(176,245,216,.8); border-radius: calc(var(--u) * 12); opacity: 0;}
+.opening-base {position: absolute; inset: 0; border-radius: calc(var(--u) * 12); background: linear-gradient(145deg, #28352f, #141d19 46%, #0b1210); box-shadow: inset 0 0 0 1px rgba(205,235,222,.15), inset 0 1px 0 rgba(236,255,247,.3), 0 calc(var(--u) * 4) 0 #040807, 0 calc(var(--u) * 22) calc(var(--u) * 44) rgba(0,0,0,.6);}
+.opening-metal, .opening-lit {position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round;}
+.opening-contacts {stroke: rgba(222,184,118,.5); stroke-width: 3; stroke-dasharray: 2.5 4.5;}
+.opening-corner {fill: #e2b871;}
+.opening-part {fill: #dbe5e0;}
+.opening-part-body {fill: #a67f4e;}
+.opening-lid-shadow {fill: rgba(0,3,2,.7);}
+.opening-lid {fill: url(#opening-titanium); stroke: url(#opening-edge); stroke-width: 1.75;}
+.opening-brushed {fill: url(#opening-brushed);}
+.opening-brush-dark {stroke: rgba(8,20,15,.1); stroke-width: .5;}
+.opening-brush-light {stroke: rgba(255,255,255,.14); stroke-width: .5;}
+.opening-plate {fill: url(#opening-plate); stroke: url(#opening-pressed); stroke-width: 1.5;}
+.opening-lit {opacity: 0;}
+.opening-lit-lid {stroke: rgba(196,255,230,.5); stroke-width: 1.25;}
+.opening-lit-plate {fill: rgba(70,196,150,.13); stroke: rgba(142,240,202,.75); stroke-width: 1.25;}
+/* The names, all the same size, and the laser that engraves them */
+.opening-label, .opening-laser {position: absolute; left: 16.667%; top: 28.947%; width: 66.667%; height: 42.105%;}
+.opening-label {display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 11); text-align: center; white-space: nowrap;}
+.opening-name {font: 800 calc(var(--u) * 25)/1 "Zalando Sans Expanded", sans-serif;}
+.opening-role {font: 500 calc(var(--u) * 10.5)/1 "Martian Mono", monospace; letter-spacing: .12em; text-indent: .12em;}
+.opening-unlit {color: rgba(0,0,0,.6); text-shadow: 0 1px 0 rgba(226,245,236,.1);}
+.opening-engraved {clip-path: inset(0 100% 0 0);}
+.opening-engraved .opening-name {color: #f6fffb; text-shadow: 0 0 calc(var(--u) * 14) rgba(110,235,190,.5);}
+.opening-engraved .opening-role {color: #a5ecce;}
+.opening-laser {opacity: 0;}
+.opening-beam {position: absolute; left: -1px; top: 6%; width: 2px; height: 88%; border-radius: 2px; background: linear-gradient(transparent, #f4fffa 18%, #f4fffa 82%, transparent); box-shadow: 0 0 calc(var(--u) * 10) calc(var(--u) * 2) rgba(120,245,200,.55);}
 /* The pulse, seen only along its stretch of the line */
-.opening-run {position: absolute; top: calc(50% - 20px); width: 27.3%; height: 40px; overflow: hidden;}
-.opening-run.opening-left {left: 11.85%;}
-.opening-run.opening-right {right: 11.85%;}
-.opening-pulse {position: absolute; left: 0; top: 18.5px; width: 150px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(126,232,190,.8) 70%, #f2fff9); transform: translateX(-120%);}
+.opening-run {position: absolute; top: calc(45% - 20px); width: 15.764%; height: 40px; overflow: hidden;}
+.opening-run.opening-left {left: 25.625%;}
+.opening-run.opening-right {right: 25.625%;}
+.opening-pulse {position: absolute; left: 0; top: 18.5px; width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(126,232,190,.8) 70%, #f2fff9); transform: translateX(-120%);}
 .opening-pulse::after {content: ""; position: absolute; right: -1px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(190,255,228,.95), 0 0 18px 6px rgba(96,236,182,.6);}
 /* The P and the name */
-.opening-glow {position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; margin: -230px 0 0 -230px; border-radius: 50%; background: radial-gradient(closest-side, rgba(72,196,150,.3), rgba(40,130,98,.1) 55%, transparent); opacity: 0;}
+.opening-glow {position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 460); height: calc(var(--u) * 460); translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(72,196,150,.3), rgba(40,130,98,.1) 55%, transparent); opacity: 0;}
 .opening-mark {position: absolute; left: 50%; top: var(--middle); width: var(--mark); height: var(--mark); margin: calc(var(--mark) / -2) 0 0 calc(var(--mark) / -2); will-change: transform;}
-.opening-reveal {position: absolute; inset: 0; opacity: 0; -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
-/* The glass is kept off the edges of its box, where a moving mask can let a thin line through. */
-.opening-glass {position: absolute; inset: 0; overflow: hidden; padding: 10% .6%; background-clip: content-box !important;
-  -webkit-mask: url("/images/portsmith-mark.png") center / contain no-repeat; mask: url("/images/portsmith-mark.png") center / contain no-repeat;
+.opening-reveal {position: absolute; inset: -8%; opacity: 0; -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
+/* A masked box can let a thin line through at its edges while it changes size. So the box is 8%
+   larger than the P on every side, and the glass, its bright edge and its shine stop short of it.
+   86.2% is the P's own share of the larger box. */
+.opening-glass {position: absolute; inset: 0; overflow: hidden; padding: 15.5% 7.4%; background-clip: content-box !important;
+  -webkit-mask: url("/images/portsmith-mark.png") center / 86.2% 86.2% no-repeat; mask: url("/images/portsmith-mark.png") center / 86.2% 86.2% no-repeat;
   background:
-    radial-gradient(120% 90% at 22% 18%, rgba(255,255,255,.95), rgba(255,255,255,0) 46%),
-    linear-gradient(150deg, rgba(214,255,238,.96) 0%, rgba(126,232,190,.9) 30%, rgba(58,186,142,.82) 58%, rgba(22,120,92,.86) 80%, rgba(132,236,198,.92) 100%);
+    radial-gradient(120% 90% at 22% 18%, rgba(255,255,255,.95), rgba(255,255,255,0) 46%) center / 86.2% 86.2% no-repeat,
+    linear-gradient(150deg, rgba(214,255,238,.96) 0%, rgba(126,232,190,.9) 30%, rgba(58,186,142,.82) 58%, rgba(22,120,92,.86) 80%, rgba(132,236,198,.92) 100%) center / 86.2% 86.2% no-repeat;
   filter: drop-shadow(calc(var(--mark) * -.0194) calc(var(--mark) * -.0194) 0 rgba(255,255,255,.8)) drop-shadow(calc(var(--mark) * .0222) calc(var(--mark) * .0278) 0 rgba(2,34,24,.75));}
+.opening-shine {position: absolute; inset: 15.5% 7.4%; overflow: hidden;}
 .opening-glare {position: absolute; inset: 0; background: linear-gradient(112deg, transparent 32%, rgba(255,255,255,.95) 50%, transparent 68%); transform: translateX(-130%);}
-.opening-word {position: absolute; left: 0; right: 0; top: calc(var(--middle) + var(--mark) * .5 + 34px); text-align: center; font: 800 clamp(30px, 4vw, 46px)/1.1 "Zalando Sans Expanded", sans-serif; letter-spacing: .02em; opacity: 0;
-  background: linear-gradient(106deg, #edfdf4 30%, #c8eedb 44%, #91dfc0 58%, #65c6a3 70%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;}
+.opening-word {position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; top: calc(var(--middle) + var(--u) * 118); font: 800 calc(var(--u) * 46)/1.1 "Zalando Sans Expanded", sans-serif; letter-spacing: .02em; opacity: 0;
+  background: linear-gradient(106deg, #edfdf4 10%, #c8eedb 50%, #91dfc0 92%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
 /* While the P is on its way, the side panel's own P is not shown as well. */
 html[data-upgrades="on"].opening-landing body[data-page] #app-shell .app-rail .brand::after {opacity: 0;}
 }

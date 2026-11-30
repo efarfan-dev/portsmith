@@ -315,6 +315,12 @@ def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Pa
     """A finished run that left no results package: keep its logs as evidence and stop. It never counts as a result."""
     from mission_control_next.workflow.guided.journey import _event
 
+    reason = client.not_started(remote)
+    if reason:
+        raise ValueError(
+            f"GitHub did not start this build, so nothing was built or tested. {reason} "
+            "Checking this run again will not start it. Once that is fixed, start a new check."
+        )
     raw = client.logs(remote["id"])
     detail = dict(
         journey_id=root["id"],

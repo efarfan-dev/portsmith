@@ -389,7 +389,8 @@ recheck for real.
 
 Two model requests and two builds. What this does not show:
 
-- **The 32 KB limit stopped a correct answer**, and is unchanged. A library that ships an
+- **The 32 KB limit stopped a correct answer**, and is unchanged. (Since 30 November, the model is told
+  which files are too large before it answers.) A library that ships an
   all-in-one header larger than that cannot have it fixed by a model here. The person has to tell
   the model to leave it, as we did.
 - **It is one fault in one library.**
@@ -501,6 +502,44 @@ its characters among the commonest, and a Portuguese file read as GBK has none.
 - The recognition rules were set from these twelve projects, so the count on them flatters it.
   Thirteen faults planted in the rules one at a time each make a self-test fail; the first round
   caught eleven.
+
+## 30 November 2026: four more libraries planned, not yet built
+
+We planned all nineteen libraries again and read what stopped the other ten. Four can now be planned
+with nothing left to choose, so thirteen can in all. **These four have not been built on a real machine.**
+A plan that fails on the real machine is not a library that works: cxxopts and cglm both showed that.
+
+| Library | What stopped it | What changed |
+| --- | --- | --- |
+| Mustache, termcolor | Each builds one test program and never lists it in CTest | That program is run as it is, and an error exit is a failed test |
+| argparse | The same, its test program is renamed when it is built, and it has a Conan recipe | The same, the name the project gives it is used, and the recipe is left out |
+| argh | Its test file was not recognised as a test, and it has two Conan recipes | Its test file is recognised, and the recipes are left out |
+
+- **A test program CTest does not list** is only run when there is exactly one. Its name must say it
+  is a test, it must be built from the project's test files, and only the project's own switches may
+  decide whether it is built.
+- **A Conan recipe** is read as data and never run. It is left out only when it plainly asks for no
+  packages and no build file uses Conan. A saved plan is checked against the recipe itself when it
+  is opened, so listing a recipe cannot drop one that does ask for packages.
+- We compared all 27 plans of the nine libraries that could already be planned (three routes each)
+  before and after. They are identical.
+
+**A fault of ours that argh showed us.** Portsmith was meant to know a test by a name that ends in
+`_test` or `_tests`, and only looked at the start of the name. Such a file, kept outside a test
+folder, was not locked when a model was asked for a fix. A stand-in model that tries to change one
+is now refused. What was saved about earlier projects is unchanged; the lock is worked out for each
+new request, so it covers them too.
+
+The other six, and why they still stop:
+
+- **base64, SPSCQueue and zlib** name a required package in a part of the build that is off unless
+  someone asks for it. The build helper refuses that as well as the app, so it needs a new helper.
+  SPSCQueue's CMake presets stop it too.
+- **utf8.h** adds tests while it is configured, depending on which sanitizers that machine can run.
+  Two machines would list different tests, and that would look like a difference.
+- **parson** has its tests in a Makefile and none in CMake.
+- **picohttpparser** has no CMake build, and the ZIP does not include `picotest`, a separate project
+  its tests need.
 
 ## What these runs made us fix
 

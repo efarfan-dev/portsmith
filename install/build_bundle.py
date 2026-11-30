@@ -12,7 +12,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from make_download import BUNDLES, MAC_BUNDLES, platform_name
-from portsmith_setup import ICON, MAC_ICON, make_icon
+from portsmith_setup import ICON, MAC_ICON, __version__, make_icon
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/mission_control_next"
@@ -94,13 +94,17 @@ def build_mac_launcher(destination, architecture):
 
 
 def finish_mac_app(destination, architecture):
-    """Point Finder at the universal launcher and seal the completed bundle."""
+    """Give Finder the universal launcher and Portsmith's version, then seal the completed bundle."""
     app = destination / "Portsmith.app"
     launcher = destination / ENTRY["macOS"]
     build_mac_launcher(launcher, architecture)
     info = app / "Contents/Info.plist"
     metadata = plistlib.loads(info.read_bytes())
-    metadata["CFBundleExecutable"] = launcher.name
+    metadata.update(
+        CFBundleExecutable=launcher.name,
+        CFBundleShortVersionString=__version__,  # PyInstaller writes 0.0.0
+        CFBundleVersion=__version__,
+    )
     info.write_bytes(plistlib.dumps(metadata))
     # PyInstaller signed the runtime as the main executable against the old plist.
     for item in (launcher.with_name("Portsmith-runtime"), launcher, app):

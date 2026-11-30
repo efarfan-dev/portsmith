@@ -115,3 +115,19 @@ def describe() -> dict:
         "limits": dict(LIMITS),
         "inspection_executes_code": False,
     }
+
+
+def tests_by_name(rows: Any) -> set[str]:
+    """Code files whose name ends in `_test` or `_tests`, which the saved inspection does not call tests.
+
+    `classify` only sees `test_` at the start of a name. What it says is saved with every project, so
+    it is left as it is, and this is asked when something new is decided. When nothing else would be
+    left to repair, such as an upload of one program called `char_test.c`, no file is a test by name.
+    """
+    code = {
+        row["path"]
+        for row in rows
+        if "test" not in row["roles"] and set(row["roles"]) & {"source", "header", "included_implementation"}
+    }
+    named = {path for path in code if re.search(r"_tests?$", PurePosixPath(path).stem, re.I)}
+    return named if code - named else set()

@@ -8,6 +8,11 @@ import zipfile
 
 Refused = ValueError
 
+
+class EmptyArchive(ValueError):
+    """A ZIP with nothing in it. GitHub sends one as the log of a run that never started."""
+
+
 ZIP_BYTES = 32 * 1048576
 EXPANDED_BYTES = 64 * 1048576
 MEMBER_BYTES = 32 * 1048576
@@ -21,7 +26,9 @@ def read_archive(raw: bytes) -> Any:
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             entries = archive.infolist()
-            if not entries or len(entries) > ENTRIES:
+            if not entries:
+                raise EmptyArchive("GitHub sent an empty ZIP.")
+            if len(entries) > ENTRIES:
                 raise Refused("GitHub artifact entry count exceeds its bound.")
             for entry in entries:
                 name = entry.filename.rstrip("/") if entry.is_dir() else entry.filename

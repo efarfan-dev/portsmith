@@ -625,6 +625,8 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks the older Workspace's target build and verification planning. [`test_older_page_target.py`](../tests/test_older_page_target.py)
 - Checks New Check, Projects, and Settings in Chrome. [`test_other_pages.py`](../tests/test_other_pages.py)
 - Checks what is preserved when model delivery returns only partial output. [`test_output_kept_in_part.py`](../tests/test_output_kept_in_part.py)
+- Checks that choosing an example again leaves one draft. [`test_example_drafts.py`](../tests/test_example_drafts.py)
+- Checks unlisted test programs, publishing-only Conan recipes, locked test files, and files too large to replace. [`test_more_libraries.py`](../tests/test_more_libraries.py)
 - Checks provider catalog, binding, sign-in, and progress edge cases. [`test_overnight_account_state.py`](../tests/test_overnight_account_state.py)
 - Checks portable kit integrity and baseline comparison. [`test_overnight_portable_baseline.py`](../tests/test_overnight_portable_baseline.py)
 - Checks that saved reports respect evidence and preserve their contents. [`test_overnight_reports.py`](../tests/test_overnight_reports.py)

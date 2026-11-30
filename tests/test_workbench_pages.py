@@ -583,6 +583,76 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
             self.browser.resize(1400, 900)
         self.assertTrue(self.world.internet.asked, "the weather was asked of the stand-in, never the internet")
 
+    # Stand in for a browser: each level takes the time given, and nothing is really drawn. The
+    # page's own clock is replaced, so a busy computer cannot change the answer.
+    PRETEND = """(() => {
+        const c = document.querySelector('dialog.explanation-chat[open] canvas.up-field'), frame = c.upFrame;
+        const next = window.requestAnimationFrame, pen = CanvasRenderingContext2D.prototype;
+        window.requestAnimationFrame = step => step === frame ? 0 : next.call(window, step);
+        for (const name of ['fill', 'stroke', 'drawImage', 'fillText', 'fillRect', 'strokeRect', 'arc', 'ellipse'])
+            pen[name] = () => {};
+        let at = performance.now() + 100, n = 0;
+        performance.now = () => at;
+        window.pretend = (frames, times, used) => {
+            const levels = new Set();
+            for (let i = 0; i < frames; i++) {
+                const time = times[c.upLevel()];
+                at += Array.isArray(time) ? time[n++ % time.length] : time;
+                if (used) c.closest('dialog').dispatchEvent(new PointerEvent('pointermove', {clientX: 600, clientY: 400}));
+                frame(at);
+                if (i >= frames - 200) levels.add(c.upLevel());
+                if (pretend.path.at(-1) !== c.upLevel()) pretend.path.push(c.upLevel());
+            }
+            return {levels: [...levels], resting: c.upStats.resting};
+        };
+        pretend.path = [c.upLevel()];
+    })()"""
+
+    def pretend(self, frames, times, used=False):
+        """Run that many frames. Gives each level seen in the last 200, and whether the chat was resting."""
+        return self.browser.evaluate(
+            "pretend(%d, %s, %s)" % (frames, json.dumps(dict(enumerate(times))), json.dumps(used))
+        )
+
+    def pretend_browser(self):
+        self.workbench(self.world.change, "changes")
+        self.browser.evaluate("localStorage.removeItem('portsmith-chat-quality')")
+        self.open_chat()
+        self.browser.wait_for("document.querySelector('dialog[open] canvas.up-field')?.upFrame")
+        self.assertEqual(self.browser.evaluate("document.querySelector('canvas.up-field').upLevel()"), 2)
+        self.browser.evaluate(self.PRETEND)
+
+    def test_the_chat_draws_less_where_it_is_choppy_and_does_not_keep_changing(self):
+        """In Firefox and Safari the full picture was choppy. The chat never drew less, because it
+        rested first, and resting counts slow frames as normal. The times (in milliseconds, for
+        levels 0, 1 and 2) are what we measured in those browsers on 30 November 2026."""
+        steady = {"levels": [1], "resting": True}
+        for name, times in (("Firefox", [33, 31, 49]), ("Safari", [33, [17, 33], 40])):
+            with self.subTest(name):
+                self.pretend_browser()
+                self.assertEqual(self.pretend(500, times), steady, "nobody is using it, and it must still draw less")
+                self.assertEqual(self.pretend(1500, times), steady, "resting must not look like a fast computer")
+                self.assertEqual(self.pretend(600, times, used=True)["levels"], [1])
+                self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat-quality')"), "1")
+
+    def test_the_chat_keeps_its_full_picture_where_drawing_less_would_not_help(self):
+        saving_power, fast = [33, 33, 33], [33, 17, 17]
+        very_slow = [36, 49, 88]  # drawing as Firefox does, on a computer 1.8 times slower
+        for name, times in (("saving power", saving_power), ("fast", fast)):
+            with self.subTest(name):
+                self.pretend_browser()
+                self.assertEqual(self.pretend(900, times), {"levels": [2], "resting": True})
+                self.assertEqual(self.pretend(600, times, used=True)["levels"], [2])
+        with self.subTest("level 1 helps, and level 0 does not"):
+            self.pretend_browser()
+            self.assertEqual(self.pretend(1500, [55, 60, 90]), {"levels": [1], "resting": True})
+            path = self.browser.evaluate("pretend.path")
+            self.assertEqual(path, [2, 1, 0, 1], "it must go back one level, not to the full picture")
+        with self.subTest("very slow, then fast again"):
+            self.pretend_browser()
+            self.assertEqual(self.pretend(900, very_slow)["levels"], [0])
+            self.assertEqual(self.pretend(900, [17, 17, 17], used=True)["levels"], [2])
+
 
 if __name__ == "__main__":
     unittest.main()
