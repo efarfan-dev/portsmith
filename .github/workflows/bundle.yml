@@ -1,6 +1,9 @@
 name: Bundle
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "codex/app-bundle"
 permissions:
   contents: read
 jobs:

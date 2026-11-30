@@ -2,8 +2,9 @@
 
 The Bundle workflow packages Portsmith with PyInstaller 6.22.3. It uses a
 directory bundle and uploads a ZIP for each system as a private workflow
-artifact. It runs by manual dispatch and has read-only repository
-permissions. The workflow does not create a release.
+artifact. It has read-only repository permissions and does not create a
+release. A push to `codex/app-bundle` starts a Bundle run. The push trigger
+is limited to that branch, and manual dispatch is also configured.
 
 | System | Open after extracting the ZIP |
 | --- | --- |
@@ -69,12 +70,9 @@ flows, and actual third-party sign-in and build work are outside the local
 verification. Linux compatibility with older glibc versions is also unproven.
 [PyInstaller platform details](https://pyinstaller.org/en/stable/usage.html)
 
-The implementation was pushed as `2d8fde3` on `codex/app-bundle`. GitHub
-could read `.github/workflows/bundle.yml` on that branch, but rejected the
-single dispatch request with `HTTP 404 Not Found`. GitHub requires a manual
-workflow file on the default branch, where this file is absent. The branch
-has no workflow runs. **Zero of six Bundle runs started.** The dispatch
-stopped before creating a run address or reaching any of the three runners.
-The default branch and the build helper are untouched. Nothing was
-published or made public.
+The first manual dispatch on `codex/app-bundle` returned
+`HTTP 404 Not Found` before creating a run. GitHub requires a manual workflow
+file on the default branch, where this file is absent. That request used zero
+of the six available runs. The branch-only push trigger starts the runner
+verification.
 [GitHub workflow dispatch requirements](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)
