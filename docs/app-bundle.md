@@ -62,21 +62,34 @@ unattended. [Apple's modal alert documentation](https://developer.apple.com/docu
 
 ## Verification
 
-**One of six Bundle runs used.** Push `333310c` started the only run. All
-three jobs passed, so we stopped pushing.
-[Bundle run 46350581210](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210)
+**Two of six Bundle runs used.** Both were triggered by pushes to
+`codex/app-bundle`.
 
-| System | GitHub job | ZIP size in bytes | Private artifact |
+- Push `333310c` passed on Apple silicon, Windows and Linux.
+  [Bundle run 46350581210](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210)
+- Push `2887d1f` added Intel and passed all four jobs.
+  [Bundle run 46354697589](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589)
+
+| System | Latest GitHub job | ZIP size in bytes | Private artifact |
 | --- | --- | --- | --- |
-| Apple silicon macOS | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622917920) | 27,293,159 | [Portsmith-macOS](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15346211724) |
-| Windows x64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622917793) | 30,134,903 | [Portsmith-Windows](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15345893098) |
-| Linux x86-64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/job/141622918033) | 52,294,224 | [Portsmith-Linux](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210/artifacts/15346251249) |
+| Apple silicon macOS | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/job/141635965530) | 27,298,559 | [Portsmith-macOS-AppleSilicon](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/artifacts/15347741406) |
+| Intel macOS | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/job/141635965608) | 27,931,896 | [Portsmith-macOS-Intel](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/artifacts/15348510169) |
+| Windows x64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/job/141635965233) | 30,135,535 | [Portsmith-Windows](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/artifacts/15348026336) |
+| Linux x86-64 | [Pass](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/job/141635965580) | 52,294,993 | [Portsmith-Linux](https://github.com/efarfan-dev/portsmith/actions/runs/46354697589/artifacts/15347587012) |
 
 Each GitHub job verified seven helper fingerprints, opened 18 archived
 helpers, matched 197 resources, and served all five pages. Both examples
 finished in source-only mode with ZIP and PDF downloads. The replacement
 app opened both saved checks. The downloaded archives passed ZIP integrity
 checks, and the Windows executable declares the graphical subsystem.
+
+Both Mac jobs confirmed that the wrong entry exits with status 78 before
+starting Portsmith. The Apple silicon runner got “Download the Apple silicon
+version of Portsmith for this Mac.” The Intel runner got “Download the Intel
+version of Portsmith for this Mac.” The completed Intel ZIP gave the same
+Apple silicon instruction when we tried it on the local Apple silicon Mac.
+Both downloaded Mac apps passed code signature verification. Each has a
+universal launcher and a runtime with the single architecture named on its ZIP.
 
 The local Apple silicon bundle passed the trial both before zipping and
 after extracting into a folder with spaces. It served 197 matching resources
@@ -90,14 +103,16 @@ short PATH, source-only analysis, kit resource list, and ZIP link checks.
 A comparison against the parent branch matched all 69 saved-run fingerprints
 across six stand-in workspaces.
 
-All 558 self-tests passed. Ruff, Black, and mypy for Linux and Darwin also passed.
+Before the second push, all 559 self-tests passed. Ruff, Black, and mypy
+for Linux and Darwin also passed. Planted faults in the filename, release
+notes and architecture check were caught locally.
 
 The GitHub runner trials suppress browser opening. Actual double-click launch
 from Windows Explorer or a Linux file manager, download warnings on all
 three systems, and optional tool discovery on a user's machine remain
-unverified. The macOS bundle has an ad hoc signature. Older Linux glibc
-versions, real project builds, and AI sign-in and requests are outside these
-results.
+unverified. The Mac bundles have ad hoc signatures. Older macOS and glibc
+versions, real project builds, and AI sign-in and requests are outside
+these results.
 [PyInstaller platform details](https://pyinstaller.org/en/stable/usage.html)
 
 The first manual dispatch on `codex/app-bundle` returned
