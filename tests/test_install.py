@@ -660,7 +660,7 @@ class SourceDownload(unittest.TestCase):
             self.assertEqual(set(first), set(entries))
             for system, (entry, helpers, mode) in entries.items():
                 with self.subTest(system=system), zipfile.ZipFile(first[system]) as archive:
-                    self.assertEqual(first[system].name, f"Portsmith-1.2.3-{system}.zip")
+                    self.assertEqual(first[system].name, f"Portsmith-1.2.3-Installer-{system}.zip")
                     self.assertEqual(first[system].read_bytes(), second[system].read_bytes())
                     self.assertEqual(archive.namelist(), sorted(common | {entry} | helpers))
                     installer = archive.getinfo(entry)

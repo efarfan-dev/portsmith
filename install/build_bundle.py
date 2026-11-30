@@ -11,7 +11,7 @@ import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from make_download import MAC_BUNDLES, platform_name
+from make_download import BUNDLES, MAC_BUNDLES, platform_name
 from portsmith_setup import ICON, make_icon
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,7 +58,7 @@ def archive_name(version, system, architecture=None):
         if architecture not in MAC_ARCHITECTURES:
             raise ValueError("Expected a Mac runtime with one supported architecture.")
         return MAC_BUNDLES[MAC_ARCHITECTURES[architecture]].format(version=version)
-    return f"Portsmith-{version}-{system}.zip"
+    return BUNDLES[system][0].format(version=version)
 
 
 def mac_runtime_architecture(bundle):

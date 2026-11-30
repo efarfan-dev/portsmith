@@ -26,6 +26,18 @@ MAC_BUNDLES = {
     "AppleSilicon": "Portsmith-{version}-macOS-AppleSilicon.zip",
     "Intel": "Portsmith-{version}-macOS-Intel.zip",
 }
+# One release carries both kinds of download, so no two may share a name. The ready-to-run apps have
+# the plain names, and the installers say what they are: the one-line installers check the
+# fingerprint of the ZIP they fetch by name, and the README tells people which name to look for.
+INSTALLER = "Portsmith-{version}-Installer-{system}.zip"
+BUNDLES = {
+    "Mac with Apple silicon": (MAC_BUNDLES["AppleSilicon"], "`Portsmith.app`"),
+    "Mac with Intel": (MAC_BUNDLES["Intel"], "`Portsmith.app`"),
+    "Windows": ("Portsmith-{version}-Windows.zip", "`Portsmith.exe` in the Portsmith folder"),
+    "Linux": ("Portsmith-{version}-Linux.zip", "`Portsmith` in the Portsmith folder"),
+}
+ONLINE = ("install-online.sh", "install-online.ps1")
+NOTES = "release-notes.md"
 
 
 class Platform(NamedTuple):
@@ -75,16 +87,36 @@ def public_file(name):
     return True
 
 
-def write_downloads(output, tree):
-    """Write one ZIP per system, each with the same bytes for the same source."""
+def release_version(tree):
+    """Read the version the committed source gives itself."""
     with tarfile.open(fileobj=io.BytesIO(tree)) as files:
         version_file = files.extractfile("src/mission_control_next/__init__.py")
         if version_file is None:
             raise ValueError("The committed source has no Portsmith version.")
         version = re.search(rb'(?m)^__version__\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"', version_file.read())
-        if version is None:
-            raise ValueError("Expected a three-part Portsmith release version.")
-        title = "Portsmith-" + version[1].decode("ascii")
+    if version is None:
+        raise ValueError("Expected a three-part Portsmith release version.")
+    return version[1].decode("ascii")
+
+
+def release_assets(folder, version):
+    """List everything one release carries, and stop if a file is missing or one is there that should not be."""
+    expected = {INSTALLER.format(version=version, system=system) for system in PLATFORMS}
+    expected.update(name.format(version=version) for name, _ in BUNDLES.values())
+    expected.update(ONLINE)
+    found = {path.name for path in folder.iterdir()} - {NOTES}
+    if found != expected:
+        raise ValueError(
+            "The release files are not the ones expected. Missing: %s. Unexpected: %s."
+            % (", ".join(sorted(expected - found)) or "none", ", ".join(sorted(found - expected)) or "none")
+        )
+    return [folder / name for name in sorted(expected)]
+
+
+def write_downloads(output, tree):
+    """Write one installer ZIP per system, each with the same bytes for the same source."""
+    version = release_version(tree)
+    with tarfile.open(fileobj=io.BytesIO(tree)) as files:
         members = {m.name: m for m in files if m.isfile() and public_file(m.name)}
         source = [name for name in members if name.startswith("src/")]
         downloads = {}
@@ -93,7 +125,7 @@ def write_downloads(output, tree):
             guide = f"install/read-first/{system}.txt"
             entries = {name: members[name] for name in (*COMMON, *source, platform.entry, *platform.installer_files)}
             entries["READ-FIRST.txt"] = members[guide]
-            destination = output / f"{title}-{system}.zip"
+            destination = output / INSTALLER.format(version=version, system=system)
             with ZipFile(destination, "x", compression=ZIP_STORED) as bundle:
                 for name, member in sorted(entries.items()):
                     info = ZipInfo(name)
@@ -108,7 +140,7 @@ def write_downloads(output, tree):
 def release_files(downloads, tree):
     """Make the release notes and bind both online installers to the right ZIPs."""
     output = downloads["macOS"].parent
-    version = downloads["macOS"].stem.removeprefix("Portsmith-").removesuffix("-macOS")
+    version = release_version(tree)
     with tarfile.open(fileobj=io.BytesIO(tree)) as files:
         location = files.extractfile("install/release-location.txt").read().decode("ascii").strip()
         if not re.fullmatch(r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", location):
@@ -134,26 +166,35 @@ def release_files(downloads, tree):
             with entry.open("x", encoding="utf-8", newline="\n") as stream:
                 stream.write(shebang + bootstrap + "\n" + body)
             print(entry)
-    notes = output / "release-notes.md"
-    lines = ["Extract the ZIP for your system and open its installer.", ""]
-    for system, platform in PLATFORMS.items():
-        lines.append(
-            f"- **{system}** — Download `{downloads[system].name}`, "
-            f"double-click `{platform.entry}`, then open Portsmith from {platform.opens_from}."
-        )
+    notes = output / NOTES
+    lines = [
+        "### Ready to run",
+        "",
+        "There is nothing to install. Download the ZIP for your computer, extract all of it, and open Portsmith.",
+        "",
+    ]
+    for computer, (name, opens) in BUNDLES.items():
+        lines.append(f"- **{computer}** — Download `{name.format(version=version)}`, extract it, then open {opens}.")
     lines.extend(
         (
             "",
-            "See READ-FIRST.txt in your ZIP for help with download warnings.",
+            "To see which Mac you have, open the Apple menu and choose About This Mac. "
+            'It says "Chip: Apple" or "Processor: Intel".',
             "",
-            "### Ready-to-run Mac bundles",
+            "Your computer may warn you the first time, because these downloads are not signed. "
+            "READ-FIRST.txt in your ZIP says what the warning looks like and how to allow it.",
             "",
-            'In the Apple menu, open About This Mac and check whether it says "Chip: Apple" or "Processor: Intel".',
-            "When the ready-to-run ZIPs are available, choose the one for your Mac, unzip it, and open Portsmith.app.",
-            f'- **Apple silicon** — `{MAC_BUNDLES["AppleSilicon"].format(version=version)}`',
-            f'- **Intel** — `{MAC_BUNDLES["Intel"].format(version=version)}`',
+            "### Or install it",
+            "",
+            "The installer sets Portsmith up in an environment of its own and needs the internet while it runs.",
+            "",
         )
     )
+    for system, platform in PLATFORMS.items():
+        lines.append(
+            f"- **{system} installer** — Download `{downloads[system].name}`, extract it, "
+            f"double-click `{platform.entry}`, then open Portsmith from {platform.opens_from}."
+        )
     with notes.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write("\n".join(lines) + "\n")
     print(notes)
@@ -166,8 +207,17 @@ def main():
     command.add_argument(
         "--online-installers", action="store_true", help="also generate online installers and release notes"
     )
+    command.add_argument(
+        "--check-release",
+        action="store_true",
+        help="make nothing: check the output folder holds exactly the files a release carries, and list them",
+    )
     args = command.parse_args()
     tree = subprocess.check_output(["git", "archive", "--format=tar", "HEAD", *INCLUDE], cwd=ROOT)
+    if args.check_release:
+        for path in release_assets(args.output_dir, release_version(tree)):
+            print(path)
+        return
     downloads = write_downloads(args.output_dir, tree)
     for path in downloads.values():
         print(path)

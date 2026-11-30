@@ -11,6 +11,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 
+from test_app_bundle import pack
 from test_install import ROOT, download, release_tree
 
 FAKE_UV = """#!/bin/sh
@@ -179,9 +180,77 @@ class ReleaseEntrypoints(unittest.TestCase):
                     self.assertIn(digest, expected)
                     self.assertNotIn(url, unexpected)
                     self.assertNotIn(digest, unexpected)
-                    line = next(line for line in notes.splitlines() if line.startswith(f"- **{system}**"))
+                    line = next(line for line in notes.splitlines() if line.startswith(f"- **{system} installer**"))
                     for detail in (archive.name, entry, place):
                         self.assertIn(detail, line)
+
+    def release_folder(self, folder):
+        """Everything the Release workflow gathers: the real installers, and stand-ins for the four built apps."""
+        directory = Path(folder)
+        tree = release_tree()
+        installers = download.write_downloads(directory, tree)
+        download.release_files(installers, tree)
+        apps = [pack.archive_name("1.2.3", "macOS", architecture) for architecture in ("arm64", "x86_64")]
+        apps += [pack.archive_name("1.2.3", system) for system in ("Windows", "Linux")]
+        return directory, installers, apps
+
+    def test_an_app_and_an_installer_never_share_a_name(self):
+        """They did on Windows and Linux: the README's Portsmith.exe download was the installer ZIP."""
+        with TemporaryDirectory() as folder:
+            directory, installers, apps = self.release_folder(folder)
+            names = [path.name for path in installers.values()] + apps
+            self.assertEqual(len(names), 7)
+            self.assertEqual(len(set(name.lower() for name in names)), 7, names)
+            for name in apps:
+                (directory / name).write_bytes(b"app")
+            assets = download.release_assets(directory, "1.2.3")
+            self.assertEqual(
+                sorted(path.name for path in assets), sorted(names + ["install-online.ps1", "install-online.sh"])
+            )
+            for system, path in installers.items():
+                self.assertNotEqual(path.read_bytes(), b"app", f"the {system} installer was replaced by an app")
+
+    def test_a_release_with_a_missing_an_extra_or_an_older_file_is_not_made(self):
+        with TemporaryDirectory() as folder:
+            directory, _, apps = self.release_folder(folder)
+            for name in apps[1:]:
+                (directory / name).write_bytes(b"app")
+            with self.assertRaisesRegex(ValueError, "Missing: " + re.escape(apps[0])):
+                download.release_assets(directory, "1.2.3")
+            (directory / apps[0]).write_bytes(b"app")
+            self.assertEqual(len(download.release_assets(directory, "1.2.3")), 9)
+            with self.assertRaisesRegex(ValueError, "Missing: .*1\\.2\\.4"):
+                download.release_assets(directory, "1.2.4")
+            for extra in ("Portsmith-1.2.2-Windows.zip", "notes.sqlite3"):
+                with self.subTest(extra=extra):
+                    (directory / extra).write_bytes(b"left over")
+                    with self.assertRaisesRegex(ValueError, "Unexpected: " + re.escape(extra)):
+                        download.release_assets(directory, "1.2.3")
+                    (directory / extra).unlink()
+
+    def test_the_notes_and_the_readme_name_the_downloads_the_release_carries(self):
+        with TemporaryDirectory() as folder:
+            directory, installers, apps = self.release_folder(folder)
+            notes = (directory / "release-notes.md").read_text()
+        named = set(re.findall(r"Portsmith-[\w.<>-]+?\.zip", notes))
+        self.assertEqual(named, {path.name for path in installers.values()} | set(apps))
+        self.assertLess(notes.index(apps[0]), notes.index(installers["macOS"].name), "ready to run comes first")
+        top = (ROOT / "README.md").read_text().split("## Download", 1)[1].split("\n## ", 1)[0]
+        readme = set(re.findall(r"Portsmith-<version>-[\w-]+\.zip", top))
+        self.assertEqual({name.replace("<version>", "1.2.3") for name in readme}, set(apps))
+
+    def test_the_release_is_a_draft_made_from_main_out_of_apps_built_in_the_same_run(self):
+        release = (ROOT / ".github/workflows/release.yml").read_text()
+        started_by = release.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertEqual(started_by.split(), ["workflow_dispatch:"], "only ever started by hand")
+        bundles, draft = release.split("\n  draft:\n", 1)
+        self.assertIn("if: github.ref == 'refs/heads/main'", bundles)
+        self.assertIn("uses: ./.github/workflows/bundle.yml", bundles)
+        self.assertIn("needs: bundles", draft)
+        self.assertIn('--target "$GITHUB_SHA" --draft', draft)
+        self.assertLess(draft.index("--check-release"), draft.index("gh release create"))
+        self.assertNotIn("--clobber", release)
+        self.assertIn("\n  workflow_call:\n", (ROOT / ".github/workflows/bundle.yml").read_text())
 
     @unittest.skipUnless(os.name == "posix", "runs the POSIX release entry point with stand-ins")
     def test_online_shell_selects_by_system_and_rejects_the_other_zip(self):

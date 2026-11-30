@@ -27,9 +27,9 @@ python3 install/make_download.py --output-dir /path/to/downloads --online-instal
 
 | Download | Open after extracting | Portsmith appears in |
 | --- | --- | --- |
-| `Portsmith-<version>-macOS.zip` | `Install Portsmith.command` | Your Applications folder |
-| `Portsmith-<version>-Windows.zip` | `Install Portsmith.cmd` | The Start menu |
-| `Portsmith-<version>-Linux.zip` | `install.sh` | Your applications menu |
+| `Portsmith-<version>-Installer-macOS.zip` | `Install Portsmith.command` | Your Applications folder |
+| `Portsmith-<version>-Installer-Windows.zip` | `Install Portsmith.cmd` | The Start menu |
+| `Portsmith-<version>-Installer-Linux.zip` | `install.sh` | Your applications menu |
 
 Each ZIP has its own `READ-FIRST.txt` at the top level beside its installer.
 It contains Portsmith's source, bundled examples, and the files needed to
@@ -43,10 +43,17 @@ ZIP. PowerShell uses the Windows ZIP. Each checks the SHA-256 for that file
 before extracting it. Both get their URLs from `install/release-location.txt`.
 The README commands require a public release and public assets.
 
-The **Release** workflow is manual. It attaches the three ZIPs and the two
-one-line scripts to a draft and uses the generated notes to tell people
-what to download, open, and click after setup. Use a fresh version for a
-new draft.
+The **Release** workflow is manual and runs from `main` only. It builds and
+tries the four [ready-to-run apps](app-bundle.md), makes the three
+installers and the two one-line scripts from the same commit, and attaches
+all nine files to one draft. It makes no draft if an app fails its trial, or
+if a file is missing or has an unexpected name. Only the owner publishes it.
+Use a fresh version for a new draft.
+
+The installers have `Installer` in their names because the ready-to-run
+Windows and Linux apps have the plain ones. Both kinds once shared a name:
+the README sent people to `Portsmith.exe` in a ZIP that held the installer.
+A self-test now fails if any two downloads share a name.
 [GitHub CLI draft release](https://cli.github.com/manual/gh_release_create)
 
 ## Install on a machine without Python

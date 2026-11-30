@@ -8,14 +8,14 @@ It runs on your own computer and opens in your browser.
 
 ## Download
 
-Choose the ready-to-run ZIP for your system when it is available, then extract it into a folder. [Portsmith Releases](https://github.com/efarfan-dev/portsmith/releases)
+Get the ZIP for your computer from [Portsmith Releases](https://github.com/efarfan-dev/portsmith/releases), extract all of it into a folder, and open Portsmith. There is nothing to install.
 
 - **macOS, Apple silicon** — Download `Portsmith-<version>-macOS-AppleSilicon.zip` and double-click `Portsmith.app`.
 - **macOS, Intel** — Download `Portsmith-<version>-macOS-Intel.zip` and double-click `Portsmith.app`.
 - **Windows** — Download `Portsmith-<version>-Windows.zip` and double-click `Portsmith.exe` in the Portsmith folder.
 - **Linux** — Download `Portsmith-<version>-Linux.zip` and open `Portsmith` or `Portsmith.desktop` in the Portsmith folder.
 
-Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel". For the source installer, see [Install it](#install-it).
+Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel". If you would rather install it, the files named `Installer` on the same page do that; see [Install it](#install-it).
 
 ![The New check page with the built-in Thermal Drift example selected](docs/screenshots/new-check.webp)
 
@@ -128,7 +128,7 @@ The [Portsmith code map](docs/where-things-are.md) explains what each file does 
 
 ## Install it
 
-Unzip the download and follow `READ-FIRST.txt`. The installer uses an existing Python 3.9 or newer if it finds one. Otherwise it announces a download and puts Python in your Portsmith data folder. It needs internet access and runs without administrator rights or changes to your system Python or PATH.
+Download the ZIP for your system with `Installer` in its name, unzip it, and follow `READ-FIRST.txt`. The installer uses an existing Python 3.9 or newer if it finds one. Otherwise it announces a download and puts Python in your Portsmith data folder. It needs internet access and runs without administrator rights or changes to your system Python or PATH.
 
 | System | Open from the download | Run in a terminal from the unzipped folder | Click after install |
 | --- | --- | --- | --- |

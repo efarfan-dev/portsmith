@@ -1,36 +1,48 @@
+# Makes one DRAFT release with every download: the four ready-to-run apps, the three installers and
+# the two one-line installers. Only the owner can see a draft, and only the owner publishes it.
+#
+# Started by hand, from main only. The apps are built and tried here, from the same commit as
+# everything else in the release, so no download can be older than the page it sits on. If any app
+# fails its trial, or a file is missing or has an unexpected name, no draft is made.
+# It costs one Bundle run: the two Mac jobs count ten times and the Windows one twice.
 name: Release
 on:
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
+  bundles:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/bundle.yml
   draft:
+    needs: bundles
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Make the three downloads, online installers, and release notes
+      - name: Make the three installers, the one-line installers, and the release notes
         run: python install/make_download.py --output-dir "$RUNNER_TEMP/portsmith-release" --online-installers
-      - name: Attach the files to a draft release
+      - name: Add the four ready-to-run apps built in this run
+        uses: actions/download-artifact@v8
+        with:
+          pattern: Portsmith-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/portsmith-release
+      - name: Attach every file to a draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           directory="$RUNNER_TEMP/portsmith-release"
-          set -- "$directory"/Portsmith-*-macOS.zip
-          test "$#" -eq 1
-          test -f "$1"
-          macos="$1"
-          version="${macos##*/Portsmith-}"
-          version="${version%-macOS.zip}"
-          windows="$directory/Portsmith-$version-Windows.zip"
-          linux="$directory/Portsmith-$version-Linux.zip"
-          test -f "$windows"
-          test -f "$linux"
           test "$(cat install/release-location.txt)" = "https://github.com/$GITHUB_REPOSITORY"
-          gh release create "v$version" "$macos" "$windows" "$linux" \
-            "$directory/install-online.sh" "$directory/install-online.ps1" \
+          version="$(sed -n 's/^__version__ = "\([0-9.]*\)"$/\1/p' src/mission_control_next/__init__.py)"
+          test -n "$version"
+          python install/make_download.py --output-dir "$directory" --check-release > "$RUNNER_TEMP/assets.txt"
+          mapfile -t assets < "$RUNNER_TEMP/assets.txt"
+          gh release create "v$version" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
             --title "Portsmith $version" --notes-file "$directory/release-notes.md"
