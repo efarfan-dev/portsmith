@@ -48,10 +48,14 @@ def is_private(path: Path) -> bool:
     """Check whether an existing path is protected for its intended local owner."""
     if os.name != "nt":
         return not bool(path.stat().st_mode & 0o077)
-    # Evaluate SIDs, independent of the Windows display/language settings.
+    # Evaluate SIDs, independent of the Windows display/language settings. The access list is read
+    # through .NET, which is part of PowerShell itself. Get-Acl lives in a module, and Windows
+    # PowerShell can fail to load its own modules when it inherits PSModulePath from PowerShell 7.
+    # A private file would then be reported as not private.
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    kind = "Directory" if path.is_dir() else "File"
     script = (
-        "$ErrorActionPreference='Stop';$a=Get-Acl -LiteralPath $env:MC_ACL_PATH;"
+        "$ErrorActionPreference='Stop';$a=[System.IO." + kind + "]::GetAccessControl($env:MC_ACL_PATH);"
         "$t=[System.Security.Principal.SecurityIdentifier];"
         "$ok=@($env:MC_OWNER,'S-1-5-18','S-1-5-32-544');"
         "if($a.GetOwner($t).Value -notin $ok){exit 1};"

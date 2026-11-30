@@ -14,6 +14,16 @@
 name: Tests on Windows and macOS
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Which machine to use
+        required: false
+        default: windows-latest
+        type: choice
+        options:
+          - windows-latest
+          - macos-latest
+          - both
   push:
     branches:
       - "claude/lane-g-*"
@@ -27,11 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            python: "3.13"
-          - os: macos-latest
-            python: "3.13"
+        os: ${{ fromJSON((github.event_name == 'push' || inputs.only == 'both') && '["windows-latest","macos-latest"]' || format('["{0}"]', inputs.only || 'windows-latest')) }}
+        python: ["3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -45,6 +52,12 @@ jobs:
           python --version
           (clang --version || echo "no clang") 2>&1 | head -2
           (cmake --version || echo "no cmake") 2>&1 | head -1
+      - name: What this machine answers when Portsmith asks it things
+        shell: bash
+        env:
+          PYTHONPATH: src
+          PYTHONIOENCODING: utf-8
+        run: python tests/this_computer.py
       - name: Self-tests
         shell: bash
         env:
