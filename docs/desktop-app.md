@@ -4,8 +4,10 @@ The one-command installer now adds a per-user **Portsmith** Start menu shortcut
 on Windows. It uses a hidden Windows PowerShell launcher to start the installed
 Python environment. The shortcut, its launcher, and its icon are recorded by
 path and digest. Install and uninstall leave a replaced shortcut alone. The
-installer copies a PNG-backed ICO with sixteen sizes from 16 to 256 pixels,
-all drawn from the Portsmith mark.
+installer copies a PNG-backed ICO with sixteen sizes from 16 to 256 pixels.
+Every icon is the side panel's P on a dark green glass tile. The sizes below
+48 pixels have a larger P and no fine lines. `design-previews/app_icon.py`
+draws them.
 [Windows shortcut fields](https://learn.microsoft.com/en-us/troubleshoot/windows-client/admin-development/create-desktop-shortcut-with-wsh) · [PowerShell window styles](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1)
 
 All three entries use the installed launcher. A second click opens the workspace's

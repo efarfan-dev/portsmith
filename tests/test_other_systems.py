@@ -100,6 +100,29 @@ class WhatClangIsStartedWith(unittest.TestCase):
                 self.assertEqual(report["skipped_files"], ["a.c"])
 
 
+class HowLongTheBugCheckMayTake(unittest.TestCase):
+    def test_windows_gets_longer_and_the_others_what_they_always_had(self):
+        self.assertEqual(local_analysis._bug_check_limits("nt"), (60, 120))
+        self.assertEqual(local_analysis._bug_check_limits("posix"), (20, 45))
+
+    def test_both_limits_are_the_ones_used(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for name in ("a.c", "b.c"):
+                (root / name).write_text("int x;\n", encoding="utf-8")
+            with (
+                patch.object(local_analysis, "_bug_check_limits", return_value=(7, 11)),
+                patch.object(local_analysis, "_system_include_roots", return_value=[]),
+                patch.object(local_analysis, "capture", return_value=(0, b"", b"")) as asked,
+            ):
+                read = local_analysis.bug_check("clang", root, ["a.c", "b.c"])
+                self.assertEqual(read["checked_files"], ["a.c", "b.c"])
+                self.assertEqual([call.kwargs["seconds"] for call in asked.call_args_list], [7, 7])
+                with patch.object(local_analysis.time, "monotonic", side_effect=[100.0, 111.1, 111.1]):
+                    late = local_analysis.bug_check("clang", root, ["a.c", "b.c"])
+                self.assertEqual(late["skipped_files"], ["a.c", "b.c"], "no file is started after the second limit")
+
+
 class WhatWasNotRead(unittest.TestCase):
     """Nothing found in a file that was never read is not a clean result, and the person is told."""
 

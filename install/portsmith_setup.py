@@ -47,7 +47,9 @@ from mission_control_next.launcher import default_home, running, workspace_for  
 
 MARKER = "Portsmith start command, written by install/portsmith_setup.py"
 APP_MARKER = "Portsmith app, written by install/portsmith_setup.py"
-ICON = Path("src/mission_control_next/frontend/images/portsmith-mark.png")
+# Drawn by design-previews/app_icon.py. A Mac picture leaves a margin around the tile for its shadow.
+ICON = Path("src/mission_control_next/frontend/images/portsmith-icon.png")
+MAC_ICON = Path("install/portsmith-icon-mac.png")
 WINDOWS_ICON = Path("install/Portsmith.ico")
 WINDOWS_SCRIPT = "Portsmith-launch.ps1"
 MISSING_PYTHON = "Install Python and run the Portsmith installer again to restore its Python environment."
@@ -309,7 +311,7 @@ def write_windows_app(lay: Layout, source: Path, app: Path) -> dict:
 
 
 def make_icon(picture: Path, icon: Path) -> bool:
-    """The app's icon, made from the Portsmith mark with the Mac's own tools. False when it could not be made:
+    """The app's icon, made from the Mac picture with the Mac's own tools. False when it could not be made:
     the app then shows the system's plain icon and works the same."""
     if not picture.is_file() or not all(Path(tool).is_file() for tool in ("/usr/bin/sips", "/usr/bin/iconutil")):
         return False
@@ -366,7 +368,7 @@ def write_app(lay: Layout, source: Path) -> dict:
     remove_tree(building)
     (building / "Contents" / "MacOS").mkdir(parents=True)
     (building / "Contents" / "Resources").mkdir()
-    has_icon = make_icon(source / ICON, building / "Contents" / "Resources" / "Portsmith.icns")
+    has_icon = make_icon(source / MAC_ICON, building / "Contents" / "Resources" / "Portsmith.icns")
     details = dict(
         CFBundleName="Portsmith",
         CFBundleDisplayName="Portsmith",

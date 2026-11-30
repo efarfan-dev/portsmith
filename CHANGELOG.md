@@ -9,6 +9,8 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 - **Portsmith is a desktop app you can download.** There is one ZIP each for Windows, Macs with
   Apple silicon, Macs with Intel, and Linux. Unzip it and open it: there is nothing to install and
   no command to type. Each one was built, opened and tried by a script on GitHub's own computers.
+- **The desktop and browser tab icons match the app:** the side panel's P on a dark green glass
+  tile. They were the flat green logo. Very small sizes have a larger P so it can be read.
 - **The main page starts with the downloads**, one link for each computer, and is short. Commands
   and notes for developers moved to guides in `docs/`. It now says which Codex version is needed.
 - **The installer works without Python**, on Windows, Mac and Linux. It tells you what it will

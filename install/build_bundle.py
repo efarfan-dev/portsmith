@@ -12,7 +12,7 @@ import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from make_download import BUNDLES, MAC_BUNDLES, platform_name
-from portsmith_setup import ICON, make_icon
+from portsmith_setup import ICON, MAC_ICON, make_icon
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/mission_control_next"
@@ -136,7 +136,7 @@ def build(destination, work, system):
     if architecture:
         icon = work / "Portsmith.icns"
         work.mkdir(parents=True, exist_ok=True)
-        if not make_icon(ROOT / ICON, icon):
+        if not make_icon(ROOT / MAC_ICON, icon):
             raise SystemExit("Could not make the macOS app icon.")
     else:
         icon = ROOT / "install/Portsmith.ico"

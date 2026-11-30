@@ -6,6 +6,7 @@
   "background_color": "#030605",
   "theme_color": "#09120f",
   "icons": [
-    {"src": "/images/portsmith-mark.png", "type": "image/png", "sizes": "448x448", "purpose": "any"}
+    {"src": "/images/portsmith-tab.png", "type": "image/png", "sizes": "64x64", "purpose": "any"},
+    {"src": "/images/portsmith-icon.png", "type": "image/png", "sizes": "512x512", "purpose": "any"}
   ]
 }

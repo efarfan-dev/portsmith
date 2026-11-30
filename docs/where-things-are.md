@@ -37,6 +37,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 ### `design-previews`
 
 - Records how to use the optional local preview tooling. [`README.md`](../design-previews/README.md)
+- Draws the desktop and browser tab icons. [`app_icon.py`](../design-previews/app_icon.py)
 - Relays the running app to the local design preview. [`app_proxy.py`](../design-previews/app_proxy.py)
 - Serves local preview assets and optional narration. [`serve.py`](../design-previews/serve.py)
 
@@ -75,7 +76,9 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 ### `src/mission_control_next/frontend/images`
 
 - Supplies the shared circuit-trace artwork. [`board-traces.png`](../src/mission_control_next/frontend/images/board-traces.png)
+- Shows Portsmith's icon on Linux, on a phone's home screen, and as a web app. [`portsmith-icon.png`](../src/mission_control_next/frontend/images/portsmith-icon.png)
 - Supplies the Portsmith symbol used by app chrome. [`portsmith-mark.png`](../src/mission_control_next/frontend/images/portsmith-mark.png)
+- Shows Portsmith's icon in a browser tab. [`portsmith-tab.png`](../src/mission_control_next/frontend/images/portsmith-tab.png)
 - Supplies the full Portsmith logo. [`portsmith-wordmark.png`](../src/mission_control_next/frontend/images/portsmith-wordmark.png)
 - Supplies the flat processor illustration. [`processor.webp`](../src/mission_control_next/frontend/images/processor.webp)
 - Supplies the animated terminal artwork. [`thermal-terminal-pulses.webp`](../src/mission_control_next/frontend/images/thermal-terminal-pulses.webp)

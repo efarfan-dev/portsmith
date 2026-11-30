@@ -1318,7 +1318,17 @@ _BUG_LINE = re.compile(
 )
 
 
-def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), reachable=None):
+def _bug_check_limits(system=os.name):
+    """How long the bug check may take: (seconds for one file, seconds after which no file is started).
+
+    Visual Studio's C++ headers are large and slow to follow. On GitHub's Windows machine a file of
+    our own example was not read within 20 seconds, so Windows gets longer. A file that still takes
+    too long is reported as not read.
+    """
+    return (60, 120) if system == "nt" else (20, 45)
+
+
+def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), reachable=None):
     """Likely bugs in the uploaded files, found by the checker built into clang. Nothing is run.
 
     The checker follows each function's possible paths and reports things such as reading through
@@ -1334,7 +1344,8 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), rea
         findings=[],
     )
     roots = _system_include_roots(compiler)
-    stop_at = time.monotonic() + seconds
+    for_one_file, for_all = _bug_check_limits()
+    stop_at = time.monotonic() + (for_all if seconds is None else seconds)
 
     def read_one(name):
         """(file, findings) for one file, or (file, None) when it could not be read in full or in time."""
@@ -1365,7 +1376,9 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), rea
             str(root / name),
         ]
         try:
-            code, _, err = capture(argv, seconds=20, limit=262144, env=compiler_environment(), cwd=root, cancel=cancel)
+            code, _, err = capture(
+                argv, seconds=for_one_file, limit=262144, env=compiler_environment(), cwd=root, cancel=cancel
+            )
             _opened_only_project_files(err, root, roots, _checked(reachable, name))
         except (ValueError, OSError):
             return name, None

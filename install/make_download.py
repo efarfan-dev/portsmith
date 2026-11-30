@@ -51,7 +51,9 @@ class Platform(NamedTuple):
 
 SHELL_FILES = ("install/bootstrap.sh", "install/install.sh", "install/uninstall.sh")
 PLATFORMS = {
-    "macOS": Platform("Install Portsmith.command", "your Applications folder", SHELL_FILES),
+    "macOS": Platform(
+        "Install Portsmith.command", "your Applications folder", (*SHELL_FILES, "install/portsmith-icon-mac.png")
+    ),
     "Windows": Platform(
         "Install Portsmith.cmd",
         "the Start menu",

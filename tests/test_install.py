@@ -511,12 +511,43 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertEqual(lay.app.read_bytes(), b"user replaced shortcut")
         self.assertTrue(all(not path.exists() for path in setup.windows_companions(lay.command)))
 
+    def test_every_icon_is_a_square_picture_with_a_clear_background(self):
+        """The icons are the P on its glass tile. They once were the plain logo, which has no tile."""
+        images = setup.ICON.parent
+        logo = (ROOT / images / "portsmith-mark.png").read_bytes()
+        for picture, size in ((setup.ICON, 512), (setup.MAC_ICON, 1024), (images / "portsmith-tab.png", 64)):
+            with self.subTest(picture=str(picture)):
+                raw = (ROOT / picture).read_bytes()
+                self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n")
+                width, height, depth, kind = struct.unpack_from(">IIBB", raw, 16)
+                self.assertEqual((width, height, depth, kind), (size, size, 8, 6), "8-bit colour with transparency")
+                self.assertNotEqual(raw, logo)
+        self.assertNotEqual((ROOT / setup.ICON).read_bytes(), (ROOT / setup.MAC_ICON).read_bytes())
+
+    def test_every_page_shows_the_same_icon_in_its_browser_tab(self):
+        frontend = ROOT / "src/mission_control_next/frontend"
+        pages = sorted(page for page in frontend.rglob("*.html"))
+        self.assertEqual(len(pages), 5)
+        for page in pages:
+            with self.subTest(page=page.name):
+                text = page.read_text(encoding="utf-8")
+                self.assertEqual(
+                    re.findall(r'<link rel="(icon|apple-touch-icon)"[^>]* href="([^"]+)"', text),
+                    [("icon", "/images/portsmith-tab.png"), ("apple-touch-icon", "/images/portsmith-icon.png")],
+                )
+        for icon in json.loads((frontend / "manifest.json").read_text(encoding="utf-8"))["icons"]:
+            raw = (frontend / icon["src"].lstrip("/")).read_bytes()
+            self.assertEqual("%dx%d" % struct.unpack_from(">II", raw, 16), icon["sizes"])
+
     @unittest.skipUnless(sys.platform == "darwin", "the icon is made with the Mac's own tools")
     def test_on_a_mac_the_app_carries_the_portsmith_icon(self):
         lay = self.with_app()
-        self.install(lay)
+        with mock.patch.object(setup, "make_icon", wraps=setup.make_icon) as made:
+            self.install(lay)
+        self.assertEqual([call.args[0].name for call in made.call_args_list], [setup.MAC_ICON.name])
         icon = lay.app / "Contents" / "Resources" / "Portsmith.icns"
         self.assertEqual(icon.read_bytes()[:4], b"icns")
+        self.assertIn(b"ic10", icon.read_bytes(), "the largest size, 1024 pixels, is in it")
         with (lay.app / "Contents" / "Info.plist").open("rb") as stream:
             self.assertEqual(plistlib.load(stream)["CFBundleIconFile"], "Portsmith")
 
@@ -606,6 +637,7 @@ def release_tree():
         "install/install.ps1",
         "install/uninstall.ps1",
         "install/Portsmith.ico",
+        "install/portsmith-icon-mac.png",
         "install/read-first/macOS.txt",
         "install/read-first/Windows.txt",
         "install/read-first/Linux.txt",
@@ -651,7 +683,7 @@ class SourceDownload(unittest.TestCase):
         shell = {"install/install.sh", "install/uninstall.sh", "install/bootstrap.sh"}
         windows = {"install/install.ps1", "install/uninstall.ps1", "install/bootstrap.ps1", "install/Portsmith.ico"}
         entries = {
-            "macOS": ("Install Portsmith.command", shell, 0o100755),
+            "macOS": ("Install Portsmith.command", shell | {"install/portsmith-icon-mac.png"}, 0o100755),
             "Windows": ("Install Portsmith.cmd", windows, 0o100644),
             "Linux": ("install.sh", shell, 0o100755),
         }

@@ -31,14 +31,17 @@ permissions:
   contents: read
 jobs:
   tests:
-    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    name: ${{ matrix.os }}, ${{ matrix.part }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         os: ${{ fromJSON((github.event_name == 'push' || inputs.only == 'both') && '["windows-latest","macos-latest"]' || format('["{0}"]', inputs.only || 'windows-latest')) }}
         python: ["3.13"]
+        # The analysis is slow on Windows, where Visual Studio's headers are large. Most tests play whole
+        # checks and do not look at it, so it runs in one part, and is switched off in the other.
+        part: [with-clang, everything-else]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -61,16 +64,44 @@ jobs:
       - name: Self-tests
         shell: bash
         env:
+          PART: ${{ matrix.part }}
           PYTHONPATH: src
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
           set +e
-          python -m unittest discover -s tests > self-tests.txt 2>&1
+          # Each test is named as it starts. After 40 minutes, what every thread was doing is written
+          # down and the run ends, which leaves time to print the report below.
+          python - > self-tests.txt 2>&1 <<'RUN'
+          import faulthandler, os, pathlib, sys, unittest
+          faulthandler.dump_traceback_later(2400, exit=True)
+          # Every test file is in exactly one of the two parts. These are the ones that fail when the
+          # Clang analysis is switched off (PORTSMITH_SOURCE_ONLY=1), found by running all of them so.
+          analysis = {
+              "test_local_analysis_real_code", "test_other_systems", "test_real_projects",
+              "test_source_inspection", "test_whole_check", "test_workbench_pages",
+          }
+          every = {path.stem for path in pathlib.Path("tests").glob("test_*.py")}
+          assert analysis <= every, "a named test file is missing"
+          chosen = sorted(analysis if os.environ["PART"] == "with-clang" else every - analysis)
+          if os.environ["PART"] != "with-clang":
+              os.environ["PORTSMITH_SOURCE_ONLY"] = "1"
+          print("PART %s: %d of %d test files" % (os.environ["PART"], len(chosen), len(every)), flush=True)
+          sys.path.insert(0, "tests")
+          suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in chosen)
+          result = unittest.TextTestRunner(verbosity=2, durations=25).run(suite)
+          sys.exit(not result.wasSuccessful())
+          RUN
           status=$?
           python - <<'PY'
           import re
           text = open("self-tests.txt", encoding="utf-8", errors="replace").read()
           blocks = re.split(r"\n={70}\n", text)
+          if not re.search(r"^Ran \d+ tests", text, re.M):
+              print("===== THE RUN DID NOT FINISH. Its last lines:")
+              print("\n".join(line[:240] for line in text.splitlines()[-120:]))
+          slow = text.partition("Slowest test durations")[2].splitlines()[:28]
+          print("\n".join(["===== slowest tests", *slow]))
+          print(re.findall(r"^PART .*$", text, re.M))
           print(re.findall(r"^Ran \d+ tests.*$", text, re.M), re.findall(r"^(?:OK|FAILED).*$", text, re.M))
           for block in blocks[1:]:
               head = block.splitlines()[0]
