@@ -1,4 +1,8 @@
 # Bootstrap functions for the extracted installer and the release entry point.
+# Load these commands from the running PowerShell even if another version set PSModulePath.
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Management.psd1')) -Scope Local -ErrorAction Stop
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1')) -Scope Local -ErrorAction Stop
+
 $PortsmithUvVersion = '0.13.10'
 $PortsmithPythonSeries = '3.13'
 $PortsmithBootMarker = 'Portsmith-managed-Python-v1'
@@ -67,10 +71,30 @@ function New-PortsmithScratch {
 
 function Get-PortsmithHttps([string]$Url, [string]$Destination) {
     $previous = [Net.ServicePointManager]::SecurityProtocol
+    $client = [Net.WebClient]::new()
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Destination -ErrorAction Stop
-    } finally { [Net.ServicePointManager]::SecurityProtocol = $previous }
+        $client.DownloadFile($Url, $Destination)
+    } finally {
+        [Net.ServicePointManager]::SecurityProtocol = $previous
+        $client.Dispose()
+    }
+}
+
+function Get-PortsmithSha256([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha256 = [System.Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '') }
+        finally { $sha256.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
+function Expand-PortsmithZip([string]$Archive, [string]$Destination) {
+    if ($PSVersionTable.PSEdition -eq 'Desktop') {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    }
+    [IO.Compression.ZipFile]::ExtractToDirectory($Archive, $Destination)
 }
 
 function Install-PortsmithPython {
@@ -96,10 +120,10 @@ function Install-PortsmithPython {
     try {
         $archive = Join-Path $temporary 'uv.zip'
         Get-PortsmithHttps "https://github.com/astral-sh/uv/releases/download/$PortsmithUvVersion/uv-$target.zip" $archive
-        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash -ine $digest) {
+        if ((Get-PortsmithSha256 $archive) -ine $digest) {
             throw 'The uv download did not match its reviewed SHA-256.'
         }
-        Expand-Archive -LiteralPath $archive -DestinationPath $temporary -ErrorAction Stop
+        Expand-PortsmithZip $archive $temporary
         $uv = Join-Path $temporary 'uv.exe'
         $null = New-Item -Path (Split-Path -Parent $boot) -ItemType Directory -Force -ErrorAction Stop
         $null = New-Item -Path $boot -ItemType Directory -ErrorAction Stop

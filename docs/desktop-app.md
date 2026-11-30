@@ -123,8 +123,23 @@ held `SYSTEMROOT` in uppercase. The self-test reproduces that failure
 and passes with the case-independent lookup. The workflow linter passed,
 and a local evaluation selected one job for each of the seven choices,
 seven for all or omitted input, and four quick jobs for an install-branch
-push. The updated workflow and Windows no-Python install still need a run
-on GitHub. The public one-line
+push.
+
+The owner's Windows-only rerun at `e9f888e` got past the environment-key
+error and reached step 2. Windows PowerShell 5.1 then failed at
+`Get-FileHash`. The Python trial had passed along PowerShell 7's
+`PSModulePath`, so Windows PowerShell could not load its own Utility
+module. [Install run 46363395727](https://github.com/efarfan-dev/portsmith/actions/runs/46363395727) · [Microsoft's explanation of module lookup](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_psmodulepath#starting-windows-powershell-from-powershell-7)
+
+Both Windows installers now use .NET to download, hash, and unpack the
+verified ZIPs. The bootstrap loads its remaining cmdlets from the running
+PowerShell's own modules. The installer gives its Windows PowerShell children
+their own module directory. Restoring `Get-FileHash` makes the script
+self-test fail. With autoloading disabled in PowerShell 7 on macOS, a local
+ZIP downloaded, verified, and unpacked. A mismatched digest stopped before
+launch, and a stand-in child received the Windows module path while the
+caller kept its original path. The Windows fix remains unproven on a real
+Windows machine until the owner runs `windows-latest-no-python` again. The public one-line
 URLs also need verification after the owner makes a download public.
-We started neither workflow, published nothing, and ran no real project
-build or AI request.
+We started no workflow, published nothing, and ran no real project build
+or AI request.

@@ -1,6 +1,6 @@
 # Install or upgrade Portsmith for the current user.
 param([ValidateSet('install', 'uninstall')][string]$Action = 'install', [switch]$NoBootstrap)
-. (Join-Path $PSScriptRoot 'bootstrap.ps1')
+. ([IO.Path]::Combine($PSScriptRoot, 'bootstrap.ps1'))
 try {
     $python = Find-PortsmithPython
     if (!$python) {

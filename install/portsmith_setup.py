@@ -219,14 +219,16 @@ def ps_string(value: str) -> str:
 def powershell(script: str) -> str:
     """Run a local shortcut operation without relying on a PowerShell profile or the console encoding."""
     raw = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); $ErrorActionPreference = 'Stop'; " + script
+    executable = windows_powershell()
     return subprocess.run(
         [
-            str(windows_powershell()),
+            str(executable),
             "-NoProfile",
             "-NonInteractive",
             "-EncodedCommand",
             base64.b64encode(raw.encode("utf-16-le")).decode("ascii"),
         ],
+        env=dict(os.environ, PSMODULEPATH=str(executable.parent / "Modules")),
         capture_output=True,
         encoding="utf-8",
         check=True,
@@ -251,6 +253,7 @@ def windows_launch_options(script: Path) -> list[str]:
 def windows_launcher_text(python: Path) -> str:
     """Open Portsmith with its installed interpreter or show a native error dialog."""
     return f"""# {APP_MARKER}
+$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
 $python = {ps_string(str(python))}
 function Show-Problem([string]$text) {{
     Add-Type -AssemblyName System.Windows.Forms

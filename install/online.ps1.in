@@ -1,18 +1,22 @@
 # This entry point is generated with the verified bootstrap functions above.
 & {
     $scratch = New-PortsmithScratch
+    $previousModules = $env:PSModulePath
     try {
         $archive = Join-Path $scratch 'portsmith.zip'
         Write-Host 'Portsmith will download the release ZIP from @DOWNLOAD_URL@.'
         Get-PortsmithHttps '@DOWNLOAD_URL@' $archive
-        if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256 -ErrorAction Stop).Hash -ine '@DOWNLOAD_SHA256@') {
+        if ((Get-PortsmithSha256 $archive) -ine '@DOWNLOAD_SHA256@') {
             throw 'The Portsmith download did not match its release SHA-256.'
         }
-        Expand-Archive -LiteralPath $archive -DestinationPath $scratch -ErrorAction Stop
+        Expand-PortsmithZip $archive $scratch
         $entry = Join-Path $scratch 'install\install.ps1'
-        & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $entry
+        $desktop = [IO.Path]::Combine($env:SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0')
+        $env:PSModulePath = [IO.Path]::Combine($desktop, 'Modules')
+        & ([IO.Path]::Combine($desktop, 'powershell.exe')) -NoProfile -ExecutionPolicy Bypass -File $entry
         if ($LASTEXITCODE -ne 0) { throw 'The Portsmith installer stopped.' }
     } finally {
+        $env:PSModulePath = $previousModules
         Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
