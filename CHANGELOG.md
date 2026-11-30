@@ -11,6 +11,10 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
   no command to type. Each one was built, opened and tried by a script on GitHub's own computers.
 - **The desktop and browser tab icons match the app:** the side panel's P on a dark green glass
   tile. They were the flat green logo. Very small sizes have a larger P so it can be read.
+- **A short opening plays the first time the desktop app opens** (about three seconds). A pulse goes
+  from one processor to another, and the P moves to its place in the side panel. Any click or key
+  skips it. It does not play if your computer is set to show less motion. To see it again, add
+  `#intro` to the New check address.
 - **The main page starts with the downloads**, one link for each computer, and is short. Commands
   and notes for developers moved to guides in `docs/`. It now says which Codex version is needed.
 - **The installer works without Python**, on Windows, Mac and Linux. It tells you what it will

@@ -48,6 +48,7 @@ Every path below is inside `src/mission_control_next/`. These are the only copie
 | The upload page (New check) | `frontend/new-check/index.html` for the words, `frontend/new-check/setup.js` for what it does, `frontend/styles/setup.css` for its look |
 | The side navigation and the P logo | `frontend/shared/app-shell.js` builds the navigation. The logo images are `frontend/images/portsmith-mark.png` and `frontend/images/portsmith-wordmark.png`. Look: `frontend/styles/console-shell.css` |
 | The desktop and browser tab icons | Change the colours or the glass in `design-previews/app_icon.py` (outside `src`) and run it. It draws all of them, in `install/` and `frontend/images/` |
+| The short opening | `frontend/look/opening.js` for what moves and when, `frontend/look/look-opening.css` for how it looks. The desktop app opens New check at `/#opening`, and each browser plays it once. Add `#intro` to the New check address to see it again |
 | The project list | `frontend/projects/projects.html`, `frontend/projects/projects.js`, `frontend/projects/library-rows.js`. Look: `frontend/styles/projects.css` |
 | The Workbench (a run) | `frontend/workbench/journey.html` and `frontend/workbench/journey-page.js`. Look: `frontend/styles/journey.css` and `frontend/styles/mission-console.css` |
 | The terminal | `frontend/workbench/terminal.js`. Look: `frontend/styles/terminal.css` |

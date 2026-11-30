@@ -114,6 +114,61 @@ class Look(unittest.TestCase):
             self.assertNotIn("portsmith-preview", (ROOT / folder / name).read_text())
 
 
+class Opening(unittest.TestCase):
+    """The short opening must never get in the way of the page it opens."""
+
+    def setUp(self):
+        self.script = (ROOT / "look" / "opening.js").read_text(encoding="utf-8")
+
+    def body_of(self, name):
+        """One function's own lines, from its opening line to the brace at the same indent."""
+        found = re.search(r"^( +)function %s\([^)]*\) \{\n(.*?)^\1\}" % name, self.script, re.S | re.M)
+        self.assertIsNotNone(found, name)
+        return found.group(2)
+
+    def test_only_new_check_loads_it_before_the_page_is_drawn(self):
+        for name, folder in PAGES.items():
+            html = (ROOT / folder / name).read_text(encoding="utf-8")
+            self.assertEqual(html.count("opening.js"), int(name == "index.html"), name)
+        html = (ROOT / PAGES["index.html"] / "index.html").read_text(encoding="utf-8")
+        tag = '<script src="/__up/opening.js"></script>'
+        self.assertIn(tag, html, "it must run before the first paint, so no async, defer or module")
+        self.assertLess(html.index("/__up/flag.js"), html.index(tag))
+        self.assertLess(html.index(tag), html.index("<body"))
+        served = read_asset("/__up/opening.js")
+        self.assertEqual(served[0], (ROOT / "look" / "opening.js").read_bytes())
+
+    def test_it_only_plays_when_the_address_asks_for_it(self):
+        self.assertIn('const FIRST = "#opening", AGAIN = "#intro"', self.script)
+        launcher = (ROOT.parent / "startup" / "launcher.py").read_text(encoding="utf-8")
+        self.assertIn('url + "#opening" if args.desktop else url', launcher)
+        asked = self.body_of("asked")
+        self.assertLess(asked.index("mark !== FIRST && mark !== AGAIN) return;"), asked.index("play()"))
+        self.assertLess(asked.index("mark === FIRST && seen) return;"), asked.index("play()"))
+        self.assertEqual(len(re.findall(r"(?<!function )\bplay\(\)", self.script)), 1)
+
+    def test_the_pages_own_clicks_never_skip_it_and_are_never_stopped(self):
+        """New check clicks its own controls while it loads, to fill in the Start here list. The first
+        version of the opening took those for a person skipping it, and stopped them."""
+        for name in ("skip", "key", "keyUp"):
+            first = self.body_of(name).strip().splitlines()[0]
+            self.assertRegex(first, r"^if \(!event\.isTrusted( \|\| [^)]*)?\) return;$", name)
+        self.assertIn('cover.addEventListener("click", skip);', self.script)
+        self.assertNotRegex(self.script, r"(?<!cover\.)\baddEventListener\(\"(click|pointer|mouse|touch)")
+        self.assertEqual(self.script.count("preventDefault"), 1)
+
+    def test_it_always_ends_and_respects_less_motion(self):
+        self.assertIn("setTimeout(remove, LIMIT)", self.script)
+        self.assertLessEqual(int(re.search(r"const LIMIT = (\d+);", self.script).group(1)), 6000)
+        play = self.script[self.script.index("function play()") :]
+        self.assertLess(play.index("(prefers-reduced-motion: reduce)"), play.index("createElement"))
+        self.assertIn('setAttribute("aria-hidden", "true")', play)
+        self.assertIn('classList.remove("opening-landing")', self.body_of("remove"))
+        for line in self.script.splitlines():
+            if "localStorage." in line:
+                self.assertRegex(line, r"\btry \{", "a browser that blocks storage must still open the page")
+
+
 class NoStyleWaitsForANameNothingUses(unittest.TestCase):
     """A style rule that needs a class or id no page or script ever sets can never apply.
 

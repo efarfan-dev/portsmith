@@ -618,7 +618,30 @@ class DesktopLocationsAndReuse(unittest.TestCase):
                 redirect_stdout(io.StringIO()),
             ):
                 launcher.main()
-            opened.assert_called_once_with("http://127.0.0.1:8921/")
+            opened.assert_called_once_with("http://127.0.0.1:8921/#opening")
+
+    def test_only_the_desktop_app_asks_for_the_opening(self):
+        """Typing the command opens the plain address, and the address it prints is always plain."""
+        from mission_control_next.startup import launcher
+
+        for options, opened_at in (([], "/"), (["--desktop"], "/#opening"), (["--desktop", "--no-browser"], None)):
+            with self.subTest(options), tempfile.TemporaryDirectory() as folder:
+                home = Path(folder).resolve()
+                workspace = home / "projects"
+                printed = io.StringIO()
+                with (
+                    mock.patch.object(launcher, "default_home", return_value=home),
+                    mock.patch.object(launcher, "workspace_for", return_value=workspace),
+                    mock.patch.object(launcher, "running", return_value={"workspace": str(workspace)}),
+                    mock.patch.object(launcher.subprocess, "Popen", side_effect=AssertionError("a server started")),
+                    mock.patch.object(launcher.webbrowser, "open") as opened,
+                    mock.patch.object(sys, "argv", ["portsmith", "start", "--port", "8921", *options]),
+                    redirect_stdout(printed),
+                ):
+                    launcher.main()
+                self.assertEqual(printed.getvalue(), "http://127.0.0.1:8921/\n")
+                wanted = [mock.call("http://127.0.0.1:8921" + opened_at)] if opened_at else []
+                self.assertEqual(opened.mock_calls, wanted)
 
 
 def release_tree():

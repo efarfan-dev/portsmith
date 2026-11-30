@@ -214,7 +214,8 @@ def main():
     url = f"http://127.0.0.1:{args.port}/"
     print(url, flush=True)
     if not args.no_browser:
-        webbrowser.open(url)
+        # The desktop app asks for the short opening. The page plays it once (look/opening.js).
+        webbrowser.open(url + "#opening" if args.desktop else url)
 
 
 if __name__ == "__main__":

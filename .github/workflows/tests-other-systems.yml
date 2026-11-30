@@ -7,10 +7,10 @@
 # and the self-tests take several minutes, so this is for now and then, not for every change.
 # It builds nobody's project and makes no AI request.
 #
-# First run, 28 November 2026: macOS passed all 313 self-tests. Windows did not: of 299 that ran, 39
-# failed. Three causes are in the app (its check that the connections file is private, the
-# before-build Clang analysis finding nothing, and the name finder not locating libclang) and two
-# are in the tests themselves. Portsmith installs and starts on Windows, but is not working there yet.
+# First run, 28 November 2026: macOS passed all 313 self-tests. On Windows, 39 of the 299 that ran
+# failed, and real checks could not work there. On 29 and 30 November we ran it again and fixed the
+# faults it found, which are listed in CHANGELOG.md under 0.6.0. For where Windows stands now, go by
+# the latest run. Its report also says which self-tests were skipped, and why.
 name: Tests on Windows and macOS
 on:
   workflow_dispatch:
@@ -72,7 +72,7 @@ jobs:
           # Each test is named as it starts. After 40 minutes, what every thread was doing is written
           # down and the run ends, which leaves time to print the report below.
           python - > self-tests.txt 2>&1 <<'RUN'
-          import faulthandler, os, pathlib, sys, unittest
+          import collections, faulthandler, os, pathlib, sys, unittest
           faulthandler.dump_traceback_later(2400, exit=True)
           # Every test file is in exactly one of the two parts. These are the ones that fail when the
           # Clang analysis is switched off (PORTSMITH_SOURCE_ONLY=1), found by running all of them so.
@@ -89,6 +89,9 @@ jobs:
           sys.path.insert(0, "tests")
           suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in chosen)
           result = unittest.TextTestRunner(verbosity=2, durations=25).run(suite)
+          reasons = collections.Counter(why for _, why in result.skipped)
+          lines = ["%d: %s" % (count, why) for why, count in reasons.most_common()]
+          pathlib.Path("skipped.txt").write_text("\n".join(lines), encoding="utf-8")
           sys.exit(not result.wasSuccessful())
           RUN
           status=$?
@@ -101,6 +104,11 @@ jobs:
               print("\n".join(line[:240] for line in text.splitlines()[-120:]))
           slow = text.partition("Slowest test durations")[2].splitlines()[:28]
           print("\n".join(["===== slowest tests", *slow]))
+          print("===== skipped, and why")
+          try:
+              print(open("skipped.txt", encoding="utf-8").read())
+          except OSError:
+              print("not known: the run did not finish")
           print(re.findall(r"^PART .*$", text, re.M))
           print(re.findall(r"^Ran \d+ tests.*$", text, re.M), re.findall(r"^(?:OK|FAILED).*$", text, re.M))
           for block in blocks[1:]:
