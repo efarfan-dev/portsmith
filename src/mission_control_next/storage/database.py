@@ -71,7 +71,7 @@ def inspect_database(workspace: Path) -> dict:
 
 def _apply_sql(connection: Any, name: str) -> None:
     # Only checked-in migrations, never submitted SQL/build files.
-    script = (Path(__file__).parent / "migrations" / name).read_text()
+    script = (Path(__file__).parent / "migrations" / name).read_text(encoding="utf-8")
     statement = ""
     for line in script.splitlines(True):
         statement += line

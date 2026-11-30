@@ -78,5 +78,10 @@ jobs:
               last = next((line for line in reversed(body) if line.strip() and not line.startswith(("Ran ", "FAILED", "OK"))), "")
               where = next((line.strip() for line in reversed(body) if line.strip().startswith('File "') and ("mission_control_next" in line or "tests" in line)), "")
               print(head[:150], "||", last[:260], "||", where[-140:])
+          print("\n===== the end of each failure")
+          for block in blocks[1:]:
+              print("\n--- " + block.splitlines()[0][:150])
+              body = block.split("-" * 70, 1)[-1].split("\n" + "-" * 70)[0].strip().splitlines()
+              print("\n".join("    " + line[:240] for line in body[-14:]))
           PY
           exit $status

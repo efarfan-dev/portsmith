@@ -139,7 +139,7 @@ def produce(request, run_id, script, artifacts):
 
         def mapped(*parts):
             """The runner's fixed work folder and its results folder live inside the scratch folder."""
-            text = str(real_path(*parts)) if parts else "."
+            text = real_path(*parts).as_posix() if parts else "."  # the worker's own names, on Windows too
             if text == root or text.startswith(root + "/"):
                 return folder / "work" / text[len(root) :].lstrip("/")
             if text == "project-evidence" or text.startswith("project-evidence/"):

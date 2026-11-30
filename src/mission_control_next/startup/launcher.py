@@ -29,7 +29,7 @@ def workspace_for(home):
     """Find the selected workspace or the existing default used by this installation."""
     selected = home / "launcher-workspace.json"
     if selected.is_file() and not selected.is_symlink():
-        value = json.loads(selected.read_text())
+        value = json.loads(selected.read_text(encoding="utf-8"))
         if isinstance(value, str) and Path(value).is_absolute():
             return Path(value)
     legacy = Path.home() / ".mission-control-next"
@@ -54,7 +54,7 @@ def remote(port, path, secret=None):
 def running(file, port):
     """Find the loopback Portsmith service when its launcher record is still valid."""
     try:
-        local = json.loads(file.read_text())
+        local = json.loads(file.read_text(encoding="utf-8"))
         actual = remote(port, "identity")
         if local["instance"] == actual.get("instance") and local["pid"] == actual.get("pid"):
             return local
@@ -118,14 +118,17 @@ def serve(home, workspace, port, control):
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         from mission_control_next.storage.host_files import protect
 
-        with os.fdopen(fd, "w") as stream:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
             protect(tmp)
             json.dump(entry, stream)
         os.replace(tmp, control)
         try:
             server.serve_forever()
         finally:
-            if control.exists() and json.loads(control.read_text()).get("instance") == entry["instance"]:
+            if (
+                control.exists()
+                and json.loads(control.read_text(encoding="utf-8")).get("instance") == entry["instance"]
+            ):
                 control.unlink()
 
 

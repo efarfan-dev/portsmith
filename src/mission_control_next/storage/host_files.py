@@ -16,7 +16,12 @@ def windows_sid() -> str:
     """Identify the current Windows user for private file permissions."""
     whoami = Path(os.environ["SystemRoot"]) / "System32/whoami.exe"
     result = subprocess.run(
-        [str(whoami), "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True, timeout=5
+        [str(whoami), "/user", "/fo", "csv", "/nh"],
+        capture_output=True,
+        text=True,
+        errors="replace",  # only the account's number is used, never its name, which may be in any script
+        check=True,
+        timeout=5,
     )
     return next(csv.reader(result.stdout.splitlines()))[-1]
 
@@ -53,12 +58,18 @@ def is_private(path: Path) -> bool:
     # PowerShell can fail to load its own modules when it inherits PSModulePath from PowerShell 7.
     # A private file would then be reported as not private.
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    #
+    # S-1-3-4 is "owner rights": it stands for whoever owns the file, who is checked on the next line,
+    # so it lets in nobody else. Python 3.13 adds it to every folder it makes with mode 0o700, and
+    # files made inside get it too. Until 2026-11-30 it was not known here, and no connection could
+    # be read on Windows with that Python.
     kind = "Directory" if path.is_dir() else "File"
     script = (
         "$ErrorActionPreference='Stop';$a=[System.IO." + kind + "]::GetAccessControl($env:MC_ACL_PATH);"
         "$t=[System.Security.Principal.SecurityIdentifier];"
         "$ok=@($env:MC_OWNER,'S-1-5-18','S-1-5-32-544');"
         "if($a.GetOwner($t).Value -notin $ok){exit 1};"
+        "$ok+='S-1-3-4';"
         "foreach($r in $a.GetAccessRules($true,$true,$t)){"
         "if($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Value -notin $ok){exit 1}}"
     )

@@ -361,8 +361,8 @@ def _system_info(args: argparse.Namespace) -> dict[str, Any]:
 def _configure(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
-    options = strict_json(args.config.read_text()) if args.config else None
-    target_options = strict_json(args.target_config.read_text()) if args.target_config else None
+    options = strict_json(args.config.read_text(encoding="utf-8")) if args.config else None
+    target_options = strict_json(args.target_config.read_text(encoding="utf-8")) if args.target_config else None
     return application.configure_project(
         args.project,
         args.original,
@@ -475,7 +475,7 @@ def _reviews(args: argparse.Namespace) -> dict[str, Any]:
 def _baseline_planning(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
-    options = strict_json(args.config.read_text()) if args.config else None
+    options = strict_json(args.config.read_text(encoding="utf-8")) if args.config else None
     if args.command == "plan":
         result = application.plan_baseline(
             args.project, args.platform, args.revision, options, args.workspace, renew=args.renew
@@ -483,7 +483,7 @@ def _baseline_planning(args: argparse.Namespace) -> dict[str, Any]:
     elif args.command == "prepare-test-advice":
         result = application.prepare_test_advice(args.project, args.platform, args.revision, options, args.workspace)
     else:
-        answers = strict_json(args.answers.read_text()) if args.answers else None
+        answers = strict_json(args.answers.read_text(encoding="utf-8")) if args.answers else None
         result = application.suggest_tests(
             args.project,
             args.platform,
@@ -499,7 +499,7 @@ def _baseline_planning(args: argparse.Namespace) -> dict[str, Any]:
 def _plan_analysis(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
-    options = strict_json(args.config.read_text()) if args.config else None
+    options = strict_json(args.config.read_text(encoding="utf-8")) if args.config else None
     return application.plan_analysis(
         args.project, args.target, args.revision, args.baseline_plan, options, args.workspace, renew=args.renew
     )
@@ -562,13 +562,13 @@ def _open_target(args: argparse.Namespace) -> dict[str, Any]:
 def _repair_request(args: argparse.Namespace) -> dict[str, Any]:
     from mission_control_next.project_analysis.inspection import strict_json
 
-    requirements = strict_json(args.requirements.read_text()) if args.requirements else None
+    requirements = strict_json(args.requirements.read_text(encoding="utf-8")) if args.requirements else None
     if args.command == "prepare-repair":
         result = application.prepare_repair(
             args.project, args.analysis, args.revision, requirements, args.editable, args.workspace
         )
     else:
-        answers = strict_json(args.answers.read_text()) if args.answers else None
+        answers = strict_json(args.answers.read_text(encoding="utf-8")) if args.answers else None
         result = application.request_repair(
             args.project,
             args.analysis,

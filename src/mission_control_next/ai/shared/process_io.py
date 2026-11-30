@@ -35,6 +35,26 @@ def provider_environment() -> Any:
     }
 
 
+def compiler_environment() -> Any:
+    """What this computer's own Clang is started with: the same, and on Windows the standard folders.
+
+    Clang finds the Visual Studio and Windows headers through these. Without them it knows only its
+    own, and every file that includes a standard header could not be read on Windows.
+    """
+    folders = (
+        "ALLUSERSPROFILE",
+        "ProgramData",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "CommonProgramFiles",
+        "CommonProgramFiles(x86)",
+        "SystemDrive",
+    )
+    found = {name: os.environ[name] for name in folders if name in os.environ} if os.name == "nt" else {}
+    return dict(provider_environment(), **found)
+
+
 # How long a model may take on one request that is not a repair (explanations, test planning,
 # translation, reading aids). It was 120 seconds, which cut off slower, more careful answers at
 # higher reasoning effort. Repairs have no time limit of their own.

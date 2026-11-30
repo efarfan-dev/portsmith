@@ -13,7 +13,7 @@ import tempfile
 
 from mission_control_next.llvm_clang.translation_tokens import tokens, includes_safe
 from mission_control_next.storage.identities import identity, sha256
-from mission_control_next.ai.shared.process_io import capture, provider_environment
+from mission_control_next.ai.shared.process_io import capture, compiler_environment
 
 VERSION = "translation-symbol-bindings-v1"
 SOURCE_SUFFIXES = {
@@ -71,7 +71,53 @@ def _linux_libclang(resource: Path) -> Optional[Path]:
     return next((found for found in candidates if found.is_file()), None)
 
 
+def _windows_toolchain() -> tuple[Path, list[str]]:
+    """The libclang.dll that came with the installed Clang, and the headers that Clang itself uses.
+
+    Only the library beside the compiler is loaded, so it is the same version. A header folder is
+    used only when it is inside Clang's own folder or one of the Program Files folders.
+    """
+    compiler = shutil.which("clang")
+    if not compiler:
+        raise ValueError("Install Clang to check identifier scope.")
+    home = Path(compiler).resolve().parent
+    library = home / "libclang.dll"
+    if not library.is_file():
+        raise ValueError(
+            "The libclang.dll that comes with Clang is required for identifier checks. Install LLVM from llvm.org."
+        )
+    environment = compiler_environment()
+    trusted = [home.parent] + [
+        Path(environment[name]).resolve()
+        for name in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432")
+        if environment.get(name)
+    ]
+    code, _, diagnostic = capture(
+        [compiler, "-E", "-x", "c++", "-", "-v"], stdin=b"", seconds=15, limit=65536, env=environment
+    )
+    listing = diagnostic.decode("utf-8", "replace").partition("#include <...> search starts here:")[2]
+    flags = [
+        "-nostdinc",
+        "-nostdinc++",
+        "-fsyntax-only",
+        "-fno-modules",
+        "-fno-implicit-modules",
+        "-ferror-limit=5",
+        "-Wno-everything",
+    ]
+    bare = len(flags)
+    for name in listing.partition("End of search list.")[0].splitlines():
+        folder = Path(name.strip()).resolve() if name.strip() else None
+        if folder and folder.is_dir() and any(base in folder.parents for base in trusted):
+            flags += ["-isystem", str(folder)]
+    if code or len(flags) == bare:
+        raise ValueError("The native system include paths are unavailable.")
+    return library, flags
+
+
 def _toolchain() -> tuple[Path, list[str]]:
+    if sys.platform == "win32":
+        return _windows_toolchain()
     library = Path("/Library/Developer/CommandLineTools/usr/lib/libclang.dylib")
     if sys.platform.startswith("linux"):
         compiler = shutil.which("clang++")
@@ -194,7 +240,7 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
                 stdin=json.dumps(data).encode(),
                 seconds=30,
                 limit=2 * 1048576,
-                env=provider_environment(),
+                env=compiler_environment(),
                 cwd=root,
             )
             if code or not raw:

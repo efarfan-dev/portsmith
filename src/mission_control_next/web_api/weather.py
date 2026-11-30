@@ -105,7 +105,7 @@ def place(workspace: Path) -> Optional[dict[str, Any]]:
     file = place_file(workspace)
     saved: Optional[dict[str, Any]] = None
     try:
-        saved = json.loads(file.read_text())
+        saved = json.loads(file.read_text(encoding="utf-8"))
         float(saved["latitude"])  # type: ignore[index]
         float(saved["longitude"])  # type: ignore[index]
         str(saved["name"])  # type: ignore[index]
@@ -118,7 +118,7 @@ def place(workspace: Path) -> Optional[dict[str, Any]]:
     if found:
         try:
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(json.dumps(found))
+            file.write_text(json.dumps(found), encoding="utf-8")
             protect(file)
         except (OSError, subprocess.SubprocessError, KeyError, ValueError):
             # Remembering the place is a convenience. On Windows the file is made private by a

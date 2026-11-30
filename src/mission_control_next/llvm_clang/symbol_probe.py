@@ -99,7 +99,7 @@ def run(data: dict[str, Any]) -> dict[str, Any]:
             return None
         path = Path(text(getfile(f))).resolve()
         try:
-            name = str(path.relative_to(base))
+            name = path.relative_to(base).as_posix()  # as the project names it, on Windows too
         except ValueError:
             return None
         return dict(path=name, offset=offset.value, line=ln.value)

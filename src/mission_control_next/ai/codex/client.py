@@ -9,6 +9,7 @@ import time
 
 import mission_control_next.github.wire as wire
 from mission_control_next.ai.codex.policy import DISABLED
+from mission_control_next.storage.host_files import is_private
 from mission_control_next.storage.identities import identity
 from mission_control_next.storage.identities import sha256
 from mission_control_next.ai.shared.process_io import MODEL_REQUEST_SECONDS
@@ -110,13 +111,13 @@ class CodexConnection:
             or not auth.is_file()
             or auth.stat().st_nlink != 1
             or auth.stat().st_size > 65536
-            or auth.stat().st_mode & 0o077
+            or not is_private(auth)
         ):
             raise ValueError(
                 "The selected Codex home has no safe private sign-in. Connect/login explicitly; no credential-home fallback."
             )
         model = context.get("context", {}).get("model") or MODEL
-        catalog = json.loads(Path(__file__).with_name("codex_model_policy.json").read_text())
+        catalog = json.loads(Path(__file__).with_name("codex_model_policy.json").read_text(encoding="utf-8"))
         effort = context.get("context", {}).get("reasoning_effort") or "high"
         policy = catalog["models"][0]
         policy.update(slug=model, display_name=model)
@@ -129,9 +130,9 @@ class CodexConnection:
             root = Path(temporary)
             work = root / "workspace"
             work.mkdir()
-            (root / "schema.json").write_text(json.dumps(response_schema))
-            (root / "models.json").write_text(json.dumps(catalog))
-            (root / "instructions.txt").write_text(instructions)
+            (root / "schema.json").write_text(json.dumps(response_schema), encoding="utf-8")
+            (root / "models.json").write_text(json.dumps(catalog), encoding="utf-8")
+            (root / "instructions.txt").write_text(instructions, encoding="utf-8")
             output = root / "reply.json"
             argv = [
                 executable,

@@ -23,7 +23,7 @@ def load(workspace: Path) -> Any:
         return {"version": 1, "codex": None, "github": None}
     if file.stat().st_size > 1048576 or not is_private(file):
         raise ValueError("Connection configuration is oversized or not private.")
-    value = json.loads(file.read_text())
+    value = json.loads(file.read_text(encoding="utf-8"))
     if value.get("version") != 1:
         raise ValueError("Unrecognized connection configuration; preserve it.")
     return value

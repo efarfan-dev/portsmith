@@ -76,7 +76,7 @@ class Look(unittest.TestCase):
         self.assertIn('"look/*.css"', listed)
 
     def test_the_look_is_always_on_and_there_is_no_switch(self):
-        flag = (ROOT / "look" / "flag.js").read_text()
+        flag = (ROOT / "look" / "flag.js").read_text(encoding="utf-8")
         self.assertIn('document.documentElement.dataset.upgrades = "on";', flag)
         self.assertNotIn(
             'getItem("portsmith-upgrades")', flag, "an old saved choice of Original or Clean must not be honoured"

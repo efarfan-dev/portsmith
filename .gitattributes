@@ -1,0 +1,3 @@
+# Every file is checked out with the bytes it was committed with, on Windows too. Git for Windows
+# can otherwise change line endings, and the build helper is checked by its exact fingerprints.
+* -text

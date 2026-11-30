@@ -46,7 +46,12 @@ class WhatWindowsIsAsked(unittest.TestCase):
             refused, _ = self.asked(Path(folder), returncode=1)
         script = call.args[0][-1]
         self.assertIn("$ok=@($env:MC_OWNER,'S-1-5-18','S-1-5-32-544');", script)
-        self.assertIn("if($a.GetOwner($t).Value -notin $ok){exit 1}", script)
+        owner = script.index("if($a.GetOwner($t).Value -notin $ok){exit 1}")
+        # "Owner rights" means whoever owns the file, so it is accepted only after the owner was checked.
+        self.assertLess(owner, script.index("$ok+='S-1-3-4'"))
+        self.assertEqual(
+            set(re.findall(r"S-1-[0-9-]+", script)), {"S-1-5-18", "S-1-5-32-544", "S-1-3-4"}, "nobody else"
+        )
         self.assertIn("-eq 'Allow' -and $r.IdentityReference.Value -notin $ok){exit 1}", script)
         self.assertEqual(call.kwargs["env"]["MC_OWNER"], "S-1-5-21-1000")
         self.assertTrue(private)
@@ -82,6 +87,30 @@ class OnThisComputer(unittest.TestCase):
             icacls = Path(os.environ["SystemRoot"]) / "System32/icacls.exe"
             subprocess.run([str(icacls), str(file), "/grant", "*S-1-1-0:R"], check=True, capture_output=True)
             self.assertFalse(host_files.is_private(file))
+
+    def test_a_file_in_a_folder_made_for_the_owner_only_is_private(self):
+        """Python 3.13 gives such a folder "owner rights" on Windows. It is how the connections file is kept."""
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder) / ".local"
+            local.mkdir(mode=0o700)
+            file = local / "connections.json"
+            file.write_text("{}")
+            host_files.protect(file)
+            self.assertTrue(host_files.is_private(file))
+
+    @unittest.skipUnless(os.name == "nt", "another account's access is given the way Windows does")
+    def test_owner_rights_do_not_let_in_another_account_on_windows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "connections.json"
+            file.write_text("{}")
+            host_files.protect(file)
+            icacls = Path(os.environ["SystemRoot"]) / "System32/icacls.exe"
+            for account in ("*S-1-5-32-545", "*S-1-5-11"):  # the Users group, and anyone signed in
+                with self.subTest(account=account):
+                    subprocess.run([str(icacls), str(file), "/grant", account + ":R"], check=True, capture_output=True)
+                    self.assertFalse(host_files.is_private(file))
+                    subprocess.run([str(icacls), str(file), "/remove:g", account], check=True, capture_output=True)
+                    self.assertTrue(host_files.is_private(file))
 
     @unittest.skipUnless(os.name == "nt", "PowerShell 7 and Windows PowerShell only meet on Windows")
     def test_starting_portsmith_from_powershell_7_changes_nothing(self):

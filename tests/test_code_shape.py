@@ -24,7 +24,7 @@ def functions():
     for path in sorted(SOURCE.rglob("*.py")):
         if any(part in str(path) for part in FROZEN):
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 yield node.end_lineno - node.lineno + 1, path.relative_to(ROOT), node.name
 
@@ -84,7 +84,7 @@ class CodeShape(unittest.TestCase):
         for path in sorted(SOURCE.rglob("*.py")):
             if any(part in str(path) for part in FROZEN):
                 continue
-            for function in ast.walk(ast.parse(path.read_text())):
+            for function in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 if not isinstance(function, ast.FunctionDef) or not function.name.startswith("_"):
                     continue
                 last = function.body[-1]

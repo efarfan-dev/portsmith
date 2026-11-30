@@ -18,7 +18,7 @@ from mission_control_next.github.wire import platform_id, TRIPLES
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
 from mission_control_next.llvm_clang.translation_tokens import includes_safe
 from mission_control_next.storage.identities import sha256
-from mission_control_next.ai.shared.process_io import capture, provider_environment
+from mission_control_next.ai.shared.process_io import capture, compiler_environment
 
 
 # How much source the local analysis takes on. Each translation unit is compiled a few times
@@ -270,6 +270,22 @@ def _header_not_here(match, files):
     if fallback and _is_system_header(fallback[1]):
         return fallback[1]
     return None
+
+
+def _named_from_the_project(text, root, separator=os.sep):
+    """Text with the temporary folder written as {source}, and project paths after it with forward slashes.
+
+    Messages are read by looking for "{source}/". Windows writes those paths with backslashes, so
+    there every message was passed over: a file Clang could not read was not reported, and a real
+    error in one was not either. A path ends at the colon before its line number.
+    """
+    if separator != "\\":
+        return text.replace(str(root), "{source}")
+    return re.sub(
+        re.escape(str(root)) + r"[^:\r\n\"'<>|]*",
+        lambda found: "{source}" + found[0][len(str(root)) :].replace("\\", "/"),
+        text,
+    )
 
 
 def _search(root, folders):
@@ -989,7 +1005,7 @@ def _with_addresses_taken(both_ways, root, name, displays):
     text = ['#include "%s"' % Path(name).name]
     text += ["void *portsmith_keep_%d = (void *)%s;" % (index, display) for index, display in enumerate(displays)]
     try:
-        probe.write_text("\n".join(text) + "\n")
+        probe.write_text("\n".join(text) + "\n", encoding="utf-8")
         return both_ways(probe.relative_to(root).as_posix(), "-O1", "-fno-inline")
     finally:
         probe.unlink(missing_ok=True)
@@ -1044,7 +1060,7 @@ def _system_include_roots(compiler):
     """The folders this computer's compiler searches for its own headers."""
     try:
         _, _, text = capture(
-            [compiler, "-E", "-x", "c++", "-", "-v"], stdin=b"", seconds=5, limit=65536, env=provider_environment()
+            [compiler, "-E", "-x", "c++", "-", "-v"], stdin=b"", seconds=5, limit=65536, env=compiler_environment()
         )
     except (ValueError, OSError):
         return []
@@ -1159,7 +1175,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         ]
         try:
             code, out, err = capture(
-                argv, seconds=20, limit=6 * 1048576, env=provider_environment(), cwd=root, cancel=cancel
+                argv, seconds=20, limit=6 * 1048576, env=compiler_environment(), cwd=root, cancel=cancel
             )
             _opened_only_project_files(err, root, roots, _checked(reachable, name))
         except (ValueError, OSError):
@@ -1202,7 +1218,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
                 call = "%s(%d)" % (display, value)
                 text.append("__typeof__(%s) portsmith_probe_%d_%d(void) { return %s; }" % (call, index, value, call))
         try:
-            probe.write_text("\n".join(text) + "\n")
+            probe.write_text("\n".join(text) + "\n", encoding="utf-8")
             compiled = both_ways(probe.relative_to(root).as_posix(), "-O2", "-mllvm", "-inline-threshold=100000")
         finally:
             probe.unlink(missing_ok=True)
@@ -1347,7 +1363,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), rea
             str(root / name),
         ]
         try:
-            code, _, err = capture(argv, seconds=20, limit=262144, env=provider_environment(), cwd=root, cancel=cancel)
+            code, _, err = capture(argv, seconds=20, limit=262144, env=compiler_environment(), cwd=root, cancel=cancel)
             _opened_only_project_files(err, root, roots, _checked(reachable, name))
         except (ValueError, OSError):
             return name, None
@@ -1645,7 +1661,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                 # 2026-11-28; the -H list of entered files alone passed that on a real library.)
                 try:
                     code, stdout, stderr = capture(
-                        argv, seconds=15, limit=262144, env=provider_environment(), cwd=root, cancel=cancel
+                        argv, seconds=15, limit=262144, env=compiler_environment(), cwd=root, cancel=cancel
                     )
                 except ValueError as error:
                     if cancel is not None and cancel.is_set():
@@ -1660,10 +1676,10 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                     )
                     continue
                 stderr = _opened_only_project_files(stderr, root, allowed, reachable[name])
-                clean = lambda value: value.decode("utf-8", "replace").replace(str(root), "{source}")
+                clean = lambda value: _named_from_the_project(value.decode("utf-8", "replace"), root)
                 stage = dict(
                     name="Syntax inspection: " + name,
-                    argv=[v.replace(str(root), "{source}") for v in argv],
+                    argv=[_named_from_the_project(v, root) for v in argv],
                     stdout=clean(stdout),
                     stderr=clean(stderr),
                     exit_code=code,
@@ -1695,7 +1711,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                     err = _opened_only_project_files(err, root, allowed)
                     observation = dict(
                         name="RISC-V cross-compilation: " + name,
-                        argv=[a.replace(str(root), "{source}") for a in args],
+                        argv=[_named_from_the_project(a, root) for a in args],
                         stdout=clean(out),
                         stderr=clean(err),
                         exit_code=rc,

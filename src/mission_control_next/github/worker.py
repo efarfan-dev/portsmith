@@ -43,7 +43,7 @@ def bundle(repository, *, legacy=False, release=None):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
         raise ValueError("Explicit repository required to render the generic worker.")
     root = Path(__file__).with_name("worker_template")
-    names = json.loads(Path(__file__).with_name("worker_provenance.json").read_text())
+    names = json.loads(Path(__file__).with_name("worker_provenance.json").read_text(encoding="utf-8"))
     files = {}
     import zipfile
 
@@ -244,7 +244,7 @@ def _publish(workspace, review, *, client=None):
     if not re.fullmatch(r"[a-f0-9]{64}", review):
         raise ValueError("Approve the exact prepared worker setup hash.")
     directory = Path(workspace).resolve() / ".local" / "worker-setup"
-    plan = json.loads((directory / (review + ".json")).read_text())
+    plan = json.loads((directory / (review + ".json")).read_text(encoding="utf-8"))
     if identity(plan) != review:
         raise ValueError("Prepared worker changes differ from their approved hash.")
     if any("before_mode" not in change or change.get("after_mode") != "100644" for change in plan["changes"]):
@@ -262,13 +262,13 @@ def _publish(workspace, review, *, client=None):
         raise ValueError("Repository/owner changed since setup review.")
     route = "repos/" + repo["full_name"] + "/"
     receipt = directory / (review + ".publication.json")
-    state = json.loads(receipt.read_text()) if receipt.exists() else {}
+    state = json.loads(receipt.read_text(encoding="utf-8")) if receipt.exists() else {}
 
     def record(**values):
         state.update(values)
         # Atomic publication journal contains identifiers only, never credentials.
         temporary = receipt.with_suffix(".tmp")
-        temporary.write_text(json.dumps(state, indent=2) + "\n")
+        temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         temporary.chmod(0o600)
         temporary.replace(receipt)
 

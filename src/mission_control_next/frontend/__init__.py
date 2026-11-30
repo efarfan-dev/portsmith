@@ -39,7 +39,7 @@ def wide_rules(page: str) -> Optional[str]:
     """The generated wide-screen stylesheet for one page ("journey", "index", ...), or None."""
     if page + ".html" not in PAGES:
         return None
-    html = (ROOT / PAGES[page + ".html"] / (page + ".html")).read_text()
+    html = (ROOT / PAGES[page + ".html"] / (page + ".html")).read_text(encoding="utf-8")
     blocks = []
     for first, second in _STYLE_LINK.findall(html):
         href = first or second
