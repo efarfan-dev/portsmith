@@ -162,6 +162,8 @@ class ReleaseEntrypoints(unittest.TestCase):
             download.release_files(archives, tree)
             origin = (ROOT / "install/release-location.txt").read_text().strip()
             notes = (directory / "release-notes.md").read_text()
+            self.assertIn("Portsmith-1.2.3-macOS-AppleSilicon.zip", notes)
+            self.assertIn("Portsmith-1.2.3-macOS-Intel.zip", notes)
             shell = (directory / "install-online.sh").read_text()
             powershell = (directory / "install-online.ps1").read_text()
             for system, entry, place, expected, unexpected in (

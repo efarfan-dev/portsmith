@@ -20,8 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - system: macOS
+          - system: macOS-AppleSilicon
             runner: macos-latest
+          - system: macOS-Intel
+            runner: macos-26-intel
           - system: Windows
             runner: windows-latest
           - system: Linux
@@ -42,5 +44,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Portsmith-${{ matrix.system }}
-          path: bundle-download/*.zip
+          path: bundle-download/Portsmith-*-${{ matrix.system }}.zip
           if-no-files-found: error

@@ -3,13 +3,15 @@
 import argparse
 from pathlib import Path
 import os
+import platform
+import plistlib
 import shutil
 import stat
 import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
-from make_download import platform_name
+from make_download import MAC_BUNDLES, platform_name
 from portsmith_setup import make_icon
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +40,72 @@ DATA = {
     "Windows": Path("Portsmith/_internal/mission_control_next"),
     "Linux": Path("Portsmith/_internal/mission_control_next"),
 }
+MAC_ARCHITECTURES = {"arm64": "AppleSilicon", "x86_64": "Intel"}
+MAC_LABELS = {"arm64": "Apple silicon", "x86_64": "Intel"}
+
+
+def mac_architecture():
+    """Read the architecture of the Python that will go into this Mac bundle."""
+    architecture = platform.machine()
+    if architecture not in MAC_ARCHITECTURES:
+        raise ValueError(f"Unsupported Mac architecture {architecture}.")
+    return architecture
+
+
+def archive_name(version, system, architecture=None):
+    """Name the ready-to-run download for the runtime inside it."""
+    if system == "macOS":
+        if architecture not in MAC_ARCHITECTURES:
+            raise ValueError("Expected a Mac runtime with one supported architecture.")
+        return MAC_BUNDLES[MAC_ARCHITECTURES[architecture]].format(version=version)
+    return f"Portsmith-{version}-{system}.zip"
+
+
+def mac_runtime_architecture(bundle):
+    """Read the packaged runtime's Mach-O architecture, independently of the launcher and host."""
+    runtime = bundle / ENTRY["macOS"].with_name("Portsmith-runtime")
+    return subprocess.check_output(["/usr/bin/lipo", "-archs", str(runtime)], text=True).strip()
+
+
+def build_mac_launcher(destination, architecture):
+    """Build a small native entry point that can explain an incompatible download on either Mac."""
+    flag = {"arm64": "1", "x86_64": "0"}[architecture]
+    subprocess.run(
+        [
+            "/usr/bin/xcrun",
+            "clang",
+            "-arch",
+            "arm64",
+            "-arch",
+            "x86_64",
+            "-mmacosx-version-min=11.0",
+            f"-DPORTSMITH_NEEDS_ARM={flag}",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-framework",
+            "CoreFoundation",
+            str(ROOT / "install/macos_bundle_launcher.c"),
+            "-o",
+            str(destination),
+        ],
+        check=True,
+    )
+
+
+def finish_mac_app(destination, architecture):
+    """Point Finder at the universal launcher and seal the completed bundle."""
+    app = destination / "Portsmith.app"
+    launcher = destination / ENTRY["macOS"]
+    build_mac_launcher(launcher, architecture)
+    info = app / "Contents/Info.plist"
+    metadata = plistlib.loads(info.read_bytes())
+    metadata["CFBundleExecutable"] = launcher.name
+    info.write_bytes(plistlib.dumps(metadata))
+    # PyInstaller signed the runtime as the main executable against the old plist.
+    for item in (launcher.with_name("Portsmith-runtime"), launcher, app):
+        subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(item)], check=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 
 
 def resource_files():
@@ -57,14 +125,17 @@ def build(destination, work, system):
 
     if PyInstaller.__version__ != PYINSTALLER:
         raise SystemExit(f"Expected PyInstaller {PYINSTALLER}, found {PyInstaller.__version__}.")
-    if system == "macOS":
+    architecture = mac_architecture() if system == "macOS" else ""
+    if architecture:
         icon = work / "Portsmith.icns"
         work.mkdir(parents=True, exist_ok=True)
         if not make_icon(PACKAGE / "frontend/images/portsmith-mark.png", icon):
             raise SystemExit("Could not make the macOS app icon.")
     else:
         icon = ROOT / "install/Portsmith.ico"
-    env = dict(os.environ, PORTSMITH_BUNDLE_ICON=str(icon), PYTHONDONTWRITEBYTECODE="1")
+    env = dict(
+        os.environ, PORTSMITH_BUNDLE_ICON=str(icon), PORTSMITH_BUNDLE_ARCH=architecture, PYTHONDONTWRITEBYTECODE="1"
+    )
     subprocess.run(
         [
             sys.executable,
@@ -82,14 +153,21 @@ def build(destination, work, system):
         env=env,
         check=True,
     )
-    if system == "macOS":
+    if architecture:
+        finish_mac_app(destination, architecture)
         shutil.rmtree(destination / "Portsmith")
     if system == "Linux":
         folder = destination / "Portsmith"
         shutil.copyfile(PACKAGE / "frontend/images/portsmith-mark.png", folder / "portsmith.png")
         shutil.copyfile(ROOT / "install/bundle-linux.desktop", folder / "Portsmith.desktop")
         (folder / "Portsmith.desktop").chmod(0o755)
-    shutil.copyfile(ROOT / f"install/bundle-read-first/{system}.txt", destination / "READ-FIRST.txt")
+    guide = ROOT / f"install/bundle-read-first/{system}.txt"
+    read_first = destination / "READ-FIRST.txt"
+    if architecture:
+        contents = guide.read_text(encoding="utf-8").replace("@MAC_ARCHITECTURE@", MAC_LABELS[architecture])
+        read_first.write_text(contents, encoding="utf-8")
+    else:
+        shutil.copyfile(guide, read_first)
 
 
 def write_zip(bundle, destination):
@@ -130,7 +208,8 @@ def main():
         from mission_control_next import __version__
 
         args.output_dir.mkdir(parents=True, exist_ok=True)
-        destination = args.output_dir / f"Portsmith-{__version__}-{system}.zip"
+        architecture = mac_runtime_architecture(bundle) if system == "macOS" else None
+        destination = args.output_dir / archive_name(__version__, system, architecture)
         write_zip(bundle, destination)
         print(f"{destination} ({destination.stat().st_size} bytes)")
 

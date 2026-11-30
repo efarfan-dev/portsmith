@@ -22,6 +22,10 @@ INCLUDE = (
     "Install Portsmith.cmd",
 )
 COMMON = ("LICENSE", "pyproject.toml", "install/portsmith_setup.py")
+MAC_BUNDLES = {
+    "AppleSilicon": "Portsmith-{version}-macOS-AppleSilicon.zip",
+    "Intel": "Portsmith-{version}-macOS-Intel.zip",
+}
 
 
 class Platform(NamedTuple):
@@ -137,7 +141,19 @@ def release_files(downloads, tree):
             f"- **{system}** — Download `{downloads[system].name}`, "
             f"double-click `{platform.entry}`, then open Portsmith from {platform.opens_from}."
         )
-    lines.extend(("", "See READ-FIRST.txt in your ZIP for help with download warnings."))
+    lines.extend(
+        (
+            "",
+            "See READ-FIRST.txt in your ZIP for help with download warnings.",
+            "",
+            "### Ready-to-run Mac bundles",
+            "",
+            'In the Apple menu, open About This Mac and check whether it says "Chip: Apple" or "Processor: Intel".',
+            "When the ready-to-run ZIPs are available, choose the one for your Mac, unzip it, and open Portsmith.app.",
+            f'- **Apple silicon** — `{MAC_BUNDLES["AppleSilicon"].format(version=version)}`',
+            f'- **Intel** — `{MAC_BUNDLES["Intel"].format(version=version)}`',
+        )
+    )
     with notes.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write("\n".join(lines) + "\n")
     print(notes)

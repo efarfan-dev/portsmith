@@ -8,11 +8,14 @@ It runs on your own computer and opens in your browser.
 
 ## Download
 
-Get the ZIP for your system from [Portsmith Releases](https://github.com/efarfan-dev/portsmith/releases). Extract it into a folder first.
+Choose the ready-to-run ZIP for your system when it is available, then extract it into a folder. [Portsmith Releases](https://github.com/efarfan-dev/portsmith/releases)
 
-- **macOS** — Download `Portsmith-<version>-macOS.zip`, double-click `Install Portsmith.command`, then open **Portsmith** from your Applications folder.
-- **Windows** — Download `Portsmith-<version>-Windows.zip`, double-click `Install Portsmith.cmd`, then open **Portsmith** from the Start menu.
-- **Linux** — Download `Portsmith-<version>-Linux.zip`, open `install.sh` in a terminal, then open **Portsmith** from your applications menu.
+- **macOS, Apple silicon** — Download `Portsmith-<version>-macOS-AppleSilicon.zip` and double-click `Portsmith.app`.
+- **macOS, Intel** — Download `Portsmith-<version>-macOS-Intel.zip` and double-click `Portsmith.app`.
+- **Windows** — Download `Portsmith-<version>-Windows.zip` and double-click `Portsmith.exe` in the Portsmith folder.
+- **Linux** — Download `Portsmith-<version>-Linux.zip` and open `Portsmith` or `Portsmith.desktop` in the Portsmith folder.
+
+Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel". For the source installer, see [Install it](#install-it).
 
 ![The New check page: upload a project and pick where it should run](docs/screenshots/new-check.webp)
 

@@ -56,6 +56,17 @@ class BundleProcesses(unittest.TestCase):
 
 
 class BundleContents(unittest.TestCase):
+    def test_mac_archive_names_follow_the_runtime_architecture(self):
+        for architecture, expected in (
+            ("arm64", "Portsmith-1.2.3-macOS-AppleSilicon.zip"),
+            ("x86_64", "Portsmith-1.2.3-macOS-Intel.zip"),
+        ):
+            with self.subTest(architecture=architecture):
+                self.assertEqual(pack.archive_name("1.2.3", "macOS", architecture), expected)
+        self.assertEqual(pack.archive_name("1.2.3", "Linux"), "Portsmith-1.2.3-Linux.zip")
+        with self.assertRaisesRegex(ValueError, "one supported architecture"):
+            pack.archive_name("1.2.3", "macOS", "x86_64 arm64")
+
     def test_runtime_data_includes_hidden_helper_files_and_frozen_kit_sources(self):
         paths = pack.resource_files()
         for name in (

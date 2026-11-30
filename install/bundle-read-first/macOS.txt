@@ -1,4 +1,6 @@
-Portsmith for macOS (Apple silicon)
+Portsmith for macOS (@MAC_ARCHITECTURE@)
+
+Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel".
 
 Extract the entire ZIP, then double-click Portsmith.app. It opens in your
 browser. You can move the app to your Applications folder if you like.

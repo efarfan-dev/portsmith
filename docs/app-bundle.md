@@ -6,11 +6,16 @@ artifact. It has read-only repository permissions and does not create a
 release. A push to `codex/app-bundle` starts a Bundle run. The push trigger
 is limited to that branch, and manual dispatch is also configured.
 
-| System | Open after extracting the ZIP |
-| --- | --- |
-| Apple silicon macOS | `Portsmith.app` |
-| Windows | `Portsmith/Portsmith.exe` |
-| Linux x86-64 | `Portsmith/Portsmith` or `Portsmith/Portsmith.desktop` |
+| System | ZIP | Open after extracting |
+| --- | --- | --- |
+| Apple silicon macOS | `Portsmith-<version>-macOS-AppleSilicon.zip` | `Portsmith.app` |
+| Intel macOS | `Portsmith-<version>-macOS-Intel.zip` | `Portsmith.app` |
+| Windows | `Portsmith-<version>-Windows.zip` | `Portsmith/Portsmith.exe` |
+| Linux x86-64 | `Portsmith-<version>-Linux.zip` | `Portsmith/Portsmith` or `Portsmith/Portsmith.desktop` |
+
+Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel".
+The Mac jobs use `macos-latest` for Apple silicon and `macos-26-intel`
+for Intel. [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-private-repositories)
 
 Each ZIP has a `READ-FIRST.txt` for its system. Keep the Windows and Linux
 program beside its `_internal` directory. Linux includes Portsmith's PNG
@@ -19,6 +24,12 @@ The macOS ZIP preserves the app's links and executable permissions. The
 bundled app uses the same data folder and workspace selection as the installed
 app, including existing saved checks. It starts on loopback and opens its
 page in the default browser.
+
+Both Mac apps use a universal entry point for Finder. It checks the Mac's
+chip before starting the architecture-specific Portsmith runtime. A wrong
+download shows one sentence telling the user which variant to get. The
+ZIP name comes from the runtime's Mach-O architecture. The packaged
+Python and all supporting files remain in the app.
 
 ## Build and verify on the host
 
@@ -40,6 +51,14 @@ a source ZIP and PDF, saves the checks, replaces the app, and opens both
 saved checks again. The trial checks that the bundle's file contents and
 permissions are unchanged. The examples use neither outside builds nor
 model requests.
+
+On Mac, the trial also checks that its own entry accepts the host and
+runs a copy of the opposite entry in diagnostic mode on real hardware.
+The diagnostic checks the exact sentence and exit before Python starts.
+On the local Apple silicon Mac, a two-second test of the Intel entry
+also called the native modal alert and returned successfully from it.
+This check used the native alert API and a timeout so it could run
+unattended. [Apple's modal alert documentation](https://developer.apple.com/documentation/corefoundation/cfusernotificationdisplayalert(_:_:_:_:_:_:_:_:_:_:_:))
 
 ## Verification
 

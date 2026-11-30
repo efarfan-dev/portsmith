@@ -31,11 +31,11 @@ exe = EXE(
     analysis.scripts,
     [],
     exclude_binaries=True,
-    name="Portsmith",
+    name="Portsmith-runtime" if mac else "Portsmith",
     upx=False,
     console=sys.platform == "linux",
     icon=icon if sys.platform == "win32" else None,
-    target_arch="arm64" if mac else None,
+    target_arch=os.environ["PORTSMITH_BUNDLE_ARCH"] if mac else None,
 )
 folder = COLLECT(exe, analysis.binaries, analysis.datas, name="Portsmith", upx=False)
 if mac:

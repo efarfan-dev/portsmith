@@ -16,7 +16,16 @@ from urllib import error, parse, request
 from uuid import uuid4
 from zipfile import ZipFile
 
-from build_bundle import DATA, ENTRY, PACKAGE, platform_name, resource_files
+from build_bundle import (
+    DATA,
+    ENTRY,
+    MAC_LABELS,
+    PACKAGE,
+    build_mac_launcher,
+    mac_architecture,
+    platform_name,
+    resource_files,
+)
 from verify_install import PAGES, PUBLIC
 
 
@@ -153,6 +162,24 @@ def check_resources(app, directory, names):
     print(f"All {len(names)} resources match; {len(PAGES)} pages and all public assets respond.", flush=True)
 
 
+def check_mac_launchers(entry, root, env):
+    """Prove the real entry agrees with this host and its opposite gives the download instruction."""
+    architecture = mac_architecture()
+    subprocess.run([str(entry), "--check-architecture"], cwd=root, env=env, check=True, timeout=30)
+    other = "x86_64" if architecture == "arm64" else "arm64"
+    wrong = root / "Wrong Portsmith download"
+    build_mac_launcher(wrong, other)
+    checked = subprocess.run(
+        [str(wrong), "--check-architecture"], cwd=root, env=env, capture_output=True, text=True, timeout=30
+    )
+    expected = f"Download the {MAC_LABELS[architecture]} version of Portsmith for this Mac."
+    if checked.returncode != 78 or checked.stderr.strip() != expected:
+        raise RuntimeError(
+            f"The wrong Mac entry did not explain the mismatch: exit {checked.returncode}, {checked.stderr}"
+        )
+    print(f"Wrong Mac download exits before the runtime and says: {expected}", flush=True)
+
+
 def run(bundle):
     """Launch, exercise, replace, and stop a bundle without touching the user's home."""
     system = platform_name()
@@ -162,6 +189,8 @@ def run(bundle):
         env = scratch_environment(root)
         shutil.copytree(bundle, installed, symlinks=True)
         entry = installed / ENTRY[system]
+        if system == "macOS":
+            check_mac_launchers(entry, root, env)
         fingerprint = tree_fingerprint(installed)
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
