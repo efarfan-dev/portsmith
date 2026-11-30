@@ -45,9 +45,6 @@ def refuse_online(event, args):
     """Installed before the selected app is imported, for this command process only."""
     if event == "subprocess.Popen" and windows_privacy_tool(args):
         return
-    # ctypes initialization opens the existing process handle. Lookups and calls are blocked.
-    if event == "ctypes.dlopen" and args == (None,):
-        return
     if event.startswith(("socket.", "ctypes.")) or event in {
         "urllib.Request",
         "subprocess.Popen",
@@ -375,6 +372,9 @@ def record(source, originals, destination):
     if any(name == "mission_control_next" or name.startswith("mission_control_next.") for name in sys.modules):
         raise ValueError("Record in a fresh Python process so only the chosen source tree is imported.")
 
+    # As it loads, Python's own ctypes opens a system library: kernel32 on Windows, and on a Mac and
+    # Linux the running program itself. It is loaded here first, so the rule needs no exception.
+    import_module("ctypes")
     sys.addaudithook(refuse_online)
     sys.path.insert(0, str(source))
     sys.dont_write_bytecode = True

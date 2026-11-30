@@ -68,9 +68,9 @@ class SavedRunsCompare(unittest.TestCase):
         source = self.folder / label / "src"
         shutil.copytree(SOURCE, source, ignore=shutil.ignore_patterns("__pycache__"))
         path = source / file
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count(old), 1)
-        path.write_text(text.replace(old, new))
+        path.write_text(text.replace(old, new), encoding="utf-8")
         return source
 
     def test_equal_runs_are_byte_identical_and_the_inputs_are_preserved(self):

@@ -189,6 +189,12 @@ class TheSavedRunsComparison(unittest.TestCase):
             with self.subTest(event=event), self.assertRaises(saved_runs_compare.OfflineError):
                 saved_runs_compare.refuse_online(event, (None, self.SYSTEM + "whoami.exe"))
 
+    def test_no_system_library_may_be_opened(self):
+        """Not even the ones Python's ctypes opens as it loads: the tool loads it before the rule starts."""
+        for library in (None, "kernel32", "libSystem.B.dylib"):
+            with self.subTest(library=library), self.assertRaises(saved_runs_compare.OfflineError):
+                saved_runs_compare.refuse_online("ctypes.dlopen", (library,))
+
     def test_the_private_copy_is_removed_even_when_a_file_is_in_use_for_a_moment(self):
         remove, tries = shutil.rmtree, []
 
