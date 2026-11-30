@@ -18,7 +18,7 @@ from mission_control_next.github.wire import platform_id, TRIPLES
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
 from mission_control_next.llvm_clang.translation_tokens import includes_safe
 from mission_control_next.storage.identities import sha256
-from mission_control_next.ai.shared.process_io import capture, compiler_environment
+from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
 
 # How much source the local analysis takes on. Each translation unit is compiled a few times
@@ -1168,6 +1168,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             "-x",
             "c" if name.endswith(".c") else "c++",
             "-std=c17" if name.endswith(".c") else "-std=c++17",
+            *compiler_switches(),
             "-I",
             str(root),
             *_search(root, folders),
@@ -1357,6 +1358,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=45, folders=(), rea
             "-x",
             "c" if name.endswith(".c") else "c++",
             "-std=c17" if name.endswith(".c") else "-std=c++17",
+            *compiler_switches(),
             "-I",
             str(root),
             *_search(root, folders),
@@ -1585,6 +1587,27 @@ def _not_checked_summary(result, units, target):
     )
 
 
+def _unread_by_the_checks(result):
+    """One sentence on the files the plain char check or the bug check could not read, or None.
+
+    These two checks use this computer's own headers. A file they cannot read was only written
+    down, and with nothing found in it the result looked clean.
+    """
+    parts = []
+    for key, check in (("char_signedness", "the plain char check"), ("bug_check", "the bug check")):
+        report = result.get(key) or {}
+        skipped = len(report.get("skipped_files") or ())
+        if skipped:
+            parts.append("%s could not read %d of %d files" % (check, skipped, skipped + len(report["checked_files"])))
+    if not parts:
+        return None
+    text = " and ".join(parts)
+    return (
+        text[0].upper() + text[1:] + ". The usual reason is a header this computer does not have, or a file that "
+        "takes too long. Nothing found in those files does not mean there is nothing to find in them."
+    )
+
+
 def analyze(files, target, *, cancel=None, object_blobs=None):
     """Inspect source for target portability issues without compiling or executing the program."""
     result = dict(
@@ -1768,6 +1791,9 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
     summary = _not_checked_summary(result, len(whole), target)
     if summary:
         result["limitations"].insert(0, summary)
+    unread = _unread_by_the_checks(result)
+    if unread:
+        result["limitations"].append(unread)
     result["limitations"].append(
         "Local syntax inspection uses no target SDK, dependency installation or uploaded build scripts. Missing headers/context are not evidence of a target defect. No application was linked or executed. Runtime behavior remains untested."
     )

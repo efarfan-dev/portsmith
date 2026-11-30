@@ -334,6 +334,7 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertFalse((lay.app / "Contents" / "left-over").exists())
         self.assertFalse(lay.app.with_name(lay.app.name + ".new").exists())
 
+    @unittest.skipIf(os.name == "nt", "a Windows path is written differently in a Linux menu entry")
     def test_on_linux_it_is_an_entry_in_the_applications_menu(self):
         before = snapshot(self.root)
         lay = self.lay._replace(app=self.root / "share" / "applications" / "portsmith.desktop")

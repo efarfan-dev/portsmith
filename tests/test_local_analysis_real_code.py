@@ -179,7 +179,7 @@ class RealFindingsAreKept(unittest.TestCase):
         real = local_analysis.capture
 
         def slow_on_a(argv, **options):
-            if "-fsyntax-only" in argv and str(argv[-1]).endswith("/a.c"):
+            if "-fsyntax-only" in argv and Path(argv[-1]).name == "a.c":
                 raise ValueError("Application timeout after 15 seconds.")
             return real(argv, **options)
 

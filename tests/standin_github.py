@@ -22,6 +22,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -185,7 +186,19 @@ def produce(request, run_id, script, artifacts):
             RUNNER_NAME="stand-in",
         )
         printed = io.StringIO()
-        no_programs = patch("subprocess.Popen", side_effect=AssertionError("the stand-in must never start a program"))
+        start = subprocess.Popen
+
+        def refuse(argv, *rest, **options):
+            # While the run goes on, the app may ask Windows whether its own connections file is
+            # private, which starts one of these three tools of Windows itself. Nothing else is started.
+            if os.name == "nt":
+                system = Path(os.environ["SystemRoot"]) / "System32"
+                tools = ("whoami.exe", "icacls.exe", "WindowsPowerShell/v1.0/powershell.exe")
+                if not isinstance(argv, str) and Path(argv[0]) in [system / tool for tool in tools]:
+                    return start(argv, *rest, **options)
+            raise AssertionError("the stand-in must never start a program")
+
+        no_programs = patch("subprocess.Popen", side_effect=refuse)
         with patch.dict(os.environ, environment), contextlib.redirect_stdout(printed), no_programs:
             module.run(
                 request,

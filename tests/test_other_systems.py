@@ -2,12 +2,14 @@
 
 import ast
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from mission_control_next.ai.shared import process_io
+from mission_control_next.file_handling import archives
 from mission_control_next.llvm_clang import local_analysis, translation_symbols
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +73,73 @@ class WhatClangIsStartedWith(unittest.TestCase):
     def test_elsewhere_it_gets_what_it_always_did(self):
         compiler, provider = self.environment("posix")
         self.assertEqual(compiler, provider)
+
+    def test_only_windows_is_told_to_read_headers_made_for_a_newer_clang(self):
+        for system, switches in (("nt", ["-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"]), ("posix", [])):
+            with self.subTest(system=system), patch.object(process_io, "os", SimpleNamespace(name=system)):
+                self.assertEqual(process_io.compiler_switches(), switches)
+
+    def test_both_checks_use_those_switches(self):
+        """The two checks that read this computer's headers; the syntax check reads none of them."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / "a.c").write_text("int a(char c) { return c; }\n", encoding="utf-8")
+            for check in (
+                lambda: local_analysis.char_signedness("clang", root, ["a.c"], {"os": "linux", "cpu": "arm64"}),
+                lambda: local_analysis.bug_check("clang", root, ["a.c"]),
+            ):
+                with (
+                    patch.object(local_analysis, "compiler_switches", return_value=["-DTOLD"]),
+                    patch.object(local_analysis, "capture", return_value=(1, b"", b"")) as asked,
+                ):
+                    report = check()
+                started = [call.args[0] for call in asked.call_args_list]
+                compiles = [argv for argv in started if "-std=c17" in argv]
+                self.assertTrue(compiles)
+                self.assertTrue(all("-DTOLD" in argv for argv in compiles))
+                self.assertEqual(report["skipped_files"], ["a.c"])
+
+
+class WhatWasNotRead(unittest.TestCase):
+    """Nothing found in a file that was never read is not a clean result, and the person is told."""
+
+    def said(self, char=((), ()), bugs=((), ())):
+        reports = {
+            name: dict(checked_files=list(read), skipped_files=list(skipped))
+            for name, (read, skipped) in (("char_signedness", char), ("bug_check", bugs))
+        }
+        return local_analysis._unread_by_the_checks(reports)
+
+    def test_each_check_says_how_many_of_how_many(self):
+        said = self.said(char=(["a.c"], ["b.c", "c.c"]), bugs=([], ["a.c", "b.c", "c.c"]))
+        self.assertIn("The plain char check could not read 2 of 3 files", said)
+        self.assertIn("the bug check could not read 3 of 3 files", said)
+        self.assertIn("does not mean there is nothing to find", said)
+
+    def test_only_the_check_that_skipped_files_is_named(self):
+        said = self.said(char=(["a.c"], []), bugs=(["a.c"], ["b.c"]))
+        self.assertTrue(said.startswith("The bug check could not read 1 of 2 files."), said)
+        self.assertNotIn("plain char", said)
+
+    def test_nothing_is_added_when_everything_was_read_or_nothing_was_checked(self):
+        self.assertIsNone(self.said(char=(["a.c"], []), bugs=(["a.c"], [])))
+        self.assertIsNone(local_analysis._unread_by_the_checks({}))
+
+    @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+    def test_a_whole_analysis_says_it(self):
+        files = {"a.c": b"#include <no_computer_has_this_header.h>\nint a;\n", "b.c": b"int b;\n"}
+        said = [line for line in local_analysis.analyze(files, {"os": "linux", "cpu": "arm64"})["limitations"]]
+        self.assertTrue(any("The plain char check could not read 1 of 2 files" in line for line in said), said)
+        clean = local_analysis.analyze({"b.c": b"int b;\n"}, {"os": "linux", "cpu": "arm64"})["limitations"]
+        self.assertFalse(any("could not read" in line for line in clean), clean)
+
+
+class ZipsAreTheSameEverywhere(unittest.TestCase):
+    def test_a_zip_written_on_windows_is_byte_for_byte_the_same(self):
+        files, folders = {"a/b.c": b"int b;\n"}, ["a"]
+        here = archives.pack(files, folders)
+        with patch("zipfile.sys.platform", "win32"):
+            self.assertEqual(archives.pack(files, folders), here)
 
 
 class WhatClangSaysOnWindows(unittest.TestCase):

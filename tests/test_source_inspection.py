@@ -83,7 +83,7 @@ class WordRules(unittest.TestCase):
             source = Path(folder) / "marks.c"
             source.write_text("\n".join(lines) + "\n")
             said = subprocess.run(
-                ["clang", "-fsyntax-only", "-std=c17", "-Wtrigraphs", "-x", "c", str(source)],
+                ["clang", "-fsyntax-only", "-std=c17", "-trigraphs", "-Wtrigraphs", "-x", "c", str(source)],
                 capture_output=True,
                 text=True,
                 timeout=60,

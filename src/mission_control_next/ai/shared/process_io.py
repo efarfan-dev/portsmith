@@ -55,6 +55,16 @@ def compiler_environment() -> Any:
     return dict(provider_environment(), **found)
 
 
+def compiler_switches() -> list[str]:
+    """What this computer's own Clang must be told so that it can read this computer's headers.
+
+    Visual Studio's C++ headers stop any Clang older than the one they were tested with: the newest
+    ask for Clang 22. This is Microsoft's own switch for reading them anyway. Portsmith only reads
+    with it, and never builds with it. A file that still cannot be read is reported as not read.
+    """
+    return ["-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"] if os.name == "nt" else []
+
+
 # How long a model may take on one request that is not a repair (explanations, test planning,
 # translation, reading aids). It was 120 seconds, which cut off slower, more careful answers at
 # higher reasoning effort. Repairs have no time limit of their own.

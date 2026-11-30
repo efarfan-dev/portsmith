@@ -13,7 +13,7 @@ import tempfile
 
 from mission_control_next.llvm_clang.translation_tokens import tokens, includes_safe
 from mission_control_next.storage.identities import identity, sha256
-from mission_control_next.ai.shared.process_io import capture, compiler_environment
+from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
 VERSION = "translation-symbol-bindings-v1"
 SOURCE_SUFFIXES = {
@@ -104,6 +104,7 @@ def _windows_toolchain() -> tuple[Path, list[str]]:
         "-fno-implicit-modules",
         "-ferror-limit=5",
         "-Wno-everything",
+        *compiler_switches(),
     ]
     bare = len(flags)
     for name in listing.partition("End of search list.")[0].splitlines():
