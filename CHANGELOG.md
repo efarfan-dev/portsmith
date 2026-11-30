@@ -4,6 +4,35 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ## Not released yet (after 0.5.2)
 
+### Getting Portsmith
+
+- **Portsmith is a desktop app you can download.** There is one ZIP each for Windows, Macs with
+  Apple silicon, Macs with Intel, and Linux. Unzip it and open it: there is nothing to install and
+  no command to type. Each one was built, opened and tried by a script on GitHub's own computers.
+- **The main page starts with the downloads**, one link for each computer, and is short. Commands
+  and notes for developers moved to guides in `docs/`. It now says which Codex version is needed.
+- **The installer works without Python**, on Windows, Mac and Linux. It tells you what it will
+  download first, and you can say no.
+
+### Portsmith on Windows
+
+The self-tests had not been run on Windows since 28 November. Running them there showed that real
+checks could not work. These are the faults we found and fixed:
+
+- **No GitHub connection could be read**, because Portsmith decided its own connections file was
+  not private. Python 3.13 adds an "owner rights" entry that the check did not know. Another
+  account's access is still refused.
+- **Files Clang could not read were not reported**, and neither were real errors in them, so the
+  result could look clean. Clang also could not find the Windows and Visual Studio headers.
+- **The name finder and the Codex sign-in check** only worked on a Mac and on Linux. The sign-in
+  fix has not been tried on Windows with a real account.
+- Text is always read and written as UTF-8, and ZIPs are the same bytes on every system.
+
+### On every system
+
+- **The plain char check and the bug check say how many files they could not read.** They only
+  wrote it down before, and with nothing found the result looked clean.
+
 ### Real projects
 
 - **One real fault, found and fixed end to end.** On mio, as published: the test passes on Linux,

@@ -45,5 +45,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Portsmith-${{ matrix.system }}
-          path: bundle-download/Portsmith-*-${{ matrix.system }}.zip
+          path: bundle-download/Portsmith-${{ matrix.system }}.zip
           if-no-files-found: error

@@ -52,13 +52,13 @@ def mac_architecture():
     return architecture
 
 
-def archive_name(version, system, architecture=None):
+def archive_name(system, architecture=None):
     """Name the ready-to-run download for the runtime inside it."""
     if system == "macOS":
         if architecture not in MAC_ARCHITECTURES:
             raise ValueError("Expected a Mac runtime with one supported architecture.")
-        return MAC_BUNDLES[MAC_ARCHITECTURES[architecture]].format(version=version)
-    return BUNDLES[system][0].format(version=version)
+        return MAC_BUNDLES[MAC_ARCHITECTURES[architecture]]
+    return BUNDLES[system][0]
 
 
 def mac_runtime_architecture(bundle):
@@ -209,11 +209,9 @@ def main():
     else:
         if args.output_dir is None or not (bundle / ENTRY[system]).is_file():
             parser.error("zip needs --output-dir and an existing bundle")
-        from mission_control_next import __version__
-
         args.output_dir.mkdir(parents=True, exist_ok=True)
         architecture = mac_runtime_architecture(bundle) if system == "macOS" else None
-        destination = args.output_dir / archive_name(__version__, system, architecture)
+        destination = args.output_dir / archive_name(system, architecture)
         write_zip(bundle, destination)
         print(f"{destination} ({destination.stat().st_size} bytes)")
 

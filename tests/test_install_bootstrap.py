@@ -14,6 +14,7 @@ import unittest
 from test_app_bundle import pack
 from test_install import ROOT, download, release_tree
 
+CODEX = "src/mission_control_next/ai/codex/connection.py"
 FAKE_UV = """#!/bin/sh
 set -eu
 case "$*" in
@@ -163,8 +164,8 @@ class ReleaseEntrypoints(unittest.TestCase):
             download.release_files(archives, tree)
             origin = (ROOT / "install/release-location.txt").read_text().strip()
             notes = (directory / "release-notes.md").read_text()
-            self.assertIn("Portsmith-1.2.3-macOS-AppleSilicon.zip", notes)
-            self.assertIn("Portsmith-1.2.3-macOS-Intel.zip", notes)
+            self.assertIn("Portsmith-macOS-AppleSilicon.zip", notes)
+            self.assertIn("Portsmith-macOS-Intel.zip", notes)
             shell = (directory / "install-online.sh").read_text()
             powershell = (directory / "install-online.ps1").read_text()
             for system, entry, place, expected, unexpected in (
@@ -190,8 +191,8 @@ class ReleaseEntrypoints(unittest.TestCase):
         tree = release_tree()
         installers = download.write_downloads(directory, tree)
         download.release_files(installers, tree)
-        apps = [pack.archive_name("1.2.3", "macOS", architecture) for architecture in ("arm64", "x86_64")]
-        apps += [pack.archive_name("1.2.3", system) for system in ("Windows", "Linux")]
+        apps = [pack.archive_name("macOS", architecture) for architecture in ("arm64", "x86_64")]
+        apps += [pack.archive_name(system) for system in ("Windows", "Linux")]
         return directory, installers, apps
 
     def test_an_app_and_an_installer_never_share_a_name(self):
@@ -221,7 +222,7 @@ class ReleaseEntrypoints(unittest.TestCase):
             self.assertEqual(len(download.release_assets(directory, "1.2.3")), 9)
             with self.assertRaisesRegex(ValueError, "Missing: .*1\\.2\\.4"):
                 download.release_assets(directory, "1.2.4")
-            for extra in ("Portsmith-1.2.2-Windows.zip", "notes.sqlite3"):
+            for extra in ("Portsmith-1.2.2-Installer-Windows.zip", "notes.sqlite3"):
                 with self.subTest(extra=extra):
                     (directory / extra).write_bytes(b"left over")
                     with self.assertRaisesRegex(ValueError, "Unexpected: " + re.escape(extra)):
@@ -235,9 +236,18 @@ class ReleaseEntrypoints(unittest.TestCase):
         named = set(re.findall(r"Portsmith-[\w.<>-]+?\.zip", notes))
         self.assertEqual(named, {path.name for path in installers.values()} | set(apps))
         self.assertLess(notes.index(apps[0]), notes.index(installers["macOS"].name), "ready to run comes first")
-        top = (ROOT / "README.md").read_text().split("## Download", 1)[1].split("\n## ", 1)[0]
-        readme = set(re.findall(r"Portsmith-<version>-[\w-]+\.zip", top))
-        self.assertEqual({name.replace("<version>", "1.2.3") for name in readme}, set(apps))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        address = (ROOT / "install/release-location.txt").read_text().strip() + "/releases/latest/download/"
+        links = re.findall(r"\]\((https://[^)]+\.zip)\)", readme)
+        self.assertEqual(sorted(links), sorted(address + name for name in apps), "one working link for each app")
+
+    def test_the_download_links_are_the_first_thing_to_do_and_need_no_command(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        headings = re.findall(r"(?m)^## (.+)$", readme)
+        self.assertEqual(headings[0], "Download")
+        self.assertNotIn("```", readme, "commands belong in the guides")
+        codex = re.search(r'CLI_VERSION = "codex-cli ([0-9.]+)"', (ROOT / CODEX).read_text(encoding="utf-8"))[1]
+        self.assertIn("version `%s`" % codex, readme, "the only Codex version Portsmith accepts")
 
     def test_the_release_is_a_draft_made_from_main_out_of_apps_built_in_the_same_run(self):
         release = (ROOT / ".github/workflows/release.yml").read_text()

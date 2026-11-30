@@ -11,10 +11,10 @@ their names, so no two downloads share one.
 
 | System | ZIP | Open after extracting |
 | --- | --- | --- |
-| Apple silicon macOS | `Portsmith-<version>-macOS-AppleSilicon.zip` | `Portsmith.app` |
-| Intel macOS | `Portsmith-<version>-macOS-Intel.zip` | `Portsmith.app` |
-| Windows | `Portsmith-<version>-Windows.zip` | `Portsmith/Portsmith.exe` |
-| Linux x86-64 | `Portsmith-<version>-Linux.zip` | `Portsmith/Portsmith` or `Portsmith/Portsmith.desktop` |
+| Apple silicon macOS | `Portsmith-macOS-AppleSilicon.zip` | `Portsmith.app` |
+| Intel macOS | `Portsmith-macOS-Intel.zip` | `Portsmith.app` |
+| Windows | `Portsmith-Windows.zip` | `Portsmith/Portsmith.exe` |
+| Linux x86-64 | `Portsmith-Linux.zip` | `Portsmith/Portsmith` or `Portsmith/Portsmith.desktop` |
 
 Apple menu > About This Mac shows "Chip: Apple" or "Processor: Intel".
 The Mac jobs use `macos-latest` for Apple silicon and `macos-26-intel`

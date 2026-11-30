@@ -51,7 +51,7 @@ if a file is missing or has an unexpected name. Only the owner publishes it.
 Use a fresh version for a new draft.
 
 The installers have `Installer` in their names because the ready-to-run
-Windows and Linux apps have the plain ones. Both kinds once shared a name:
+Windows and Linux apps have the plain ones. Both kinds shared a name until 30 November 2026:
 the README sent people to `Portsmith.exe` in a ZIP that held the installer.
 A self-test now fails if any two downloads share a name.
 [GitHub CLI draft release](https://cli.github.com/manual/gh_release_create)

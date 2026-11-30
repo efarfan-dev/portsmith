@@ -23,18 +23,19 @@ INCLUDE = (
 )
 COMMON = ("LICENSE", "pyproject.toml", "install/portsmith_setup.py")
 MAC_BUNDLES = {
-    "AppleSilicon": "Portsmith-{version}-macOS-AppleSilicon.zip",
-    "Intel": "Portsmith-{version}-macOS-Intel.zip",
+    "AppleSilicon": "Portsmith-macOS-AppleSilicon.zip",
+    "Intel": "Portsmith-macOS-Intel.zip",
 }
 # One release carries both kinds of download, so no two may share a name. The ready-to-run apps have
-# the plain names, and the installers say what they are: the one-line installers check the
-# fingerprint of the ZIP they fetch by name, and the README tells people which name to look for.
+# plain names with no version in them, so that the README's download links always fetch the newest
+# one. The installers say what they are, and carry the version: the one-line installers check the
+# fingerprint of the ZIP they fetch by name.
 INSTALLER = "Portsmith-{version}-Installer-{system}.zip"
 BUNDLES = {
     "Mac with Apple silicon": (MAC_BUNDLES["AppleSilicon"], "`Portsmith.app`"),
     "Mac with Intel": (MAC_BUNDLES["Intel"], "`Portsmith.app`"),
-    "Windows": ("Portsmith-{version}-Windows.zip", "`Portsmith.exe` in the Portsmith folder"),
-    "Linux": ("Portsmith-{version}-Linux.zip", "`Portsmith` in the Portsmith folder"),
+    "Windows": ("Portsmith-Windows.zip", "`Portsmith.exe` in the Portsmith folder"),
+    "Linux": ("Portsmith-Linux.zip", "`Portsmith` in the Portsmith folder"),
 }
 ONLINE = ("install-online.sh", "install-online.ps1")
 NOTES = "release-notes.md"
@@ -102,7 +103,7 @@ def release_version(tree):
 def release_assets(folder, version):
     """List everything one release carries, and stop if a file is missing or one is there that should not be."""
     expected = {INSTALLER.format(version=version, system=system) for system in PLATFORMS}
-    expected.update(name.format(version=version) for name, _ in BUNDLES.values())
+    expected.update(name for name, _ in BUNDLES.values())
     expected.update(ONLINE)
     found = {path.name for path in folder.iterdir()} - {NOTES}
     if found != expected:
@@ -168,32 +169,33 @@ def release_files(downloads, tree):
             print(entry)
     notes = output / NOTES
     lines = [
-        "### Ready to run",
+        "### Download Portsmith",
         "",
-        "There is nothing to install. Download the ZIP for your computer, extract all of it, and open Portsmith.",
+        "Pick your computer. The files are under **Assets** below. "
+        "You don't need to install anything or type any commands.",
         "",
     ]
     for computer, (name, opens) in BUNDLES.items():
-        lines.append(f"- **{computer}** — Download `{name.format(version=version)}`, extract it, then open {opens}.")
+        lines.append(f"- **{computer}**: download `{name}`, unzip all of it, then open {opens}.")
     lines.extend(
         (
             "",
-            "To see which Mac you have, open the Apple menu and choose About This Mac. "
+            "**Not sure which Mac you have?** Click the Apple menu, then About This Mac. "
             'It says "Chip: Apple" or "Processor: Intel".',
             "",
-            "Your computer may warn you the first time, because these downloads are not signed. "
-            "READ-FIRST.txt in your ZIP says what the warning looks like and how to allow it.",
+            "**Your computer might show a warning the first time**, because we haven't paid to have the app signed. "
+            "Open READ-FIRST.txt in your download to see what to do.",
             "",
-            "### Or install it",
+            "### If you'd rather install it",
             "",
-            "The installer sets Portsmith up in an environment of its own and needs the internet while it runs.",
+            "Most people don't need this. The installer needs the internet while it runs.",
             "",
         )
     )
     for system, platform in PLATFORMS.items():
         lines.append(
-            f"- **{system} installer** — Download `{downloads[system].name}`, extract it, "
-            f"double-click `{platform.entry}`, then open Portsmith from {platform.opens_from}."
+            f"- **{system} installer**: download `{downloads[system].name}`, unzip it, "
+            f"open `{platform.entry}`, then open Portsmith from {platform.opens_from}."
         )
     with notes.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write("\n".join(lines) + "\n")
