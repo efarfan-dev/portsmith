@@ -614,12 +614,21 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
             "pretend(%d, %s, %s)" % (frames, json.dumps(dict(enumerate(times))), json.dumps(used))
         )
 
-    def pretend_browser(self):
+    def pretend_browser(self, cores=8, starts_at=2):
+        """Open a new chat on a computer with this many cores and 8 GB of memory. The chat looks at
+        both to choose its first level, so the test must not use the real computer's: GitHub's Linux
+        runners started at level 1, and these tests failed there before they had begun."""
+        computer = self.browser.before_every_page(
+            "for (const [name, value] of [['hardwareConcurrency', %d], ['deviceMemory', 8]])"
+            " Object.defineProperty(Navigator.prototype, name, {configurable: true, get: () => value});" % cores
+        )
+        self.addCleanup(self.browser.stop_before_every_page, computer)
         self.workbench(self.world.change, "changes")
         self.browser.evaluate("localStorage.removeItem('portsmith-chat-quality')")
         self.open_chat()
         self.browser.wait_for("document.querySelector('dialog[open] canvas.up-field')?.upFrame")
-        self.assertEqual(self.browser.evaluate("document.querySelector('canvas.up-field').upLevel()"), 2)
+        self.assertEqual(self.browser.evaluate("[navigator.hardwareConcurrency, navigator.deviceMemory]"), [cores, 8])
+        self.assertEqual(self.browser.evaluate("document.querySelector('canvas.up-field').upLevel()"), starts_at)
         self.browser.evaluate(self.PRETEND)
 
     def test_the_chat_draws_less_where_it_is_choppy_and_does_not_keep_changing(self):
@@ -634,6 +643,15 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
                 self.assertEqual(self.pretend(1500, times), steady, "resting must not look like a fast computer")
                 self.assertEqual(self.pretend(600, times, used=True)["levels"], [1])
                 self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat-quality')"), "1")
+
+    def test_a_small_computer_starts_with_less_and_draws_more_once_it_proves_fast(self):
+        for cores, starts_at in ((4, 1), (5, 2)):
+            with self.subTest(cores=cores):
+                self.pretend_browser(cores, starts_at)
+        self.pretend_browser(4, 1)
+        fast = [33, 17, 17]
+        self.assertEqual(self.pretend(900, fast), {"levels": [1], "resting": True}, "resting proves nothing")
+        self.assertEqual(self.pretend(900, fast, used=True)["levels"], [2])
 
     def test_the_chat_keeps_its_full_picture_where_drawing_less_would_not_help(self):
         saving_power, fast = [33, 33, 33], [33, 17, 17]
