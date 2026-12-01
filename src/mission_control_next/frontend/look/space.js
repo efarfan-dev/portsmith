@@ -4,13 +4,15 @@
    that into every page, so the app and the chat are one place:
      - mountSpace: the same field of stars, drifting slowly toward you, behind every page
      - mountOrb:   the particle sphere itself, small and live, as the button that opens the chat
-   Both are light: they draw about 25 times a second at plain resolution, stop while the chat is
-   open or the tab is hidden, and hold still for anyone who has asked for less motion.
+   Both are light: they draw on the shared beat (pace.js), about 30 times a second, at plain
+   resolution. They stop while the chat is open, the tab is hidden or nobody is using the page,
+   and hold still for anyone who has asked for less motion.
    Presentation only. */
+import { beat, idle } from "./pace.js";
 const TAU = Math.PI * 2;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const root = document.documentElement;
-const resting = () => root.classList.contains("up-chat-open") || document.hidden;
+const resting = () => root.classList.contains("up-chat-open") || document.hidden || idle();
 /* The sky is the same on every page and carries on across a change of page: everything in it is
    placed by fixed numbers and by the clock, never by chance, so a new page draws exactly the frame
    the last one would have drawn next. */
@@ -46,15 +48,16 @@ export function mountSpace(layer) {
     const k = far.getContext("2d");
     for (let i = 0; i < 380; i++) {k.fillStyle = `rgba(200,238,219,${.1 + Math.pow(rnd(), 2.4) * .6})`; const s = rnd() > .93 ? 1.6 : 1; k.fillRect(rnd() * 512, rnd() * 512, s, s);}
   }
-  let farFill = null, last = 0, t = 0, mx = 0, my = 0, tx = 0, ty = 0, drawn = false;
-  try {const kept = JSON.parse(sessionStorage.getItem("up-sky") || "null"); if (kept) {mx = tx = +kept[0] || 0; my = ty = +kept[1] || 0;}} catch {}     // where the view was leaning on the last page
+  let farFill = null, t = 0, mx = 0, my = 0, tx = 0, ty = 0, drawn = false;
+  let away = 0, since = 0;                                // time spent holding still because nobody was here: the sky's clock leaves it out, so the stars go on from where they were
+  try {const kept = JSON.parse(sessionStorage.getItem("up-sky") || "null"); if (kept) {mx = tx = +kept[0] || 0; my = ty = +kept[1] || 0; away = +kept[2] || 0;}} catch {}     // where the view was leaning on the last page
   addEventListener("pointermove", e => {tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1;}, {passive: true});
-  addEventListener("pagehide", () => {try {sessionStorage.setItem("up-sky", JSON.stringify([mx, my]));} catch {}});
-  const draw = dt => {
+  addEventListener("pagehide", () => {try {sessionStorage.setItem("up-sky", JSON.stringify([mx, my, away + (since && Date.now() - since)]));} catch {}});
+  const draw = () => {
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;                                   // hidden in the Original and Clean looks
     if (c.width !== w || c.height !== h) {c.width = w; c.height = h;}
-    t = Date.now() / 1000 % 86400; mx += (tx - mx) * .04; my += (ty - my) * .04;      // the clock, so every page agrees on the frame
+    t = (Date.now() - away) / 1000 % 86400; mx += (tx - mx) * .04; my += (ty - my) * .04;      // the clock, so every page agrees on the frame
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h); ctx.globalCompositeOperation = "lighter";
     for (const [scale, turn, ox, oy, alpha] of [[1.5, .004, -.16, -.12, .17], [1.1, -.003, .26, .2, .11]]) {
       const size = Math.max(w, h) * scale;
@@ -80,11 +83,12 @@ export function mountSpace(layer) {
   };
   const tick = now => {
     requestAnimationFrame(tick);
-    if (now - last < 40) return;
-    const dt = Math.min((now - last) / 1000, .1); last = now;
+    if (!beat(now)) return;
+    if (idle()) since ||= Date.now();
+    else if (since) {away += Date.now() - since; since = 0;}
     if (resting()) return;
-    if (reduce.matches) {if (!drawn || c.width !== c.clientWidth || c.height !== c.clientHeight) draw(0); return;}
-    draw(dt);
+    if (reduce.matches) {if (!drawn || c.width !== c.clientWidth || c.height !== c.clientHeight) draw(); return;}
+    draw();
   };
   requestAnimationFrame(tick);
 }
@@ -125,7 +129,7 @@ export function mountOrb(button) {
   const tick = now => {
     if (!c.isConnected) return;
     requestAnimationFrame(tick);
-    if (now - last < 36) return;
+    if (!beat(now)) return;
     const dt = Math.min((now - last) / 1000, .1); last = now;
     if (resting()) return;
     if (reduce.matches) {if (!drawn) draw(0); return;}

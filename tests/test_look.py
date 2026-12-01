@@ -6,7 +6,17 @@ from pathlib import Path
 
 from mission_control_next.frontend import PAGES, ROOT, read_asset, wide_rules
 
-LOOK_FILES = ("flag.js", "upgrades.css", "upgrades.js", "cpu3d.js", "matrix.js", "space.js", "chat3d.js", "stopped.css")
+LOOK_FILES = (
+    "flag.js",
+    "upgrades.css",
+    "upgrades.js",
+    "cpu3d.js",
+    "matrix.js",
+    "space.js",
+    "pace.js",
+    "chat3d.js",
+    "stopped.css",
+)
 
 
 def look_stylesheets():

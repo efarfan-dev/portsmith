@@ -74,6 +74,7 @@ Portsmith's look (the glass panels, the star field, the 3D chip, the one button 
 | `src/mission_control_next/frontend/look/upgrades.css` | Loads the look's style files, the ones named `look-….css`, in order. Their rules win over the app's older style files, and later ones win over earlier ones. The top of the file explains how |
 | `src/mission_control_next/frontend/look/upgrades.js` | Page adjustments the styles cannot do alone. Some headings are replaced here: the upload page reads "Load project" |
 | `src/mission_control_next/frontend/look/cpu3d.js`, `chat3d.js`, `space.js`, `matrix.js` | The 3D chip, the chat scene, the star field and the title lettering |
+| `src/mission_control_next/frontend/look/pace.js` | The shared beat that moves all endless decoration together. A new endless CSS animation joins it by itself. If it shows that work is going on, make sure `decoration` in that file does not count it, or it will stop when nobody is there |
 
 If a style change in `frontend/styles/` does not show, a rule in one of the `look/look-….css` files is overriding it: change it there. The older style files are being merged into the look, so `look/` is the place to start for anything visual.
 

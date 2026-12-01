@@ -653,6 +653,34 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         self.assertEqual(self.pretend(900, fast), {"levels": [1], "resting": True}, "resting proves nothing")
         self.assertEqual(self.pretend(900, fast, used=True)["levels"], [2])
 
+    def test_the_chat_is_drawn_once_a_second_when_nobody_is_there(self):
+        self.open_chat()
+        self.browser.wait_for("document.querySelector('dialog[open] canvas.up-field')?.upFrame")
+        self.browser.evaluate(
+            """(() => {
+              const c = document.querySelector('dialog[open] canvas.up-field'), now = performance.now.bind(performance);
+              const pen = c.getContext('2d'), clear = pen.clearRect;
+              c.upQuality(1);      // held at one level: a slow computer stays awake while the chat chooses its level
+              window.drawn = 0; window.later = 0; performance.now = () => now() + later;
+              pen.clearRect = function (...box) {window.drawn++; return clear.apply(this, box);};
+            })()"""
+        )
+        # Nothing else in the chat or behind it is left to the browser either.
+        self.browser.wait_for(
+            "!document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity)",
+            30,
+        )
+        self.browser.settle(5)  # the chat counts as opening for its first few seconds
+        self.browser.evaluate("later = 130000, true")
+        self.browser.settle(1.5)
+        count = "(drawn = 0, new Promise(done => setTimeout(() => done(drawn), 3000)))"
+        self.assertIn(self.browser.evaluate(count), (2, 3, 4), "its clock must stay right, and no more than that")
+        self.browser.evaluate(
+            "document.querySelector('%s').dispatchEvent(new PointerEvent('pointermove', {clientX: 9, clientY: 9}))"
+            % self.CHAT
+        )
+        self.assertGreater(self.browser.evaluate(count), 8, "it must start again at once")
+
     def test_the_chat_keeps_its_full_picture_where_drawing_less_would_not_help(self):
         saving_power, fast = [33, 33, 33], [33, 17, 17]
         very_slow = [36, 49, 88]  # drawing as Firefox does, on a computer 1.8 times slower

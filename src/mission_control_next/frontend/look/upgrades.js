@@ -6,6 +6,7 @@ import { setupWorkbenchLook } from "./look-workbench.js";
 import { setupChatLook } from "./look-chat.js";
 import { setupSurfaces } from "./look-surfaces.js";
 import { watchPreviewLook } from "./look-preview.js";
+import { setupPace } from "./pace.js";
 /* Portsmith's look, the part that styles alone cannot do. Presentation only: edge light on
    the panels, stacked Access plates, the 3D chip and its floor, the dot-matrix titles, and the
    particle field behind the chat. The look is always on. */
@@ -27,6 +28,7 @@ if (on) {
   const { field, topic } = setupChatLook({ h });
   const { coreButton, cpu, lowerPanels, pageBoard, rail, retitle, scenes, titles } = setupSurfaces({ floorStatic, h, matrixStatic, scan, space });
   setupNavigationFade();
+  setupPace();
   /* No page scroll: measure the height left for each screen's one scrolling region. */
   function fit() {
     const region = document.querySelector("body[data-page=setup] .intake-grid, body[data-page=projects] #library-content, body[data-page=settings] .connections-layout");

@@ -206,6 +206,59 @@ class PagesInABrowser(unittest.TestCase):
             "[...document.querySelectorAll(%s)].map(e => e.textContent.trim()).filter(Boolean)" % json.dumps(selector)
         )
 
+    # ----- nothing on a page runs the computer hard for no reason -----
+
+    ENDLESS = """(state => document.getAnimations().filter(a => a.playState === state
+        && a.animationName && a.effect.getComputedTiming().iterations === Infinity))"""
+
+    def test_every_endless_animation_moves_on_the_shared_beat(self):
+        """Left to the browser, they kept more than one processor core busy (look/pace.js)."""
+        run = "/journey.html?project=%s&journey=%s" % (self.finished_project, self.finished)
+        for path, ready in (
+            ("/", "document.querySelector('input[type=file]')"),
+            ("/projects.html", "document.querySelector('#library-content')"),
+            ("/settings.html", "document.querySelector('.connections-layout')"),
+            (run, "document.querySelector('.branch-shell[data-stage=complete] .terminal-output')"),
+        ):
+            with self.subTest(path.split("?")[0]):
+                page = self.open(path, ready)
+                page.wait_for("%s('paused').length && !%s('running').length" % (self.ENDLESS, self.ENDLESS), 30)
+                page.evaluate("window.before = %s('paused').map(a => [a, a.currentTime]), true" % self.ENDLESS)
+                page.wait_for("before.some(([a, at]) => a.currentTime > at + 100)")
+                self.assertNoErrors(page)
+
+    def test_the_stars_go_on_from_where_they_were_when_someone_comes_back(self):
+        """The sky follows the clock. Nobody was here for an hour; the stars must not jump an hour ahead."""
+        watch = self.browser.before_every_page(
+            """(() => {
+              const now = performance.now.bind(performance), date = Date.now, turn = DOMMatrix.prototype.rotateSelf;
+              window.later = {page: 0, clock: 0}; window.sky = {drawn: 0, seconds: 0};
+              performance.now = () => now() + later.page; Date.now = () => date() + later.clock;
+              // Only the sky turns a picture by a quarter of its own clock.
+              DOMMatrix.prototype.rotateSelf = function (angle) {sky.drawn++; sky.seconds = angle * 4; return turn.call(this, angle);};
+            })()"""
+        )
+        self.addCleanup(self.browser.stop_before_every_page, watch)
+        page = self.open(
+            "/",
+            "document.querySelector('input[type=file]') && sky.drawn > 5 && document.querySelector('.up-cpu')?.style.getPropertyValue('--ry')",
+        )
+        page.evaluate("later.page = 130000, true")
+        page.settle(1.0)
+        still = "[sky.drawn, sky.seconds, document.querySelector('.up-cpu').style.getPropertyValue('--ry')]"
+        before = page.evaluate(still)
+        page.settle(1.0)
+        self.assertEqual(page.evaluate(still), before, "nobody is there, so the sky and the processor hold still")
+        page.evaluate("later.clock = 3600000, true")
+        page.evaluate("dispatchEvent(new PointerEvent('pointermove', {clientX: 5, clientY: 5}))")
+        page.wait_for("sky.drawn > %d" % (before[0] + 3))
+        moved = (page.evaluate("sky.seconds") - before[1]) % 86400
+        self.assertLess(moved, 60, "the stars jumped ahead by the time nobody was there")
+        page.goto(self.address + "/projects.html", "document.querySelector('#library-content')")
+        kept = page.evaluate("JSON.parse(sessionStorage.getItem('up-sky'))[2]")
+        self.assertAlmostEqual(kept / 1000, 3600, delta=60, msg="the next page must agree on the frame")
+        page.evaluate("sessionStorage.removeItem('up-sky')")
+
     # ----- every page loads clean -----
 
     def test_new_check_offers_an_upload_and_both_examples(self):

@@ -3,6 +3,7 @@
    Sits where the flat processor print is. Pointer tilts it, dragging spins it,
    a click (or Enter) separates its layers, and it powers up when a target is chosen.
    The label mirrors the app's own engraving, so it always shows the real target. */
+import { beat, idle } from "./pace.js";
 const h = (tag, cls) => {const n = document.createElement(tag); if (cls) n.className = cls; return n;};
 
 /* A panel-wide circuit board: traces fan out from the panel's focal object, jog at 45 degrees,
@@ -265,7 +266,7 @@ export function mountCpu(figure) {
   });
   function frame(now) {
     if (!cpu.isConnected) return;
-    if (document.documentElement.classList.contains("up-chat-open")) {frame.last = now; requestAnimationFrame(frame); return;}   // held still under the chat
+    if (document.documentElement.classList.contains("up-chat-open") || idle()) {frame.last = now; requestAnimationFrame(frame); return;}   // held still under the chat, and when nobody is using the page
     const dt = Math.min((now - (frame.last || now)) / 1000, .05); frame.last = now;
     if (!dragging) {
       rx += vx; ry += vy; vx *= .9; vy *= .9;
@@ -296,12 +297,11 @@ export function mountCpu(figure) {
     /* The turn is written to the chip and to its floor, the only two things that use it. It used
        to be written to the whole panel, and because every element inside a panel inherits these
        values, the browser re-worked the styles of the entire run panel on every frame, forever,
-       even with the page idle. The slow drift is also written about 30 times a second rather
+       even with the page idle. The slow drift is also written on the shared beat (pace.js) rather
        than at the screen's full rate; dragging, a flick, or the pointer tilt still get every frame. */
     const urgent = dragging || Math.abs(vx) + Math.abs(vy) > .02 || now - released < 600
       || Math.abs(ty * -10 - tiltX) + Math.abs(tx * 14 - tiltY) > .3;
-    if (urgent || now - (frame.wrote || 0) >= 32) {
-      frame.wrote = now;
+    if (beat(now) || urgent) {
       const values = [["--rx", (rx + tiltX).toFixed(2) + "deg"], ["--ry", (ry + tiltY).toFixed(2) + "deg"],
         ["--float", float.toFixed(2) + "px"], ["--sheen", (50 + (ry + tiltY) * 1.4).toFixed(1) + "%"]];
       const turning = floor.classList.contains("still") ? [cpu] : [cpu, floor];   // a still floor keeps its own flat setting

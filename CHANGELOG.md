@@ -55,6 +55,14 @@ checks could not work. These are the faults we found and fixed:
 - **The chat is smoother in Firefox and Safari.** It is meant to leave out some glow when it is
   choppy, but it rested before it could decide to. Resting could also look like a fast computer,
   so it could keep changing its mind. Chrome, Edge and Opera keep the full picture.
+- **Portsmith keeps a computer much less busy.** A laptop got hot while the chat was open. We have
+  not tested that laptop, but endless decoration kept more than one processor core busy on a page
+  nobody was using. It now moves together about 30 times a second, at the same speed as before,
+  and holds still behind the chat. After two minutes with nobody there, decoration stops and the
+  chat is drawn once a second. Spinners and status lights never stop. In Chrome on one Mac, as a
+  share of one core: New check went from 249% to 70%, the Workbench from 166% to 45%, the chat
+  from 107% to 34% (138% to 97% in use), and an unused page or chat from 102-218% to 5-20%.
+  We have not measured how hot a computer gets, or how hard its graphics chip works.
 - **Choosing an example again leaves one draft.** Every click on Thermal Drift or Shopping Total made
   another one, so quick clicks left many. Choosing it again now does nothing while its draft is
   loading or open. If that draft is gone or its check was started, the example opens again.

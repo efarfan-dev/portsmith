@@ -2,7 +2,7 @@
 
 const splitLook = [
   "look-chat.js", "look-connections.js", "look-intake.js", "look-motion.js", "look-preview.js",
-  "look-surfaces.js", "look-workbench.js", "chat-core.js", "chat-instruments.js",
+  "look-surfaces.js", "look-workbench.js", "pace.js", "chat-core.js", "chat-instruments.js",
   "chat-readouts.js", "chat-space.js", "chat-sphere.js",
 ];
 

@@ -4,6 +4,7 @@ import { drawFarSphere, drawNearSphere } from "./chat-sphere.js";
 import { drawCore } from "./chat-core.js";
 import { drawConversation, finishProjection } from "./chat-readouts.js";
 import { drawInstruments } from "./chat-instruments.js";
+import { follow, idle } from "./pace.js";
 /* The chat's projection, as one picture, in the manner of a film hologram.
    The conversation sits in the middle of a single field. Behind it hangs the core: a globe of
    points with a glowing nucleus, gyroscope rings and a ring of instruments. The message box is
@@ -315,8 +316,12 @@ export function mountChat(dialog) {
        While frames are arriving late it does not rest until that has been dealt with. */
     const judging = trial || (slowFrames > 0 && quality > 0 && !locked);
     const resting = restful && !judging && now - activeAt > 3000;
-    const gap = quality === 0 || resting ? 31 : 15;
-    if (gap && now - last < gap) {requestAnimationFrame(frame); return;}
+    /* When nobody has used the page for two minutes the picture holds still and is drawn once a
+       second, which keeps its clock right. It goes on from the same place when they come back. */
+    const asleep = restful && !judging && idle();
+    const gap = asleep ? 1000 : quality === 0 || resting ? 31 : 15;
+    if (now - last < gap) {requestAnimationFrame(frame); return;}
+    if (gap === 31) follow(now);
     const began = performance.now(), nowS = now / 1000;
     const w = c.clientWidth, h = c.clientHeight, dpr = quality === 2 ? Math.min(devicePixelRatio || 1, 1.5) : 1, Q = quality === 2 ? 1 : 0;
     const took = now - last;
@@ -345,7 +350,7 @@ export function mountChat(dialog) {
     }
     if (dialog.open && w && h) {
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); turnsDirty = true; settleAt = now;}
-      const dt = reduce.matches ? 0 : Math.min((now - last) / 1000, .05); t += dt;
+      const dt = reduce.matches || asleep ? 0 : Math.min((now - last) / 1000, .05); t += dt;
       if (!wasOpen) {wasOpen = true; opened = t;}
       const boot = reduce.matches ? 1 : clamp((t - opened) / 3.2);           // 0 to 1 while it assembles
       const phase = dialog.dataset.voicePhase, speaking = phase === "speaking" || window.__upVoice?.speaking, thinking = phase === "thinking";
