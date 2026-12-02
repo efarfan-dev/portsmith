@@ -78,8 +78,9 @@ def commands(text: str) -> Iterator[tuple[str, list[str], int]]:
 class Reading:
     """What one pass over a project's build files found."""
 
-    def __init__(self, files: dict[str, bytes]) -> None:
+    def __init__(self, files: dict[str, bytes], systems: frozenset[str] = frozenset()) -> None:
         self.files = files
+        self.systems = systems  # the operating systems of the check's two build machines, when known
         self.variables: dict[str, str] = {}
         self.options: dict[str, bool] = {}
         self.functions: dict[str, tuple[bool, list[str], list[tuple[str, list[str], int]]]] = {}
@@ -217,7 +218,7 @@ class Reading:
         Known: a program folder nothing has set (never_set); which compiler it is, for a test that gives the
         same answer for Clang and for Apple's Clang, the two compilers the build machines use (clang-cl on
         Windows calls itself Clang); and a variable the build files set to a plain value wherever this is
-        read. Anything else, `MSVC` included, is not known here.
+        read. `MSVC` is known only when the check's two machines are both Windows or neither is.
         """
         if self.never_set(text):
             return True
@@ -227,6 +228,9 @@ class Reading:
         return None if value is None else value != bool(found)
 
     def _known(self, text: str, scope: list[str]) -> Optional[bool]:
+        if text == "MSVC" and self.systems:
+            windows = {system == "windows" for system in self.systems}
+            return windows.pop() if len(windows) == 1 else None
         compiler = re.fullmatch(r"(?:\$\{)?CMAKE_(?:C|CXX)_COMPILER_ID\}?\s+(MATCHES|STREQUAL)\s+(\S+)", text)
         if compiler:
             test, pattern = compiler[1], compiler[2]
@@ -505,11 +509,15 @@ class Reading:
                 self.variables["CMAKE_CURRENT_LIST_DIR"] = saved
 
 
-def read(files: dict[str, bytes]) -> Optional[Reading]:
-    """Follow the root CMakeLists.txt of a project. None when there is none."""
+def read(files: dict[str, bytes], systems: Any = ()) -> Optional[Reading]:
+    """Follow the root CMakeLists.txt of a project. None when there is none.
+
+    `systems` names the operating systems of the check's two build machines. Given, `if(MSVC)` is known:
+    true when both are Windows (clang-cl, which takes Microsoft's command line), false when neither is.
+    """
     if "CMakeLists.txt" not in files:
         return None
-    reading = Reading(files)
+    reading = Reading(files, frozenset(systems))
     reading.variables.update(CMAKE_CURRENT_SOURCE_DIR=".", CMAKE_SOURCE_DIR=".", PROJECT_SOURCE_DIR=".")
     reading.variables.update(dict.fromkeys(BINARY_VARIABLES, BINARY))
     reading.file("CMakeLists.txt", "", 0, [])

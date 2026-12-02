@@ -277,7 +277,7 @@ def library_tests(
     notes:        one sentence for each of the above, for the person reviewing the plan.
     """
     try:
-        reading = cmake_reading.read(files)
+        reading = cmake_reading.read(files, {name for name in (system, target_system) if name})
     except (ValueError, IndexError, KeyError, TypeError, RecursionError):
         return {}
     if reading is None:
@@ -334,8 +334,8 @@ def library_tests(
         )
     if never:
         result["notes"].append(
-            "%d test%s declared only where the build files expect a compiler other than Clang (%s). The build "
-            "machines use Clang, so %s not among the checks."
+            "%d test%s declared only for a compiler that neither of this check's build machines uses (%s), so "
+            "%s not among the checks."
             % (
                 len(never),
                 " is" if len(never) == 1 else "s are",

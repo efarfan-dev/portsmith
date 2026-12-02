@@ -210,7 +210,8 @@ class WhatTheBuildMachinesCompilerSettles(Planned):
 
         self.assertEqual([row["name"] for row in guided_checks.cases(plan)], ["fast"])
         self.assertIn(
-            "declared only where the build files expect a compiler other than Clang (slow)", " ".join(plan["notes"])
+            "declared only for a compiler that neither of this check's build machines uses (slow)",
+            " ".join(plan["notes"]),
         )
 
     def test_a_value_that_depends_on_the_machine_is_not(self):
@@ -231,6 +232,25 @@ class WhatTheBuildMachinesCompilerSettles(Planned):
         reading = self.reading(TEST + test)
         self.assertNotIn("gnu", reading.executables)
         self.assertEqual(reading.never_built, ["gnu"])
+
+    def test_microsofts_compiler_is_known_only_from_both_machines(self):
+        chain = (
+            b"set(LATEST FALSE)\nif(MSVC)\n  set(LATEST TRUE)\nendif()\n"
+            b"if(LATEST)\n  add_executable(latest main.cpp)\n  add_test(NAME latest COMMAND latest)\nendif()\n"
+        )
+        files = project(test=TEST + chain)
+        self.assertNotIn("latest", cmake_reading.read(files, {"linux"}).executables)
+        self.assertEqual(cmake_reading.read(files, {"linux", "macos"}).never_built, ["latest"])
+        self.assertIn("latest", cmake_reading.read(files, {"windows"}).executables)
+        from mission_control_next.baseline_creation import guided_checks
+
+        plan = self.plan(files)  # planned for Linux x64
+        self.assertEqual([row["name"] for row in guided_checks.cases(plan)], ["test-suite"])
+        for systems in ({"linux", "windows"}, ()):
+            with self.subTest(systems=systems):
+                reading = cmake_reading.read(files, systems)
+                self.assertIn("latest", reading.executables)
+                self.assertEqual(reading.never_built, [])
 
     def test_a_chain_nothing_settles_is_read_as_it_always_was(self):
         test = (
