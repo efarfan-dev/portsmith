@@ -20,10 +20,7 @@ from mission_control_next.baseline_creation import planner, guided_checks
 from mission_control_next.github import wire
 from mission_control_next.web_api.public_data import safe_message
 
-TOO_LARGE = (
-    "\nThese files are too large to replace here, so they are read-only. If the fault can only be fixed in one "
-    "of them, say so and ask; do not hide it by changing another file: "
-)
+LARGE_FILES = "\nThese files are larger than 32 KB. Edit them only with replacements, never by giving the whole file: "
 # How many times a model may be asked to repair one run before the choices are to finish or start over.
 REPAIR_ATTEMPTS = 5
 USER_TEXT_SCOPE = (
@@ -1637,13 +1634,9 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> di
         and not set(r["roles"]) & {"build_file", "dependency_manifest", "prebuilt_artifact"}
         and r["path"] in texts
     ]
-    # A replacement this large would be refused whole, with every other edit in the same answer. Saying so
-    # first saves the request. When no smaller file is left, nothing changes: the model may still shorten one.
+    # A whole file this large would be refused, with every other edit in the same answer. Such a file is
+    # edited with exact replacements instead; saying so first saves the request.
     too_large = sorted(path for path in editable if len(texts[path].encode()) > repair.LARGEST_EDIT)
-    if too_large and set(editable) - set(too_large):
-        editable = [path for path in editable if path not in too_large]
-    else:
-        too_large = []
     context = dict(
         project_id=doc["project_id"],
         revision_id=view["revision"]["id"],
@@ -1692,7 +1685,7 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> di
     # this keeps it from steering the model off the repair or around the rules above.
     context["instructions"] += USER_TEXT_SCOPE + OWNER_DECISIONS + EXACT_FILE_NAMES
     if too_large:
-        context["instructions"] += TOO_LARGE + ", ".join(too_large[:40])
+        context["instructions"] += LARGE_FILES + ", ".join(too_large[:40])
     if scope:
         context["source_scope"] = scope
         context["instructions"] += NARROW_SCOPE if narrow else SOURCE_SCOPE

@@ -332,9 +332,14 @@ class WhichFilesAreTestsByName(Workspace):
 
 
 class FilesTooLargeForAModelToReplace(Workspace):
-    """A model fixed mio in two files. One was 59 KB, so the whole answer, which was right, was refused."""
+    """A model fixed mio in two files. One was 59 KB, so the whole answer, which was right, was refused.
+
+    Until 2 December 2026 such a file was made read-only and named to the model. Now it is offered for
+    exact replacements only (test_exact_replacements.py): a whole replacement of it would still be refused.
+    """
 
     BIG = b"/* " + b"x" * 40000 + b" */\nint big(void);\n"
+    TOLD = "These files are larger than 32 KB. Edit them only with replacements, never by giving the whole file: "
 
     def context(self, files):
         run = app.start_journey(self.imported(files), "unknown", "linux-arm64", "", "codex", None, None, self.workspace)
@@ -349,22 +354,23 @@ class FilesTooLargeForAModelToReplace(Workspace):
             journey.advance(self.workspace, identifier, provider=model, token=Event())
         return model.requests[0]["context"]
 
-    def test_the_model_can_read_it_is_told_and_is_not_offered_it(self):
+    def test_the_model_can_read_it_is_told_and_is_offered_it_for_replacements_only(self):
         context = self.context(project(include__all_in_one_DOT_h=self.BIG))
         big = "tally-main/include/all_in_one.h"
         self.assertIn(big, context["source_files"])
-        self.assertNotIn(big, context["editable_paths"])
+        self.assertIn(big, context["editable_paths"])
         self.assertIn("tally-main/src/tally.c", context["editable_paths"])
-        told = context["instructions"].partition("too large to replace here")[2]
-        self.assertIn(big, told)
+        told = context["instructions"].partition(self.TOLD)[2]
+        self.assertTrue(told.startswith(big), "the large file is named, and only it")
+        self.assertNotIn("tally-main/src/tally.c", told)
 
-    def test_when_nothing_smaller_is_left_the_request_is_as_before(self):
+    def test_when_it_is_the_only_file_it_is_still_named(self):
         context = self.context({"one.c": self.BIG + MAIN})
         self.assertEqual(context["editable_paths"], ["tally-main/one.c"])
-        self.assertNotIn("too large to replace here", context["instructions"])
+        self.assertIn(self.TOLD + "tally-main/one.c", context["instructions"])
 
     def test_a_project_with_no_large_file_gets_the_same_instructions(self):
-        self.assertNotIn("too large to replace here", self.context(project())["instructions"])
+        self.assertNotIn(self.TOLD, self.context(project())["instructions"])
 
 
 if __name__ == "__main__":
