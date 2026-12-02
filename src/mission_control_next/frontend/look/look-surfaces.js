@@ -1,4 +1,5 @@
 /* Mounts lights, titles, processor surfaces, and board art across app pages. */
+import { chatOn } from "/shared/chat-setting.js";
 
 export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
   /* ---------- 9 · Light follows the pointer across the glass ---------- */
@@ -118,6 +119,8 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     const panel = document.querySelector("#app-shell .app-rail");
     if (!panel) return;
     let button = panel.querySelector(":scope > .up-core-button");
+    /* Turned off in Settings: no button, so its live sphere is not drawn either. */
+    if (!chatOn()) {button?.remove(); return;}
     if (!button) {
       button = h("button", "up-core-button"); button.type = "button";
       const NS = "http://www.w3.org/2000/svg", icon = document.createElementNS(NS, "svg");

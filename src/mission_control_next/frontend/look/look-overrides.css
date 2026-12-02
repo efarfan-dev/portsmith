@@ -408,4 +408,19 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools {flex: 0 0 auto;}
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip {flex: 0 1 auto;}}
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools:has(> :nth-child(2)) {flex: 1 0 100%; justify-content: flex-start;}}
+
+/* The Portsmith chat turned off in Settings (shared/chat-setting.js): its button in the side
+   panel and every button that opens it are left out. */
+html[data-chat="off"] :is(.up-core-button, .explanation-trigger, .chat-entry) {display: none !important;}
+/* Settings: the App switches, under the accounts, in the same cards as the accounts */
+html[data-upgrades="on"] .account-inspector .connection-directory > .app-preferences-title {margin-top: 26px;}
+html[data-upgrades="on"] .account-inspector .app-preference {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border: 1px solid rgba(167,214,190,.14); border-radius: 12px; cursor: pointer;}
+html[data-upgrades="on"] .account-inspector .app-preference > span {display: grid; gap: 3px; min-width: 0;}
+html[data-upgrades="on"] .account-inspector .app-preference small {font-size: .72rem; line-height: 1.35; color: var(--glass-secondary);}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"] {appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border: 1px solid rgba(167,214,190,.35); border-radius: 11px; background: #050a08; cursor: pointer; transition: background .2s, border-color .2s;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]::before {content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #8fa89b; transition: transform .2s, background .2s;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:checked {background: rgba(141,227,187,.22); border-color: #8de3bb;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:checked::before {transform: translateX(16px); background: #8de3bb; box-shadow: 0 0 7px #64d99b88;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:focus-visible {outline: 2px solid #91dfc0; outline-offset: 2px;}
+@media (max-width: 620px) {html[data-upgrades="on"] .account-inspector .app-preference small {display: none;}}
 }

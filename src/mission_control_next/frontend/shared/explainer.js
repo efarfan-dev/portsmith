@@ -3,6 +3,7 @@ import { el, details, link } from "./ui.js";
 import { chatPresence } from "./chat-presence.js";
 import { evidenceDialog } from "../workbench/evidence-dialog.js";
 import { icon } from "./icons.js";
+import { chatOn } from "./chat-setting.js";
 
 function commandEvidence(commands, selection) {
   const group = el("section", null, "explainer-command");
@@ -54,6 +55,7 @@ function greeting(now) {
 }
 
 export async function openExplainer(views, context, returnFocus) {
+  if (!chatOn()) return;   // the chat is turned off in Settings
   const guided = Boolean(context?.journey_id);
   const selected = context?.selection ? {...context.selection} : null;
   let active = views.find(view => view.provider === context?.provider) || views[0];

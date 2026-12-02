@@ -2,6 +2,15 @@
 import { mountShell } from "../shared/app-shell.js";
 import { button, el } from "../shared/ui.js";
 import { mountSettingsPage } from "./settings.js";
+import { chatOn, setChatOn } from "../shared/chat-setting.js";
+
+/* App · Portsmith chat: on or off, kept in this browser. */
+const chatSwitch = document.getElementById("chat-switch");
+if (chatSwitch) {
+  chatSwitch.checked = chatOn();
+  chatSwitch.onchange = () => setChatOn(chatSwitch.checked);
+  addEventListener("portsmith-chat", () => {chatSwitch.checked = chatOn();});   // changed in another tab
+}
 
 const idPattern=/^[0-9a-f]{32}$/;
 const requested=new URLSearchParams(location.search).get("journey");

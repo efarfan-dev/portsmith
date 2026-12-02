@@ -1,13 +1,14 @@
 /* Decorates the explanation dialog and its voice controls across app pages. */
+import { chatOn } from "/shared/chat-setting.js";
 
 export function setupChatLook({ h }) {
   /* ---------- 3 · Chat: particle field behind the existing dialog ---------- */
   let chatLoading = false;
   /* The chat's picture is fetched and read while the page is idle, so pressing the button opens it
      at once instead of waiting for it to load. */
-  (window.requestIdleCallback || (run => setTimeout(run, 1500)))(() => {import("/__up/chat3d.js").catch(() => {});}, {timeout: 4000});
+  (window.requestIdleCallback || (run => setTimeout(run, 1500)))(() => {if (chatOn()) import("/__up/chat3d.js").catch(() => {});}, {timeout: 4000});
   function field(dialog) {
-    if (dialog.querySelector(".up-field") || chatLoading) return;
+    if (!chatOn() || dialog.querySelector(".up-field") || chatLoading) return;
     chatLoading = true;
     import("/__up/chat3d.js").then(m => {m.mountChat(dialog); chatLoading = false;});
     speakByDefault(dialog);

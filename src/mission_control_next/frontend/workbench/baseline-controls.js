@@ -133,7 +133,7 @@ export function checkList(value, {removeCase, explain, cases = checkRows(value.p
     row.append(info);
     const actions = el("div",null,"case-actions");
     if (explain && item.id && value.plan_record_id && value.plan.baseline_cases) {
-      const ask = button("Explain", opener => explain(opener,index,value),"quiet");
+      const ask = button("Explain", opener => explain(opener,index,value),"quiet chat-entry");
       ask.setAttribute("aria-label","Explain "+item.name);
       actions.append(ask);
     }

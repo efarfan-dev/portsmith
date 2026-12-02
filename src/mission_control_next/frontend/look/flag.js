@@ -8,6 +8,16 @@
   var on = true, mode = "on";
   try { localStorage.removeItem("portsmith-upgrades"); localStorage.removeItem("portsmith-titles"); } catch (e) {}
   document.documentElement.dataset.upgrades = "on";
+  /* The Portsmith chat can be turned off in Settings (shared/chat-setting.js). Read here, before
+     the first paint, so its button never shows for a moment. A change made in another tab of
+     this browser applies here too. */
+  var chatOff = function () { try { return localStorage.getItem("portsmith-chat") === "off"; } catch (e) { return false; } };
+  if (chatOff()) document.documentElement.dataset.chat = "off";
+  addEventListener("storage", function (e) {
+    if (e.key !== null && e.key !== "portsmith-chat") return;
+    if (chatOff()) document.documentElement.dataset.chat = "off"; else delete document.documentElement.dataset.chat;
+    dispatchEvent(new Event("portsmith-chat"));
+  });
   // A page restored by Back or Forward must not come back in its faded-out state.
   addEventListener("pageshow", function (e) { if (e.persisted) document.documentElement.classList.remove("up-leaving"); });
   /* Going from one page to another (New check, Projects, Connections, a draft): where the browser
