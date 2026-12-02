@@ -47,14 +47,18 @@ export function chatPresence(dialog, greeting) {
     if (!available || !text || disposed) return;
     if (active) stop();
     let remaining = text.trim();
+    // The natural voice gets the whole reply, so it can read on from one sentence to the next.
+    // The browser's own voice gets a little at a time, because some browsers stop in long texts.
+    let whole = Boolean(synth.natural);
     phase("speaking");
     function nextChunk() {
       if (!remaining || !dialog.open || disposed) {active=null; phase("ready"); return;}
       const prefix = remaining.slice(0,210);
       const boundary = Math.max(prefix.lastIndexOf(". "),prefix.lastIndexOf("? "),prefix.lastIndexOf("! "));
-      const end = remaining.length <= 210 ? remaining.length : boundary > 0 ? boundary+1 : prefix.lastIndexOf(" ") > 0 ? prefix.lastIndexOf(" ") : prefix.length;
+      const end = whole || remaining.length <= 210 ? remaining.length : boundary > 0 ? boundary+1 : prefix.lastIndexOf(" ") > 0 ? prefix.lastIndexOf(" ") : prefix.length;
       const utterance = new SpeechSynthesisUtterance(remaining.slice(0,end));
       remaining = remaining.slice(end).trimStart();
+      utterance.plain = !whole;
       utterance.lang = "en-GB";
       utterance.rate = .94;
       utterance.pitch = .94;
@@ -67,6 +71,10 @@ export function chatPresence(dialog, greeting) {
       utterance.onstart = () => {if (active===utterance) clearTimeout(startTimer);};
       utterance.onboundary = () => {if (active===utterance) {clearTimeout(startTimer);hologram.pulse();}};
       utterance.onend = () => {if (active===utterance) {clearTimeout(startTimer);nextChunk();}};
+      utterance.onunspoken = ({rest}) => {
+        if (active!==utterance) return;
+        whole = false; remaining = rest; nextChunk();
+      };
       utterance.onerror = () => {
         if (active!==utterance) return;
         clearTimeout(startTimer);

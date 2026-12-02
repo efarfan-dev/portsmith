@@ -10,6 +10,9 @@ intermediate form to compare plain `char` signed against unsigned, and Clang's o
 Nothing was linked or executed, no library's build script was used, and no GitHub machine or AI
 model was involved. Clang was Apple clang 21.0.0 on an ARM Mac.
 
+A newer check reads each file as both computers and reports only what is new on the target. It is not
+part of the numbers here. See [How many known bugs we find before any build](known-bugs.md).
+
 ## Rerun the trial library self-test
 
 The sample self-tests run with the regular suite. To also check the optional

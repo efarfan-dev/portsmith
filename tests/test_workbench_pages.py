@@ -12,12 +12,20 @@ without a script error, a console error or a failed request.
 They skip where Chrome, the app's packages or clang are missing.
 """
 
+import io
 import json
 import shutil
 import unittest
+import zipfile
+from contextlib import nullcontext
+from unittest.mock import patch
 
 from browser import Browser
 from page_world import FAILING, MISSING, QUESTION, TEST_NAMES, PageChecks, World
+
+from mission_control_next import application
+from mission_control_next.workflow.guided import journey
+from mission_control_next.workflow.records import journal
 
 # What a person can press to move a run on, wherever it appears. A stage offers some of these
 # in its row of actions; none may appear anywhere else, and none the stage does not offer.
@@ -286,6 +294,634 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
                 self.assertEqual(sizes, {name: first for name in sizes}, "the run panel changes size between stages")
         finally:
             self.browser.resize(1400, 900)
+
+
+# Draws a run as the app does while a step is running, without starting one: only what the page reads
+# about the run is changed. Nothing the page sends reaches the server; it is kept in `sent`.
+RUNNING = """(() => {
+  const real = window.fetch;
+  window.sent = [];
+  window.fetch = async (address, options = {}) => {
+    if ((options.method || 'GET').toUpperCase() !== 'GET') {
+      window.sent.push(JSON.parse(options.body).arguments.action);
+      return new Response('{"error": "stopped by the test"}', {status: 409});
+    }
+    const answer = await real(address, options), stage = new URLSearchParams(location.search).get('pretend');
+    if (!stage || !/\\/api\\/journeys?\\?/.test(String(address.url || address))) return answer;
+    const change = value => {
+      if (!value || !value.state || !value.root) return value;
+      const run = {id: 46000000021, status: 'in_progress'};
+      return {...value, active: stage !== 'paused', completed: false, state: {...value.state, stage, run}};
+    };
+    const value = await answer.json();
+    return new Response(JSON.stringify(Array.isArray(value) ? value.map(change) : change(value)),
+      {headers: {'Content-Type': 'application/json'}});
+  };
+})()"""
+# Each run shown: its panel, Work time and the two buttons, all counted from the panel's own corner.
+CONTROLS = """[...document.querySelectorAll('.branch-shell')].filter(s => s.getClientRects().length).map(shell => {
+  const from = shell.getBoundingClientRect();
+  const box = e => { const r = e.getBoundingClientRect();
+    return [r.left - from.left, r.top - from.top, r.width, r.height].map(Math.round); };
+  const bar = shell.querySelector('.lane-identity');
+  const buttons = [...shell.querySelectorAll('.lane-identity button, .step-workbench button')]
+    .filter(b => ['Pause', 'Cancel'].includes(b.textContent.trim()) && b.getClientRects().length);
+  const on_top = buttons.every(b => { const r = b.getBoundingClientRect();
+    return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+  return {panel: box(shell.querySelector('.step-workbench')), bar: box(bar), clock: box(bar.querySelector('.lane-clock')),
+    name: box(bar.querySelector('.lane-name')), words: buttons.map(b => b.textContent.trim()), buttons: buttons.map(box),
+    on_top, whole: buttons.every(b => b.scrollWidth <= b.clientWidth + 1)};
+})"""
+
+
+@unittest.skipIf(MISSING, MISSING)
+class PauseAndCancel(WorkbenchPage, unittest.TestCase):
+    """While a step runs they stand just right of Work time, and nothing in the panel moves for them."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        run = cls.world.baseline
+        parent = journal.get(cls.world.workspace, run.run, "journey")
+        peer = journey.start(
+            cls.world.workspace,
+            run.project,
+            "linux-x64",
+            "linux-arm64",
+            provider="claude",
+            comparison_parent=parent,
+            model="claude-opus-5-5",
+        )
+        address = "%s/journey.html?project=%s&journey=%s" % (cls.world.address, run.project, run.run)
+        cls.views = {1: address, 2: address + "&compare=1&peer=%s&pane=split" % peer.get("root", peer)["id"]}
+        cls.script = cls.browser.before_every_page(RUNNING)
+        cls.addClassCleanup(cls.browser.stop_before_every_page, cls.script)
+        cls.addClassCleanup(cls.browser.resize, cls.browser.width, cls.browser.height)
+
+    def controls(self, runs, stage=""):
+        self.browser.goto("about:blank", "true")
+        address = self.views[runs] + ("&pretend=" + stage if stage else "")
+        self.browser.goto(
+            address, "document.querySelectorAll('.branch-shell:not([hidden]) .lane-clock').length >= %d" % runs
+        )
+        self.browser.settle(2.0)
+        shown = self.browser.evaluate(CONTROLS)
+        self.assertEqual(len(shown), runs)
+        return shown
+
+    def check(self, runs, width, beside):
+        self.browser.resize(width, 825)
+        still = self.controls(runs)
+        for stage in ("testing", "proposing", "paused"):
+            for before, now in zip(still, self.controls(runs, stage)):
+                with self.subTest(runs=runs, width=width, stage=stage):
+                    for part in ("panel", "bar", "clock", "name"):
+                        self.assertEqual(now[part], before[part], part + " moved or changed size")
+                    self.assertEqual(now["words"], [] if stage == "paused" else ["Pause", "Cancel"])
+                    if stage == "paused":
+                        continue
+                    self.assertTrue(now["on_top"], "something covers a button")
+                    self.assertTrue(now["whole"], "a button's words are cut")
+                    (left, top, wide, high), (second, *_rest) = now["buttons"]
+                    clock_left, clock_top, clock_wide, clock_high = now["clock"]
+                    self.assertGreaterEqual(second, left + wide, "Cancel comes after Pause")
+                    if beside:
+                        self.assertTrue(0 < left - clock_left - clock_wide <= 16, "not just right of Work time")
+                        self.assertAlmostEqual(top + high / 2, clock_top + clock_high / 2, delta=2)
+                        self.assertLessEqual(second + _rest[1], now["bar"][0] + now["bar"][2])
+                    else:
+                        self.assertGreaterEqual(top, now["bar"][1], "not in the row under the run")
+
+    def test_beside_work_time_in_one_run_and_in_both_side_by_side(self):
+        self.check(1, 1440, beside=True)
+        self.check(1, 640, beside=True)
+        self.check(2, 1440, beside=True)
+        self.check(2, 1180, beside=True)  # here the action row the app takes away is taller
+
+    def test_in_the_row_below_where_there_is_no_room(self):
+        self.check(2, 1000, beside=False)
+
+    def test_each_presses_the_apps_own_button_once(self):
+        self.browser.resize(1440, 825)
+        self.controls(1, "testing")
+        for words, asked in (("Pause", "pause"), ("Cancel", "cancel")):
+            self.browser.evaluate("window.sent.length = 0")
+            self.click_text(".lane-identity > .up-run-controls button", words)
+            self.browser.wait_for("window.sent.length")
+            self.browser.settle(0.5)
+            self.assertEqual(self.browser.evaluate("window.sent"), [asked])
+
+
+# What a connected Codex account might list. Nothing here asks a model anything.
+MODELS = [
+    {"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol", "efforts": ["medium", "high"], "default_effort": "high"},
+    {"id": "gpt-6-sol", "name": "GPT-6-Sol", "efforts": ["medium", "high"], "default_effort": "high"},
+]
+# Every answer about the run is read from the server at once and reaches the page much later.
+LATE_ANSWERS = """(() => {
+  const real = window.fetch;
+  window.late = 0;
+  window.fetch = async (address, options = {}) => {
+    const answer = await real(address, options);
+    if (!String(address.url || address).includes('/api/journey?')) return answer;
+    window.late += 1;
+    await new Promise(done => setTimeout(done, 1500));
+    window.late -= 1;
+    return answer;
+  };
+})()"""
+
+
+# A small program with two things that go wrong only on Windows. Every file needs a system header, which
+# the first stage of the analysis does not have.
+SENSOR_LOG = {
+    "src/main.c": "#include <stdio.h>\n#include <string.h>\nint main(int count, char **names) {\n"
+    '    size_t length = strlen(names[count - 1]);\n    printf("%lu letters\\n", length);\n    return 0;\n}\n',
+    "src/store.c": "#include <stdio.h>\nstruct entry {\n    int sensor;\n    long time;\n};\n"
+    "int save(FILE *file, struct entry *entry) {\n    return fwrite(entry, sizeof *entry, 1, file) == 1;\n}\n",
+}
+
+
+@unittest.skipIf(MISSING, MISSING)
+class ResumeBesideTheExamples(WorkbenchPage, unittest.TestCase):
+    """A third example hid the last unfinished check from anyone with a recorded run, at common laptop sizes."""
+
+    SEEN = """(() => {
+        const panel = document.querySelector('#recent-work'), shown = e => Boolean(e && e.getClientRects().length);
+        const rows = [...panel.querySelectorAll(':scope > .project-record')].filter(shown);
+        const small = [...panel.querySelectorAll('.up-first-choice')].filter(choice => {
+            const box = choice.getBoundingClientRect();
+            return [...choice.querySelectorAll('strong, small')].some(e => {
+                const r = e.getBoundingClientRect();
+                return r.top < box.top + 1 || r.bottom > box.bottom - 1;
+            });
+        });
+        const last = document.querySelector('#latest-result');
+        return {
+            rows: rows.length,
+            title: [...panel.querySelectorAll('.up-first-label, .up-first > .up-t')].some(shown),
+            choices: panel.querySelectorAll('.up-first-choice').length,
+            small: small.length,
+            cut: Math.max(0, panel.scrollHeight - panel.clientHeight - 1),
+            last: shown(last),
+            page: Math.max(0, document.documentElement.scrollHeight - innerHeight),
+        };
+    })()"""
+    WHOLE = {"rows": 1, "title": True, "choices": 3, "small": 0, "cut": 0, "last": True, "page": 0}
+
+    def tearDown(self):
+        self.browser.resize(1400, 900)
+
+    def test_it_is_there_in_every_window_where_it_was_with_two_examples(self):
+        for width, height in (
+            (1024, 780),
+            (1024, 800),
+            (1201, 825),
+            (1280, 825),
+            (1280, 864),
+            (1395, 825),
+            (1440, 850),
+            (1440, 864),
+            (1440, 900),
+            (1440, 901),
+            (1920, 825),
+            (1920, 864),
+            (1920, 982),
+        ):
+            with self.subTest(width=width, height=height):
+                self.browser.resize(width, height)
+                self.open("/", "document.querySelector('#recent-work .up-first-choice')")
+                self.until("Boolean(document.querySelector('#latest-result:not([hidden])'))", True)
+                self.browser.settle(1.2)
+                seen = [self.browser.evaluate(self.SEEN)]
+                self.browser.settle(1.5)
+                seen.append(self.browser.evaluate(self.SEEN))
+                self.assertEqual(seen, [self.WHOLE, self.WHOLE], "it must also stay there")
+
+
+class NewCheckInAShortWindow(WorkbenchPage, unittest.TestCase):
+    """At 1366 by 650, a small laptop's browser, all of Target platform was out of sight below Original."""
+
+    SEEN = """(() => {
+        const shown = e => e && e.getClientRects().length;
+        const boxes = [...document.querySelectorAll('.route-controls select')].filter(shown);
+        const row = document.querySelector('.inspect-actions').getBoundingClientRect();
+        const pen = document.createElement('canvas').getContext('2d');
+        const cut = boxes.flatMap(box => {
+            const s = getComputedStyle(box);
+            pen.font = s.font;
+            const room = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+            // The closed box shows a name without what follows the dot.
+            return [...box.options].map(o => o.textContent.trim().split(' \u00b7 ')[0])
+                .filter(name => pen.measureText(name).width > room + 0.5);
+        });
+        return {
+            boxes: boxes.length,
+            room: Math.round(row.top - Math.max(...boxes.map(b => b.getBoundingClientRect().bottom))),
+            cut,
+            labels: Math.max(...[...document.querySelectorAll('.route-controls label')].filter(shown)
+                .map(e => Math.round(e.getBoundingClientRect().height))),
+            beside: new Set(boxes.map(b => Math.round(b.getBoundingClientRect().top))).size === 1,
+            last: Boolean(shown(document.querySelector('#latest-result'))),
+            page: [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth],
+        };
+    })()"""
+
+    def tearDown(self):
+        self.browser.resize(1400, 900)
+
+    def seen(self, width, height):
+        self.browser.resize(width, height)
+        self.open("/", "document.querySelector('#target-os option[value=linux]')")
+        self.until("Boolean(document.querySelector('#latest-result:not([hidden])'))", True)
+        self.browser.evaluate(
+            """(() => { for (const id of ['original', 'target']) {
+                const box = document.querySelector('#' + id + '-os');
+                box.value = 'linux';
+                box.dispatchEvent(new Event('change', {bubbles: true}));
+            } document.querySelector('.route-controls').scrollTop = 0; })()"""
+        )
+        self.browser.settle(0.8)
+        return self.browser.evaluate(self.SEEN)
+
+    def test_both_platforms_are_in_sight_with_whole_names(self):
+        for width, height in (
+            (1024, 640),
+            (1100, 700),
+            (1279, 640),
+            (1280, 590),
+            (1280, 640),
+            (1280, 720),
+            (1366, 600),
+            (1366, 650),
+            (1440, 700),
+            (1536, 730),
+            (1920, 600),
+        ):
+            with self.subTest(width=width, height=height):
+                seen = self.seen(width, height)
+                self.assertEqual((seen["boxes"], seen["cut"], seen["page"]), (4, [], [0, 0]))
+                self.assertGreaterEqual(seen["room"], 0, "the row with the button covers a box")
+                self.assertLess(seen["labels"], 25, "a label takes two lines")
+                self.assertEqual(seen["beside"], width >= 1280)
+                self.assertEqual(seen["last"], width >= 1280 and height > 630)
+        self.assertNoErrors()
+
+    def test_a_window_with_room_is_as_it_was(self):
+        for width, height in ((1280, 800), (1366, 790), (1440, 900), (1920, 1080)):
+            with self.subTest(width=width, height=height):
+                seen = self.seen(width, height)
+                self.assertEqual((seen["boxes"], seen["beside"], seen["last"]), (4, False, True))
+                self.assertGreater(seen["room"], 0)
+
+
+class TheHeadingFits(WorkbenchPage, unittest.TestCase):
+    """The result of a finished check ended in "Lin..." in every window from 1100 to 1600 wide, a laptop's included."""
+
+    SIZE = """(() => {
+        const title = [...document.querySelectorAll('#codex-shell .board-input h2')].find(e => e.clientWidth);
+        const style = getComputedStyle(title), panel = document.querySelector('.step-workbench').getBoundingClientRect();
+        return {
+            text: title.textContent, cut: title.scrollWidth - title.clientWidth, size: parseFloat(style.fontSize),
+            high: Math.round(title.getBoundingClientRect().height), panel: Math.round(panel.height),
+            own: title.style.cssText,
+        };
+    })()"""
+
+    def tearDown(self):
+        self.browser.resize(1400, 900)
+
+    def measured(self, width, height=800):
+        self.browser.resize(width, height)
+        self.browser.settle(0.9)
+        self.panel_and_page()
+        return self.browser.evaluate(self.SIZE)
+
+    def test_the_whole_result_is_in_sight_and_nothing_else_changes(self):
+        self.workbench(self.world.finished, "complete")
+        wide = self.measured(1920, 1080)
+        self.assertEqual((wide["cut"], wide["own"]), (0, ""), "one that fits is left alone")
+        self.assertEqual(wide["text"], "6/6 target checks passed on Linux ARM64")
+        for width in (1100, 1280, 1366, 1440, 1536, 1600):
+            with self.subTest(width):
+                fitted = self.measured(width)
+                self.assertEqual((fitted["cut"], fitted["text"]), (0, wide["text"]))
+                self.assertGreater(fitted["size"], 20)
+                # The same page without our fit: the same panel and the same row.
+                plain = self.browser.evaluate(
+                    """(() => {
+                    const title = [...document.querySelectorAll('#codex-shell .board-input h2')].find(e => e.clientWidth);
+                    const own = title.style.cssText;
+                    title.style.cssText = '';
+                    const found = %s;
+                    title.style.cssText = own;
+                    return found;
+                })()"""
+                    % self.SIZE
+                )
+                self.assertGreater(plain["cut"], 0, "it fits here anyway, so this proves nothing")
+                self.assertAlmostEqual(fitted["high"], plain["high"], delta=1)
+                self.assertEqual(fitted["panel"], plain["panel"])
+        # It gets its own size back when there is room again.
+        again = self.measured(1920, 1080)
+        self.assertEqual((again["size"], again["own"]), (wide["size"], ""))
+        self.assertNoErrors()
+
+    def test_a_very_long_one_stays_readable(self):
+        """It is never smaller than 70% of its size. What is still too long is cut off as before."""
+        self.workbench(self.world.finished, "complete")
+        wide = self.measured(1920, 1080)
+        self.browser.evaluate(
+            "[...document.querySelectorAll('#codex-shell .board-input h2')].find(e => e.clientWidth)"
+            ".textContent = 'a very long heading '.repeat(12)"
+        )
+        long = self.measured(1900, 1080)
+        self.assertGreater(long["cut"], 0)
+        self.assertAlmostEqual(long["size"], wide["size"] * 0.7, delta=0.2)
+        self.assertEqual(long["panel"], wide["panel"])
+
+
+class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
+    """What was found was sent to the model and shown to nobody. The page said that Clang had stopped at <stdio.h>."""
+
+    def analyzed(self, files, earlier=False):
+        """A check that waits after Analyze, with no model. `earlier` is one saved before the two computers were compared."""
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as archive:
+            for name, text in files.items():
+                archive.writestr("sensor-log/" + name, text)
+        build = "cmake_minimum_required(VERSION 3.16)\nproject(log C)\nadd_executable(log src/main.c)\n"
+        with zipfile.ZipFile(raw, "a") as archive:
+            archive.writestr("sensor-log/CMakeLists.txt", build)
+        workspace = self.world.workspace
+        view = application.import_submission("sensor-log.zip", raw.getvalue(), self.id(), workspace, draft=True)
+        project = view["project"]["id"]
+        run = journey.start(workspace, project, "linux-x64", "windows-x64", self.id() + str(earlier))
+        identifier = run.get("root", run)["id"]
+        shown = journey.status(workspace, identifier)
+        journey.decide(
+            workspace,
+            identifier,
+            shown["decision_hash"],
+            "baseline_skip",
+            "owner",
+            options={"inspect_only": True},
+            defer=True,
+        )
+        old = patch("mission_control_next.llvm_clang.local_analysis._read_as_both")
+        with old if earlier else nullcontext():
+            journey.advance(workspace, identifier)
+        self.browser.goto(
+            "%s/journey.html?project=%s&journey=%s" % (self.world.address, project, identifier),
+            "document.querySelector('#codex-shell .journey-decision h2')",
+        )
+        self.browser.settle(1.5)
+        self.said = self.text("#codex-shell .journey-decision p")
+        # Its lines matter here, so the text is read as it is.
+        self.terminal = self.browser.evaluate("document.querySelector('#codex-shell .terminal-output').innerText")
+        self.signal = self.browser.evaluate("document.querySelector('#codex-shell .terminal-pane').dataset.signal")
+        return self.browser.evaluate(HEADING)
+
+    def test_what_was_found_is_said_and_listed_last(self):
+        self.assertEqual(self.analyzed(SENSOR_LOG), "Local inspection complete")
+        self.assertEqual(
+            self.said,
+            "Found 2 possible problems. Connect a provider for a repair proposal or continue with this source.",
+        )
+        self.assertNotIn("View diagnostic", self.texts(ACTIONS))
+        self.assertEqual(self.signal, "recorded", "a system header of the target that is not here is no failure")
+        last = self.terminal.rstrip().split("\n")[-3:]
+        self.assertEqual(last[0], "Found 2 possible problems.")
+        self.assertTrue(last[1].startswith("• sensor-log/src/main.c line 5: The format and the value do not match"))
+        self.assertTrue(last[2].startswith("• sensor-log/src/store.c line 4: 'entry' is saved or read as raw bytes"))
+        self.assertIn("read all 2 files in full", self.terminal)
+        # The newest lines are the ones in sight, and nothing on the page grew for them.
+        in_sight = """(() => { const box = document.querySelector('#codex-shell .terminal-output');
+            return box.scrollHeight - box.scrollTop - box.clientHeight; })()"""
+        self.assertLess(self.browser.evaluate(in_sight), 4)
+        sizes = self.browser.evaluate(PANEL_AND_PAGE)
+        self.assertFalse(sizes["scrolls_down"] or sizes["scrolls_across"], sizes)
+        self.assertNoErrors()
+
+    def where_it_opens(self):
+        """Where the list's first line is below the top of the output, and how far the output is from its end."""
+        return self.browser.evaluate(
+            """(() => {
+            const box = document.querySelector('#codex-shell .terminal-output'), all = document.createRange();
+            all.selectNodeContents(box);
+            let first = null;
+            const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()) {
+                const node = walker.currentNode, at = /^Found [0-9]+ possible problems[.]$/m.exec(node.data);
+                if (at) { first = document.createRange(); first.setStart(node, at.index); first.setEnd(node, at.index + 1); }
+            }
+            return {
+                below: Math.round(first.getBoundingClientRect().top - box.getBoundingClientRect().top),
+                left: Math.round(box.scrollHeight - box.scrollTop - box.clientHeight),
+                jump: !box.closest('.terminal-pane').querySelector('.jump-latest').hidden,
+            };
+        })()"""
+        )
+
+    def test_a_list_that_does_not_fit_opens_where_it_starts(self):
+        """On a projector only the end of it was in sight: half of the first problem, or the last few of many."""
+        many = "".join("long f%d(int *p) { return (long)p; }\n" % n for n in range(30))
+        self.analyzed({"src/main.c": many + "int main(void) { return 0; }\n"})
+        self.assertTrue(self.said.startswith("Found 30 possible problems."), self.said)
+        opened = self.where_it_opens()
+        self.assertTrue(0 <= opened["below"] <= 20, opened)
+        self.assertGreater(opened["left"], 200, "there must be more of it than fits")
+        self.assertFalse(opened["jump"], "nobody scrolled")
+        sizes = self.browser.evaluate(PANEL_AND_PAGE)
+        self.assertFalse(sizes["scrolls_down"] or sizes["scrolls_across"], sizes)
+
+        # The page's own layout does not move it away from there.
+        box = "document.querySelector('#codex-shell .terminal-output')"
+        shorten = box + ".style.setProperty('max-height', (%s.offsetHeight - %%d) + 'px', 'important')" % box
+        self.browser.evaluate(shorten % 30)
+        self.browser.settle(0.6)
+        after = self.where_it_opens()
+        self.assertAlmostEqual(after["below"], opened["below"], delta=3)
+        self.assertFalse(after["jump"])
+
+        # A person scrolls down. It stays where they put it, and the button to the end is there.
+        x, y = self.browser.evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(%s.getBoundingClientRect())" % box)
+        self.browser._command("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=90)
+        self.browser.settle(0.8)
+        scrolled = self.where_it_opens()
+        self.assertLess(scrolled["below"], -40)
+        self.assertTrue(scrolled["jump"])
+        self.browser.evaluate(shorten % 10)
+        self.browser.settle(0.6)
+        self.assertEqual(
+            self.where_it_opens()["below"], scrolled["below"], "it moved a person away from what they read"
+        )
+        self.browser.evaluate(box + ".closest('.terminal-pane').querySelector('.jump-latest').click()")
+        self.browser.settle(0.6)
+        self.assertLess(self.where_it_opens()["left"], 4, "the button goes to the end")
+        self.browser.evaluate(shorten % 10)
+        self.browser.settle(0.6)
+        self.assertLess(self.where_it_opens()["left"], 4, "and it stays there")
+        self.assertNoErrors()
+
+    def test_what_is_not_about_the_move_is_listed_apart(self):
+        """Most of what is found in real projects is an ordinary bug, found without looking at either computer."""
+        leak = "#include <stdlib.h>\nint leak(void) { char *p = malloc(4); if (!p) return 1; p[0] = 1; return p[0]; }\n"
+        bug = "long address(int *p) { return (long)p; }\n"
+        end = "int main(void) { return 0; }\n"
+        for code, about, others in ((leak + bug + end, 1, 1), (leak + end, 0, 1), (bug + end, 1, 0)):
+            with self.subTest(about=about, others=others):
+                self.analyzed({"src/main.c": code})
+                count = about + others
+                first = "Found %d possible problem%s." % (count, "" if count == 1 else "s")
+                self.assertTrue(self.said.startswith(first), self.said)
+                rows = self.terminal.rstrip().split("\n")
+                rows = [row for row in rows[len(rows) - 1 - rows[::-1].index(first) :] if row.strip()]
+                self.assertEqual(rows[0], first)
+                if about:
+                    self.assertIn("This type is too small for an address", rows[1])
+                if others:
+                    self.assertEqual(rows[1 + about], "Not about the move:")
+                    self.assertIn("Possible bug at line", rows[2 + about])
+                self.assertEqual(len(rows), 1 + about + (1 + others if others else 0), rows)
+        self.assertNoErrors()
+
+    def test_only_our_own_line_decides_where_it_opens(self):
+        """A tool or a project can write the same words, before our list or quoted inside it."""
+        self.analyzed(SENSOR_LOG)
+        rows = ["$ clang main.c", "Found 2 possible problems."] + ["older line %d" % n for n in range(60)]
+        rows += ["", "Found 2 possible problems.", "\u2022 a.c line 1: first"]
+        rows += ["\u2022 a.c line %d: it says: Found 2 possible problems." % n for n in range(2, 60)]
+        show = """(async () => {
+            const url = performance.getEntriesByType('resource').map(r => r.name).find(n => n.includes('/terminal.js'));
+            const area = document.querySelector('#codex-shell .working-area').cloneNode(false), host = document.createElement('div');
+            area.style.cssText = 'position: fixed; inset: 0; z-index: 99; display: block';
+            host.innerHTML = '<div class="output-picker" hidden></div>';
+            document.body.append(area); area.append(host);
+            const terminal = (await import(url)).createTerminal(host);
+            terminal.update(%s, true, 'Recorded', {local: true, opensAt: %s});
+            const box = host.querySelector('.terminal-output');
+            box.style.cssText = 'display: block; height: 200px; max-height: 200px; overflow: auto; flex: none';
+            await new Promise(done => setTimeout(done, 400));
+            const r = box.getBoundingClientRect(), left = () => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight);
+            const line = new Set();
+            for (let y = 10; y < 70; y += 4) line.add(document.caretRangeFromPoint(r.x + 40, r.y + y).startContainer.data.trim());
+            const before = left();
+            host.querySelector('.jump-latest').click();
+            await new Promise(done => setTimeout(done, 400));
+            const after = left();
+            terminal.destroy(); area.remove();
+            return [[...line].filter(Boolean).slice(0, 2), before, after];
+        })()"""
+        text = json.dumps("\n".join(rows))
+        seen, left, after = self.browser.evaluate(show % (text, json.dumps("Found 2 possible problems.")))
+        self.assertEqual(
+            seen, ["Found 2 possible problems.", "\u2022 a.c line 1: first"], "not an older or a quoted one"
+        )
+        self.assertGreater(left, 800)
+        self.assertLess(after, 4, "the button goes to the end, also before anyone scrolls")
+        for nothing in ("", "Found 3 possible problems."):
+            self.assertLess(self.browser.evaluate(show % (text, json.dumps(nothing)))[1], 4, "it rests at the end")
+        self.assertNoErrors()
+
+    def test_an_earlier_analysis_looks_as_it_did(self):
+        self.assertEqual(self.analyzed(SENSOR_LOG, earlier=True), "Local inspection incomplete")
+        self.assertIn("could not find <stdio.h>", self.said)
+        self.assertIn("View diagnostic", self.texts(ACTIONS))
+        self.assertEqual(self.signal, "error")
+        self.assertNotIn("Found", self.terminal)
+        self.assertNotIn("•", self.terminal)
+        self.assertNoErrors()
+
+    def test_nothing_found_does_not_claim_there_is_nothing(self):
+        clean = {"src/main.c": '#include <stdio.h>\nint main(void) { return puts("ready") < 0; }\n'}
+        self.assertEqual(self.analyzed(clean), "Local inspection complete")
+        self.assertTrue(self.said.startswith("Found nothing to report. Connect a provider"))
+        self.assertTrue(
+            self.terminal.rstrip().endswith("Found nothing to report.\nThat does not mean there is nothing to find.")
+        )
+        self.assertNoErrors()
+
+    def test_a_real_error_is_still_an_error(self):
+        broken = {"src/main.c": "int main(void) { return undeclared_name; }\n"}
+        self.assertEqual(self.analyzed(broken), "Local inspection incomplete")
+        self.assertIn("View diagnostic", self.texts(ACTIONS))
+        self.assertEqual(self.signal, "error")
+        self.assertIn("undeclared_name", self.terminal)
+        self.assertNoErrors()
+
+
+@unittest.skipIf(MISSING, MISSING)
+class ChoosingAModel(WorkbenchPage, unittest.TestCase):
+    """The run panel kept the old model for up to ten seconds, and the old review code with it."""
+
+    def setUp(self):
+        super().setUp()
+        listed = patch(
+            "mission_control_next.ai.shared.catalog.read",
+            lambda workspace, provider: [dict(model) for model in MODELS] if provider == "codex" else [],
+        )
+        listed.start()
+        self.addCleanup(listed.stop)
+        project = self.world.baseline.project
+        started = journey.start(
+            self.world.workspace, project, "linux-x64", "linux-arm64", "Choosing a model: " + self.id()
+        )
+        self.run_id = started.get("root", started)["id"]
+        self.browser.goto(
+            "%s/journey.html?project=%s&journey=%s" % (self.world.address, project, self.run_id),
+            "document.querySelector('#codex-shell .lane-name')?.textContent.includes('gpt-6.1-sol')",
+        )
+        self.browser.settle(1.5)
+
+    def choose(self, model):
+        self.browser.click("#select-primary-model")
+        self.browser.wait_for("document.querySelector('dialog[open] option[value=\"%s\"]')" % model)
+        self.browser.evaluate(
+            """(() => { const pick = document.querySelector('dialog[open] option[value="%s"]').closest('select');
+                pick.value = '%s'; pick.dispatchEvent(new Event('change', {bubbles: true})); })()"""
+            % (model, model)
+        )
+        self.click_text("dialog[open] button", "Use model")
+        self.browser.wait_for("!document.querySelector('dialog[open]')")
+
+    def shown(self):
+        return [self.text("#codex-shell .lane-name"), self.text("#codex-shell .terminal-provider")]
+
+    def test_the_run_panel_names_the_chosen_model_at_once(self):
+        for model in ("gpt-6-sol", "gpt-6.1-sol", "gpt-6-sol"):
+            self.choose(model)
+            self.assertEqual(journey.status(self.world.workspace, self.run_id)["selected_model"], model)
+            name, tag = self.shown()
+            self.assertIn(model, name)
+            self.assertEqual(tag, model)
+            self.assertIn("not asked yet", name, "nothing has been requested from it")
+            self.assertNotIn("requested", name)
+        self.assertNoErrors()
+
+    def test_an_answer_read_before_the_choice_does_not_bring_the_old_model_back(self):
+        self.browser.evaluate(LATE_ANSWERS)
+        self.browser.wait_for("window.late > 0", seconds=20)
+        self.choose("gpt-6-sol")
+        self.browser.wait_for("window.late === 0", seconds=20)
+        self.browser.settle(0.5)
+        self.assertIn("gpt-6-sol", self.shown()[0])
+        self.assertNoErrors()
+
+    def test_the_next_step_works_straight_after_a_choice(self):
+        before = len(journey.status(self.world.workspace, self.run_id)["plan"]["baseline_cases"])
+        self.choose("gpt-6-sol")
+        self.click_text(ACTIONS, "Manage checks")
+        self.browser.wait_for("document.querySelector('dialog[open] .case-actions')")
+        self.browser.evaluate(
+            "[...document.querySelectorAll('dialog[open] .case-actions button')]"
+            ".find(button => button.textContent.trim() === 'Remove').click()"
+        )
+        self.browser.settle(2.0)
+        after = len(journey.status(self.world.workspace, self.run_id)["plan"]["baseline_cases"])
+        self.assertEqual(after, before - 1, "the page sent the review code from before the choice")
+        self.assertNoErrors()
+        self.browser.evaluate("document.querySelector('dialog[open]')?.close()")
 
 
 @unittest.skipIf(MISSING, MISSING)

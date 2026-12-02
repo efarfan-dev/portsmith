@@ -423,6 +423,7 @@ async function main() {
     pickPrimaryModel(primaryPicker,current,async choice=>{
       const updated=await api.action("journey-select-model",{identifier,decision_hash:current.decision_hash,...choice});
       update(updated,"codex");
+      await primaryView.refresh(updated);      // the run panel too, with the new review code: it used to wait for its next look
     });
   };
   function comparisonRuns() {

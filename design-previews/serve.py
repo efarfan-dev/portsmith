@@ -57,6 +57,8 @@ def kokoro():
     global _kokoro
     with _kokoro_lock:
         if _kokoro is None:
+            # onnxruntime reports its use to Microsoft unless this is set before it is loaded.
+            os.environ["ORT_DISABLE_TELEMETRY"] = "1"
             import numpy as np
             from kokoro_onnx import Kokoro
 
@@ -247,6 +249,8 @@ class Handler(BaseHTTPRequestHandler):
                 for k, v in available_mac_voices().items()
             ]
             return self._send(200, json.dumps(voices).encode(), "application/json")
+        if "\\" in path or ":" in path:  # on Windows this could name another computer
+            return self._send(404, b"Not found", "text/plain")
         target = (ROOT / path.lstrip("/")).resolve()
         if target.is_dir():
             target = target / "index.html"

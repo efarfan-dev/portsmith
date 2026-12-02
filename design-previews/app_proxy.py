@@ -215,6 +215,8 @@ class Handler(serve.Handler):
                     parts.append(name + ":missing")
             return self._send(200, "|".join(parts).encode(), "text/plain; charset=utf-8")
         if path.startswith("/__up/"):
+            if "\\" in path or ":" in path or path[6:].startswith("/"):
+                return self._app()  # on Windows such a name could be on another computer
             target = (UPGRADE / path[6:]).resolve()
             if UPGRADE not in target.parents or not target.is_file():
                 return self._app()  # the app builds some of the look's files itself (wide-<page>.css)

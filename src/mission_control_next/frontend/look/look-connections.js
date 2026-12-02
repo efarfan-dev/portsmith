@@ -41,18 +41,21 @@ export function setupConnectionHelp({ h, scan }) {
     // The card's own status wins: an account whose sign-in expired, changed or was signed out is not connected, whatever was chosen.
     const seen = id => document.querySelector('.connection-signals a[href="#' + id + '-connection"]')?.dataset.state;
     const broken = id => ["signed_out", "expired", "changed"].includes(seen(id === "actions" ? "github" : id));
+    // An account can be chosen while its last check got no answer, such as with no internet. Then nothing here says it is connected.
+    const unsure = id => ["unavailable", "offline", "rate_limited", "client_changed"].includes(seen(id === "actions" ? "github" : id));
+    const allSure = !["codex", "github"].some(unsure);
     const reached = id => broken(id) ? 0 : connState[id];
     const todo = ["codex", "github", "actions"].filter(id => reached(id) < 3);          // Claude is optional, so it never holds anything up
     for (const [id, card] of Object.entries(CARDS)) {
       const row = document.querySelector(id === "actions" ? "#repository-settings" : "#" + id + "-connection");
       if (!row) continue;
-      const done = reached(id), again = broken(id) && id !== "actions", after = todo.find(other => other !== id), key = JSON.stringify([done, after || "", connState.repo, again]);
+      const done = reached(id), again = broken(id) && id !== "actions", after = todo.find(other => other !== id), key = JSON.stringify([done, after || "", connState.repo, again, unsure(id), allSure]);
       let block = row.querySelector(":scope > .up-howto");
       if (block && block.dataset.key === key) continue;
       block?.remove();
       block = h("section", "up-howto"); block.dataset.key = key; block.dataset.done = done;
       block.setAttribute("aria-label", "How to connect " + card.name);
-      const head = h("header"); head.append(h("small", null, done === 3 ? "Connected" : again ? "Sign in again" : "How to connect"), h("b", null, card.tag));
+      const head = h("header"); head.append(h("small", null, done === 3 ? (unsure(id) ? "Chosen" : "Connected") : again ? "Sign in again" : "How to connect"), h("b", null, card.tag));
       const list = h("ol");
       card.steps.forEach((text, i) => {
         const item = h("li", i < done ? "done" : i === done ? "now" : "todo");
@@ -68,12 +71,15 @@ export function setupConnectionHelp({ h, scan }) {
       else {
         block.append(head);                                                          // once connected, one quiet line is enough
         const foot = h("footer");
-        foot.append(h("span", null, id === "actions" && connState.repo ? "Ready. Checks run in " + connState.repo + "." : card.name + " is connected."));
+        const inRepo = id === "actions" && connState.repo;
+        foot.append(h("span", null, unsure(id)
+          ? (inRepo ? "Checks run in " + connState.repo + ". GitHub could not be checked." : card.name + " is chosen. Its connection could not be checked.")
+          : inRepo ? "Ready. Checks run in " + connState.repo + "." : card.name + " is connected."));
         if (after) {
           const go = h("button", "up-howto-go", "Next: " + CARDS[after].name); go.type = "button";
           go.addEventListener("click", () => jump(CARDS[after].link));
           foot.append(go);
-        } else foot.append(h("em", null, "Everything needed is connected."));
+        } else if (allSure) foot.append(h("em", null, "Everything needed is connected."));
         block.append(foot);
       }
       const anchor = id === "actions" ? row.querySelector(":scope > .button-row, :scope > .repository-actions, :scope > .up-floor") : row.querySelector(":scope > .connection-copy")?.nextSibling;

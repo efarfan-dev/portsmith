@@ -51,11 +51,13 @@ export function setupWorkbenchLook({ h, tabInk }) {
 
   /* ---------- Workbench: while a step is running ----------
      While a step runs, the app shows Pause and Cancel at the panel's top-right corner, where the
-     processor now sits, and leaves "Stage details" alone in the action row. The action row is
-     where actions belong, so Pause and Cancel are shown there instead (and "Stage details" steps
-     aside until the run stops). These are stand-ins: pressing one presses the app's own button,
-     and they copy its wording and whether it can be pressed. If the stand-ins are ever missing,
-     the app's own buttons show as before. */
+     processor now sits. The owner's call: they stand just to the right of Work time instead, in
+     room that is always kept for them, so nothing moves when a run starts or stops. They belong
+     to Work time and not to the action row, because the app takes that row away while a step
+     runs. (They used to be put in it, so they were missing exactly then.) In a narrow panel they
+     stand where that row was; the styles choose (look-workbench-and-dialogs.css). These are
+     stand-ins: pressing one presses the app's own button, and they copy its wording and whether
+     it can be pressed. If the stand-ins are ever missing, the app's own buttons show as before. */
   /* Fitting the panels measures the page twice over, which costs tens of milliseconds, and this
      used to run after every change anywhere on the page. It now runs only when what it depends on
      has changed: the window size, which runs are shown, and the words and buttons in each run's
@@ -76,14 +78,15 @@ export function setupWorkbenchLook({ h, tabInk }) {
   function runControls() {
     if (document.body.dataset.page !== "workspace") return;
     for (const shell of document.querySelectorAll(".branch-shell")) {
-      const source = shell.querySelector(".journey-controls"), strip = shell.querySelector(".lane-identity .choice-strip");
-      if (!source || !strip) continue;
-      for (const b of strip.querySelectorAll("button:not(.up-stage-details)")) if (b.textContent.trim() === "Stage details") b.classList.add("up-stage-details");
+      const source = shell.querySelector(".journey-controls"), clock = shell.querySelector(":scope > .lane-identity > .lane-clock");
+      if (!source || !clock) continue;
+      for (const b of shell.querySelectorAll(".lane-identity .choice-strip button:not(.up-stage-details)")) if (b.textContent.trim() === "Stage details") b.classList.add("up-stage-details");
       const live = source.hidden ? [] : [...source.querySelectorAll("button")];
-      let mine = strip.querySelector(":scope > .up-run-controls");
+      let mine = shell.querySelector(":scope > .lane-identity > .up-run-controls");
       if (!live.length) {mine?.remove(); shell.classList.remove("up-running"); continue;}
       const key = live.map(b => b.textContent.trim() + (b.disabled ? "!" : "")).join("|");
       if (!mine || mine.dataset.key !== key) {
+        const at = mine ? [...mine.children].indexOf(document.activeElement) : -1;
         mine?.remove();
         mine = h("div", "up-run-controls"); mine.dataset.key = key;
         live.forEach((original, i) => {
@@ -91,7 +94,8 @@ export function setupWorkbenchLook({ h, tabInk }) {
           stand.addEventListener("click", () => shell.querySelectorAll(".journey-controls button")[i]?.click());
           mine.append(stand);
         });
-        strip.prepend(mine);
+        clock.after(mine);
+        if (at >= 0) mine.children[at]?.focus({preventScroll: true});      // someone using the keyboard stays where they were
       }
       shell.classList.add("up-running");
     }
@@ -243,6 +247,9 @@ export function setupWorkbenchLook({ h, tabInk }) {
     if (layout.dataset.upLanes !== lanes) layout.dataset.upLanes = lanes;
     const before = [layout.style.getPropertyValue("--up-lane"), layout.style.getPropertyValue("--up-stage")];
     const tall = list => Math.ceil(Math.max(0, ...list.map(el => el.getBoundingClientRect().height)));
+    /* The panels are measured with every heading at its full size, so they never depend on its fit. */
+    const titles = panels.flatMap(panel => [...panel.querySelectorAll(".board-input > div > :is(h2, strong)")]);
+    for (const title of titles) {title.style.removeProperty("font-size"); title.style.removeProperty("line-height");}
     /* With the minimums taken off, each part is as tall as its own contents. Read the run bars
        first, then (with the bars' height in place) the stage panels. All in one go, before the
        page is drawn again, so nothing is seen to move. */
@@ -258,6 +265,16 @@ export function setupWorkbenchLook({ h, tabInk }) {
     const stage = Math.ceil(Math.max(0, tall(panels) - lane, ...readouts));
     if (lane && stage) layout.style.setProperty("--up-stage", stage + "px");
     else {layout.style.removeProperty("--up-lane"); layout.style.removeProperty("--up-stage");}
+    /* A heading that is cut off on its one line gets smaller until it fits, down to 70%. Its line stays
+       as tall as it was, so nothing around it moves. "6/6 target checks passed on Linux ARM64" ended in
+       "Lin..." in every window from 1100 to 1600 wide. */
+    for (const title of titles) {
+      const style = getComputedStyle(title);
+      if (style.whiteSpace !== "nowrap" || !title.clientWidth || title.scrollWidth <= title.clientWidth) continue;
+      const fits = parseFloat(style.fontSize) * Math.max(.7, title.clientWidth / title.scrollWidth);
+      title.style.setProperty("line-height", style.lineHeight, "important");
+      title.style.setProperty("font-size", Math.floor(fits * 10) / 10 + "px", "important");
+    }
     if (layout.dataset.upRows) delete layout.dataset.upRows;
     return before;
   }

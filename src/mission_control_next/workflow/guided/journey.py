@@ -648,6 +648,12 @@ def _repair_attempts(requests: Any, workspace: Path, records: Any) -> Any:
     return proposal, attempts, actual_model
 
 
+def _original_platform(value: Any, root: Any) -> Optional[dict[str, Any]]:
+    """The computer the code was first built for, or None when the check does not say or it is not one we know."""
+    chosen = (value.get("plan") or {}).get("original") or root["document"].get("original")
+    return wire.PLATFORMS.get(chosen)
+
+
 def _execution_scope(
     github: Any, current: Any, plans: Any, root: Any, executions: Any, states: Any, records: Any, workspace: Path
 ) -> tuple[Any, Any, dict[str, Any]]:
@@ -2074,9 +2080,8 @@ def advance(
             ]
             if not old:
                 objects: dict[str, bytes] = {}
-                analysis = analyze(
-                    files, wire.PLATFORMS[root["document"]["target"]], cancel=token, object_blobs=objects
-                )
+                target, original = wire.PLATFORMS[root["document"]["target"]], _original_platform(value, root)
+                analysis = analyze(files, target, cancel=token, object_blobs=objects, original=original)
                 if not token.is_set():
                     journal.append(
                         workspace,

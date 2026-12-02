@@ -10,8 +10,10 @@ import { icon } from "../shared/icons.js";
 
 const chip = createCPU();
 const examples = [
-  {name:"Thermal Drift", glyph:"sensor", description:"C++ sensor monitor · English", file:"thermal-drift-cpp.zip", original:["windows","x86_64"]},
-  {name:"Shopping Total", glyph:"receipt", description:"C checkout · Spanish", file:"shopping-total.zip", original:["windows","x86_64"]},
+  {name:"Thermal Drift", glyph:"sensor", description:"C++ sensor monitor · English", file:"thermal-drift-cpp.zip", original:["windows","x86_64"], target:["linux","arm64"]},
+  {name:"Shopping Total", glyph:"receipt", description:"C checkout · Spanish", file:"shopping-total.zip", original:["windows","x86_64"], target:["linux","arm64"]},
+  // A real library, exactly as its authors publish it. Its fault showed on Windows, so it goes the other way.
+  {name:"mio", glyph:"mapped", description:"C++ library · Real bug", file:"mio.zip", original:["linux","x86_64"], target:["windows","x86_64"]},
 ];
 // The example being loaded, and the one whose draft is open: choosing it again makes no second draft.
 let exampleLoading = null, exampleOpen = null;
@@ -123,7 +125,7 @@ async function select(file, example) {
   $("#setup-validation").hidden=true;
   try {
     const scope = example
-      ? {original:platformId(profiles,...example.original),target:platformId(profiles,"linux","arm64")}
+      ? {original:platformId(profiles,...example.original),target:platformId(profiles,...example.target)}
       : route();
     if (example) {
       const response=await fetch("/examples/"+example.file);

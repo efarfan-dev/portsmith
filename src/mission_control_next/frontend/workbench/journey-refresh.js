@@ -14,7 +14,7 @@ export function createJourneyRefresh(journeyContext) {
   syncError.append(syncMessage,button("Refresh status", () => refresh(),"secondary"));
   if (!syncError.hidden) syncError.hidden = true;
   journeyContext.bar.append(syncError);
-  let refreshFailures = 0, nextPoll = 0, refreshing = false, openedProposal = null;
+  let refreshFailures = 0, nextPoll = 0, openedProposal = null;
   let lastAsked = 0;
   let stateMark = null;
   function tickPhaseClock() {
@@ -24,9 +24,28 @@ export function createJourneyRefresh(journeyContext) {
     timing.textContent = Math.floor(seconds/60)+"m "+seconds%60+"s elapsed · Last update "
       +new Date(timing.dataset.updated).toLocaleTimeString();
   }
-  async function refresh(snapshot) {
-    if (journeyContext.stopped || refreshing || (journeyContext.host.parentElement.hidden && !journeyContext.value?.active)) return;
-    refreshing = true;
+  /* Asked again while an answer is on its way (a choice was just saved, say): that answer may have
+     been read before the change, so one more update follows it. It used to be dropped, and the
+     panel kept the older state, and the older review code, until it next asked by itself. */
+  let current = null, following = null;
+  function refresh(snapshot) {
+    if (!current) {
+      current = draw(snapshot).finally(() => { current = null; });
+      return current;
+    }
+    if (following) following.snapshot = snapshot || following.snapshot;
+    else {
+      following = {snapshot};
+      following.done = current.then(() => {
+        const next = following.snapshot;
+        following = null;
+        return refresh(next);
+      });
+    }
+    return following.done;
+  }
+  async function draw(snapshot) {
+    if (journeyContext.stopped || (journeyContext.host.parentElement.hidden && !journeyContext.value?.active)) return;
     lastAsked = Date.now();
     try {
       let next = snapshot;
@@ -74,9 +93,12 @@ export function createJourneyRefresh(journeyContext) {
       }
       const reported = journeyContext.value.provider_model;
       journeyContext.laneModel.textContent = reported || journeyContext.value.selected_model || "Model pending";
-      journeyContext.laneModel.title = reported ? "Reported model" : journeyContext.value.selected_model ? "Requested model" : "Awaiting model selection";
+      // Nothing has been requested until there is an attempt: until then this is only what would be used.
+      const asked = Boolean(journeyContext.value.attempts?.length);
+      journeyContext.laneModel.title = reported ? "Reported model" : !journeyContext.value.selected_model ? "Awaiting model selection"
+        : asked ? "Requested model" : "The model the first request would use";
       journeyContext.laneProvider.textContent = [journeyContext.providerName(journeyContext.provider.dataset.provider),
-        !reported && journeyContext.value.selected_model && "requested",
+        !reported && journeyContext.value.selected_model && (asked ? "requested" : "not asked yet"),
         journeyContext.value.selected_effort && journeyContext.value.selected_effort+" effort"].filter(Boolean).join(" · ");
       journeyContext.clockButton.disabled = !journeyContext.value.run_metrics;
       const reading = usageReadings(journeyContext.value.run_metrics);
@@ -180,7 +202,7 @@ export function createJourneyRefresh(journeyContext) {
       if (syncError.hidden) syncError.hidden = false;
       const message = journeyContext.slot + " · " + e.message;
       if (syncMessage.textContent !== message) syncMessage.textContent = message;
-    } finally { refreshing = false; }
+    }
   }
   // How often to ask the server for this run. Each answer is about half a megabyte and costs
   // the server real work, so the page only keeps up closely (every 2.2 s) while something is
@@ -198,11 +220,11 @@ export function createJourneyRefresh(journeyContext) {
     if (now < nextPoll) return false;
     return !isQuiet() || now - lastAsked >= QUIET_GAP;
   };
-  const wake = () => { lastAsked = 0; if (!document.hidden && Date.now() >= nextPoll) refresh(); };
+  const wake = () => { lastAsked = 0; if (!document.hidden && Date.now() >= nextPoll && !current) refresh(); };
   document.addEventListener("visibilitychange", wake);
   const nudge = () => { lastAsked = 0; };            // look on the next tick, not twice at once
   addEventListener("portsmith:run-changed", nudge);
-  const timer = setInterval(() => { if (due()) refresh(); }, 2200);
+  const timer = setInterval(() => { if (!current && due()) refresh(); }, 2200);
   queueMicrotask(()=>refresh(journeyContext.initialValue));
   return {
     nudge,

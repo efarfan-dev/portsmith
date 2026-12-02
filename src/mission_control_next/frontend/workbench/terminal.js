@@ -203,8 +203,11 @@ export function createTerminal(host) {
     copy.textContent = "Copied";
   });
   let following = true;
+  // The line a finished list starts with, until a person scrolls or goes to another place.
+  let opensAt = "";
   const latest = button("Jump to latest", () => {
     following = true;
+    opensAt = "";
     latest.hidden = true;
     followTail();
     screen.focus({preventScroll:true});
@@ -258,6 +261,7 @@ export function createTerminal(host) {
     const record = screen.querySelector('[data-command="' + number + '"]');
     if (!record) return;
     following = false;
+    opensAt = "";
     latest.hidden = false;
     screen.scrollTop += record.getBoundingClientRect().top - screen.getBoundingClientRect().top - 6;
     screen.focus({preventScroll:true});
@@ -294,9 +298,24 @@ export function createTerminal(host) {
     meter.title = "Log overview · bar height reflects line length";
     meter.setAttribute("aria-hidden","true");
   }
+  // How far down the list starts, or null when there is none. It is the last whole line with these
+  // words: the page writes it after everything the tools said, and a problem can only quote them.
+  function listStart() {
+    if (!opensAt || !screen.lastElementChild) return null;
+    const walker = document.createTreeWalker(screen.lastElementChild, NodeFilter.SHOW_TEXT);
+    let start = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = ("\n" + node.data + "\n").lastIndexOf("\n" + opensAt + "\n");
+      if (at < 0) continue;
+      start = document.createRange();
+      start.setStart(node, at);
+      start.setEnd(node, at + 1);
+    }
+    return start && screen.scrollTop + start.getBoundingClientRect().top - screen.getBoundingClientRect().top - screen.clientTop - 6;
+  }
   const followTail = () => {
     if (following && screen.clientHeight) {
-      screen.scrollTop = screen.scrollHeight;
+      screen.scrollTop = Math.min(screen.scrollHeight, listStart() ?? Infinity);
       lastTop = screen.scrollTop;
       lastSize = size();
     }
@@ -378,6 +397,7 @@ export function createTerminal(host) {
     const match = screen.querySelector("mark");
     if (match) {
       following = false;
+      opensAt = "";
       latest.hidden = false;
       screen.scrollTop += match.getBoundingClientRect().top - screen.getBoundingClientRect().top;
     }
@@ -388,6 +408,10 @@ export function createTerminal(host) {
     if (following && size() !== lastSize) followTail();
     const top = screen.scrollTop;
     const atEnd = screen.scrollHeight - top - screen.clientHeight < 12;
+    if (opensAt && Math.abs(top - lastTop) > 1) {
+      opensAt = "";
+      following = false;
+    }
     if (atEnd) following = true;
     else if (top < lastTop) following = false;
     latest.hidden = atEnd || following;
@@ -433,6 +457,7 @@ export function createTerminal(host) {
       }
       if (next === text) return;
       text = next;
+      opensAt = scope.opensAt || "";
       copy.textContent = "Copy log";
       show();
       if (url) URL.revokeObjectURL(url);

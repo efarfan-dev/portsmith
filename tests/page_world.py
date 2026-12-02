@@ -196,8 +196,10 @@ class World:
         # does not have, so both things are true at once.
         def failed_without_a_model(name):
             run = start(name)
-            decide(run, "baseline_capture", {"inspect_only": True})
-            advance(run)
+            # This one is as it was saved before the two computers were compared: it has to look the same.
+            with patch("mission_control_next.llvm_clang.local_analysis._read_as_both"):
+                decide(run, "baseline_capture", {"inspect_only": True})
+                advance(run)
             decide(run, "keep_after_analysis")
             decide(run, "test")
             advance(run, failing=FAILING)

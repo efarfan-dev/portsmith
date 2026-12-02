@@ -37,12 +37,15 @@ Would you rather install it, or use a command? See the [install guide](docs/inst
 
 ## Try it first
 
-You don't need your own code to see how it works. Portsmith comes with two small projects, and each one has a bug we put in on purpose. Open one from **Start here**.
+You don't need your own code to see how it works. Portsmith comes with three small projects. We put a bug in the first two on purpose. The third is a real library with a real bug. Open one from **Start here**.
 
 | Example | What it is | The bug |
 | --- | --- | --- |
 | **Thermal Drift** | A C++ program that reads temperature sensors | On ARM Linux, a drop of one degree comes out as a rise of 255 |
 | **Shopping Total** | A C checkout program, written in Spanish | The receipt lines come out in the wrong order. You can also read the Spanish code in English |
+| **mio** | A real C++ library for reading and writing files, exactly as its authors publish it | It uses a value it never set. Its test passed on Linux but was stopped on Windows |
+
+You can open all three without using any build minutes. To find mio's bug yourself, you need to build it on Linux and Windows, which uses your GitHub minutes. We ran that check once. [See what happened](docs/real-projects.md#mio-one-fault-of-ours-then-a-real-fault-of-the-librarys).
 
 ![The New check page with the built-in Thermal Drift example selected](docs/screenshots/new-check.webp)
 
@@ -107,6 +110,7 @@ Portsmith works, but it's still a prototype.
 
 **What works**
 - We tried it on nineteen real open-source libraries. It can set up a check for thirteen of them on its own. The four newest haven't been built on real computers yet.
+- **It finds more before any build.** It now reads your code twice, once as each computer would, and shows what's only a problem on the new one. After building that, we wrote 36 small programs, each with a known bug. It found 22. Before, it would have found 6, and a normal compiler found 3. We wrote the bugs and the check ourselves, so we also tried 27 problems from lists by Microsoft, AWS, Alibaba Cloud, Apple and Linaro. It found 9. Before, it would have found 3, and a normal compiler found 2. Many of the others only show up when the program runs, and your code may be different. [See what it finds and what it misses](docs/known-bugs.md).
 - **Our best result so far is a real bug in a library called mio.** Its test passed on Linux but was stopped on Windows, because the library used a value it never set. Portsmith found it without any special setup. An AI model suggested a one-line fix, and now the test passes on both.
 - It can check code for Linux, Mac and Windows, on both Intel/AMD and ARM.
 - **It works in the five most used desktop browsers.** We tried Chrome, Edge, Firefox and Opera on a Mac, plus the engine Safari uses. We haven't tried them all on Windows and Linux yet. In Firefox and Safari, the chat may leave out some glow so it stays smooth.
@@ -134,4 +138,4 @@ The full results, including what went wrong, are in [what happened with real pro
 
 ## License
 
-You can use, change and share Portsmith. It's under the [MIT license](LICENSE). The fonts have their own licenses, which are saved next to the font files.
+You can use, change and share Portsmith. It's under the [MIT license](LICENSE). The fonts have their own licenses, which are saved next to the font files. The mio example belongs to [its authors](https://github.com/mandreyel/mio), who also use the MIT license. Its ZIP includes that license, and a separate one for a script that comes with it.

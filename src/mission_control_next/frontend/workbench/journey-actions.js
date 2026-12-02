@@ -11,7 +11,7 @@ export function createJourneyActions(journeyContext) {
       ]),
     );
     return String(text).replace(
-      /\b(?:task|local|runtime)-[a-f0-9]{12}\b/g,
+      /\b(?:task|local|runtime|platform)-[a-f0-9]{12}\b/g,
       (id) =>
         id.startsWith("task-")
           ? "for this project"

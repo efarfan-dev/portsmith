@@ -55,7 +55,7 @@ export function setupIntake({ h, scan }) {
     setTimeout(() => document.documentElement.classList.remove("up-picking"), 400);
     return found;
   }
-  /* New check's lower-right panel is "Start here" for everyone: two ready-made projects to open,
+  /* New check's lower-right panel is "Start here" for everyone: the ready-made projects to open,
      then either the three steps (first visit) or the latest unfinished check to carry on with
      (anyone with drafts). The app's own list of drafts used to fill this panel under the name
      "Resume"; the full list is still one press away through "All drafts". */

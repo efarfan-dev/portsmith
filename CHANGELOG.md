@@ -35,6 +35,14 @@ checks could not work. These are the faults we found and fixed:
   fix has not been tried on Windows with a real account.
 - Text is always read and written as UTF-8, and ZIPs are the same bytes on every system.
 
+- **A web address or an uploaded file could make Portsmith contact another computer.** A website
+  open in the browser could ask Portsmith for a page file with a name like `\\host\share\x.png`. An
+  uploaded file could put such a name in a `#line` directive. Portsmith worked out where the name
+  was before it checked it. On Windows that contacts the other computer, and Windows may send
+  sign-in details along. Now a web address never becomes a path, and a name from Clang is checked
+  as text first. Our self-tests record every path that Portsmith's own code looks at. We found this
+  by reading the code, and have not tried an attack on Windows. No download had been published.
+
 ### On every system
 
 - **The plain char check and the bug check say how many files they could not read.** They only
@@ -52,6 +60,22 @@ checks could not work. These are the faults we found and fixed:
 - **Tried in the five most used desktop browsers** (Chrome, Edge, Firefox, Safari's engine and
   Opera), on a Mac. In Firefox and Safari's engine, a long result title pushed the icon beside it
   under the processor picture in a small window. It now lines up the same way in all five.
+- **The chat can use a natural British voice, made on your own computer.** It is optional: the
+  downloads do not include it, and the chat uses the computer's own voice without it. See
+  `docs/good-to-know.md`. It is made in a separate process, so if the voice fails, checks keep
+  running. Portsmith doesn't save the words or the speech to disk.
+- **The natural voice reads on from one sentence to the next.** Every sentence used to be its own
+  recording, so its tone started over each time, and "test.cpp" was read as two sentences.
+  Sentences are now joined into passages, and the next one is made while he speaks. Our sample
+  reply went from about 29 seconds and six recordings to about 25 seconds and three. File names,
+  times and arrows are read the way a person would say them. If the voice fails partway, the
+  computer's voice reads the rest, where it used to start over.
+- **That voice's reports to Microsoft are switched off.** onnxruntime, the package that runs the
+  voice, sends reports about the computer to Microsoft unless it is told not to. Our development
+  preview links used it without switching that off, and at least one request to Microsoft was
+  made. The downloads never had the package. The app now switches the reports off before it loads
+  the package, and the voice does not load otherwise. The preview links switch them off too. On
+  our Mac with version 1.32, that stopped its report files and web requests.
 - **The chat is smoother in Firefox and Safari.** It is meant to leave out some glow when it is
   choppy, but it rested before it could decide to. Resting could also look like a fast computer,
   so it could keep changing its mind. Chrome, Edge and Opera keep the full picture.
@@ -63,6 +87,50 @@ checks could not work. These are the faults we found and fixed:
   share of one core: New check went from 249% to 70%, the Workbench from 166% to 45%, the chat
   from 107% to 34% (138% to 97% in use), and an unused page or chat from 102-218% to 5-20%.
   We have not measured how hot a computer gets, or how hard its graphics chip works.
+- **Portsmith finds many more problems before any build.** It stopped reading a file at its first system
+  header, so it missed most bugs about type sizes. Now it reads each file twice, as the compiler of
+  each computer would, and reports only what is new on the target. This includes cut-off
+  addresses and numbers, wrong `printf` formats, saved records with another layout, and headers and functions
+  the target does not have. After building it, we wrote 36 small programs, each with a known bug. It
+  found 22. Before, Portsmith found 6, and a normal compiler found 3. It reported nothing on the 36 fixed
+  versions. We wrote both the bugs and the check. In real code it made 24 different reports, and we read the
+  code behind each one. Three are real differences in mio and zlib, and two are harmless. None was
+  untrue, but we had used the same projects to remove false alarms. See
+  [what it finds and misses](docs/known-bugs.md). It only compares when it knows the original computer.
+- **We also tried problems that we did not choose.** Out of 27 from lists by Microsoft, AWS, Alibaba Cloud,
+  Apple and Linaro, Portsmith now finds 9. It found 3 before, and a normal compiler finds 2. See
+  [what it finds and misses](docs/known-bugs.md#problems-that-other-people-chose).
+- **No more warnings about plain `char` where it cannot change.** It is the same on Linux x64, Windows and
+  macOS, but 10 of our 21 projects had warnings about it on Linux x64 to Windows x64. When Portsmith
+  knows the original computer, it only lists them if `char` is different on the target, and says how many it left out. mio now
+  shows its one real difference, not three. What the move itself changes is now listed
+  first. Ordinary bugs come after it, under "Not about the move:". Saved checks
+  do not change.
+- **New check shows the target platform in short windows.** At 1366 by 650, a small laptop's browser, all
+  of Target platform was hidden below Original. In short windows at least 1280 wide, they are now side by
+  side. In narrower or very short windows, the last run makes room for them. Most windows do not change.
+- **Settings no longer says "Everything needed is connected" when a check got no answer.** With no
+  internet it said that beside "Offline". It now says the account is chosen but could not be checked.
+- **The Workbench shows what Analyze found.** The problems were sent to the model, but the page did not
+  show them. For most C projects it said "Local inspection incomplete", because this computer does
+  not have the target's `<stdio.h>`. That is not a problem in your project. Now it says how many
+  problems it found, and the terminal ends with each one. A list that does not fit opens where it starts.
+  Each problem is listed once: two checks could report the same one. A real error is
+  still shown as one. Checks saved before this look as they did.
+- **The whole result of a finished check is in sight.** "6/6 target checks passed on Linux ARM64" was cut
+  off in windows from 1100 to 1600 pixels wide, which includes most laptops. A heading that does not
+  fit on its line now gets smaller until it fits, down to 70% of its size. The run panel keeps its size.
+- **The Codex or Claude model you choose shows at once.** It was saved and used, but the run panel kept
+  the old name for up to about ten seconds. It also kept the review code from before the choice, so the
+  next step could fail. If an answer was already on its way, the page also skipped the newer update.
+  It now updates again afterwards. Before anything is sent, the panel says "not asked yet" instead of
+  "requested". Settings now calls its model the default, and says that each check can use another.
+- **Pause and Cancel are just to the right of Work time.** While a step runs, the app takes the
+  action row away. Our two buttons were in that row, so the app's own showed near the processor
+  instead. Their room is now always kept, so Work time stays in one place. A narrow run panel has no
+  room there, so they are in the row below. The run panel also keeps its height when a run starts:
+  it used to get 1 pixel shorter, or 13 in some side-by-side windows. In some windows the page
+  header still gets shorter when a run starts, and the panel moves up.
 - **Choosing an example again leaves one draft.** Every click on Thermal Drift or Shopping Total made
   another one, so quick clicks left many. Choosing it again now does nothing while its draft is
   loading or open. If that draft is gone or its check was started, the example opens again.
@@ -71,6 +139,10 @@ checks could not work. These are the faults we found and fixed:
 
 ### Real projects
 
+- **mio is a third built-in example.** It is a real C++ library, exactly as its authors publish it, with
+  its licenses. It starts with Linux x64 as the original computer and Windows x64 as the target,
+  which is where we found its bug. Opening it builds nothing. Finding the bug needs real builds.
+  Each example now chooses its own target, and the rows in Start here are shorter so all three fit.
 - **Four more of the nineteen trial libraries can be planned** (argh, argparse, Mustache and
   termcolor), thirteen in all. They have not been built on real machines yet. Portsmith now runs a
   project's one test program when CTest does not list it, uses the name the project gives a

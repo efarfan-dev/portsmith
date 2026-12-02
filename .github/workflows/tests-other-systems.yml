@@ -77,8 +77,8 @@ jobs:
           # Every test file is in exactly one of the two parts. These are the ones that fail when the
           # Clang analysis is switched off (PORTSMITH_SOURCE_ONLY=1), found by running all of them so.
           analysis = {
-              "test_local_analysis_real_code", "test_other_systems", "test_real_projects",
-              "test_source_inspection", "test_whole_check", "test_workbench_pages",
+              "test_local_analysis_real_code", "test_other_systems", "test_platform_differences",
+              "test_real_projects", "test_source_inspection", "test_whole_check", "test_workbench_pages",
           }
           every = {path.stem for path in pathlib.Path("tests").glob("test_*.py")}
           assert analysis <= every, "a named test file is missing"

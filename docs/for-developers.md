@@ -28,7 +28,7 @@ Your project list starts empty. Projects and sign-ins are saved in your own user
 | Folder or file | What it is |
 | --- | --- |
 | `src/mission_control_next/` | The app: the backend, the browser screens in `frontend/`, and the look in `frontend/look/` |
-| `examples/` | The two built-in example projects and the script that packs them |
+| `examples/` | The two example projects we wrote and the script that packs them |
 | `design-previews/` | An optional relay with extras for working on the look |
 | `tests/` | Developer checks. Not shipped to users |
 | `docs/screenshots/` | The pictures used on this page |
@@ -56,7 +56,7 @@ Every path below is inside `src/mission_control_next/`. These are the only copie
 | The backend | `web_api/server.py` registers routes, `web_api/reads.py` handles reads, `web_api/actions.py` lists actions, `web_api/requests.py` validates input, and `web_api/answers.py` shapes responses. `application/` exposes the shared operations, `workflow/guided/journey.py` runs a check step by step, and `startup/launcher.py` starts the server |
 | Settings and sign-ins | `frontend/settings/settings.html`, `frontend/settings/settings.js`, and `ai/` |
 
-The two built-in examples are outside `src`, as ordinary projects you can open and edit:
+The third built-in example, mio, is its authors' own ZIP, in `src/mission_control_next/frontend/examples/`. A self-test checks its fingerprint, so do not edit or repack it. The two examples we wrote are outside `src`, as ordinary projects you can open and edit:
 
 | Example | Edit this |
 | --- | --- |

@@ -261,12 +261,13 @@ class PagesInABrowser(unittest.TestCase):
 
     # ----- every page loads clean -----
 
-    def test_new_check_offers_an_upload_and_both_examples(self):
+    def test_new_check_offers_an_upload_and_every_example(self):
         page = self.open("/", "document.querySelector('input[type=file]')")
         self.assertNoErrors(page)
         seen = " ".join(self.texts(page, "button, a"))
         self.assertIn("Thermal Drift", seen)
         self.assertIn("Shopping Total", seen)
+        self.assertIn("mioC++ library", seen)
 
     def test_projects_lists_what_was_saved(self):
         page = self.open("/projects.html", "document.body.textContent.includes('Shopping Total')")

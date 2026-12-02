@@ -222,7 +222,7 @@ export async function mountSettingsPage() {
     const facts = el("dl", null, "inspector-facts");
     for (const [label, detail] of [
       ["Account", value.identity || (value.selected ? "Account selected" : "No account selected")],
-      ["Model", value.model],
+      ["Default model", value.model],
       ["Sign-in method", value.authentication],
     ]) {
       if (!detail) continue;
@@ -232,6 +232,7 @@ export async function mountSettingsPage() {
     }
     text.append(title, facts);
     text.append(el("p", descriptions[provider], "connection-role"));
+    if (value.model) text.append(el("p", "You can choose a different model for each check.", "helper"));
     if (value.inference_verified) text.append(el("p", "Live proposal verified", "helper"));
     if (
       [

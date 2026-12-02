@@ -7,7 +7,7 @@ the current package layout and entry points, see the [code map](../where-things-
 | --- | --- |
 | Project pages | [Older workspace](older-page.md), [Page test races](page-test-races.md), [Frontend tidy](frontend-tidy.md), [Style cleanup](style-cleanup.md), [Second style cleanup](style-cleanup-2.md) |
 | Backend and tests | [Python organization](organize-python.md), [Code review](code-review.md), [Type hints](type-hints.md), [Second type hints](type-hints-2.md), [Additional self-tests](more-tests.md) |
-| Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [CMake output timings](output-timings.md) |
+| Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [CMake output timings](output-timings.md), [Reading as both computers](both-computers.md) and its [known bugs](../known-bugs.md) |
 | Project memory | [Memory bench](memory-bench.md) |
-| Onboarding | [Documentation, screenshots, and desktop icons](ready-for-users.md) |
+| Onboarding | [Documentation, screenshots, and desktop icons](ready-for-users.md), [mio as an example](mio-example.md) |
 | Downloads | [Installers](desktop-app.md), [Ready-to-run apps](app-bundle.md) |

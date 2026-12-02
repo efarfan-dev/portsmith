@@ -110,7 +110,6 @@ html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision
 }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {row-gap: 6px; column-gap: 8px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {margin: 0;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-run-controls {margin: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {min-height: calc(var(--up-stage, var(--stage-h)) + var(--up-lane, var(--lane-h))); padding-bottom: calc(var(--up-lane, var(--lane-h)) + 8px); margin-bottom: calc(var(--up-lane, var(--lane-h)) * -1); align-content: start;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench > .decision-scroll {align-self: start;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: var(--up-lane, var(--lane-h)); align-content: flex-start;}
@@ -222,7 +221,12 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloa
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {padding: 3px 9px;}
 }
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(60px, var(--up-lane, var(--lane-h)));}
+/* The least height is that of a full action row, because the app takes that row away while a step
+   runs and the panel must keep one height. (It was 60px, one less than the row really needs.) */
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(61px, var(--up-lane, var(--lane-h)));}
+@container run-lane (min-width: 480.02px) and (max-width: 600px) {
+  html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {min-height: max(73px, var(--up-lane, var(--lane-h)));}
+}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {align-items: center; border-radius: 10px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {margin: 0; padding: 8px 8px 8px 14px; border-radius: 12px;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):not(.choice-strip *):not(.terminal-toolbar *) {padding: 0 15px;}

@@ -15,9 +15,11 @@ import time
 import unicodedata
 
 from mission_control_next.github.wire import platform_id, TRIPLES
+from mission_control_next.llvm_clang import platform_differences
+from mission_control_next.llvm_clang.reported_paths import far, reported
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
 from mission_control_next.llvm_clang.translation_tokens import includes_safe
-from mission_control_next.storage.identities import sha256
+from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
 
@@ -322,9 +324,8 @@ def _opened_only_project_files(stderr, root, allowed, reachable=None):
     for line in stderr.decode("utf-8", "replace").splitlines(keepends=True):
         entered = re.match(r"^\.+ (.+?)\r?\n?$", line)
         if entered:
-            opened = Path(entered[1])
-            opened = (opened if opened.is_absolute() else root / opened).resolve()
-            if not any(base == opened or base in opened.parents for base in (root, *allowed)):
+            opened = reported(entered[1], (root, *allowed), root)
+            if opened is None or not any(base == opened or base in opened.parents for base in (root, *allowed)):
                 raise ValueError(
                     "Source inspection tried to read a file outside the project; its output was discarded and nothing from that file was kept."
                 )
@@ -339,8 +340,8 @@ def _opened_only_project_files(stderr, root, allowed, reachable=None):
             continue
         outside = re.match(r"^(?:In file included from )?((?:/|[A-Za-z]:[\\/])[^:\n]*):\d+", line)
         if outside:
-            named = Path(outside[1]).resolve()
-            if not any(base == named or base in named.parents for base in (root, *allowed)):
+            named = reported(outside[1], (root, *allowed))
+            if named is None or not any(base == named or base in named.parents for base in (root, *allowed)):
                 raise ValueError(
                     "Source inspection tried to read a file outside the project; its output was discarded and nothing from that file was kept."
                 )
@@ -1099,10 +1100,11 @@ def _one_integer_parameter(ir, function):
 def _debug_records(ir):
     lines = {m[1]: int(m[2]) for m in re.finditer(r"^!(\d+) = !DILocation\(line: (\d+)", ir, re.M)}
     # A file inside the folder the compiler ran in is recorded by its relative name plus that folder.
-    files = {
-        m[1]: str(Path(m[3]) / m[2])
-        for m in re.finditer(r'^!(\d+) = !DIFile\(filename: "([^"]*)", directory: "([^"]*)"', ir, re.M)
-    }
+    files = {}
+    for m in re.finditer(r'^!(\d+) = !DIFile\(filename: "([^"]*)", directory: "([^"]*)"', ir, re.M):
+        # Clang writes each backslash twice here. A name can be one that the uploaded file chose.
+        name, folder = (text.replace("\\\\", "\\") for text in (m[2], m[3]))
+        files[m[1]] = "" if far(name, (folder,)) else str(Path(folder) / name)
     programs = {}
     for m in re.finditer(r"^!\d+ = distinct !DISubprogram\((.*)$", ir, re.M):
         name, linkage = re.search(r'\bname: "([^"]*)"', m[1]), re.search(r'linkageName: "([^"]*)"', m[1])
@@ -1252,7 +1254,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         candidates = {}
         for function, (body, other) in differing(versions).items():
             display, file, declared = programs.get(function, (function, "", 0))
-            inside = Path(file).resolve() if file else None
+            inside = reported(file, (root,)) if file else None
             if inside and root in inside.parents:  # only functions written in the uploaded files
                 candidates[function] = (body, other, display, inside, declared)
         if not candidates:
@@ -1389,8 +1391,8 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
             found = _BUG_LINE.match(line)
             if not found:
                 continue
-            inside = Path(found["file"]).resolve()
-            if root not in inside.parents:
+            inside = reported(found["file"], (root,))
+            if inside is None or root not in inside.parents:
                 continue  # only what is written in the uploaded files
             findings.append(
                 dict(
@@ -1411,6 +1413,98 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
     report["findings"].sort(key=lambda f: (f["path"], f["line"]))
     del report["findings"][40:]
     return report
+
+
+def _says_the_same(earlier, row):
+    """Whether a message from reading the file as the target alone is the one a new row explains."""
+    words = re.sub(r" \[-W[^\]]*\]$", "", earlier["message"])
+    if words and "Clang says: %s." % words.rstrip(".") in row["message"]:
+        return True
+    name = re.match(r"(?:use of unknown builtin|call to undeclared (?:library )?function) ('[^']+')", words)
+    return bool(name) and row["kind"] in ("function", "built-in") and name[1] in row["message"]
+
+
+def _each_once(earlier, rows):
+    """(earlier findings, new findings), with each problem listed once.
+
+    Reading a file as the target alone can give the same message for the same line, without saying why
+    it matters, so the new one is kept. If it was an error it still is one. A message in a header
+    comes once for every file that includes it, and those are the same finding.
+    """
+    new = {}
+    for row in rows:
+        new.setdefault((row["path"], row["line"]), []).append([row, "warning"])
+    kept = []
+    for finding in earlier:
+        same = None
+        if finding["id"].startswith("local-"):
+            places = new.get((finding["path"], finding.get("line")), [])
+            same = next((pair for pair in places if _says_the_same(finding, pair[0])), None)
+        if same and "error" in finding["severity"]:
+            same[1] = "error"
+        if not same:
+            kept.append(finding)
+    listed = [
+        dict(
+            id="platform-" + sha256("\0".join((row["path"], str(row["line"]), row["message"])).encode())[:12],
+            path=row["path"],
+            line=row["line"],
+            severity=severity,
+            message="%s line %d: %s" % (row["path"], row["line"], row["message"]),
+        )
+        for pairs in new.values()
+        for row, severity in pairs
+    ]
+    return list({identity(finding): finding for finding in kept}.values()), listed
+
+
+def _read_as_both(result, compiler, root, units, files, original, target, cancel, folders, reachable):
+    """Add what only the target's compiler would say about these files (see platform_differences)."""
+    if not original or platform_id(original) == platform_id(target):
+        return  # names of included files are compared even when the include check let no file through
+    try:
+        report = platform_differences.compare(
+            compiler,
+            root,
+            units,
+            original,
+            target,
+            run=partial(capture, env=compiler_environment(), cancel=cancel),
+            opened=_opened_only_project_files,
+            is_system=_is_system_header,
+            many=_side_by_side,
+            names=list(files),
+            search=_search(root, folders),
+            reachable=reachable,
+        )
+    except (ValueError, OSError) as error:
+        if cancel is not None and cancel.is_set():
+            raise
+        # An error from the system can name a folder on this computer, so only our own words are kept.
+        why = str(error) if isinstance(error, ValueError) else "Clang or its files could not be opened."
+        result["limitations"].append("The files were not compared between the two computers: " + why)
+        return
+    result["platform_differences"] = report
+    kept, listed = _each_once(result["findings"], report["findings"])
+    result["findings"] = listed + kept  # what the move itself changes comes first
+    unread, part = len(report["skipped_files"]), len(report["part_read_files"])
+    if any(row["cause"] == "target-system-header" for row in result["not_checked"]) and not unread and not part:
+        result["limitations"].append(
+            "Comparing the two computers: it read on with its own short versions of system headers, and read all "
+            "%d files in full." % len(units)
+        )
+    if unread or part:
+        result["limitations"].append(
+            "Comparing the two computers: %d of %d files could be read in full, %d in part and %d not at all. "
+            "Nothing found in the rest does not mean there is nothing to find. The usual reason is a system or "
+            "library header that this computer does not have."
+            % (len(report["checked_files"]), len(units), part, unread)
+        )
+    if report["more_findings"]:
+        result["limitations"].append(
+            "Comparing the two computers: the first %d differences are listed, and %d more are not."
+            % (len(report["findings"]), report["more_findings"])
+        )
 
 
 def _beside_the_product(name):
@@ -1547,6 +1641,26 @@ def _signedness_findings(signedness):
     return found
 
 
+def _same_char(signedness, original, target):
+    """Why the functions that read plain char as a number are not listed, or "" when they are.
+
+    Moving code cannot change them when plain char is the same on both computers. The functions
+    stay in the record. Without a known original computer they are listed, as they always were.
+    """
+    count = len(signedness["functions"])
+    if not count or not original or platform_differences.plain_char(original) != signedness["target_plain_char"]:
+        return ""
+    here, there = platform_id(original), platform_id(target)
+    where = "both %s and %s" % (here, there) if here != there else here + ", the original and the target"
+    return "Plain char is %s on %s, so %d %s as a number %s not listed." % (
+        signedness["target_plain_char"],
+        where,
+        count,
+        "function that reads it" if count == 1 else "functions that read it",
+        "is" if count == 1 else "are",
+    )
+
+
 def _bug_findings(bugs):
     """One warning per possible bug the checker reported."""
     found = []
@@ -1621,7 +1735,7 @@ def _unread_by_the_checks(result):
     )
 
 
-def analyze(files, target, *, cancel=None, object_blobs=None):
+def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
     """Inspect source for target portability issues without compiling or executing the program."""
     result = dict(
         profile="local-static-v2",
@@ -1790,10 +1904,16 @@ def analyze(files, target, *, cancel=None, object_blobs=None):
                 compiler, root, admitted, target, cancel=cancel, folders=folders, reachable=reachable
             )
             result["char_signedness"] = signedness
-            result["findings"].extend(_signedness_findings(signedness))
+            same_char = _same_char(signedness, original, target)
+            if same_char:
+                result["limitations"].append(same_char)
+            else:
+                result["findings"].extend(_signedness_findings(signedness))
             bugs = bug_check(compiler, root, admitted, cancel=cancel, folders=folders, reachable=reachable)
             result["bug_check"] = bugs
             result["findings"].extend(_bug_findings(bugs))
+            whole_files = [name for name in admitted if name not in fragments]
+            _read_as_both(result, compiler, root, whole_files, files, original, target, cancel, folders, reachable)
             if cross:
                 result["target_compiled"] = bool(units and len(result.get("objects", [])) == len(whole))
                 result["limitations"].append(

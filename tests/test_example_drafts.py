@@ -124,6 +124,24 @@ class ChoosingAnExampleAgain(unittest.TestCase):
             self.choose(name)
             self.assertEqual(len(self.projects()), count)
 
+    def test_each_example_sets_its_own_two_computers(self):
+        chosen = """['original', 'target'].map(side => document.querySelector('#' + side).value).join(' to ')"""
+        for name, route in (("mio", "linux-x64 to windows-x64"), ("Thermal Drift", "windows-x64 to linux-arm64")):
+            self.choose(name)
+            self.assertEqual(self.page.evaluate(chosen), route, name)
+        self.assertEqual(self.page.errors, [])
+
+    def test_every_example_fits_on_a_first_visit(self):
+        """A third example once pushed the steps below it out of the Start here panel."""
+        cut = "(panel => panel.scrollHeight - panel.clientHeight)(document.querySelector('#recent-work'))"
+        for width, height in ((1440, 900), (1280, 760), (1100, 800), (820, 900), (390, 844)):
+            with self.subTest(width=width):
+                self.page.resize(width, height)
+                self.page.goto(self.page.evaluate("location.origin") + "/", "document.querySelector('.up-first-steps')")
+                self.page.settle(1.5)
+                self.assertEqual(self.page.evaluate("document.querySelectorAll('.up-first-choice').length"), 3)
+                self.assertLessEqual(self.page.evaluate(cut), 1)
+
     def test_when_its_check_was_started_elsewhere_the_example_opens_again(self):
         self.choose("Thermal Drift")
         first = self.projects()

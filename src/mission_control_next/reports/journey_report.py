@@ -173,7 +173,7 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
             for f in (value.get("analysis") or {}).get("findings", [])
         }
         return re.sub(
-            r"\b(?:task|local|runtime)-[a-f0-9]{12}\b",
+            r"\b(?:task|local|runtime|platform)-[a-f0-9]{12}\b",
             lambda m: (
                 "for this project" if m[0].startswith("task-") else findings.get(m[0], "recorded execution evidence")
             ),

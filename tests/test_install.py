@@ -161,7 +161,7 @@ class EveryServedFileIsPackaged(unittest.TestCase):
         self.assertEqual(packaging(self.text), (tool["packages"], tool["package-data"], tool["exclude-package-data"]))
 
     def test_every_page_and_everything_it_names_is_served_from_the_package_files(self):
-        """Each page, each file a page names, each font in fonts.css, and both examples."""
+        """Each page, each file a page names, each font in fonts.css, and every example."""
         named = set()
         for page in ["/", *("/" + name for name in frontend.PAGES)]:
             found = frontend.read_asset(page)

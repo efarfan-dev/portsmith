@@ -21,7 +21,7 @@ LEGACY_SCRIPTS = {
     for folder in (*PAGES.values(), "shared")
     for script in (ROOT / folder).glob("*.js")
 }
-EXAMPLE_DOWNLOADS = {"examples/shopping-total.zip", "examples/thermal-drift-cpp.zip"}
+EXAMPLE_DOWNLOADS = {"examples/mio.zip", "examples/shopping-total.zip", "examples/thermal-drift-cpp.zip"}
 PUBLIC_EXTENSIONS = {".html", ".js", ".css", ".json", ".txt", ".woff2", ".webp", ".png"}
 
 
@@ -62,6 +62,26 @@ def wide_rules(page: str) -> Optional[str]:
     return 'html[data-upgrades="on"] {\n%s\n}\n' % "\n".join(blocks)
 
 
+def _file_named(name: str) -> Optional[Path]:
+    r"""The file with exactly this name, found by going through our own folders, or None.
+
+    The name comes from a web address, which any website can choose, so it never becomes a path.
+    On Windows a name can be a file on another computer ("\\host\share\x.png"). Only working out
+    where that is contacts the computer, so a check of the finished path would be too late.
+    """
+    found = ROOT
+    for part in name.split("/"):
+        if not found.is_dir():
+            return None
+        inside = [entry for entry in found.iterdir() if entry.name == part]
+        if not inside:
+            return None
+        found = inside[0]
+    # A link inside our folders could still lead out of them.
+    found = found.resolve()
+    return found if ROOT in found.parents and found.is_file() else None
+
+
 def read_asset(path: str) -> Optional[tuple]:
     """Return public file bytes and their media type, or None for an unknown URL."""
     name = path.lstrip("/") or "index.html"
@@ -79,9 +99,9 @@ def read_asset(path: str) -> Optional[tuple]:
     elif "/" not in name and name.endswith((".css", ".webp")):
         directory = "styles" if name.endswith(".css") else "images"
         name = directory + "/" + name
-    file = (ROOT / name).resolve()
-    if ROOT not in file.parents or (file.suffix not in PUBLIC_EXTENSIONS and name not in EXAMPLE_DOWNLOADS):
+    if not name.endswith(tuple(PUBLIC_EXTENSIONS)) and name not in EXAMPLE_DOWNLOADS:
         return None
-    if not file.is_file():
+    file = _file_named(name)
+    if file is None or (file.suffix not in PUBLIC_EXTENSIONS and name not in EXAMPLE_DOWNLOADS):
         return None
     return file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream"

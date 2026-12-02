@@ -1,4 +1,4 @@
-"""A new user's first launch, the two bundled examples, and the saved record.
+"""A new user's first launch, the three bundled examples, and the saved record.
 
 No model and no GitHub are involved in anything here: these are the steps a person takes before
 the first check is started.
@@ -8,16 +8,19 @@ import json
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 from mission_control_next import application as app
 from mission_control_next.storage import library
-from mission_control_next.storage.identities import identity
+from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.storage.project_store import IntegrityError
 from mission_control_next.workflow.records import journal
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "src/mission_control_next/frontend/examples"
+# mio as GitHub packed it from its authors' commit 8b6b7d87. It is not ours to change.
+MIO = "4419c23507b8909fae2307b309de636d7f90d262ee026235f66e676fb91c2214"
 
 
 class FirstLaunch(unittest.TestCase):
@@ -42,10 +45,11 @@ class FirstLaunch(unittest.TestCase):
         inventory = library.inventory(self.workspace)
         self.assertEqual([inventory["projects"], inventory["drafts"], inventory["history"]], [[], [], []])
 
-    def test_both_examples_open_as_drafts(self):
+    def test_every_example_opens_as_a_draft(self):
         self.open_example("shopping-total.zip", "Shopping Total")
         self.open_example("thermal-drift-cpp.zip", "Thermal Drift")
-        self.assertEqual(sorted(self.names("drafts")), ["Shopping Total", "Thermal Drift"])
+        self.open_example("mio.zip", "mio")
+        self.assertEqual(sorted(self.names("drafts")), ["Shopping Total", "Thermal Drift", "mio"])
         self.assertEqual(self.names("projects"), [])
 
     def test_a_saved_project_is_still_there_when_the_workspace_is_opened_again(self):
@@ -65,12 +69,32 @@ class FirstLaunch(unittest.TestCase):
         self.assertFalse(started["active"])
         self.assertEqual(started["attempts"], [])
 
+    def test_mio_is_ready_for_the_check_that_found_its_fault(self):
+        """Linux to Windows, with the one test both have. The other way is planned with the same test."""
+        for original, target in (("linux-x64", "windows-x64"), ("windows-x64", "linux-arm64")):
+            with self.subTest(original=original):
+                project = self.open_example("mio.zip", "mio")
+                started = app.start_journey(project, original, target, "", "codex", None, None, self.workspace)
+                plan = started["plan"]
+                self.assertEqual([case["name"] for case in plan["baseline_cases"]], ["mio.test"])
+                self.assertEqual(plan["missing_configuration"], [])
+                self.assertTrue(plan["commands"])
+                self.assertFalse(started["active"])
+
 
 class BundledExamples(unittest.TestCase):
-    def test_exactly_two_examples_ship(self):
+    def test_exactly_three_examples_ship(self):
         self.assertEqual(
-            sorted(path.name for path in EXAMPLES.iterdir()), ["shopping-total.zip", "thermal-drift-cpp.zip"]
+            sorted(path.name for path in EXAMPLES.iterdir()),
+            ["mio.zip", "shopping-total.zip", "thermal-drift-cpp.zip"],
         )
+
+    def test_mio_is_exactly_what_its_authors_publish_with_both_licenses(self):
+        path = EXAMPLES / "mio.zip"
+        self.assertEqual(sha256(path.read_bytes()), MIO)
+        with zipfile.ZipFile(path) as archive:
+            self.assertIn(b"MIT License", archive.read("mio-master/LICENSE"))
+            self.assertIn(b"Redistribution and use", archive.read("mio-master/third_party/LICENSE.md"))
 
     def test_the_shipped_archives_match_the_editable_sources(self):
         sys.path.insert(0, str(ROOT / "examples"))

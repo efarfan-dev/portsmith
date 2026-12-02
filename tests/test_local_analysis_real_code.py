@@ -10,14 +10,17 @@ Each small project below copies a shape we met in the nineteen trial libraries (
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+from test_far_away_names import Watched
+
 from mission_control_next.github import wire
-from mission_control_next.llvm_clang import local_analysis
+from mission_control_next.llvm_clang import local_analysis, reported_paths
 
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
 
@@ -38,6 +41,84 @@ def missing_header_findings(result):
 # A function whose result really does depend on whether plain char is signed: a byte of 200 is
 # -56 on one machine and 200 on another. This is the planted defect the analysis must keep finding.
 SIGN_DEPENDENT = "int delta(char c) { return c / 4; }\n"
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+class ANameChosenByTheUpload(unittest.TestCase):
+    """ "#line" lets a file choose the name in Clang's messages. On Windows that name can be another computer."""
+
+    # Each line gives a message from a different part of the analysis.
+    BODY = (
+        "#include <string.h>\n#include <stdio.h>\nint f(char c) { return c < 0; }\nint delta(char c) { return c / 4; }\n"
+        'int g(void) { int a[2]; return a[0] + a[5]; }\nvoid h(size_t n) { printf("%lu", n); }\n'
+        "long k(void) { long x = 1L << 40; return x; }\nint m(int *p) { if (!p) return *p; return 0; }\n"
+    )
+    PLAIN = "int f(char c) { return c / 4; }\nint m(int *p) { if (!p) return *p; return 0; }\n"
+
+    def test_it_is_never_looked_for(self):
+        names = (
+            "//evil.invalid/share/a.c",
+            "\\\\\\\\evil.invalid\\\\share\\\\a.c",
+            "/\\\\evil.invalid/share/a.c",
+            "/??/UNC/evil.invalid/a.c",
+        )
+        forms = ('#line 5 "%s"\n', '# 5 "%s"\n', '# 5 "%s" 1\n', '#define N "%s"\n#line 5 N\n')
+        pairs = (("linux-x64", "windows-x64"), ("linux-x64", "linux-arm64"))
+        asked, real = set(), reported_paths.far
+
+        def far(whole, *rest):
+            answer = real(whole, *rest)
+            if "evil.invalid" in whole:
+                asked.add((sys._getframe(2).f_code.co_name, answer))
+            return answer
+
+        for name in names:
+            for form in forms:
+                for body in (self.BODY, self.PLAIN):
+                    for suffix, (original, target) in zip(("c", "cpp"), pairs):
+                        files = {"a." + suffix: (form % name + body).encode()}
+                        with self.subTest(name, form=form, suffix=suffix), patch.object(reported_paths, "far", far):
+                            with Watched() as watched:
+                                result = local_analysis.analyze(
+                                    files, wire.PLATFORMS[target], original=wire.PLATFORMS[original]
+                                )
+                            self.assertEqual([path for path in watched.far if not self.inside(path)], [])
+                            self.assertNotIn("evil.invalid", json.dumps(result["findings"]))
+        # It has to get this far, or the test would pass without testing anything.
+        self.assertLessEqual({("_opened_only_project_files", True), ("_place", True), ("read_one", True)}, asked)
+
+    @staticmethod
+    def inside(path):
+        """A name that Clang wrote after our own folder stays there on a Mac or on Linux."""
+        return path.startswith("/") and not path.startswith("//") and "mc-static-" in path.split("evil.invalid")[0]
+
+    def test_everything_clang_said_is_thrown_away_with_such_a_name(self):
+        """As for any other file outside the project: its words must not be kept or shown."""
+        with tempfile.TemporaryDirectory() as made:
+            root = Path(made).resolve()
+            (root / "a.c").write_text("int a;\n", encoding="utf-8")
+            own = str(root / "a.c").encode()
+            kept = own + b":1:1: warning: fine\n"
+            self.assertEqual(
+                local_analysis._opened_only_project_files(b". a.c\n. " + own + b"\n" + kept, root, []), kept
+            )
+            for line in (
+                b". //evil.invalid/share/x.h\n",
+                b".. \\\\evil.invalid\\share\\x.h\n",
+                b"//evil.invalid/share/a.c:5:1: warning: private words\n",
+                b"In file included from //evil.invalid/share/a.c:5:\n",
+                b"/??/UNC/evil.invalid/a.c:5:1: warning: private words\n",
+            ):
+                with self.subTest(line), Watched() as watched:
+                    with self.assertRaisesRegex(ValueError, "outside the project"):
+                        local_analysis._opened_only_project_files(line + kept, root, [])
+                self.assertEqual(watched.far, [])
+
+    def test_an_ordinary_line_directive_changes_nothing(self):
+        for line in ("", '#line 1 "a.c"\n', "#line 1\n"):
+            with self.subTest(line):
+                result = analyze({"a.c": line + SIGN_DEPENDENT})
+                self.assertFalse([e for e in result["limitations"] if "outside the project" in e])
 
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")

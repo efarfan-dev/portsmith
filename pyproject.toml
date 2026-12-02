@@ -52,7 +52,7 @@ mission_control_next = [
     "settings/*.html", "settings/*.js", "workbench/*.html", "workbench/*.js",
     "source-workspace/*.html", "source-workspace/*.js", "shared/*.js",
     "manifest.json", "styles/*.css", "images/*.webp", "images/*.png", "fonts/*.woff2", "fonts/*-OFL.txt", "fonts/fonts.css",
-    "examples/shopping-total.zip", "examples/thermal-drift-cpp.zip",
+    "examples/mio.zip", "examples/shopping-total.zip", "examples/thermal-drift-cpp.zip",
     "look/*.js", "look/*.css",
 ]
 "mission_control_next.storage" = ["migrations/*.sql"]
@@ -128,6 +128,8 @@ files = [
     "src/mission_control_next/application/model_requests.py",
     "src/mission_control_next/application/exports.py",
     "src/mission_control_next/application/connections.py",
+    "src/mission_control_next/web_api/voice.py",
+    "src/mission_control_next/web_api/voice_process.py",
     "src/mission_control_next/web_api/weather.py",
     "src/mission_control_next/ai/codex/repair_session.py",
     "src/mission_control_next/__init__.py",
@@ -135,6 +137,10 @@ files = [
     "src/mission_control_next/baseline_creation/__init__.py",
     "src/mission_control_next/baseline_creation/cmake_reading.py",
     "src/mission_control_next/llvm_clang/machine_facts.py",
+    "src/mission_control_next/llvm_clang/platform_differences.py",
+    "src/mission_control_next/llvm_clang/reported_paths.py",
+    "src/mission_control_next/llvm_clang/stand_in_headers.py",
+    "src/mission_control_next/llvm_clang/stand_in_cpp.py",
     "src/mission_control_next/baseline_creation/real_projects.py",
     "src/mission_control_next/baseline_creation/dependencies.py",
     "src/mission_control_next/baseline_creation/guided_checks.py",

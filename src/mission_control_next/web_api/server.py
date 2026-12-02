@@ -35,6 +35,7 @@ from mission_control_next.web_api import reads as api_reads, public_data
 from mission_control_next.web_api.actions import call, operations, public_result
 from mission_control_next.web_api.answers import EXPECTED_FAILURES, LOGGER, UNEXPECTED, answer, error_answer
 from mission_control_next.web_api.requests import Action, Upload, explain, one_value_each
+from mission_control_next.web_api.voice import MAX_REQUEST, NotNow, Speech, Voice, installed
 from mission_control_next.project_analysis.inspection import strict_json
 
 __all__ = ["GET_ROUTES", "MAX_BODY", "Server", "call", "create_app", "operations", "serve"]
@@ -180,6 +181,22 @@ async def act(request: Request) -> Response:
     return await run_in_threadpool(_act, request.app.state.workspace, raw)
 
 
+async def say(request: Request) -> Response:
+    """POST /tts: read a sentence or two aloud. The answer is empty when there is no natural voice here."""
+    raw = await _body_in_time(request)
+    if _content_type(request) != "application/json" or len(raw) > MAX_REQUEST:
+        raise ValueError("Send a short piece of text as JSON.")
+    try:
+        asked = Speech.model_validate(strict_json(raw.decode()))
+    except ValidationError:
+        raise ValueError("Send a short piece of text as JSON.") from None
+    try:
+        sound = await run_in_threadpool(request.app.state.voice.say, asked.text)
+    except NotNow:
+        return answer(503, {"error": "VoiceNotReady", "message": "The natural voice could not speak this time."})
+    return Response(status_code=204) if sound is None else answer(200, sound, "audio/wav")
+
+
 async def unknown_action(request: Request) -> Response:
     """Return the browser's standard missing-endpoint reply for an unrecognized action."""
     await _body_in_time(request)
@@ -211,6 +228,7 @@ def _list_addresses(api: FastAPI) -> None:
         dependencies=[Depends(one_value_each(Upload))],
     )
     api.add_api_route("/api/actions", act, methods=["POST"], response_class=Response, name="actions")
+    api.add_api_route("/tts", say, methods=["POST"], response_class=Response, name="say")
     listed("/{asset_path:path}", api_reads.page_file, include_in_schema=False)
     api.add_api_route("/{unknown_path:path}", unknown_action, methods=["POST"], include_in_schema=False)
 
@@ -232,7 +250,10 @@ def create_app(workspace: Union[str, Path], port: int = 8765, *, initialize: boo
             try:
                 yield
             finally:
-                journey.shutdown(owned)
+                try:
+                    journey.shutdown(owned)
+                finally:
+                    application.state.voice.close()
 
     api = FastAPI(
         title="Portsmith",
@@ -245,6 +266,7 @@ def create_app(workspace: Union[str, Path], port: int = 8765, *, initialize: boo
     )
     api.state.workspace = Path(workspace).resolve()
     api.state.session_token = secrets.token_urlsafe(32)
+    api.state.voice = Voice(installed())
     api.state.allowed_hosts = {"127.0.0.1:" + str(port), "localhost:" + str(port)}
 
     @api.middleware("http")

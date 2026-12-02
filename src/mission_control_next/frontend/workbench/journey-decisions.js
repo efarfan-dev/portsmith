@@ -10,7 +10,7 @@ import { runCopy, targetCheckFailed } from "./check-tracks.js";
 import { runCircuitState } from "./run-circuit.js";
 import { architectureName } from "../shared/cpu.js";
 import { sourceDownload } from "../shared/english-source.js";
-import { executionLabel, localDiagnostic, sharedBaselineStatus, targetRuns } from "./workbench-view.js";
+import { executionLabel, foundSentence, localDiagnostic, sharedBaselineStatus, targetRuns } from "./workbench-view.js";
 import { targetTestScope } from "./journey-copy.js";
 import { baselineDecision, checkList, reviewCommands, targetCheckGroups } from "./baseline-controls.js";
 
@@ -352,7 +352,12 @@ export function createJourneyDecisions(journeyContext) {
           guidance.append(" Sign in to Codex or Claude in Settings to request a repair.");
           controls.append(journeyContext.rowLink("Open Settings","/settings.html?" + new URLSearchParams({journey:journeyContext.id})));
         }
-      } else box.append(el("h2","Local inspection complete"), el("p",journeyContext.value.state.message));
+      } else {
+        // The heading says it finished, so what was found takes that sentence's place. Both fit on one line.
+        const found = foundSentence(journeyContext.value.analysis), message = journeyContext.value.state.message;
+        box.append(el("h2","Local inspection complete"),
+          el("p",found ? found + " " + message.replace(/^Local inspection finished\. /,"") : message));
+      }
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());
         controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue));

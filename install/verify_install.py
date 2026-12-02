@@ -6,7 +6,7 @@ It checks that:
   1. every file in src/mission_control_next is in the installed package, byte for byte;
   2. GET /api/state answers with the app's state;
   3. every page loads, with every stylesheet, script, image and font it names (fonts.css too);
-  4. every file the app serves from frontend/, the two examples included, comes back byte for byte;
+  4. every file the app serves from frontend/, the examples included, comes back byte for byte;
   5. the desktop entry points at this installation and declares its graphical launch settings.
 With --uninstalled it checks that the entry and its installed companions are gone.
 It only talks to 127.0.0.1 on the port given, and changes nothing. Exit status 0 means all passed.

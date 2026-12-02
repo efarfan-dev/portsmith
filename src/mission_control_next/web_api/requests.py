@@ -213,7 +213,7 @@ def one_value_each(model: type[BaseModel]) -> Callable[[Request], Awaitable[None
     names = tuple(model.model_fields)
 
     async def check(request: Request) -> None:
-        text = request.url.query
+        text = request.scope["query_string"].decode()  # as it was sent, not from `request.url`
         given = parse_qs(text, strict_parsing=True) if text else {}
         for name in names:
             if len(given.get(name, ())) > 1:

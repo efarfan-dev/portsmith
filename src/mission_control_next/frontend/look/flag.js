@@ -82,10 +82,63 @@
     cancelAnimationFrame(raf);
     window.__upVoice.level = 0; window.__upVoice.speaking = false;
   }
+  /* The natural voice is optional (web_api/voice.py). An empty answer means that there is none
+     here, so this page stops asking. Asking needs this session's key, like every other action. */
+  var natural = true, key = "";
+  async function clip(v, text) {
+    for (var again = false; ; again = true) {
+      if (!key) {
+        var state = await fetch("/api/state", {cache: "no-store", signal: AbortSignal.timeout(30000)});
+        key = (await state.json()).session_token || "";
+      }
+      var r = await fetch("/tts", {method: "POST", signal: AbortSignal.timeout(30000),
+        headers: {"Content-Type": "application/json", "X-Mission-Control-Session": key},
+        body: JSON.stringify({engine: v.engine, voice: v.id, speed: v.speed, text: text})});
+      if (r.status === 403 && !again) { key = ""; continue; }  // Portsmith was started again: get its new key
+      if (r.status === 204) natural = false;
+      if (r.status !== 200) throw new Error("voice");
+      return r.arrayBuffer();
+    }
+  }
+  /* A voice starts its tone afresh in every recording, so sentences made one by one sound like a
+     list. Sentences are joined into passages. The first is short, so that speech starts soon, and
+     the next ones are made while it is heard. The voice itself pauses between sentences, and
+     each recording ends with a little silence, so the pause added between passages is short. */
+  function passages(text) {
+    var found = [], now = "", sentence = "", from = 0;
+    function enough() { return now.trim().length >= 50; }
+    function end(pause) {
+      if (now) found.push({text: now.trim(), pause: pause, from: from});
+      from += now.length; now = "";
+    }
+    (text.match(/\S{1,200}\s*/g) || []).forEach(function (piece) {
+      var word = piece.trim(), space = piece.slice(word.length);
+      sentence += piece;
+      var ended = /[.!?…]["”’)\]*_`]*$/.test(word) && !/^\W*(?:e\.g|i\.e|vs|etc|mr|mrs|dr|no|\d+)\.$/i.test(word);
+      var long = sentence.length > 280 || sentence.length > 200 && /[,;:–—]$/.test(word);
+      if (!(space && ended) && !/\n/.test(space) && !long) return;
+      join();
+      if (/\n\s*\n/.test(space) && enough()) end(0.22);
+    });
+    function join() {
+      var room = [0, 260][found.length] ?? 300;
+      if (enough() && now.length + sentence.length > room) end(/[,;:–—]\s*$/.test(now) ? 0.02 : 0.08);
+      now += sentence; sentence = "";
+    }
+    join();
+    /* A few words on their own sound abrupt, so they go with the passage before them. */
+    var before = found[found.length - 1], few = now.trim();
+    if (before && few && few.length < 50 && before.text.length + few.length < (found.length > 1 ? 340 : 160)) {
+      before.text += (before.pause > 0.1 ? "\n\n" : " ") + few; now = "";
+    }
+    end(0);
+    return found;
+  }
   function fire(u, name) { try { if (typeof u["on" + name] === "function") u["on" + name]({type: name}); } catch (e) {} }
 
   async function speak(u) {
-    var mine = ++token, v = choice();
+    if (!natural || u.plain) { try { real.speak(u); } catch (e) { fire(u, "error"); } return; }
+    var mine = ++token, v = choice(), words = String(u.text).trim(), parts = passages(words), i = 0, at = 0, ended;
     try {
       ctx = ctx || new AudioContext();
       if (ctx.state === "suspended") await ctx.resume();
@@ -93,31 +146,29 @@
       cancelAnimationFrame(raf); meter();
       window.__upVoice.speaking = true;
       fire(u, "start");
-      var parts = String(u.text).match(/[^.!?…]+[.!?…]+["”’)]*|[^.!?…]+$/g) || [String(u.text)];
-      var at = 0, last = null;
-      for (var i = 0; i < parts.length; i++) {
-        var text = parts[i].trim();
-        if (!text) continue;
-        var r = await fetch("/tts", {method: "POST", headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({engine: v.engine, voice: v.id, speed: v.speed, text: text})});
-        if (!r.ok) throw new Error("voice");
-        var buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+      for (; i < parts.length; i++) {
+        var buffer = await ctx.decodeAudioData(await clip(v, parts[i].text));
         if (mine !== token) return;
         var node = ctx.createBufferSource(); node.buffer = buffer;
         node.connect(String(v.id).indexOf("ps_core") === 0 ? studio() : analyser);
         at = Math.max(at, ctx.currentTime + 0.03);
-        node.start(at); at += buffer.duration + 0.32;
-        playing.push(node); last = node;
+        ended = new Promise(function (done) { node.onended = done; });
+        node.start(at); at += buffer.duration + parts[i].pause;
+        playing.push(node);
         fire(u, "boundary");
       }
-      if (last) await new Promise(function (done) { last.onended = done; });
+      await ended;
       if (mine !== token) return;
       cancelAnimationFrame(raf);
       window.__upVoice.level = 0; window.__upVoice.speaking = false;
       fire(u, "end");
     } catch (e) {
       if (mine !== token) return;
+      /* What is ready is heard to its end. Then the chat gives the rest to the browser's voice. */
+      await ended;
+      if (mine !== token) return;
       silence();
+      if (u.onunspoken) return u.onunspoken({rest: i < parts.length ? words.slice(parts[i].from) : ""});
       try { real.speak(u); } catch (e2) { fire(u, "error"); }  // fall back to the browser voice
     }
   }
@@ -127,6 +178,7 @@
     cancel: function () { silence(); try { real.cancel(); } catch (e) {} },
     pause: function () {}, resume: function () {},
     addEventListener: function () {}, removeEventListener: function () {},
+    get natural() { return natural; },
     get speaking() { return window.__upVoice.speaking; }, pending: false, paused: false
   };
   try { Object.defineProperty(window, "speechSynthesis", {configurable: true, get: function () { return shim; }}); } catch (e) {}

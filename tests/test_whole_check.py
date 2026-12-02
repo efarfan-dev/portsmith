@@ -6,9 +6,11 @@ without contacting anyone or spending anything. The remote build and test on Git
 of this check.
 """
 
+import io
 import shutil
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
@@ -170,6 +172,46 @@ class WholeCheck(unittest.TestCase):
         self.assertIn("static_cast<char>", self.source(undone, "src/delta.cpp"))
         with self.assertRaises(ValueError):
             self.decide(undone, "undo_changes")
+
+    def test_the_model_is_told_what_only_the_targets_compiler_would_say(self):
+        """The run passes on the computer the code was first built for. Without one, nothing is compared."""
+        files = {
+            "CMakeLists.txt": "cmake_minimum_required(VERSION 3.16)\nproject(keep C)\nadd_executable(keep main.c)\n",
+            "main.c": "long keep(int *value) {\n    return (long)value;\n}\nint main(void) { return keep(0) != 0; }\n",
+        }
+        raw = io.BytesIO()
+        with zipfile.ZipFile(raw, "w") as archive:
+            for name, text in files.items():
+                archive.writestr(name, text)
+
+        def wider(context):
+            original = context["source_files"]["main.c"]
+            told = [f for f in context["target_analysis"]["findings"] if f["id"].startswith("platform-")]
+            edit = {
+                "path": "main.c",
+                "source_sha256": sha256(original.encode()),
+                "content": original.replace("long", "long long"),
+                "reason": "An address needs 64 bits.",
+                "finding_ids": [told[0]["id"]],
+            }
+            return answer(context, [edit])
+
+        project = app.import_submission("keep.zip", raw.getvalue(), "Keep", self.workspace, draft=True)["project"]["id"]
+        run = app.start_journey(project, "linux-x64", "windows-x64", "", "codex", None, None, self.workspace)
+        self.run_id = run["root"]["id"]
+        journey.decide(self.workspace, self.run_id, run["decision_hash"], "baseline_skip", PERSON, defer=True)
+        model = StandInModel(wider)
+        value = journey.advance(self.workspace, self.run_id, provider=model, token=Event())
+        self.assertEqual(value["state"]["stage"], "changes")
+        analysis = model.requests[0]["context"]["target_analysis"]
+        self.assertEqual(
+            [(row["path"], row["line"], row["kind"]) for row in analysis["platform_differences"]["findings"]],
+            [("main.c", 2, "pointer-to-int-cast")],
+        )
+        self.assertEqual(journey.status(self.workspace, self.run_id)["analysis"], value["analysis"], "it opens again")
+
+        unknown = self.start_and_propose(StandInModel(the_real_fix))
+        self.assertNotIn("platform_differences", unknown["analysis"])
 
     def test_a_later_check_of_the_same_project_is_shown_what_the_first_one_settled(self):
         """Project memory: the model is told what was proposed and accepted before, for this project only."""

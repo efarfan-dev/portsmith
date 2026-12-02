@@ -115,6 +115,7 @@ class BundleContents(unittest.TestCase):
         for name in (
             "frontend/examples/thermal-drift-cpp.zip",
             "frontend/examples/shopping-total.zip",
+            "frontend/examples/mio.zip",
             "github/worker_provenance.json",
             "github/worker_template/.github/workflows/byteorder-repaired-build.yml",
             "baseline_creation/capture_kit.py",

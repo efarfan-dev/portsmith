@@ -30,7 +30,12 @@ from build_bundle import (
 from verify_install import PAGES, PUBLIC
 
 
-EXAMPLES = {"thermal-drift-cpp.zip": "Thermal Drift", "shopping-total.zip": "Shopping Total"}
+# Each example with its name and the two computers New check chooses for it.
+EXAMPLES = {
+    "thermal-drift-cpp.zip": ("Thermal Drift", "windows-x64", "linux-arm64"),
+    "shopping-total.zip": ("Shopping Total", "windows-x64", "linux-arm64"),
+    "mio.zip": ("mio", "linux-x64", "windows-x64"),
+}
 
 
 class Loopback:
@@ -56,12 +61,10 @@ class Loopback:
         raw = json.dumps(dict(operation=operation, arguments=arguments)).encode()
         return json.loads(self.read("/api/actions", raw))
 
-    def example(self, filename, name):
+    def example(self, filename, name, original, target):
         raw = self.read("/examples/" + filename)
         query = parse.urlencode(
-            dict(
-                filename=filename, name=name, draft=1, intake=uuid4().hex, original="windows-x64", target="linux-arm64"
-            )
+            dict(filename=filename, name=name, draft=1, intake=uuid4().hex, original=original, target=target)
         )
         draft = json.loads(self.read("/api/import?" + query, raw, "application/octet-stream"))
         project = draft["project"]["id"]
@@ -69,8 +72,8 @@ class Loopback:
             "journey-start",
             project=project,
             revision=draft["revision"]["id"],
-            original="windows-x64",
-            target="linux-arm64",
+            original=original,
+            target=target,
         )
         identifier = result["id"]
         for stage, decision in (
@@ -230,7 +233,7 @@ def run(bundle):
             if app.json("/_launcher/identity") != identity:
                 raise RuntimeError("Launching the same app twice started another server.")
             check_resources(app, installed / DATA[system], resource_files())
-            saved = [app.example(filename, name) for filename, name in EXAMPLES.items()]
+            saved = [app.example(filename, *rest) for filename, rest in EXAMPLES.items()]
             launch(*stop)
             if tree_fingerprint(installed) != fingerprint:
                 raise RuntimeError("Portsmith wrote inside the app.")
@@ -247,7 +250,7 @@ def run(bundle):
                     or not app.json("/api/journey?" + parse.urlencode(dict(id=identifier)))["completed"]
                 ):
                     raise RuntimeError("The replacement could not open a saved check.")
-            print("The replacement opened both saved checks.", flush=True)
+            print("The replacement opened every saved check.", flush=True)
         except BaseException:
             with suppress(OSError, RuntimeError, subprocess.TimeoutExpired):
                 launch(*stop)

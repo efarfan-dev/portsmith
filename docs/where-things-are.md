@@ -48,6 +48,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ### `src/mission_control_next/frontend/examples`
 
+- Provides the mio library as its authors publish it. Do not change it. [`mio.zip`](../src/mission_control_next/frontend/examples/mio.zip)
 - Provides the downloadable C example. [`shopping-total.zip`](../src/mission_control_next/frontend/examples/shopping-total.zip)
 - Provides the downloadable C++ example. [`thermal-drift-cpp.zip`](../src/mission_control_next/frontend/examples/thermal-drift-cpp.zip)
 
@@ -274,6 +275,8 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Reads the projects, status, files, and evidence requested by pages. [`reads.py`](../src/mission_control_next/web_api/reads.py)
 - Defines the accepted input fields for API reads and actions. [`requests.py`](../src/mission_control_next/web_api/requests.py)
 - Registers FastAPI routes, middleware, and browser assets. [`server.py`](../src/mission_control_next/web_api/server.py)
+- Offers the chat's optional natural voice, and limits what it may be asked. [`voice.py`](../src/mission_control_next/web_api/voice.py)
+- Turns text into speech in a process of its own, only when the voice is set up. [`voice_process.py`](../src/mission_control_next/web_api/voice_process.py)
 - Supplies optional local weather data to the shared page shell. [`weather.py`](../src/mission_control_next/web_api/weather.py)
 
 ## File handling
@@ -315,7 +318,11 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Shapes recorded Clang diagnostics and limitations for review. [`diagnostics.py`](../src/mission_control_next/llvm_clang/diagnostics.py)
 - Reads source with locally available LLVM tools and target fixtures. [`local_analysis.py`](../src/mission_control_next/llvm_clang/local_analysis.py)
 - Describes target architectures and the toolchain facts used by analysis. [`machine_facts.py`](../src/mission_control_next/llvm_clang/machine_facts.py)
+- Works out where a file that Clang named is, without contacting another computer. [`reported_paths.py`](../src/mission_control_next/llvm_clang/reported_paths.py)
+- Reads each file as the original and the target computer, and reports what is new on the target. [`platform_differences.py`](../src/mission_control_next/llvm_clang/platform_differences.py)
 - Restricts the local object inspection process's filesystem access. [`object_probe.py`](../src/mission_control_next/llvm_clang/object_probe.py)
+- Declares the most used parts of the C++ library, only for reading. [`stand_in_cpp.py`](../src/mission_control_next/llvm_clang/stand_in_cpp.py)
+- Declares the system headers of other computers, only for reading. [`stand_in_headers.py`](../src/mission_control_next/llvm_clang/stand_in_headers.py)
 - Reads declarations, references, and macros through libclang. [`symbol_probe.py`](../src/mission_control_next/llvm_clang/symbol_probe.py)
 - Checks that translated names preserve their source bindings. [`translation_symbols.py`](../src/mission_control_next/llvm_clang/translation_symbols.py)
 - Locates C and C++ tokens and comments by byte span. [`translation_tokens.py`](../src/mission_control_next/llvm_clang/translation_tokens.py)
@@ -613,6 +620,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks repository size and architectural boundaries. [`test_code_shape.py`](../tests/test_code_shape.py)
 - Checks Codex session progress, replies, and cancellation. [`test_codex_session.py`](../tests/test_codex_session.py)
 - Checks approved English source edits and downloads. [`test_english_source.py`](../tests/test_english_source.py)
+- Checks that names from web addresses and from Clang never reach another computer. [`test_far_away_names.py`](../tests/test_far_away_names.py)
 - Checks startup and workspace selection behavior. [`test_first_launch.py`](../tests/test_first_launch.py)
 - Checks setup and uninstallation behavior with temporary locations. [`test_install.py`](../tests/test_install.py)
 - Checks line-ending normalization at supported comparison boundaries. [`test_line_endings.py`](../tests/test_line_endings.py)
@@ -639,18 +647,22 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks project memory isolation and approval binding. [`test_project_memory.py`](../tests/test_project_memory.py)
 - Checks real-project planning and stand-in build evidence. [`test_real_projects.py`](../tests/test_real_projects.py)
 - Checks remote execution contracts with the GitHub stand-in. [`test_remote_build.py`](../tests/test_remote_build.py)
+- Checks what only the target computer's compiler would say, with three sets of known bugs. [`test_platform_differences.py`](../tests/test_platform_differences.py)
 - Checks when sanitizer flags are accepted and carried into plans. [`test_sanitizer_choice.py`](../tests/test_sanitizer_choice.py)
 - Checks the offline saved-run comparison and its difference reporting. [`test_saved_runs_compare.py`](../tests/test_saved_runs_compare.py)
 - Checks the FastAPI boundary, request validation, and saved responses. [`test_server_requests.py`](../tests/test_server_requests.py)
 - Checks project and build metadata read from uploaded source. [`test_source_inspection.py`](../tests/test_source_inspection.py)
 - Checks libclang symbol readings and translation safety. [`test_symbol_probe.py`](../tests/test_symbol_probe.py)
 - Checks upload safety, file roles, and archive validation. [`test_uploads.py`](../tests/test_uploads.py)
+- Checks the optional natural voice with a stand-in, and that its reports stay off. [`test_voice.py`](../tests/test_voice.py)
 - Checks optional weather handling with stand-in data. [`test_weather.py`](../tests/test_weather.py)
 - Checks the guided check end to end with stand-in services. [`test_whole_check.py`](../tests/test_whole_check.py)
 - Checks Workbench stage, control, and evidence behavior in Chrome. [`test_workbench_pages.py`](../tests/test_workbench_pages.py)
 
 ### `tests/evidence`
 
+- Holds 72 known portability bugs with their fixed versions. They were locked before they were measured. [`known_portability_bugs.json`](../tests/evidence/known_portability_bugs.json)
+- Holds ordinary C++ with nothing wrong in it, to check that its library is understood. [`ordinary_cpp.cpp`](../tests/evidence/ordinary_cpp.cpp)
 - Records prior evidence for the Workbench build panel. [`workbench-build-panel-qa.md`](../tests/evidence/workbench-build-panel-qa.md)
 
 ### `tests/security-probes`

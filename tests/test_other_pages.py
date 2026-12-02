@@ -246,6 +246,54 @@ class ProjectsAndSettings(Page, unittest.TestCase):
         self.browser.wait_for("document.querySelector('#github-connection .up-howto')", 20)
         self.assertNotIn("GitHub is connected", self.text("#github-connection"))
 
+    def codex_says(self, github, **codex):
+        """What the help block says about Codex when the accounts answer like this."""
+        before = {name: dict(CONNECTIONS[name]) for name in ("codex", "github")}
+        self.addCleanup(CONNECTIONS.update, before)
+        CONNECTIONS.update(codex=codex, github=github)
+        self.open("/settings.html", "document.querySelectorAll('.connection-signals a').length >= 4")
+        self.click_text(".connection-signals a strong", "Codex")
+        self.browser.wait_for("document.querySelector('#codex-connection .up-howto footer')", 20)
+        return "#codex-connection .up-howto"
+
+    def test_a_connection_that_cannot_be_checked_is_not_called_connected(self):
+        """With no internet, Settings said "Offline" and also "Everything needed is connected."."""
+        good = {"connected": True, "ready": True, "state": "connected"}
+        for state, status in (
+            ("offline", "Offline"),
+            ("rate_limited", "Rate limited"),
+            ("client_changed", "Client changed"),
+            ("no answer", "Status unavailable"),
+        ):
+            with self.subTest(state):
+                block = self.codex_says(good, connected=False, ready=False, state=state)
+                self.until("document.querySelector('#codex-connection .connection-status').textContent.trim()", status)
+                self.until("document.querySelector('%s header small').textContent" % block, "Chosen")
+                said = self.text(block)
+                self.assertIn("Codex is chosen. Its connection could not be checked.", said)
+                self.assertNotIn("is connected", said)
+        # With both connected it is said, and the heading is as it was.
+        block = self.codex_says(good, **good)
+        self.until("document.querySelector('%s footer em')?.textContent" % block, "Everything needed is connected.")
+        self.assertEqual(self.text(block + " header small"), "Connected")
+        # GitHub goes away while the page is open. What the Codex card says has to change too, with no reload.
+        CONNECTIONS["github"] = {"connected": False, "ready": False, "state": "offline"}
+        self.click_text(".connection-signals a strong", "GitHub")
+        self.click_text("#github-connection button", "Check connection")
+        self.until(self.SIGNALS + "[2]", "GitHub \u00b7 Offline")
+        self.until("Boolean(document.querySelector('%s footer em'))" % block, False)
+        self.click_text(".connection-signals a strong", "Codex")
+        # The connection goes away while the page is open. The next check changes what is said, with no reload.
+        CONNECTIONS["codex"] = {"connected": False, "ready": False, "state": "offline"}
+        self.click_text("#codex-connection button", "Check connection")
+        self.until("document.querySelector('%s header small').textContent" % block, "Chosen")
+        self.assertNotIn("is connected", self.text(block))
+        # Another account that cannot be checked does not change what is said about this one.
+        block = self.codex_says({"connected": False, "ready": False, "state": "offline"}, **good)
+        self.until("document.querySelector('%s header small').textContent" % block, "Connected")
+        self.assertIn("Codex is connected.", self.text(block))
+        self.assertNotIn("Everything needed is connected", self.text(block))
+
 
 if __name__ == "__main__":
     unittest.main()

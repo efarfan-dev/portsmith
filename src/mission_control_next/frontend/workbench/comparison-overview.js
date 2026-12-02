@@ -305,7 +305,7 @@ export function createComparisonOverview(root, layout, {toolbar, notes, profiles
       setText(runOutputs[i].model,model);
       runOutputs[i].effort.hidden = !run.selected_effort;
       setText(runOutputs[i].effort,run.selected_effort ? run.selected_effort+" effort" : "");
-      runOutputs[i].model.title = reported ? "Reported model" : requested ? "Requested model" : "Provider";
+      runOutputs[i].model.title = reported ? "Reported model" : !requested ? "Provider" : run.attempts?.length ? "Requested model" : "The model the first request would use";
       setText(laneModels[i], model);
       identity.disabled=!data;
       const counts = [0, 0, 0];

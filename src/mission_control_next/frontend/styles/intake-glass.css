@@ -214,6 +214,7 @@ body.guided-setup dialog.example-picker .example-choice {
   background:linear-gradient(108deg,var(--tint),transparent 72%),#0c1916;
 }
 body.guided-setup dialog.example-picker [data-glyph=receipt] {--accent:#f2bc84; --tint:#e9aa6815;}
+body.guided-setup dialog.example-picker [data-glyph=mapped] {--accent:#c3dc95; --tint:#b4d27a17;}
 body.guided-setup dialog.example-picker .example-choice:is(:hover,:focus-visible) {border-color:var(--accent); background-color:#172b24;}
 body.guided-setup dialog.example-picker .example-choice:focus-visible {outline:2px solid var(--accent); outline-offset:2px;}
 body.guided-setup dialog.example-picker .example-mark {

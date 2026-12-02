@@ -167,10 +167,10 @@ export function createJourneyEvidence(journeyContext) {
     journeyContext.explain.hidden = !group?.stages.length && !(remote && journeyContext.value.events.length);
     journeyContext.explain.textContent = group?.stages.length ? "Explain output" : "Explain this stage";
     journeyContext.terminal.update(text, journeyContext.value.completed, group?.label || style, {
-      live:(remote || modelStage) && !group, local:group?.local, run:receipt?.run?.id || (remote && !group && journeyContext.value.state.run?.id),
+      live:(remote || modelStage) && !group, local:group?.local, opensAt:(!diagnosticOnly && group?.opensAt) || "", run:receipt?.run?.id || (remote && !group && journeyContext.value.state.run?.id),
       stage:receipt?.label === "Original baseline" ? baselineLabel(receipt) : group?.imported ? group.label :
         group?.local ? "Local analysis" : receipt?.label || modelActivity || (remote ? "Runner activity" : "Command output"),
-      commands:visibleStages.length, failed:visibleStages.filter(s => s.reason || s.exit_code !== 0).length
+      commands:visibleStages.length, failed:visibleStages.filter(s => !group?.unread?.has(s) && (s.reason || s.exit_code !== 0)).length
     });
     // Only a refresh supplies a previous snapshot. Source selection, search and
     // returning to a tab can render history without announcing it as new output.
@@ -186,7 +186,7 @@ export function createJourneyEvidence(journeyContext) {
     if (!newReceipt && !newAnalysis && !newImport && !newMessage && !arrivals.length) return;
 
     const failed = (newReceipt && !diagnosticOnly && receipt.passed === false) ||
-      ((newReceipt || newAnalysis) && visibleStages.some(commandHasError)) ||
+      ((newReceipt || newAnalysis) && visibleStages.some(s => !group?.unread?.has(s) && commandHasError(s))) ||
       (newImport && outputHasError(group.note)) || (newMessage && outputHasError(journeyContext.value.state.message)) ||
       arrivals.some(row => ["failed","failure","timed_out","startup_failure"].includes(row.conclusion) ||
         (row.source === LOCAL_SOURCE && outputHasError(row.message)));

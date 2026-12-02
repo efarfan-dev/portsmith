@@ -437,5 +437,7 @@ def comparison(workspace: Path, asked: ById) -> Json:
 
 def page_file(asked: Asked, request: Request) -> Json:
     """Any other address: a file from frontend/, or "not found". Listed last by api.create_app."""
-    found = read_asset(request.url.path)
+    # The path as it was asked for. `request.url` is put together again from the request's parts,
+    # and an odd address or Host can move where its path begins and ends.
+    found = read_asset(request.scope["path"])
     return answer(404, UNKNOWN_PAGE) if found is None else answer(200, *found)

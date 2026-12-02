@@ -6,6 +6,7 @@ const paths = {
   undo: "M3 8h8a5 5 0 0 1 0 10M3 8l4-4M3 8l4 4",
   chat: "M3 3h14v10H9l-5 4v-4H3zM6 7h8M6 10h5",
   sensor: "M2 10h3l2-5 4 11 2-8 2 2h3",
+  mapped: "M3 3h6v14H3zM3 8h6M3 12h6M12 6h5v8h-5zM9 8l3-2M9 12l3 2",
   receipt: "M5 2l2 1 2-1 2 1 2-1 2 1v15l-2-1-2 1-2-1-2 1-2-1zM8 6h4M8 9h4M8 13h2",
   history: "M3 9a7 7 0 1 1 1 5M2 4v5h5m3-4v5l3 2",
   appWindow: "M2 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 7h16M6 4v2M9 4v2",

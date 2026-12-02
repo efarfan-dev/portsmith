@@ -1,9 +1,10 @@
 # Portsmith on three real libraries
 
-The two built-in examples were written by us, with a bug planted on purpose. That shows the
-workflow, not that Portsmith copes with code it has never seen. So on 27 November 2026 we ran it
-on three small open-source libraries exactly as their authors publish them: downloaded as a ZIP,
-uploaded, nothing edited.
+We wrote Thermal Drift and Shopping Total, two of the three built-in examples, with a bug planted
+on purpose. They show the workflow, not that Portsmith copes with code it has never seen. So on 27
+November 2026 we ran it on three small open-source libraries exactly as their authors publish
+them: downloaded as a ZIP, uploaded, nothing edited. We tried more after that. One of them, mio,
+is now the third built-in example.
 
 This page says what happened, including what did not work.
 
@@ -355,6 +356,9 @@ happened to be 0 or 1, and on Windows it was 72. Portsmith reported it as the sa
 of undefined behaviour, not as an ordinary test failure. Two builds.
 
 This is one run on one version of mio. We have not reported it to mio's authors.
+
+mio is now a built-in example, with the same files we used here and the same two computers.
+Opening it builds nothing. Repeating this result needs builds on Linux and Windows.
 
 ### mio: the fix, proposed by a model and proven on Windows
 
