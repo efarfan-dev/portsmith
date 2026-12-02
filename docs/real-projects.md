@@ -393,10 +393,11 @@ recheck for real.
 
 Two model requests and two builds. What this does not show:
 
-- **The 32 KB limit stopped a correct answer**, and is unchanged. (Since 30 November, the model is told
-  which files are too large before it answers.) A library that ships an
-  all-in-one header larger than that cannot have it fixed by a model here. The person has to tell
-  the model to leave it, as we did.
+- **The 32 KB limit stopped a correct answer.** (Since 30 November, the model is told which files are
+  too large before it answers.) When this ran, a library that ships an all-in-one header larger than
+  that could not have it fixed by a model here, and the person had to tell the model to leave it, as
+  we did. Since 2 December such a file can be changed with exact replacements instead; that is how
+  Mustache's 41 KB header was repaired (see "2 December 2026" below).
 - **It is one fault in one library.**
 
 ### 29 November 2026: a new build helper, tried and held back
