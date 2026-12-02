@@ -548,7 +548,7 @@ The other six, and why they still stop:
 ## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
-them again from Linux x64 to Windows x64: 30 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
+them again from Linux x64 to Windows x64: 34 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
 sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
@@ -603,11 +603,11 @@ All other plans are identical, apart from a fingerprint that includes each throw
 | termcolor | **Same behaviour.** Its test matches | Runs. Its output differs only in line endings (`\r\n` against `\n`), and the run says so |
 | argparse | **Same behaviour** | No result: one LLVM file the build helper keeps as evidence is larger than it may keep |
 | argh | **Same behaviour** | Builds, but its build log is larger than the build helper keeps, so the build counts as failed (see cJSON on Windows) |
-| libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before tonight | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below) |
+| libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before tonight | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below). Run again after that change, the run says so |
 | cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before tonight | **Does not build.** See below |
 | Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
 | argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
-| jansson | No baseline: the first ten of its tests included memcheck tests, which need valgrind. Fixed in planning (above); not built again | not run |
+| jansson | First run: no baseline, because the first ten of its tests included memcheck tests, which need valgrind. **After the planning fix (above): same behaviour, 10 of 10 checks** | not run |
 | optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead | not run |
 | fmt | No baseline: one test program is larger than the build helper keeps as evidence | not run |
 
@@ -666,7 +666,6 @@ We asked Codex to repair Mustache, using three of the ten model requests the own
 - **argtable3 and fmt need the build helper to change** (a script that may run, a larger evidence
   limit), and so do the Windows results above. **optional-lite and span-lite** need Portsmith to read
   which compiler is in use when it plans. Neither is done.
-- **jansson was not built again** after the planning fix.
 - **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
   yet allow.
 
