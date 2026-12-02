@@ -549,8 +549,8 @@ The other six, and why they still stop:
 ## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
-them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 the owner approved. We used the build helper already installed (release 19) and
-sent nothing to a model except where this section says so. Every library came from its authors' own
+them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 the owner approved. We used
+the build helper already installed (release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
 
@@ -599,7 +599,7 @@ Five things kept libraries from being planned or from running, and all five are 
 | Planning the 29 libraries, three routes each | Before | After |
 | --- | --- | --- |
 | Plans ready to build | 51 of 87 | 60 of 87 |
-| Libraries whose plans changed | | cJSON, fmt, libyaml, and jansson (it now checks its own ten tests instead of five of them and five memcheck tests) |
+| Libraries whose plans changed | | cJSON, fmt and libyaml; jansson (it now checks its own ten tests instead of five of them and five memcheck tests); optional-lite and span-lite (they now plan the programs Clang builds); and, in their notes or unplanned tests only, cxxopts and magic_enum |
 | Libraries Portsmith can plan, from Linux x64 to Linux ARM64 | 17 of 29 | 20 of 29 |
 
 All other plans are identical, apart from a fingerprint that includes each throwaway project's own ID.
@@ -616,7 +616,7 @@ All other plans are identical, apart from a fingerprint that includes each throw
 | Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
 | argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
 | jansson | First run: no baseline, because the first ten of its tests included memcheck tests, which need valgrind. **After the planning fix (above): same behaviour, 10 of 10 checks** | not run |
-| optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead. **After planning learned that the build machines use Clang (below), optional-lite was built again on Linux x64: the planned program built, and 4 of its 5 planned tests passed.** The fifth, `test-cpplatest`, is declared only for Microsoft's compiler, which a plan does not yet know is absent from a check between two Linux machines. span-lite was not built again | not run |
+| optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead. **After planning learned that the build machines use Clang (above), optional-lite was built again on Linux x64: the planned program built, and 4 of its 5 planned tests passed.** The fifth, `test-cpplatest`, is declared only for Microsoft's compiler, which a plan does not yet know is absent from a check between two Linux machines. span-lite was not built again | not run |
 | fmt | No baseline: one test program is larger than the build helper keeps as evidence | not run |
 
 **Mustache on ARM64.** `wchar_t` is a signed type on x86-64 and an unsigned one on ARM64 Linux.
@@ -675,7 +675,8 @@ the owner approved for the night.
 
 ### What we did not do
 
-- **Nothing here was run more than once.** Each result above is one real run.
+- **No result was repeated to see whether it holds.** Each is one real run; the libraries run again
+  were run again after a change, to try that change.
 - **The four libraries planned on 30 November are now built**: three match on Linux ARM64, and
   Mustache shows a real difference, now repaired. On Windows only termcolor gave a result.
 - **argtable3 and fmt need the build helper to change** (a script that may run, a larger evidence
