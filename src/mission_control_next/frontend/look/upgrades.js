@@ -70,6 +70,7 @@ if (on) {
      arrives here as a change (the app used to do it on every refresh). Only a real flip counts. */
   new MutationObserver(list => {if (list.some(m => (m.oldValue !== null) !== m.target.hasAttribute("hidden"))) later();})
     .observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ["hidden"], attributeOldValue: true});
+  addEventListener("portsmith-chat", later);   // the chat turned on or off in Settings
   if (document.readyState !== "loading") scan(); else addEventListener("DOMContentLoaded", scan);
 
   watchPreviewLook({ h });

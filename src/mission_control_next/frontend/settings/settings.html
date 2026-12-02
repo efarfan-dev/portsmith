@@ -42,6 +42,14 @@
         <nav class="connection-directory" aria-label="Connection directory">
           <h2>Accounts</h2>
           <div class="connection-signals" role="group" aria-label="Provider connection status" hidden></div>
+          <h2 class="app-preferences-title">App</h2>
+          <label class="app-preference" for="chat-switch">
+            <span>
+              <strong>Portsmith chat</strong>
+              <small id="chat-switch-note">The chat, its button and its 3D scene. Turn it off on a slower computer.</small>
+            </span>
+            <input type="checkbox" id="chat-switch" role="switch" aria-describedby="chat-switch-note" checked>
+          </label>
         </nav>
         <section class="account-detail" aria-label="Selected connection">
           <div class="inspector-switch" aria-label="Account information" role="group" hidden>
