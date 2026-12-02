@@ -306,7 +306,11 @@ def library_tests(
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here + there and valgrind_switch(reading, t["conditions"])
     ]
-    elsewhere = here + there + under_valgrind
+    # Declared only in a branch that never runs with the build machines' compilers: optional-lite's
+    # `else()` for a compiler with no standard-version flags. The text of the build files still lists them.
+    declared = {cmake_reading.test_name(t["arguments"]) for t in reading.tests}
+    never = sorted({name for name in reading.never_built if name not in declared})
+    elsewhere = here + there + under_valgrind + never
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     extra, seen = [], set(listed)
     for test in named:
@@ -326,6 +330,17 @@ def library_tests(
                 ", ".join(here[:8]),
                 "It does" if len(here) == 1 else "They do",
                 "it is" if len(here) == 1 else "they are",
+            )
+        )
+    if never:
+        result["notes"].append(
+            "%d test%s declared only where the build files expect a compiler other than Clang (%s). The build "
+            "machines use Clang, so %s not among the checks."
+            % (
+                len(never),
+                " is" if len(never) == 1 else "s are",
+                ", ".join(never[:8]),
+                "it is" if len(never) == 1 else "they are",
             )
         )
     if under_valgrind:

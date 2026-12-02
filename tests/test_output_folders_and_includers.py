@@ -181,6 +181,74 @@ class TestsBehindTheProjectsOwnValgrindSwitch(Planned):
         self.assertNotIn("is on, to run under valgrind", " ".join(plan["notes"]))
 
 
+class WhatTheBuildMachinesCompilerSettles(Planned):
+    """optional-lite and span-lite build per-standard test programs for Clang and one plain program for any
+    other compiler, chosen through HAS_STD_FLAGS, which both Microsoft's branch and Clang's set to TRUE.
+    The build machines always use Clang: Apple's Clang on a Mac, clang-cl on Windows."""
+
+    CHAIN = (
+        b"set(HAS_FLAGS FALSE)\n"
+        b"if(MSVC)\n  set(HAS_FLAGS TRUE)\n"
+        b'elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")\n  set(HAS_FLAGS TRUE)\n'
+        b"else()\n  set(HAS_FLAGS FALSE)\nendif()\n"
+    )
+    PROGRAMS = (
+        b"if(HAS_FLAGS)\n  add_executable(fast main.cpp)\n  add_test(NAME fast COMMAND fast)\n"
+        b"else()\n  add_executable(slow main.cpp)\n  add_test(NAME slow COMMAND slow)\nendif()\n"
+    )
+
+    def reading(self, test):
+        return cmake_reading.read(project(test=test))
+
+    def test_a_value_every_possible_branch_sets_is_known(self):
+        reading = self.reading(self.CHAIN + self.PROGRAMS)
+        self.assertEqual(set(reading.executables), {"fast"})
+        self.assertEqual(reading.never_built, ["slow"])
+        plan = self.plan(project(test=self.CHAIN + self.PROGRAMS))
+        self.assertEqual(plan["configuration"]["build"]["target"], "fast")
+        from mission_control_next.baseline_creation import guided_checks
+
+        self.assertEqual([row["name"] for row in guided_checks.cases(plan)], ["fast"])
+        self.assertIn(
+            "declared only where the build files expect a compiler other than Clang (slow)", " ".join(plan["notes"])
+        )
+
+    def test_a_value_that_depends_on_the_machine_is_not(self):
+        for chain in (
+            b"set(HAS_FLAGS FALSE)\nif(MSVC)\n  set(HAS_FLAGS TRUE)\nendif()\n",  # one branch may not run
+            b"if(MSVC)\n  set(HAS_FLAGS TRUE)\nelse()\n  set(HAS_FLAGS FALSE)\nendif()\n",  # the branches differ
+            b"if(MSVC)\n  set(HAS_FLAGS TRUE)\nelseif(A)\n  set(HAS_FLAGS FALSE)\nelse()\n  set(HAS_FLAGS TRUE)\nendif()\n",
+            b'if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")\n  set(HAS_FLAGS TRUE)\nelse()\n  set(HAS_FLAGS FALSE)\nendif()\n',
+            b'if(CMAKE_CXX_COMPILER_ID MATCHES "AppleClang")\n  set(HAS_FLAGS TRUE)\nelse()\n  set(HAS_FLAGS FALSE)\nendif()\n',
+        ):
+            with self.subTest(chain=chain):
+                reading = self.reading(chain + self.PROGRAMS)
+                self.assertEqual(set(reading.executables), {"fast", "slow"})
+                self.assertEqual(reading.never_built, [])
+
+    def test_a_compiler_none_of_the_machines_use_never_builds(self):
+        test = b'if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")\n  add_executable(gnu main.cpp)\n  add_test(NAME gnu COMMAND gnu)\nendif()\n'
+        reading = self.reading(TEST + test)
+        self.assertNotIn("gnu", reading.executables)
+        self.assertEqual(reading.never_built, ["gnu"])
+
+    def test_a_chain_nothing_settles_is_read_as_it_always_was(self):
+        test = (
+            b"if(A)\n  add_executable(one main.cpp)\nelseif(B)\n  add_executable(two main.cpp)\n"
+            b"elseif(C)\n  add_executable(three main.cpp)\nelse()\n  add_executable(four main.cpp)\nendif()\n"
+        )
+        reading = self.reading(test)
+        self.assertEqual(
+            {name: reading.executables[name]["conditions"] for name in ("one", "two", "three", "four")},
+            {
+                "one": ["A"],
+                "two": ["not (A)", "B"],
+                "three": ["not (not (A))", "C"],
+                "four": ["not (not (not (A)))"],
+            },
+        )
+
+
 class TheFileAFailingHeaderWasReachedFrom(unittest.TestCase):
     TEXTS = {
         "p/CMakeLists.txt": "project(p C)\n",

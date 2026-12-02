@@ -38,6 +38,8 @@ PLACED = (*RUNTIME, OUTPUT_NAME)
 RUNTIME_VARIABLES = tuple("CMAKE_" + name for name in RUNTIME)
 RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
 BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
+# What CMake reads as false in `if(<variable>)`.
+FALSE_CONSTANTS = frozenset({"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"})
 SKIPPED = "<a branch that never runs>"  # never a CMake condition: it has spaces and angle brackets
 
 
@@ -82,6 +84,7 @@ class Reading:
         self.options: dict[str, bool] = {}
         self.functions: dict[str, tuple[bool, list[str], list[tuple[str, list[str], int]]]] = {}
         self.tests: list[dict[str, Any]] = []
+        self.never_built: list[str] = []  # tests declared only in a branch that never runs on the build machines
         self.executables: dict[str, dict[str, Any]] = {}
         self.runtime_defaults: RuntimeDefaults = {}
         self.outward_defaults: list[RuntimeDefaults] = []
@@ -124,7 +127,10 @@ class Reading:
     ) -> None:
         """Walk a list of commands. `site` is the line of the call in the file a person would open."""
         conditions: list[list[str]] = []
-        taken: list[bool] = []  # an `if` known to be true here: its other branches never run
+        # One entry for each open `if`: whether a branch is known to run ("taken"), every branch so far is
+        # known not to run ("pending"), or neither ("open"); the conditions the reading has always written
+        # for its branches ("written"), which are kept for any branch not decided; and what each branch set.
+        chains: list[dict[str, Any]] = []
         index = 0
         while index < len(body):
             name, tokens, line = body[index]
@@ -135,21 +141,40 @@ class Reading:
             skipped = any(SKIPPED in group for group in conditions)
             if name == "if":
                 text = " ".join(self.fill(t) for t in tokens)
-                taken.append(not skipped and self.never_set(text))
-                conditions.append([] if taken[-1] else [text])
-            elif name == "elseif" and conditions:
-                if taken[-1]:
-                    conditions[-1] = [SKIPPED]
+                known = None if skipped else self.known(text, self.under(conditions))
+                state = "taken" if known is True else "pending" if known is False else "open"
+                chains.append(dict(state=state, written=[text], branches=[], exhaustive=known is True))
+                conditions.append([] if known is True else [SKIPPED] if known is False else [text])
+                chains[-1]["branches"].append(dict(reached=known is not False, sets={}))
+            elif name in ("elseif", "else") and conditions and chains:
+                chain = chains[-1]
+                text = " ".join(self.fill(t) for t in tokens) if name == "elseif" else ""
+                if name == "elseif":
+                    chain["written"] = ["not (" + chain["written"][0] + ")", text]
                 else:
-                    conditions[-1] = ["not (" + conditions[-1][0] + ")", " ".join(self.fill(t) for t in tokens)]
-            elif name == "else" and conditions:
-                if taken[-1]:
-                    conditions[-1] = [SKIPPED]
+                    chain["written"] = ["not (" + t + ")" for t in chain["written"][:1]]
+                outer = any(SKIPPED in group for group in conditions[:-1])
+                known = True if name == "else" else (None if outer else self.known(text, self.under(conditions[:-1])))
+                if chain["state"] == "taken":
+                    group, reached = [SKIPPED], False
+                elif known is False:
+                    group, reached = [SKIPPED], False
+                elif chain["state"] == "pending":
+                    # Every branch before this one is known not to run: this one is as if it stood alone.
+                    group, reached = ([] if known else [text]), True
+                    chain["state"] = "taken" if known else "open"
                 else:
-                    conditions[-1] = ["not (" + text + ")" for text in conditions[-1][:1]]
-            elif name == "endif" and conditions:
+                    group = chain["written"][:1] if known else list(chain["written"])
+                    reached = True
+                    if known:
+                        chain["state"] = "taken"
+                if known and reached:
+                    chain["exhaustive"] = True
+                conditions[-1] = group
+                chain["branches"].append(dict(reached=reached, sets={}))
+            elif name == "endif" and conditions and chains:
                 conditions.pop()
-                taken.pop()
+                self.merge(chains.pop(), self.under(conditions))
             elif name in ("function", "macro") and tokens:
                 closing = "end" + name
                 stop = next((i for i in range(index, len(body)) if body[i][0] == closing), len(body))
@@ -164,8 +189,63 @@ class Reading:
                 if not skipped:
                     self.loop(tokens, body[index : stop - 1], folder, path, site, depth, self.under(conditions))
                 index = stop
-            elif not skipped:
+            elif skipped:
+                if name == "add_test" and (never := test_name(self.values(tokens))):
+                    self.never_built.append(never)
+            else:
                 self.command(name, tokens, site or line, folder, path, depth, self.under(conditions))
+                literal = tokens[1:] if name == "set" and len(tokens) == 2 else None
+                if chains and literal and re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", literal[0]):
+                    chains[-1]["branches"][-1]["sets"][tokens[0]] = literal[0]
+
+    def merge(self, chain: dict[str, Any], scope: list[str]) -> None:
+        """A variable that every branch able to run sets to the same plain value, in a chain where one branch
+        always runs, has that value whichever branch it is. optional-lite sets HAS_STD_FLAGS to TRUE both for
+        Microsoft's compiler and for Clang; read branch by branch, the value stayed unknown."""
+        reached = [branch["sets"] for branch in chain["branches"] if branch["reached"]]
+        if not chain["exhaustive"] or not reached:
+            return
+        for variable, value in reached[0].items():
+            if variable in RUNTIME_VARIABLES or not all(sets.get(variable) == value for sets in reached):
+                continue
+            if self.variables.get(variable) == value:
+                self.variable_conditions[variable] = frozenset(scope)
+
+    def known(self, text: str, scope: list[str]) -> Optional[bool]:
+        """Whether a condition holds on every build machine, when that is known from the build files alone.
+
+        Known: a program folder nothing has set (never_set); which compiler it is, for a test that gives the
+        same answer for Clang and for Apple's Clang, the two compilers the build machines use (clang-cl on
+        Windows calls itself Clang); and a variable the build files set to a plain value wherever this is
+        read. Anything else, `MSVC` included, is not known here.
+        """
+        if self.never_set(text):
+            return True
+        found = re.fullmatch(r"NOT\s+(.+)", text.strip())
+        inner = found[1] if found else text.strip()
+        value = self._known(inner, scope)
+        return None if value is None else value != bool(found)
+
+    def _known(self, text: str, scope: list[str]) -> Optional[bool]:
+        compiler = re.fullmatch(r"(?:\$\{)?CMAKE_(?:C|CXX)_COMPILER_ID\}?\s+(MATCHES|STREQUAL)\s+(\S+)", text)
+        if compiler:
+            test, pattern = compiler[1], compiler[2]
+            if test == "STREQUAL":
+                return None if pattern in ("Clang", "AppleClang") else False
+            if not re.fullmatch(r"[A-Za-z0-9|^$.()]{1,80}", pattern):
+                return None
+            try:
+                answers = {bool(re.search(pattern, name)) for name in ("Clang", "AppleClang")}
+            except re.error:
+                return None
+            return answers.pop() if len(answers) == 1 else None
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", text) or text not in self.variables:
+            return None
+        where = self.variable_conditions.get(text)
+        value = self.variables[text]
+        if where is None or not where <= frozenset(scope) or "${" in value or ";" in value:
+            return None
+        return not (value.upper() in FALSE_CONSTANTS or value.upper().endswith("-NOTFOUND"))
 
     def never_set(self, text: str) -> bool:
         """`if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)`, or `if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)`, before
