@@ -1,0 +1,217 @@
+"""Three things real libraries showed on 2 December 2026, and what must not change because of them.
+
+libyaml and fmt choose their programs' folder only when nothing else has: `if(NOT DEFINED
+CMAKE_RUNTIME_OUTPUT_DIRECTORY)`. The build machines never pass that variable, so the condition is
+true there; read as unknown, it left the plan asking where CMake writes the test program.
+
+cJSON runs its test programs by path, `${CMAKE_CURRENT_BINARY_DIR}/cJSON_test` and `./parse_number`,
+not by name, so no test was matched to the program it runs.
+
+Mustache's build failed in mustache.hpp, reached from tests/tests.cpp. The project was too large to
+send whole, the request kept only the files on the error lines, and the model asked for tests.cpp.
+"""
+
+from io import BytesIO
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from mission_control_next import application
+from mission_control_next.baseline_creation import cmake_reading, planner
+from mission_control_next.workflow.guided import journey
+
+BASE = b"cmake_minimum_required(VERSION 3.20)\nproject(example CXX)\nenable_testing()\n"
+MAIN = b"int main() { return 0; }\n"
+TEST = b"add_executable(tests main.cpp)\nadd_test(NAME test-suite COMMAND tests)\n"
+GUARD = (
+    b'if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)\n  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")\n'
+)
+
+
+def archive(files):
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as bundle:
+        for name, raw in files.items():
+            bundle.writestr(name, raw)
+    return buffer.getvalue()
+
+
+def project(root=b"", test=TEST):
+    return {
+        "CMakeLists.txt": BASE + root + b"add_subdirectory(test)\n",
+        "test/CMakeLists.txt": test,
+        "test/main.cpp": MAIN,
+    }
+
+
+class Planned(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        application.initialize(self.workspace)
+
+    def plan(self, files):
+        view = application.import_submission("library.zip", archive(files), "Library", self.workspace, draft=True)
+        plan, _ = planner.proposal(self.workspace, view["project"]["id"], platform="linux-x64", options={})
+        return plan
+
+    def executable(self, files):
+        return self.plan(files)["configuration"]["build"].get("executable")
+
+
+class AFolderChosenOnlyWhenNothingElseHasChosen(Planned):
+    def test_the_projects_own_folder_is_where_its_program_is_written(self):
+        for guard in (GUARD, GUARD.replace(b"NOT DEFINED", b"NOT")):
+            with self.subTest(guard=guard):
+                plan = self.plan(project(guard + b"endif()\n"))
+                self.assertEqual(plan["configuration"]["build"]["executable"], "bin/tests")
+                self.assertEqual(plan["missing_configuration"], [])
+
+    def test_the_other_branch_never_runs(self):
+        other = b'else()\n  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/never")\n'
+        self.assertEqual(self.executable(project(GUARD + other + b"endif()\n")), "bin/tests")
+        # Nothing in that branch is declared: not a program, not a function, not a loop's programs.
+        never = b"  add_executable(phantom main.cpp)\n  function(made)\n  endfunction()\n"
+        never += b"  foreach(n IN ITEMS one two)\n    add_executable(${n} main.cpp)\n  endforeach()\n"
+        reading = cmake_reading.read(project(GUARD + other + never + b"endif()\n"))
+        self.assertEqual(set(reading.executables), {"tests"})
+        self.assertNotIn("made", reading.functions)
+
+    def test_a_folder_set_before_the_condition_is_not_replaced_by_it(self):
+        """In CMake the condition is false then: the first folder stands."""
+        first = b'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/first")\n'
+        self.assertNotEqual(self.executable(project(first + GUARD + b"endif()\n")), "bin/tests")
+
+    def test_anything_else_is_still_not_known(self):
+        for guard in (
+            GUARD.replace(b"NOT DEFINED", b"not defined"),  # CMake's words are upper case; this is not one
+            GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"OUR_OUTPUT_DIRECTORY)"),
+            GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"CMAKE_RUNTIME_OUTPUT_DIRECTORY AND FAST)"),
+        ):
+            with self.subTest(guard=guard):
+                plan = self.plan(project(guard + b"endif()\n"))
+                self.assertIn("Where does CMake write the tests executable", " ".join(plan["missing_configuration"]))
+                self.assertNotIn("executable", plan["configuration"]["build"])
+
+
+class ATestThatRunsItsProgramByPath(Planned):
+    BY_NAME = TEST + b"add_executable(other main.cpp)\n"
+
+    def program(self, command, extra=b""):
+        test = b"add_executable(tests main.cpp)\nadd_executable(other main.cpp)\n" + (
+            b"add_test(NAME test-suite COMMAND " + command + extra + b")\n"
+        )
+        reading = cmake_reading.read(project(test=test))
+        declared = reading.tests[0]
+        return cmake_reading.test_program(declared["arguments"], reading.executables, declared.get("binary"))
+
+    def test_a_path_to_where_the_program_is_written_names_it(self):
+        self.assertEqual(self.program(b'"${CMAKE_CURRENT_BINARY_DIR}/tests"'), "tests")
+        self.assertEqual(self.program(b"./tests"), "tests")
+
+    def test_a_path_anywhere_else_is_left_as_written(self):
+        self.assertEqual(self.program(b'"${CMAKE_BINARY_DIR}/tests"'), "/portsmith-build/tests")
+        self.assertEqual(self.program(b"./tests", b" WORKING_DIRECTORY ${CMAKE_BINARY_DIR}"), "./tests")
+        self.assertEqual(self.program(b"../tests"), "../tests")
+        self.assertEqual(
+            self.program(b'"${CMAKE_CURRENT_BINARY_DIR}/../test/tests"'), "/portsmith-build/test/../test/tests"
+        )
+
+    def test_the_plan_runs_the_suite_through_the_program_the_path_names(self):
+        for command in (b'"${CMAKE_CURRENT_BINARY_DIR}/tests"', b"./tests"):
+            with self.subTest(command=command):
+                test = b"add_executable(tests main.cpp)\nadd_executable(other main.cpp)\n"
+                plan = self.plan(project(test=test + b"add_test(NAME test-suite COMMAND " + command + b")\n"))
+                self.assertEqual(plan["missing_configuration"], [])
+                self.assertEqual(plan["configuration"]["build"]["target"], "tests")
+
+
+class WhatASearchFoundIsNotASwitch(Planned):
+    def test_a_program_ctest_found_is_not_turned_on(self):
+        test = (
+            b"add_executable(tests main.cpp)\n"
+            b"if(MEMORYCHECK_COMMAND)\n  add_test(NAME test-suite COMMAND ${MEMORYCHECK_COMMAND} ./tests)\n"
+            b"else()\n  add_test(NAME test-suite COMMAND ./tests)\nendif()\n"
+        )
+        options = self.plan(project(test=test))["configuration"]["build"].get("options", [])
+        self.assertFalse([o for o in options if o.startswith(("MEMORYCHECK_COMMAND", "VALGRIND_PROGRAM"))], options)
+
+    def test_a_projects_own_switch_is_still_turned_on(self):
+        test = b"if(EXAMPLE_TESTS)\n" + TEST + b"endif()\n"
+        self.assertIn("EXAMPLE_TESTS=ON", self.plan(project(test=test))["configuration"]["build"].get("options", []))
+
+
+class TheFileAFailingHeaderWasReachedFrom(unittest.TestCase):
+    TEXTS = {
+        "p/CMakeLists.txt": "project(p C)\n",
+        "p/tests/tests.c": '#include "framework.h"\n#include "lib.h"\n',
+        "p/tests/framework.h": "/* a test framework */\n",
+        "p/include/lib.h": '#include "base.h"\n',
+        "p/include/base.h": "\n",
+        "p/src/other.c": "\n",
+    }
+    VIEW = {
+        "inspection": {
+            "files": [
+                {"path": name, "roles": ["build_file"] if name.endswith(".txt") else ["source"]} for name in TEXTS
+            ],
+            "includes": [
+                {
+                    "path": "p/tests/tests.c",
+                    "form": "quoted",
+                    "requested": "framework.h",
+                    "resolved": "p/tests/framework.h",
+                },
+                {"path": "p/tests/tests.c", "form": "quoted", "requested": "lib.h", "resolved": None},
+                {"path": "p/include/lib.h", "form": "quoted", "requested": "base.h", "resolved": "p/include/base.h"},
+            ],
+        }
+    }
+    SCOPE = {"policy": "files-a-build-reads-v1", "sent": 6, "not_sent": ["p/README.md"], "total": 7}
+    CLANG = (
+        "In file included from /home/runner/source/tests/tests.c:2:\n/home/runner/source/include/lib.h:1:1: error: x\n"
+    )
+    GCC = (
+        "In file included from /home/runner/source/include/lib.h:1,\n"
+        "                 from /home/runner/source/tests/tests.c:2:\n"
+        "/home/runner/source/include/base.h:1:1: error: x\n"
+    )
+
+    def choose(self, output, texts=None):
+        failed = {"document": {"stages": [{"exit_code": 1, "stdout": "", "stderr": output}]}}
+        return journey._files_the_failure_names(self.VIEW, texts or self.TEXTS, self.SCOPE, [], failed)
+
+    def test_it_is_sent_without_the_headers_it_includes(self):
+        for output in (self.CLANG, self.GCC, self.CLANG.replace("/", "\\")):
+            with self.subTest(output=output):
+                sent, scope = self.choose(output)
+                self.assertIn("p/tests/tests.c", sent)
+                self.assertNotIn("p/tests/framework.h", sent, "the file's own headers stay behind")
+                self.assertNotIn("p/src/other.c", sent)
+                self.assertEqual(scope["policy"], "files-the-failure-names-v2")
+
+    def test_a_large_one_is_not_sent(self):
+        texts = dict(self.TEXTS, **{"p/tests/tests.c": "x" * (journey.INCLUDING_BYTES + 1)})
+        sent, scope = self.choose(self.CLANG, texts)
+        self.assertNotIn("p/tests/tests.c", sent)
+        self.assertEqual(scope["policy"], "files-the-failure-names-v1")
+
+    def test_without_such_a_line_the_choice_is_as_it_was(self):
+        sent, scope = self.choose("/home/runner/source/include/lib.h:1:1: error: x\n")
+        self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/include/lib.h", "p/include/base.h"})
+        self.assertEqual(scope["policy"], "files-the-failure-names-v1")
+
+    def test_only_an_error_makes_the_line_count(self):
+        """A warning reached the same way names no file; nothing beyond the old choice is sent."""
+        output = "In file included from /home/runner/source/tests/tests.c:2:\nwarning: unused\n"
+        output += "/home/runner/source/src/other.c:1:1: error: y\n"
+        sent, scope = self.choose(output)
+        self.assertIn("p/tests/tests.c", sent)  # it is on an "In file included from" line of the failed build
+        output = "/home/runner/source/src/other.c:1:1: warning: y\nmake: *** [all] Error 2\n"
+        self.assertNotIn("p/tests/tests.c", (self.choose(output) or ({},))[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

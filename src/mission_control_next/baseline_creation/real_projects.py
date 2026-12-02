@@ -169,7 +169,8 @@ def _programs_not_built(reading: Any, named: list) -> dict[str, list[str]]:
     """
     found: dict[str, list[str]] = {}
     for test in named:
-        program, name = cmake_reading.test_program(test["arguments"]), cmake_reading.test_name(test["arguments"])
+        program = cmake_reading.test_program(test["arguments"], reading.executables, test.get("binary"))
+        name = cmake_reading.test_name(test["arguments"])
         if program and name and program not in reading.executables and re.fullmatch(r"[A-Za-z0-9_.+-]{1,64}", program):
             found.setdefault(program, []).append(name)
     return found
@@ -194,7 +195,7 @@ def _test_programs(reading: Any, named: list) -> list[str]:
     """
     order: list[str] = []
     for test in named:
-        program = cmake_reading.test_program(test["arguments"])
+        program = cmake_reading.test_program(test["arguments"], reading.executables, test.get("binary"))
         if program and program in reading.executables and program not in order and re.fullmatch(TARGET, program):
             order.append(program)
     if len(order) < 2:
@@ -342,7 +343,7 @@ def library_tests(
             )
         )
     conditions = [c for t in named for c in t["conditions"]]
-    programs = {cmake_reading.test_program(t["arguments"]) for t in named}
+    programs = {cmake_reading.test_program(t["arguments"], reading.executables, t.get("binary")) for t in named}
     program = programs.pop() if len(programs) == 1 else None
     several = [] if program else _test_programs(reading, named)
     if several:

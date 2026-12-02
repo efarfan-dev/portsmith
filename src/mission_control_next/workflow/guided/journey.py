@@ -1426,6 +1426,11 @@ SOURCE_SCOPE = (
     " The project's other files, listed under source_scope, were not sent and cannot be read or edited."
 )
 # A project too large even for that is sent as less still (see _files_the_failure_names).
+INCLUDING_BYTES = 65536  # the largest file sent because a compiler named it as including a failing header
+INCLUDING_SCOPE = (
+    " Also supplied are the files that were being compiled when the failing header was reached, as the"
+    " compiler named them on its 'In file included from' lines; the headers those files include were not sent."
+)
 NARROW_SCOPE = (
     " This project is too large to send whole, so only its build files and the files its failure names, with the"
     " headers they include, are supplied. The project's other files, listed under source_scope, were not sent and"
@@ -1539,8 +1544,10 @@ def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, f
         return found
 
     # A build prints every file it compiles; the ones that matter are on the lines that say "error".
-    named = named_in("\n".join(line for line in output.splitlines() if re.search(r"\berror\b", line)))
-    named = named or named_in(output) or {finding["path"] for finding in findings if finding.get("path") in texts}
+    on_error_lines = named_in("\n".join(line for line in output.splitlines() if re.search(r"\berror\b", line)))
+    named = (
+        on_error_lines or named_in(output) or {finding["path"] for finding in findings if finding.get("path") in texts}
+    )
     if not named:
         return None
     includes: dict[str, set[str]] = {}
@@ -1560,11 +1567,21 @@ def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, f
                 waiting.append(header)
     roles = {row["path"]: set(row["roles"]) for row in view["inspection"]["files"]}
     keep |= {name for name in texts if roles.get(name, set()) & {"build_file", "dependency_manifest"}}
+    # An error in a header is reached from the file being compiled, which clang and gcc name just before it:
+    # "In file included from tests/tests.cpp:29:". Mustache's error was in mustache.hpp, and the model asked
+    # for tests.cpp to see how the header is used. Such a file goes too, read as it is, without the headers
+    # it includes (Mustache's test framework alone is 658 KB) and only when it is not large.
+    including: set[str] = set()
+    if on_error_lines:
+        chain = "\n".join(re.findall(r"(?m)^(?:In file included from|[ \t]+from)[ \t]+(\S+?):\d+[:,]", output))
+        including = {name for name in named_in(chain) - keep if len(texts[name].encode()) <= INCLUDING_BYTES}
+        keep |= including
     if keep >= set(texts):
         return None
     not_sent = sorted(set(scope["not_sent"]) | (set(texts) - keep))
+    policy = "files-the-failure-names-v2" if including else "files-the-failure-names-v1"
     return {name: text for name, text in texts.items() if name in keep}, dict(
-        policy="files-the-failure-names-v1", sent=len(keep), not_sent=not_sent[:400], total=scope["total"]
+        policy=policy, sent=len(keep), not_sent=not_sent[:400], total=scope["total"]
     )
 
 
@@ -1653,6 +1670,8 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> di
     if scope:
         context["source_scope"] = scope
         context["instructions"] += NARROW_SCOPE if narrow else SOURCE_SCOPE
+        if scope.get("policy") == "files-the-failure-names-v2":
+            context["instructions"] += INCLUDING_SCOPE
         _for_the_files_sent(context)
     # A repair between two systems (Linux to Windows, say) may also add a compiler definition for
     # the target system alone; repair.SYSTEM_CONDITIONS says why and how narrowly. Between two

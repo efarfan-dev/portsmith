@@ -38,6 +38,7 @@ PLACED = (*RUNTIME, OUTPUT_NAME)
 RUNTIME_VARIABLES = tuple("CMAKE_" + name for name in RUNTIME)
 RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
 BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
+SKIPPED = "<a branch that never runs>"  # never a CMake condition: it has spaces and angle brackets
 
 
 def from_the_top(value: str) -> Optional[str]:
@@ -123,6 +124,7 @@ class Reading:
     ) -> None:
         """Walk a list of commands. `site` is the line of the call in the file a person would open."""
         conditions: list[list[str]] = []
+        taken: list[bool] = []  # an `if` known to be true here: its other branches never run
         index = 0
         while index < len(body):
             name, tokens, line = body[index]
@@ -130,28 +132,50 @@ class Reading:
             self.budget -= 1
             if self.budget < 0 or depth > DEPTH:
                 return
+            skipped = any(SKIPPED in group for group in conditions)
             if name == "if":
-                conditions.append([" ".join(self.fill(t) for t in tokens)])
+                text = " ".join(self.fill(t) for t in tokens)
+                taken.append(not skipped and self.never_set(text))
+                conditions.append([] if taken[-1] else [text])
             elif name == "elseif" and conditions:
-                conditions[-1] = ["not (" + conditions[-1][0] + ")", " ".join(self.fill(t) for t in tokens)]
+                if taken[-1]:
+                    conditions[-1] = [SKIPPED]
+                else:
+                    conditions[-1] = ["not (" + conditions[-1][0] + ")", " ".join(self.fill(t) for t in tokens)]
             elif name == "else" and conditions:
-                conditions[-1] = ["not (" + text + ")" for text in conditions[-1][:1]]
+                if taken[-1]:
+                    conditions[-1] = [SKIPPED]
+                else:
+                    conditions[-1] = ["not (" + text + ")" for text in conditions[-1][:1]]
             elif name == "endif" and conditions:
                 conditions.pop()
+                taken.pop()
             elif name in ("function", "macro") and tokens:
                 closing = "end" + name
                 stop = next((i for i in range(index, len(body)) if body[i][0] == closing), len(body))
-                self.functions[tokens[0].lower()] = (name == "function", tokens[1:], body[index:stop])
+                if not skipped:
+                    self.functions[tokens[0].lower()] = (name == "function", tokens[1:], body[index:stop])
                 index = stop + 1
             elif name == "foreach" and tokens:
                 stop, nested = index, 1
                 while stop < len(body) and nested:
                     nested += (body[stop][0] == "foreach") - (body[stop][0] == "endforeach")
                     stop += 1
-                self.loop(tokens, body[index : stop - 1], folder, path, site, depth, self.under(conditions))
+                if not skipped:
+                    self.loop(tokens, body[index : stop - 1], folder, path, site, depth, self.under(conditions))
                 index = stop
-            else:
+            elif not skipped:
                 self.command(name, tokens, site or line, folder, path, depth, self.under(conditions))
+
+    def never_set(self, text: str) -> bool:
+        """`if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)`, or `if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)`, before
+        anything in the build files has set or unset it: true on the build machines, which never pass it.
+
+        libyaml and fmt choose their own output folder this way. Read as an unknown condition, it left
+        their test programs with no known place, and the plan asked where CMake writes them.
+        """
+        found = re.fullmatch(r"NOT\s+(?:DEFINED\s+)?(CMAKE_RUNTIME_OUTPUT_DIRECTORY(?:_RELEASE)?)", text.strip())
+        return found is not None and found[1] not in self.runtime_defaults and found[1] not in self.variables
 
     def under(self, conditions: list[list[str]]) -> list[str]:
         """Combine the active conditions so callers can explain a finding's scope."""
@@ -339,7 +363,16 @@ class Reading:
                 )
                 self.runtime_properties(targets, [(values[split + 1], words)], conditions)
         elif name == "add_test" and values:
-            self.tests.append(dict(path=path, line=line, system="ctest", arguments=values, conditions=conditions))
+            self.tests.append(
+                dict(
+                    path=path,
+                    line=line,
+                    system="ctest",
+                    arguments=values,
+                    conditions=conditions,
+                    binary=self.variables["CMAKE_CURRENT_BINARY_DIR"],
+                )
+            )
         elif name in self.functions:
             scoped, parameters, body = self.functions[name]
             saved = {p: self.variables.get(p) for p in (*parameters, *RUNTIME_VARIABLES)}
@@ -432,8 +465,16 @@ def test_name(arguments: list[str]) -> Optional[str]:
     return arguments[index] if index < len(arguments) and re.fullmatch(NAME, arguments[index]) else None
 
 
-def test_program(arguments: list[str]) -> Optional[str]:
-    """The program a declared test runs."""
+def test_program(
+    arguments: list[str], executables: Optional[dict[str, Any]] = None, binary: Optional[str] = None
+) -> Optional[str]:
+    """The program a declared test runs.
+
+    A test may run its program by path, the way cJSON does: `COMMAND "${CMAKE_CURRENT_BINARY_DIR}/cJSON_test"`.
+    Given the project's programs, a path inside the build folder that is exactly where one of them is
+    written names that program; any other path is left as written. `./parse_number`, as cJSON's unit
+    tests write it, is counted from the test's own build folder, where CTest runs it.
+    """
     if "COMMAND" in arguments:
         command = arguments[arguments.index("COMMAND") + 1 :]
     else:
@@ -441,6 +482,13 @@ def test_program(arguments: list[str]) -> Optional[str]:
     if not command:
         return None
     target = re.fullmatch(r"\$<TARGET_FILE:([A-Za-z0-9_.+-]+)>", command[0])
+    program = target[1] if target else command[0]
+    if binary and program.startswith("./") and "WORKING_DIRECTORY" not in arguments:
+        program = posixpath.join(binary, program[2:])
+    if executables and program.startswith(BINARY + "/") and posixpath.normpath(program) == program:
+        written = [n for n, d in executables.items() if runtime_executable(n, d) == program[len(BINARY) + 1 :]]
+        if len(written) == 1:
+            return written[0]
     return target[1] if target else command[0]
 
 
@@ -450,7 +498,11 @@ NOT_SWITCHES = frozenset(
     "WIN32 MSVC MSVC_IDE APPLE UNIX LINUX BSD MINGW CYGWIN MSYS ANDROID IOS EMSCRIPTEN XCODE BORLAND WATCOM "
     "PROJECT_IS_TOP_LEVEL".split()
 )
-NOT_A_SWITCH = re.compile(r"HAVE_.+|.+_(?:FOUND|EXECUTABLE|LIBRARY|LIBRARIES|INCLUDE_DIRS?|COMPILER|VERSION)")
+# What a search found is not a switch either. cJSON runs its tests under valgrind `if(MEMORYCHECK_COMMAND)`,
+# the program CTest found; turned "on", every test ran a program called ON.
+NOT_A_SWITCH = re.compile(
+    r"HAVE_.+|.+_(?:FOUND|EXECUTABLE|LIBRARY|LIBRARIES|INCLUDE_DIRS?|COMPILER|VERSION|COMMAND|PROGRAM)"
+)
 
 
 def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[str]]:
