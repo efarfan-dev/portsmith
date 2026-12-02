@@ -585,8 +585,9 @@ Five things kept libraries from being planned or from running, and all five are 
   always use Clang (Apple's on a Mac, clang-cl on Windows, which also calls itself Clang), so a test such
   as `MATCHES "GNU|Clang|AppleClang"` now holds and `MATCHES "GNU"` does not, a variable every branch able
   to run sets to the same plain value is known, and tests declared only in a branch that never runs
-  are left out of the checks and named. `MSVC` is still not known, nor `STREQUAL "Clang"`, which Apple's
-  Clang answers differently. A chain nothing settles is read exactly as before.
+  are left out of the checks and named. `MSVC` is known when the check's two machines are both Windows
+  or neither is, and not for Linux to Windows; `STREQUAL "Clang"` is not known, because Apple's Clang
+  answers it differently. A chain nothing settles is read exactly as before.
 - **What a search found is not a switch.** cJSON runs its tests under valgrind `if(MEMORYCHECK_COMMAND)`,
   which is the program CTest found. It had been turned "on", so every test would have run a program
   called `ON`.
@@ -616,7 +617,7 @@ All other plans are identical, apart from a fingerprint that includes each throw
 | Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
 | argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
 | jansson | First run: no baseline, because the first ten of its tests included memcheck tests, which need valgrind. **After the planning fix (above): same behaviour, 10 of 10 checks** | not run |
-| optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead. **After planning learned that the build machines use Clang (above), optional-lite was built again on Linux x64: the planned program built, and 4 of its 5 planned tests passed.** The fifth, `test-cpplatest`, is declared only for Microsoft's compiler, which a plan does not yet know is absent from a check between two Linux machines. span-lite was not built again | not run |
+| optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead. **After planning learned that the build machines use Clang (above), optional-lite was built again on Linux x64: the planned program built, and 4 of its 5 planned tests passed.** The fifth, `test-cpplatest`, is declared only for Microsoft's compiler; a plan now knows a check between two non-Windows machines has none, and leaves it out. Not built again after that, nor was span-lite | not run |
 | fmt | No baseline: one test program is larger than the build helper keeps as evidence | not run |
 
 **Mustache on ARM64.** `wchar_t` is a signed type on x86-64 and an unsigned one on ARM64 Linux.
@@ -680,9 +681,8 @@ the owner approved for the night.
 - **The four libraries planned on 30 November are now built**: three match on Linux ARM64, and
   Mustache shows a real difference, now repaired. On Windows only termcolor gave a result.
 - **argtable3 and fmt need the build helper to change** (a script that may run, a larger evidence
-  limit), and so do the Windows results above. **optional-lite** needs a plan to know that a check
-  between two Linux machines has no Microsoft compiler; span-lite was not built again. None of this
-  is done.
+  limit), and so do the Windows results above. **optional-lite and span-lite** are now planned with
+  the tests Clang builds, but neither was built after the last planning change.
 - **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
   yet allow.
 
