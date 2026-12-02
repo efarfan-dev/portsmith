@@ -548,7 +548,7 @@ The other six, and why they still stop:
 ## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
-them again from Linux x64 to Windows x64: 34 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
+them again from Linux x64 to Windows x64: 37 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
 sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
@@ -632,7 +632,8 @@ log so long. The helper is not changed tonight.
 
 ### Repairs that fit real code
 
-We asked Codex to repair Mustache, using three of the ten model requests the owner approved for the night.
+We asked Codex to repair Mustache, and then Claude in a separate check, using four of the ten model requests
+the owner approved for the night.
 
 - **It asked before it changed anything.** It found the three `std::isspace` calls and said why it
   would not guess: casting could cut wide characters short, and switching to `std::iswspace` could
@@ -653,6 +654,10 @@ We asked Codex to repair Mustache, using three of the ten model requests the own
   we accepted it as a reviewer would, and GitHub built it for Linux ARM64. **The test matched the
   original.** This is the second real bug, after mio, that Portsmith found and repaired in code we did
   not write, and the first repair made with replacements.
+- **Claude, asked once in a separate check of the same upload, proposed nearly the same change** with
+  four replacements, and it too matched on Linux ARM64. Its helper sits in Mustache's public namespace,
+  where Codex put its own in a `detail` namespace; a reviewer might prefer Codex's for that. Both
+  models' replies now carry replacements, each through its own way of being asked.
 - **A diff that swelled.** Python's diff treats a line that appears often in a long file as noise, and
   can turn one changed line into most of the file. An edit given as replacements is now diffed
   without that shortcut. A whole-file edit is diffed exactly as before, because saved proposals are
@@ -710,8 +715,9 @@ them, and each is now fixed and covered by a self-test:
 - **CMake only**, with tests registered through CTest.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
-- **Twelve AI requests on real libraries, on four failures,** with two models. On two of them, mio
-  and Mustache, the fix was then proven on the target machine. That is not a track record.
+- **Thirteen AI requests on real libraries, on four failures,** with two models. On two of them, mio
+  and Mustache, a fix was then proven on the target machine, for Mustache by both models. That is not
+  a track record.
 - **File names in plain ASCII.** A file whose name has other letters is left out and listed.
 - **Source in an older encoding is converted, when Portsmith can tell which.** It recognises
   eight encodings. A project whose encoding it cannot tell is still refused at upload. Where the
