@@ -284,6 +284,71 @@ class PagesInABrowser(unittest.TestCase):
         page = self.open("/projects.html", "document.body.textContent.includes('Shopping Total')")
         self.assertNoErrors(page)
 
+    def rename_on_projects(self, section, project, name):
+        """Press a row's pencil in Projects, write a name and press Enter. Gives what the box then says."""
+        page = self.open("/projects.html#" + section, "document.querySelector('[data-project=\"%s\"]')" % project)
+        page.click('[data-project="%s"] .rename-project' % project)
+        page.wait_for("document.querySelector('dialog[open] .rename-input')")
+        page.evaluate(
+            "(() => { const box = document.querySelector('dialog[open] .rename-input'); box.value = %s;"
+            " box.form.requestSubmit(); return true; })()" % json.dumps(name)
+        )
+        page.settle(1.0)
+        return page
+
+    def test_a_project_and_a_draft_can_be_renamed_and_their_runs_still_open(self):
+        """Only the name changes: runs point to their project by its ID, so each still opens, and shows
+        the new name. Run history keeps the name a run had when it finished."""
+        workspace = Path(self.folder.name) / "workspace"
+        library = lambda: self.browser.evaluate("fetch('/api/library').then(r => r.json())")  # noqa: E731
+        self.open("/projects.html", "document.querySelector('#library-content article')")
+        before = library()
+        names = {row["id"]: row["name"] for key in ("projects", "drafts") for row in before[key]}
+        for project, name in names.items():
+            self.addCleanup(app.rename_project, project, name, workspace)
+        shopping = next(row["id"] for row in before["projects"] if row["name"] == "Shopping Total")
+        self.assertIn(self.waiting_project, [row["id"] for row in before["drafts"]])
+        self.assertIn(self.finished_project, names)
+
+        # A name of spaces is refused, in words, and nothing changes.
+        page = self.rename_on_projects("saved", shopping, "   ")
+        self.assertEqual(
+            page.evaluate("document.querySelector('dialog[open] .rename-problem:not([hidden])')?.textContent"),
+            "Use a readable project name of at most 160 characters.",
+        )
+        self.assertEqual({row["id"]: row["name"] for row in library()["projects"]}[shopping], "Shopping Total")
+        page.evaluate("document.querySelector('dialog[open] .rename-form button.secondary').click(), true")  # Cancel
+        page.wait_for("!document.querySelector('dialog[open]')")
+
+        # A saved project.
+        page = self.rename_on_projects("saved", shopping, "  Grocery receipt totals ")
+        self.assertFalse(page.evaluate("Boolean(document.querySelector('dialog[open]'))"))
+        self.assertEqual(
+            page.evaluate("document.querySelector('[data-project=\"%s\"] .record-identity a').textContent" % shopping),
+            "Grocery receipt totals",
+        )
+        self.assertEqual(
+            page.evaluate("document.activeElement.getAttribute('aria-label')"), "Rename Grocery receipt totals"
+        )
+        self.assertNoErrors(page)
+
+        # A draft stopped at Review: its run still opens at Review, under the new name.
+        self.rename_on_projects("drafts", self.waiting_project, "Delta decoder review")
+        page = self.workbench(self.waiting_project, self.waiting, "changes")
+        self.assertEqual(
+            page.evaluate("document.querySelector('#journey-name').textContent.trim()"), "Delta decoder review"
+        )
+        self.assertNoErrors(page)
+
+        # A project whose run finished: the run opens under the new name; Run history keeps the old one.
+        section = "drafts" if self.finished_project in [row["id"] for row in before["drafts"]] else "saved"
+        self.rename_on_projects(section, self.finished_project, "Delta decoder")
+        page = self.workbench(self.finished_project, self.finished, "complete")
+        self.assertEqual(page.evaluate("document.querySelector('#journey-name').textContent.trim()"), "Delta decoder")
+        self.assertNoErrors(page)
+        history = [row["name"] for row in library()["history"] if row.get("project") == self.finished_project]
+        self.assertEqual(history, ["Thermal Drift"])
+
     def test_settings_shows_the_three_sign_ins(self):
         page = self.open("/settings.html", "document.querySelectorAll('h2, h3').length >= 3")
         self.assertNoErrors(page)

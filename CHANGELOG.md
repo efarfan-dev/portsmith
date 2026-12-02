@@ -41,6 +41,9 @@ Not in a published release yet. The 0.6.0 download made on 2 December has the fi
   everything moving, about 62% with the background off, and about 8% with the chat's animation off too.
   With the chat open, its animation off took Chrome from about 178% to 13%. Each was measured three
   times for ten seconds, on one computer.
+- **A saved project or a draft can be renamed in Projects**, with the pencil beside its name. Only
+  the name changes: its runs and reports still open, under the new name. An entry in Run history
+  keeps the name its run had when it finished.
 
 ## 0.6.0
 

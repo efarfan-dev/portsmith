@@ -53,6 +53,54 @@ function confirmDelete(section, rows, opener, all = false) {
   modal.body.append(actions);
   cancel.focus();
 }
+function renameProject(section, row, opener) {
+  const draft = section === "drafts";
+  const modal = dialog(draft ? "Rename draft" : "Rename project", {layout:"compact", returnFocus:opener});
+  const form = el("form", null, "rename-form");
+  const label = el("label", "Name", "rename-label");
+  const input = el("input", null, "rename-input");
+  input.type = "text";
+  input.id = "rename-name";
+  input.maxLength = 160;
+  input.required = true;
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.value = row.name;
+  label.htmlFor = input.id;
+  const problem = el("p", null, "rename-problem");
+  problem.setAttribute("role", "alert");
+  problem.hidden = true;
+  const cancel = button("Cancel", modal.dismiss, "secondary");
+  const save = el("button", "Save", "primary");
+  save.type = "submit";
+  const actions = el("div", null, "button-row");
+  actions.append(cancel, save);
+  form.append(label, input, el("p", "Earlier entries in Run history keep the name they were run under.", "rename-note"), problem, actions);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name === row.name) return modal.dismiss();
+    save.disabled = true;
+    problem.hidden = true;
+    try {
+      await action("rename-project", {project: row.id, name});
+    } catch (error) {
+      problem.textContent = error.message;
+      problem.hidden = false;
+      save.disabled = false;
+      input.focus();
+      return;
+    }
+    library = await get("/api/library");
+    modal.dialog.close();
+    render();
+    content.querySelector('[data-project="' + row.id + '"] .rename-project')?.focus();
+    notice((draft ? "Draft" : "Project") + " renamed to " + name + ".");
+  };
+  modal.body.append(form);
+  input.focus();
+  input.select();
+}
 function showCounts() {
   for (const item of document.querySelectorAll(".library-nav a")) {
     const key = item.hash === "#saved" ? "projects" : item.hash.slice(1);
@@ -158,6 +206,16 @@ function render(){
       remove.title = "Delete " + row.name;
       remove.append(icon("trash"));
       entry.append(remove);
+      /* A saved project or a draft can be renamed. Only its name changes: everything else points to
+         it by its ID, so its runs and reports still open. A run in Run history keeps the name it had. */
+      if (section !== "history") {
+        const rename = button("", opener => renameProject(section, row, opener), "rename-project");
+        rename.setAttribute("aria-label", "Rename " + row.name);
+        rename.title = "Rename";
+        rename.append(icon("pencil"));
+        entry.querySelector(".record-identity").append(rename);
+        entry.dataset.project = row.id;
+      }
       list.append(entry);
     }
     content.append(list,el("p","No "+(section==="history" ? "runs" : sectionNames[section])+" match your search.","no-matches"));

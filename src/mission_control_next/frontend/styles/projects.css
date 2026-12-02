@@ -155,6 +155,31 @@ body[data-page=projects] .library-nav .collection-count {
 .library-main .delete-project svg {
   width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
 }
+/* Rename: a quiet pencil on the name's line, brighter when pointed at or focused. A long name is
+   shortened rather than pushing the pencil onto a line of its own; a reference stays below. */
+.library-main .record-list .record-identity:has(> .rename-project) {
+  display:grid;grid-template-columns:minmax(0,max-content) auto;align-items:center;column-gap:6px;
+}
+.library-main .record-list .record-identity:has(> .rename-project) > a {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.library-main .record-list .record-identity:has(> .rename-project) > .record-ref {grid-column:1 / -1;}
+.library-main .record-list .rename-project {
+  grid-column:2;grid-row:1;display:inline-grid;place-items:center;box-sizing:border-box;width:30px;height:30px;min-height:0;padding:0;
+  border:1px solid transparent;border-radius:7px;background:none;box-shadow:none;color:var(--glass-secondary);cursor:pointer;
+}
+.library-main .record-list .rename-project:is(:hover,:focus-visible) {color:var(--glass-ink);border-color:rgba(167,214,190,.32);}
+.library-main .rename-project svg {
+  width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
+}
+.rename-form {display:grid;gap:8px;min-width:min(420px,78vw);}
+.rename-form .rename-label {font:600 .8rem/1.4 var(--console-sans);color:var(--glass-secondary);}
+.rename-form .rename-input {
+  box-sizing:border-box;width:100%;min-height:40px;padding:8px 11px;border:1px solid rgba(167,214,190,.32);border-radius:8px;
+  background:rgba(4,10,8,.7);color:var(--glass-ink);font:550 .95rem/1.4 var(--console-sans);
+}
+.rename-form .rename-input:focus-visible {outline:2px solid #91dfc0;outline-offset:1px;}
+.rename-form :is(.rename-note,.rename-problem) {margin:0;font:500 .8rem/1.45 var(--console-sans);color:var(--glass-secondary);}
+.rename-form .rename-problem {color:#ffb5a5;}
+.rename-form .button-row {margin-top:6px;}
 @media (max-width: 560px) {
   body[data-page=projects] .library-nav a {flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 5px; font-size: .78rem;}
   .library-main .library-empty {grid-template-columns: 33px minmax(0,1fr); gap: 10px;}
