@@ -146,6 +146,41 @@ class WhatASearchFoundIsNotASwitch(Planned):
         self.assertIn("EXAMPLE_TESTS=ON", self.plan(project(test=test))["configuration"]["build"].get("options", []))
 
 
+class TestsBehindTheProjectsOwnValgrindSwitch(Planned):
+    """jansson builds memcheck__ tests, which run its tests under valgrind, only with its own switch on."""
+
+    def build_file(self, declared=b"OFF", condition=b"EXAMPLE_TEST_WITH_VALGRIND"):
+        option = b'option(EXAMPLE_TEST_WITH_VALGRIND "Run the tests under valgrind." ' + declared + b")\n"
+        return (
+            option
+            + b"add_executable(tests main.cpp)\nadd_test(NAME plain COMMAND tests)\n"
+            + b"if("
+            + condition
+            + b")\n  add_test(NAME memcheck__plain COMMAND valgrind ./tests)\nendif()\n"
+        )
+
+    def cases(self, plan):
+        from mission_control_next.baseline_creation import guided_checks
+
+        return [row["name"] for row in guided_checks.cases(plan)]
+
+    def test_they_are_not_checks_and_the_switch_stays_off(self):
+        plan = self.plan(project(test=self.build_file()))
+        self.assertEqual(self.cases(plan), ["plain"])
+        self.assertFalse(plan["configuration"]["build"].get("options"))
+        self.assertIn(
+            "built only when the project's own switch EXAMPLE_TEST_WITH_VALGRIND is on", " ".join(plan["notes"])
+        )
+
+    def test_a_switch_the_project_turns_on_itself_is_left_as_it_is(self):
+        self.assertIn("memcheck__plain", self.cases(self.plan(project(test=self.build_file(declared=b"ON")))))
+
+    def test_a_condition_that_is_not_the_projects_own_switch_is_not_this(self):
+        plan = self.plan(project(test=self.build_file(condition=b"HAVE_VALGRIND")))
+        self.assertIn("memcheck__plain", self.cases(plan))
+        self.assertNotIn("is on, to run under valgrind", " ".join(plan["notes"]))
+
+
 class TheFileAFailingHeaderWasReachedFrom(unittest.TestCase):
     TEXTS = {
         "p/CMakeLists.txt": "project(p C)\n",

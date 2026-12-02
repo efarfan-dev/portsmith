@@ -203,6 +203,15 @@ def _test_programs(reading: Any, named: list) -> list[str]:
     return sorted(order, key=lambda name: (len(reading.executables[name]["conditions"]), order.index(name)))
 
 
+# A project's own switch for running its tests under valgrind (jansson's JANSSON_TEST_WITH_VALGRIND).
+VALGRIND = re.compile(r"[A-Za-z0-9_]*(?:VALGRIND|MEMCHECK)[A-Za-z0-9_]*")
+
+
+def valgrind_switch(reading: Any, conditions: list[str]) -> bool:
+    """True when a test is built only under the project's own valgrind switch, declared and off by default."""
+    return any(VALGRIND.fullmatch(c) and reading.options.get(c) is False for c in conditions)
+
+
 # What CMake's own names for the system say about a machine. Anything else in a condition is not decided here.
 SYSTEMS = {"WIN32": ("windows",), "UNIX": ("linux", "macos"), "APPLE": ("macos",), "LINUX": ("linux",)}
 
@@ -288,7 +297,16 @@ def library_tests(
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here and target_system and not built_for(t["conditions"], target_system)
     ]
-    elsewhere = here + there
+    # Tests that exist only when the project's own valgrind switch is on, which it is not by default.
+    # jansson's memcheck__ tests ran its tests under valgrind, which the build machines do not have, and
+    # turning the switch on to build them made half its first ten checks fail before anything was compared.
+    under_valgrind = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name and name not in here + there and valgrind_switch(reading, t["conditions"])
+    ]
+    elsewhere = here + there + under_valgrind
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     extra, seen = [], set(listed)
     for test in named:
@@ -308,6 +326,17 @@ def library_tests(
                 ", ".join(here[:8]),
                 "It does" if len(here) == 1 else "They do",
                 "it is" if len(here) == 1 else "they are",
+            )
+        )
+    if under_valgrind:
+        result["notes"].append(
+            "%d test%s built only when the project's own switch %s is on, to run under valgrind, which the "
+            "build machines do not have. The switch is left off, so %s not among the checks."
+            % (
+                len(under_valgrind),
+                " is" if len(under_valgrind) == 1 else "s are",
+                ", ".join(sorted({c for t in reading.tests for c in t["conditions"] if VALGRIND.fullmatch(c)})[:3]),
+                "it is" if len(under_valgrind) == 1 else "they are",
             )
         )
     if there:
