@@ -137,6 +137,10 @@ The full results, including what went wrong, are in [what happened with real pro
 | Find a file | [Code map](docs/where-things-are.md) |
 | See what's new | [What changed](CHANGELOG.md) |
 
+## Who made it
+
+We are three developers: [Edgard Farfan](https://github.com/efarfan-dev), [Calebe Pereira](https://github.com/CalGPereira) and [Fernanda Quispe](https://github.com/Fernandaquispe123-com).
+
 ## License
 
 You can use, change and share Portsmith. It's under the [MIT license](LICENSE). The fonts have their own licenses, which are saved next to the font files. The mio example belongs to [its authors](https://github.com/mandreyel/mio), who also use the MIT license. Its ZIP includes that license, and a separate one for a script that comes with it.
