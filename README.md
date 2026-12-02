@@ -109,16 +109,17 @@ Want to know what it connects to? [See the full list](docs/good-to-know.md#what-
 Portsmith works, but it's still a prototype.
 
 **What works**
-- We tried it on nineteen real open-source libraries. It can set up a check for thirteen of them on its own. The four newest haven't been built on real computers yet.
+- We tried it on twenty-nine real open-source libraries, each downloaded from its authors' own GitHub page and uploaded as it was. It can set up a check for twenty of them on its own. Not every check it sets up gets a result: of eleven we built on 2 December, five stopped first, at limits in our build helper or in planning. [See each one](docs/real-projects.md).
 - **It finds more before any build.** It now reads your code twice, once as each computer would, and shows what's only a problem on the new one. After building that, we wrote 36 small programs, each with a known bug. It found 22. Before, it would have found 6, and a normal compiler found 3. We wrote the bugs and the check ourselves, so we also tried 27 problems from lists by Microsoft, AWS, Alibaba Cloud, Apple and Linaro. It found 9. Before, it would have found 3, and a normal compiler found 2. Many of the others only show up when the program runs, and your code may be different. [See what it finds and what it misses](docs/known-bugs.md).
 - **Our best result so far is a real bug in a library called mio.** Its test passed on Linux but was stopped on Windows, because the library used a value it never set. Portsmith found it without any special setup. An AI model suggested a one-line fix, and now the test passes on both.
+- **A second real bug, in a library called Mustache.** It builds and passes on Linux x64, but on Linux ARM64 it does not compile, because `wchar_t` is unsigned there and the library treats warnings as errors. Codex proposed a small change to its 41 KB header, and the test then matched on ARM64. We ran it once.
 - It can check code for Linux, Mac and Windows, on both Intel/AMD and ARM.
 - **It works in the five most used desktop browsers.** We tried Chrome, Edge, Firefox and Opera on a Mac, plus the engine Safari uses. We haven't tried them all on Windows and Linux yet. In Firefox and Safari, the chat may leave out some glow so it stays smooth.
 
 **What doesn't work yet**
 - Your project has to use CMake. Its tests should be set up in CTest, or it needs one clear test program that Portsmith can run.
 - It can have up to 2,000 files and 4 MB in total, and each file can be up to 1 MB. Each check runs up to ten tests, and you can choose which ones.
-- It can't set up the other six libraries on its own yet. For example, some need outside packages, and one is missing files its tests need.
+- It can't set up nine of the twenty-nine libraries on its own yet. Some need outside packages, two have no tests in CMake, and one is larger than its limits.
 - **The Windows app is new.** We test it on GitHub's Windows computers, but we haven't done a full check on a Windows PC with real GitHub and AI accounts yet.
 - For RISC-V Linux, it can only analyze code. We don't have a RISC-V computer to run the tests on.
 - We've only run most of our real-library checks once, so we can't promise the same results every time.

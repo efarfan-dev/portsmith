@@ -545,6 +545,131 @@ The other six, and why they still stop:
 - **picohttpparser** has no CMake build, and the ZIP does not include `picotest`, a separate project
   its tests need.
 
+## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
+
+Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
+them again from Linux x64 to Windows x64: 30 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
+sent nothing to a model except where this section says so. Every library came from its authors' own
+public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
+came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
+
+### Ten more libraries
+
+| Library | Commit | As uploaded | Licence |
+| --- | --- | --- | --- |
+| [argtable3](https://github.com/argtable/argtable3) | 8137dff408a7 | 103 files, 820 KB | MIT |
+| [cJSON](https://github.com/DaveGamble/cJSON) | 6d9f2443ab07 | 216 files, 1244 KB | MIT |
+| [fmt](https://github.com/fmtlib/fmt) | 50ba042c25e6 | 148 files, 3179 KB | MIT |
+| [frozen](https://github.com/serge-sans-paille/frozen) | 6791f856c7ff | 65 files, 1343 KB | Apache |
+| [jansson](https://github.com/akheron/jansson) | 02f54e27014e | 375 files, 842 KB | MIT |
+| [libyaml](https://github.com/yaml/libyaml) | 1ebd83d894d4 | 70 files, 687 KB | MIT |
+| [magic_enum](https://github.com/Neargye/magic_enum) | b63639f3c717 | 108 files, 1247 KB | MIT |
+| [optional-lite](https://github.com/martinmoene/optional-lite) | 7d844752e9ed | 42 files, 242 KB | MIT |
+| [span-lite](https://github.com/martinmoene/span-lite) | 0e56bba7de60 | 34 files, 266 KB | MIT |
+| [yyjson](https://github.com/ibireme/yyjson) | be9bd74bb3c9 | 902 files, 7106 KB | MIT |
+
+### What changed in planning
+
+Four things kept libraries from being planned or from running, and all four are fixed:
+
+- **A folder chosen only when nothing else has chosen one.** libyaml and fmt write their programs to
+  a folder of their own `if(NOT DEFINED CMAKE_RUNTIME_OUTPUT_DIRECTORY)`. Our build machines never
+  pass that variable, so the condition is true there and its other branches never run. Read as
+  unknown, it left the plan asking where CMake writes the test program.
+- **A test that runs its program by path.** cJSON writes `${CMAKE_CURRENT_BINARY_DIR}/cJSON_test` and
+  `./parse_number`, not the program's name. A path that is exactly where one of the project's
+  programs is written now names that program.
+- **What a search found is not a switch.** cJSON runs its tests under valgrind `if(MEMORYCHECK_COMMAND)`,
+  which is the program CTest found. It had been turned "on", so every test would have run a program
+  called `ON`.
+- **Tests behind the project's own valgrind switch.** jansson builds `memcheck__` tests, which run its
+  tests under valgrind, only when its own `JANSSON_TEST_WITH_VALGRIND` is on, and it is off by default.
+  Portsmith turned it on to build them, so half its first ten checks needed a program the build
+  machines do not have. Such tests are now left out of the checks and named in the plan, like tests
+  built only for the other system, and the switch stays off.
+
+| Planning the 29 libraries, three routes each | Before | After |
+| --- | --- | --- |
+| Plans ready to build | 51 of 87 | 60 of 87 |
+| Libraries whose plans changed | | cJSON, fmt, libyaml, and jansson (it now checks its own ten tests instead of five of them and five memcheck tests) |
+| Libraries Portsmith can plan, from Linux x64 to Linux ARM64 | 17 of 29 | 20 of 29 |
+
+All other plans are identical, apart from a fingerprint that includes each throwaway project's own ID.
+
+### What the real builds showed
+
+| Library | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
+| --- | --- | --- |
+| termcolor | **Same behaviour.** Its test matches | Runs. Its output differs only in line endings (`\r\n` against `\n`), and the run says so |
+| argparse | **Same behaviour** | No result: one LLVM file the build helper keeps as evidence is larger than it may keep |
+| argh | **Same behaviour** | Builds, but its build log is larger than the build helper keeps, so the build counts as failed (see cJSON on Windows) |
+| libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before tonight | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below) |
+| cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before tonight | **Does not build.** See below |
+| Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
+| argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
+| jansson | No baseline: the first ten of its tests included memcheck tests, which need valgrind. Fixed in planning (above); not built again | not run |
+| optional-lite, span-lite | No baseline: the plan expected `test/optional-lite.t`, which is built only for a compiler with no standard-version flags. Clang builds `optional-lite-cpp98.t` and the others instead | not run |
+| fmt | No baseline: one test program is larger than the build helper keeps as evidence | not run |
+
+**Mustache on ARM64.** `wchar_t` is a signed type on x86-64 and an unsigned one on ARM64 Linux.
+Mustache passes a `wchar_t` to `std::isspace`, which takes an `int`, and builds its tests with
+`-Wconversion -Werror`. On ARM64 the sign conversion is a warning, and the warning is an error. It is
+the same kind of difference as the plain `char` in Thermal Drift, found in code we did not write.
+
+**cJSON on Windows.** cJSON's build adds GCC-style warnings (`-Wall -Wextra -Werror` and more) for any
+compiler that calls itself Clang. On Windows, Portsmith builds with clang-cl, which calls itself
+Clang and reads `-Wall` as "every warning there is". With `-Werror`, hundreds of harmless warnings
+stop the build. Anyone building cJSON with clang-cl would meet this. cJSON has its own switch for
+it, `ENABLE_CUSTOM_COMPILER_FLAGS`; Portsmith does not yet let a reviewer turn a switch off.
+
+**libyaml on Windows.** The build helper reads past `.exe` on the program a plan runs, but not on a
+project's other test programs, so CTest's list of tests differed. As for line endings, the exact
+comparison stays the verdict, and the run now says that the `.exe` is all that differs.
+
+Three of these Windows results meet limits in the build helper (release 19): the evidence it keeps and
+the length of a build log. clang-cl reads `-Wall` as every warning there is, which is what made argh's
+log so long. The helper is not changed tonight.
+
+### Repairs that fit real code
+
+We asked Codex to repair Mustache, using three of the ten model requests the owner approved for the night.
+
+- **It asked before it changed anything.** It found the three `std::isspace` calls and said why it
+  would not guess: casting could cut wide characters short, and switching to `std::iswspace` could
+  change what counts as whitespace. It also asked for `tests/tests.cpp`, which it had not been sent.
+- **Why it had not been sent.** Mustache ships a 658 KB copy of its test framework, so the project was
+  too large to send as the files a build reads, and the request kept only the files on the error lines.
+  Now it also keeps the file a compiler names on its "In file included from" line (here
+  `tests/tests.cpp`), without the headers it includes. And a model's next attempt now gets the files
+  the last answer asked for by name, among the files a build reads.
+- **The second answer was refused.** It sent back all of `mustache.hpp`, which is 41 KB, and a whole
+  replacement file may be at most 32 KB. The same limit refused Codex's first answer for mio. A
+  repair may now change a file with exact replacements instead: each old text copied from the file,
+  found in it exactly once and not overlapping another. Every other check on an edit is unchanged:
+  the file's SHA-256, read-only tests, cited findings, at most 16 files and a 64 KB diff.
+- **The third answer was right.** Asked again, with the same answer to its question, Codex changed
+  `mustache.hpp` with five exact replacements: a small `is_space` for `char` (through `unsigned char`)
+  and one for `wchar_t` (through `std::iswspace`), used in the three places. It passed every check,
+  we accepted it as a reviewer would, and GitHub built it for Linux ARM64. **The test matched the
+  original.** This is the second real bug, after mio, that Portsmith found and repaired in code we did
+  not write, and the first repair made with replacements.
+- **A diff that swelled.** Python's diff treats a line that appears often in a long file as noise, and
+  can turn one changed line into most of the file. An edit given as replacements is now diffed
+  without that shortcut. A whole-file edit is diffed exactly as before, because saved proposals are
+  checked again by making their diff again.
+
+### What we did not do
+
+- **Nothing here was run more than once.** Each result above is one real run.
+- **The four libraries planned on 30 November are now built**: three match on Linux ARM64, and
+  Mustache shows a real difference, now repaired. On Windows only termcolor gave a result.
+- **argtable3 and fmt need the build helper to change** (a script that may run, a larger evidence
+  limit), and so do the Windows results above. **optional-lite and span-lite** need Portsmith to read
+  which compiler is in use when it plans. Neither is done.
+- **jansson was not built again** after the planning fix.
+- **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
+  yet allow.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
@@ -586,19 +711,22 @@ them, and each is now fixed and covered by a self-test:
 - **CMake only**, with tests registered through CTest.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
-- **Nine AI requests on real libraries, on three failures,** with two models. On one of them, mio,
-  the fix was then proven on the target machine. They went well. That
-  is not a track record.
+- **Twelve AI requests on real libraries, on four failures,** with two models. On two of them, mio
+  and Mustache, the fix was then proven on the target machine. That is not a track record.
 - **File names in plain ASCII.** A file whose name has other letters is left out and listed.
 - **Source in an older encoding is converted, when Portsmith can tell which.** It recognises
   eight encodings. A project whose encoding it cannot tell is still refused at upload. Where the
   text is inside quotes, the program built here prints it as UTF-8; see "Source saved in an
   older encoding".
-- **Line endings count as a difference.** Portsmith says when that is the only difference.
+- **Line endings count as a difference**, and so does a `.exe` on a project's own test programs on
+  Windows. Portsmith says when one of these is the only difference.
 - **A project too large to send to a model is cut down, not refused.** If the files a build reads
   do not fit a request, the model gets the build files and the files the failure names, with the
-  headers they include. Only when the failure names no file does the model step stop. This is
-  self-tested; none of these three libraries was large enough to need it.
+  headers they include, the file the compiler was compiling when it reached them, and on a later
+  attempt the files the model asked for. Only when the failure names no file does the model step
+  stop. Mustache was the first real library large enough to need it.
+- **A large file is changed with exact replacements.** A whole replacement file may be at most
+  32 KB; a larger file can only be changed by exact replacements of text it contains once.
 - **Up to 2,000 files and 4 MB** of project.
 - **Small libraries.** These three are 56 KB to 3 MB. We have not run a large project.
 - **Three projects is three projects.** Two of them are by the same author and share a build

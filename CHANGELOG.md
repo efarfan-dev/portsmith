@@ -2,6 +2,27 @@
 
 The newest changes are at the top. Version numbers match `pyproject.toml`.
 
+## After 0.6.0
+
+Not in a published release yet. The 0.6.0 download made on 2 December has the first three.
+
+- **Three more libraries can be planned.** A program folder chosen `if(NOT DEFINED
+  CMAKE_RUNTIME_OUTPUT_DIRECTORY)` is now known (libyaml, fmt), a test that runs its program by path
+  is matched to it (cJSON), and what a search found, such as valgrind, is no longer turned on as if
+  it were the project's own switch.
+- **The self-tests' browser counts its page as in sight**, so the movement tests can run on a Mac
+  with no screen.
+- **A repair sees the file a failing header was reached from.** For a project too large to send whole,
+  the model also gets the file the compiler was compiling when it reached the header.
+- **A repair's next attempt gets the files the model asked for** by name, among the files a build reads.
+- **A repair can change a large file with exact replacements.** A whole replacement file may be at
+  most 32 KB, which refused right answers for mio and Mustache. Every other check on an edit is the
+  same. With this, a real bug in Mustache was repaired and proven on Linux ARM64.
+- **A Windows run says when only the `.exe` on a project's test programs differs**, as it does for
+  line endings.
+- **Tests behind a project's own valgrind switch are left out of the checks**, and the switch stays
+  off, instead of being turned on and failing (jansson).
+
 ## 0.6.0
 
 ### Getting Portsmith
