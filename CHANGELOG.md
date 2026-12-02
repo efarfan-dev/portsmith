@@ -24,6 +24,11 @@ Not in a published release yet. The 0.6.0 download made on 2 December has the fi
   off, instead of being turned on and failing (jansson).
 - **A Windows build stopped by clang-cl's reading of `-Wall` says so** (cJSON, argh), instead of only
   "The target failed".
+- **Planning knows the build machines use Clang**, so a project that chooses its test programs by
+  compiler (optional-lite, span-lite) is planned with the programs Clang builds.
+- **Two gaps in tonight's repair changes, found in review, are closed**: a reduced request whose extra
+  files do not fit is sent as it was before, not refused, and an answer that gives neither a whole file
+  nor replacements is refused instead of read as an empty file.
 
 ## 0.6.0
 
