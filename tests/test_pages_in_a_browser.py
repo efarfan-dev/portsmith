@@ -211,6 +211,17 @@ class PagesInABrowser(unittest.TestCase):
     ENDLESS = """(state => document.getAnimations().filter(a => a.playState === state
         && a.animationName && a.effect.getComputedTiming().iterations === Infinity))"""
 
+    def test_the_page_is_in_sight(self):
+        """Pages hold still while they are hidden. In a test browser that counts its page as hidden,
+        the tests of movement, the stars and the chat all fail, and this says why."""
+        page = self.open("/", "document.querySelector('input[type=file]')")
+        page.settle(2)
+        self.assertEqual(
+            page.evaluate("[document.visibilityState, document.hidden]"),
+            ["visible", False],
+            "the test browser counts the page as hidden, so the tests of movement cannot be trusted here",
+        )
+
     def test_every_endless_animation_moves_on_the_shared_beat(self):
         """Left to the browser, they kept more than one processor core busy (look/pace.js)."""
         run = "/journey.html?project=%s&journey=%s" % (self.finished_project, self.finished)

@@ -499,6 +499,7 @@ class ResumeBesideTheExamples(WorkbenchPage, unittest.TestCase):
                 self.assertEqual(seen, [self.WHOLE, self.WHOLE], "it must also stay there")
 
 
+@unittest.skipIf(MISSING, MISSING)
 class NewCheckInAShortWindow(WorkbenchPage, unittest.TestCase):
     """At 1366 by 650, a small laptop's browser, all of Target platform was out of sight below Original."""
 
@@ -575,6 +576,7 @@ class NewCheckInAShortWindow(WorkbenchPage, unittest.TestCase):
                 self.assertGreater(seen["room"], 0)
 
 
+@unittest.skipIf(MISSING, MISSING)
 class TheHeadingFits(WorkbenchPage, unittest.TestCase):
     """The result of a finished check ended in "Lin..." in every window from 1100 to 1600 wide, a laptop's included."""
 
@@ -641,6 +643,7 @@ class TheHeadingFits(WorkbenchPage, unittest.TestCase):
         self.assertEqual(long["panel"], wide["panel"])
 
 
+@unittest.skipIf(MISSING, MISSING)
 class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
     """What was found was sent to the model and shown to nobody. The page said that Clang had stopped at <stdio.h>."""
 

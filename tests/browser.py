@@ -67,6 +67,12 @@ class Browser:
             "--disable-gpu",
             "--hide-scrollbars",
             "--window-size=%d,%d" % (self.width, self.height),
+            # A window that nothing on screen shows can be counted as hidden. A Mac at GitHub has no
+            # screen, so the page said it was hidden there: decoration never moved on the shared beat,
+            # the stars never drew, and the chat never rested. A person's page is in sight.
+            "--disable-backgrounding-occluded-windows",
+            "--disable-renderer-backgrounding",
+            "--disable-background-timer-throttling",
         ]
         if os.environ.get("CI"):  # GitHub's runners do not allow Chrome's own sandbox
             arguments.append("--no-sandbox")
