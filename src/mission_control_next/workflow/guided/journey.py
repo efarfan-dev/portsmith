@@ -193,6 +193,54 @@ def _only_program_suffix(workspace: Path, root: Any, result: Any) -> Any:
     return dict(record=record, checks=names) if record else None
 
 
+# cJSON and argh pass -Wall to any compiler that calls itself Clang. On Windows the build helper uses
+# clang-cl, which calls itself Clang and reads -Wall as every warning there is (-Weverything). cJSON's
+# -Werror then stopped its build at hundreds of warnings; argh's build finished and printed more than a
+# build log may hold. The run said only "The target failed".
+CLANG_CL_WALL = (
+    "The target did not build. The project passes -Wall to Clang, and clang-cl, the Clang used on Windows,"
+    " reads -Wall as every warning there is{rest}"
+)
+CLANG_CL_WALL_REST = {
+    "werror": (
+        ", so far more warnings are on than the project's authors meant, and the project's -Werror makes each"
+        " one an error. Some may still point at a real problem."
+    ),
+    "log": "; the build printed more warnings than a build log may hold, so it counts as failed although it finished.",
+}
+
+
+def clang_cl_wall(target: Any) -> Optional[str]:
+    """'werror' or 'log' when a target build failed after clang-cl read the project's -Wall as every warning."""
+    for stage in (target or {}).get("stages", []):
+        if stage.get("name") != "build" or stage.get("state") != "failed":
+            continue
+        text = (stage.get("stdout") or "") + "\n" + (stage.get("stderr") or "")
+        if "clang-cl" not in text or not re.search(r"(?<!\S)-Wall(?!\S)", text):
+            return None
+        if stage.get("reason") == "CLI_OUTPUT_LIMIT":
+            return "log"
+        if re.search(r"error: [^\n]*\[-Werror,-W", text):
+            return "werror"
+    return None
+
+
+def _clang_cl_wall(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed target build that clang-cl's reading of -Wall explains: its record and which way it failed."""
+    kind = clang_cl_wall(result)
+    if not kind:
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(record=record, kind=kind) if record else None
+
+
 def _only_line_endings(workspace: Path, root: Any, result: Any) -> Any:
     """For a failed target run whose every difference is in line endings: its record and those checks."""
     names = line_ending_checks(result)
@@ -2050,6 +2098,9 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     suffix = None if stopped else _only_program_suffix(workspace, root, result)
     if suffix:
         return PROGRAM_SUFFIX.format(checks=", ".join(suffix["checks"])), dict(program_suffix=suffix)
+    wall = None if stopped else _clang_cl_wall(workspace, root, result)
+    if wall:
+        return CLANG_CL_WALL.format(rest=CLANG_CL_WALL_REST[wall["kind"]]), dict(clang_cl_wall=wall)
     return stopped, {}
 
 
@@ -2081,6 +2132,9 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     suffix = (value.get("program_suffix") or {}).get(value["state"].get("program_suffix", {}).get("record"))
     if suffix and not stopped:
         stopped = PROGRAM_SUFFIX.format(checks=", ".join(suffix))
+    wall = value["state"].get("clang_cl_wall") or {}
+    if wall.get("kind") in CLANG_CL_WALL_REST and not stopped:
+        stopped = CLANG_CL_WALL.format(rest=CLANG_CL_WALL_REST[wall["kind"]])
     _event(
         workspace,
         root,
