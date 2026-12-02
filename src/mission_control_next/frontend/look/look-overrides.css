@@ -415,18 +415,20 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 html[data-chat="off"] :is(.up-core-button, .explanation-trigger, .chat-entry, .review-chat, #explainer-button) {display: none !important;}
 /* The chat's animation turned off in Settings: its button keeps the drawn icon, holding still. */
 html[data-chat-animation="off"] .up-core-button :is(.arc, .heart) {animation: none !important;}
-/* Settings: the App switches, under the accounts, in the same cards as the accounts */
-html[data-upgrades="on"] .account-inspector .connection-directory > .app-preferences-title {margin-top: 26px;}
-html[data-upgrades="on"] .account-inspector .app-preference {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border: 1px solid rgba(167,214,190,.14); border-radius: 12px; cursor: pointer;}
-html[data-upgrades="on"] .account-inspector .app-preference + .app-preference {margin-top: 8px;}
+/* Settings: the App switches, under the accounts: one card like an account's (its border,
+   background and name type) holding four rows that touch, each a name and a switch. */
+html[data-upgrades="on"] .account-inspector .connection-directory > .app-preferences-title {margin-top: 14px;}
+html[data-upgrades="on"] .account-inspector .app-preferences {display: grid; border: 1px solid rgba(167,214,190,.14); border-radius: 2px;
+  background: linear-gradient(160deg, rgba(16,31,25,.9), rgba(6,12,10,.92)); box-shadow: 0 12px 24px -18px #000;}
+html[data-upgrades="on"] .account-inspector .app-preference {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; box-sizing: border-box; min-height: 44px; margin: 0; padding: 6px 10px 6px 12px;
+  color: #f5faf6; font: 13px/1.4 "Space Mono", "IBM Plex Mono", ui-monospace, monospace; cursor: pointer;}
+html[data-upgrades="on"] .account-inspector .app-preference + .app-preference {border-top: 1px solid rgba(167,214,190,.1);}
+html[data-upgrades="on"] .account-inspector .app-preference > span {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] .account-inspector .app-preference:has(input:disabled) {opacity: .45; cursor: default;}
 html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:disabled {cursor: default;}
-html[data-upgrades="on"] .account-inspector .app-preference > span {display: grid; gap: 3px; min-width: 0;}
-html[data-upgrades="on"] .account-inspector .app-preference small {font-size: .72rem; line-height: 1.35; color: var(--glass-secondary);}
-html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"] {appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border: 1px solid rgba(167,214,190,.35); border-radius: 11px; background: #050a08; cursor: pointer; transition: background .2s, border-color .2s;}
-html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]::before {content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #8fa89b; transition: transform .2s, background .2s;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"] {appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 20px; margin: 0; border: 1px solid rgba(167,214,190,.35); border-radius: 10px; background: #050a08; cursor: pointer; transition: background .2s, border-color .2s;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]::before {content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #8fa89b; transition: transform .2s, background .2s;}
 html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:checked {background: rgba(141,227,187,.22); border-color: #8de3bb;}
-html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:checked::before {transform: translateX(16px); background: #8de3bb; box-shadow: 0 0 7px #64d99b88;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:checked::before {transform: translateX(16px); background: #8de3bb; box-shadow: 0 0 6px #64d99b88;}
 html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:focus-visible {outline: 2px solid #91dfc0; outline-offset: 2px;}
-@media (max-width: 620px) {html[data-upgrades="on"] .account-inspector .app-preference small {display: none;}}
 }

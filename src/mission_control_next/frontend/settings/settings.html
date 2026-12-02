@@ -42,35 +42,25 @@
         <nav class="connection-directory" aria-label="Connection directory">
           <h2>Accounts</h2>
           <div class="connection-signals" role="group" aria-label="Provider connection status" hidden></div>
-          <h2 class="app-preferences-title">App</h2>
-          <label class="app-preference" for="chat-switch">
-            <span>
-              <strong>Portsmith chat</strong>
-              <small id="chat-switch-note">Shows the chat and the buttons that open it.</small>
-            </span>
-            <input type="checkbox" id="chat-switch" role="switch" aria-describedby="chat-switch-note" checked>
-          </label>
-          <label class="app-preference" for="animation-switch">
-            <span>
-              <strong>Chat animation</strong>
-              <small id="animation-switch-note">Shows the 3D scene behind the chat and the moving sphere.</small>
-            </span>
-            <input type="checkbox" id="animation-switch" role="switch" aria-describedby="animation-switch-note" checked>
-          </label>
-          <label class="app-preference" for="weather-switch">
-            <span>
-              <strong>Weather</strong>
-              <small id="weather-switch-note">Shows your city's weather in the 3D scene.</small>
-            </span>
-            <input type="checkbox" id="weather-switch" role="switch" aria-describedby="weather-switch-note" checked>
-          </label>
-          <label class="app-preference" for="background-switch">
-            <span>
-              <strong>Background animation</strong>
-              <small id="background-switch-note">Moves the stars, circuits and processor behind each page.</small>
-            </span>
-            <input type="checkbox" id="background-switch" role="switch" aria-describedby="background-switch-note" checked>
-          </label>
+          <h2 class="app-preferences-title" id="app-preferences-title">App</h2>
+          <div class="app-preferences" role="group" aria-labelledby="app-preferences-title">
+            <label class="app-preference" for="chat-switch" title="The chat and the buttons that open it">
+              <span>Chat</span>
+              <input type="checkbox" id="chat-switch" role="switch" checked>
+            </label>
+            <label class="app-preference" for="animation-switch" title="The chat's 3D scene and the moving sphere on its button">
+              <span>Chat animation</span>
+              <input type="checkbox" id="animation-switch" role="switch" checked>
+            </label>
+            <label class="app-preference" for="weather-switch" title="Your city's weather, shown in the chat's 3D scene">
+              <span>Weather</span>
+              <input type="checkbox" id="weather-switch" role="switch" checked>
+            </label>
+            <label class="app-preference" for="background-switch" title="The stars, circuits and processor moving behind each page">
+              <span>Moving background</span>
+              <input type="checkbox" id="background-switch" role="switch" checked>
+            </label>
+          </div>
         </nav>
         <section class="account-detail" aria-label="Selected connection">
           <div class="inspector-switch" aria-label="Account information" role="group" hidden>
