@@ -1429,7 +1429,8 @@ SOURCE_SCOPE = (
 INCLUDING_BYTES = 65536  # the largest file sent because a compiler named it as including a failing header
 INCLUDING_SCOPE = (
     " Also supplied are the files that were being compiled when the failing header was reached, as the"
-    " compiler named them on its 'In file included from' lines; the headers those files include were not sent."
+    " compiler named them on its 'In file included from' lines, and the files the previous answer asked for"
+    " by name; the headers those files include were not sent."
 )
 NARROW_SCOPE = (
     " This project is too large to send whole, so only its build files and the files its failure names, with the"
@@ -1517,7 +1518,7 @@ def _failed_target_run(workspace: Path, root: Any, value: Any) -> Any:
     return failures[-1] if failures else None
 
 
-def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, failed: Any) -> Any:
+def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, failed: Any, asked: Any = ()) -> Any:
     """A smaller request, for a project too large to send even as the files a build reads.
 
     Kept: the build files, the files the failed target run names on its error lines (failing that,
@@ -1576,6 +1577,11 @@ def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, f
         chain = "\n".join(re.findall(r"(?m)^(?:In file included from|[ \t]+from)[ \t]+(\S+?):\d+[:,]", output))
         including = {name for name in named_in(chain) - keep if len(texts[name].encode()) <= INCLUDING_BYTES}
         keep |= including
+    # Told that a file was not sent, a model asks for it by its listed name (NARROW_SCOPE). Mustache's
+    # first answer asked for tests/tests.cpp, and nothing sent it. The next attempt sends the files the last
+    # answer asked for, among the files a build reads, each only when it is not large.
+    including |= {name for name in named_in("\n".join(asked)) - keep if len(texts[name].encode()) <= INCLUDING_BYTES}
+    keep |= including
     if keep >= set(texts):
         return None
     not_sent = sorted(set(scope["not_sent"]) | (set(texts) - keep))
@@ -1583,6 +1589,21 @@ def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, f
     return {name: text for name, text in texts.items() if name in keep}, dict(
         policy=policy, sent=len(keep), not_sent=not_sent[:400], total=scope["total"]
     )
+
+
+def _files_asked_for(workspace: Path, root: Any) -> list[str]:
+    """The questions of this run's last answer, when it asked before proposing anything: where a model names
+    the files it needs by their listed names. Only the project's own files are ever matched against them."""
+    previous = _saved(workspace, root, "repair-request")
+    result = journal.child(workspace, previous[-1], "repair-result") if previous else None
+    response = result["document"].get("response") or {} if result else {}
+    if response.get("decision") != "needs_information":
+        return []
+    return [
+        q["question"]
+        for q in response.get("questions", [])
+        if isinstance(q, dict) and isinstance(q.get("question"), str)
+    ]
 
 
 def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> dict[str, Any]:
@@ -1594,7 +1615,12 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> di
     texts, scope = _files_for_the_model(view, files)
     failed = _failed_target_run(workspace, root, value)
     if narrow:
-        fewer = _files_the_failure_names(view, texts, scope, value["analysis"]["findings"], failed) if scope else None
+        asked = _files_asked_for(workspace, root)
+        fewer = (
+            _files_the_failure_names(view, texts, scope, value["analysis"]["findings"], failed, asked)
+            if scope
+            else None
+        )
         if not fewer:
             raise ValueError(
                 "This project is too large to send to a model, and its failure names no file to send in its place; "

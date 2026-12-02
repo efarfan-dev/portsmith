@@ -13,8 +13,11 @@ send whole, the request kept only the files on the error lines, and the model as
 
 from io import BytesIO
 from pathlib import Path
+import shutil
 import tempfile
+from threading import Event
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from mission_control_next import application
@@ -211,6 +214,94 @@ class TheFileAFailingHeaderWasReachedFrom(unittest.TestCase):
         self.assertIn("p/tests/tests.c", sent)  # it is on an "In file included from" line of the failed build
         output = "/home/runner/source/src/other.c:1:1: warning: y\nmake: *** [all] Error 2\n"
         self.assertNotIn("p/tests/tests.c", (self.choose(output) or ({},))[0])
+
+
+class TheFilesTheLastAnswerAskedFor(TheFileAFailingHeaderWasReachedFrom):
+    ERROR = "/home/runner/source/include/lib.h:1:1: error: x\n"
+
+    def ask(self, *questions, texts=None):
+        failed = {"document": {"stages": [{"exit_code": 1, "stdout": "", "stderr": self.ERROR}]}}
+        return journey._files_the_failure_names(self.VIEW, texts or self.TEXTS, self.SCOPE, [], failed, questions)
+
+    def test_a_file_asked_for_by_its_listed_name_is_sent_without_its_headers(self):
+        sent, scope = self.ask("Please supply p/tests/tests.c and p/README.md.")
+        self.assertIn("p/tests/tests.c", sent)
+        self.assertNotIn("p/tests/framework.h", sent)
+        self.assertNotIn("p/README.md", sent, "only the files a build reads can be sent")
+        self.assertEqual(scope["policy"], "files-the-failure-names-v2")
+
+    def test_a_large_file_asked_for_is_not_sent(self):
+        texts = dict(self.TEXTS, **{"p/tests/tests.c": "x" * (journey.INCLUDING_BYTES + 1)})
+        sent, scope = self.ask("Please supply p/tests/tests.c.", texts=texts)
+        self.assertNotIn("p/tests/tests.c", sent)
+        self.assertEqual(scope["policy"], "files-the-failure-names-v1")
+
+    def test_nothing_asked_changes_nothing(self):
+        self.assertEqual(self.ask(), self.choose(self.ERROR))
+        self.assertEqual(self.ask("What should whitespace mean for wide strings?"), self.choose(self.ERROR))
+
+    def test_only_a_question_from_an_answer_that_asked_counts(self):
+        def run(response):
+            result = {"document": {"response": response}}
+            with (
+                patch.object(journey, "_saved", return_value=[{"id": "request"}]),
+                patch.object(journey.journal, "child", return_value=result),
+            ):
+                return journey._files_asked_for(Path("."), {"id": "run"})
+
+        questions = [{"id": "q", "question": "Please supply p/tests/tests.c.", "why_required": "callers"}]
+        self.assertEqual(
+            run({"decision": "needs_information", "questions": questions}), ["Please supply p/tests/tests.c."]
+        )
+        self.assertEqual(run({"decision": "patch", "questions": questions}), [])
+        self.assertEqual(run({"decision": "needs_information", "questions": [{"id": "q"}, "text"]}), [])
+        with patch.object(journey, "_saved", return_value=[]):
+            self.assertEqual(journey._files_asked_for(Path("."), {"id": "run"}), [])
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+class TheNextAttemptSendsWhatTheLastAnswerAskedFor(unittest.TestCase):
+    """End to end, on a project too large to send even as the files a build reads."""
+
+    def setUp(self):
+        import test_real_projects as real
+        from test_whole_check import PERSON, STAND_IN_ACCOUNT, StandInModel, answer
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.workspace = Path(folder.name)
+        application.initialize(self.workspace)
+        account = patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        account.start()
+        self.addCleanup(account.stop)
+        files = real.AProjectTooLargeToSendEvenAsTheFilesABuildReads.FILES
+        view = application.import_submission("tally.zip", archive(files), "Tally", self.workspace, draft=True)
+        run = application.start_journey(
+            view["project"]["id"], "unknown", "linux-arm64", "", "codex", None, None, self.workspace
+        )
+        self.run_id = run["root"]["id"]
+        journey.decide(self.workspace, self.run_id, run["decision_hash"], "baseline_skip", PERSON, defer=True)
+
+        def asks(context):
+            reply = answer(context, [], decision="needs_information")
+            reply["questions"] = [
+                {"id": "callers", "question": "Please supply test/main.c.", "why_required": "callers"}
+            ]
+            return reply
+
+        self.model = StandInModel(asks)
+        value = journey.advance(self.workspace, self.run_id, provider=self.model, token=Event())
+        self.assertEqual(value["state"]["stage"], "changes")
+        journey.decide(self.workspace, self.run_id, value["decision_hash"], "revise", PERSON, "Here it is.", defer=True)
+        journey.advance(self.workspace, self.run_id, provider=self.model, token=Event())
+
+    def test_the_file_asked_for_is_in_the_next_request_and_not_the_first(self):
+        first, second = (request["context"] for request in self.model.requests[:2])
+        self.assertNotIn("test/main.c", first["source_files"])
+        self.assertIn("test/main.c", second["source_files"])
+        self.assertEqual(second["source_scope"]["policy"], "files-the-failure-names-v2")
+        self.assertIn("the files the previous answer asked for by name", second["instructions"])
+        self.assertNotIn("test/main.c", second["editable_paths"], "a test stays read-only")
 
 
 if __name__ == "__main__":
