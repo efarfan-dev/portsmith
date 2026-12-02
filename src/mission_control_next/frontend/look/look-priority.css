@@ -365,7 +365,7 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-d
 }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {overflow: hidden;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {overflow: visible;}
-html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {color: #f1fff8; font: 500 13.5px/1.5 "Onest", system-ui, sans-serif;}
+html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {color: #f1fff8; font: 500 13.5px/1.5 "Onest", system-ui, sans-serif;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading {overflow: visible;}
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name > span:first-child {color: var(--lane-tint);}

@@ -118,7 +118,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {flex-wrap: wrap; row-gap: 2px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar {flex-wrap: wrap; row-gap: 6px;}
-html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {padding-left: 36px;}
+html[data-upgrades="on"] body[data-page] #notice.error:not([hidden]) {padding-left: 36px;}
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench {padding-top: 74px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {padding-top: 12px;}

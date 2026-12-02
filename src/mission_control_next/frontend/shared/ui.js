@@ -25,14 +25,41 @@ export function link(text, url) {
   a.href = url;
   return a;
 }
-export function notice(message, error = false) {
+/* How long a confirmation stays before it leaves on its own. */
+export const NOTICE_SECONDS = 5;
+let noticeTimer = 0;
+export function notice(message, error = false, { keep = error } = {}) {
   const box = $("#notice");
+  clearTimeout(noticeTimer);
+  box.classList.remove("notice-leaving");
   box.hidden = false;
   box.classList.toggle("error", error);
   // A failure interrupts (screen readers announce it at once); a confirmation waits its turn.
   box.setAttribute("role", error ? "alert" : "status");
   box.setAttribute("aria-live", error ? "assertive" : "polite");
   box.textContent = message;
+  /* A confirmation leaves after a few seconds, but not while the pointer or the keyboard is on it,
+     so it can be read to the end. A failure, or a warning given `keep`, stays until it is closed
+     or replaced. It fades out, unless the computer asks for reduced motion. */
+  if (!keep) {
+    const leave = () => {
+      if (box.hidden || box.textContent !== message) return;
+      if (box.matches(":hover, :focus-within")) {
+        noticeTimer = setTimeout(leave, 1000);
+        return;
+      }
+      if (!window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        box.hidden = true;
+        return;
+      }
+      box.classList.add("notice-leaving");
+      noticeTimer = setTimeout(() => {
+        box.classList.remove("notice-leaving");
+        if (box.textContent === message) box.hidden = true;
+      }, 220);
+    };
+    noticeTimer = setTimeout(leave, NOTICE_SECONDS * 1000);
+  }
   // A recovered background read must not erase a newer user-facing message.
   return () => {
     if (box.textContent === message) box.hidden = true;

@@ -130,6 +130,8 @@ async function checkAvailability() {
       "Claude connection is " +
         availability.claude.state +
         ". New Claude requests are blocked; both saved branches remain available. Reconnect in Settings.",
+      false,
+      { keep: true }, // a warning: it stays until closed, unlike a confirmation
     );
     await exitComparison(false);
   }

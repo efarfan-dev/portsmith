@@ -171,7 +171,7 @@ export function setupWorkbenchLook({ h, tabInk }) {
      The app's message (an error, or a confirmation) had no close button. One is added each time
      a message is shown; pressing it only hides the message. */
   function noticeClose() {
-    const box = document.querySelector("body.guided-app #notice");
+    const box = document.querySelector("body[data-page] #notice");
     if (!box || box.hidden || box.querySelector(":scope > .up-notice-close")) return;
     const close = h("button", "up-notice-close");            // no text of its own: the app compares the message's text when it clears it
     close.type = "button"; close.setAttribute("aria-label", "Dismiss this message"); close.title = "Dismiss";

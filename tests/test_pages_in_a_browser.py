@@ -284,6 +284,56 @@ class PagesInABrowser(unittest.TestCase):
         page = self.open("/projects.html", "document.body.textContent.includes('Shopping Total')")
         self.assertNoErrors(page)
 
+    # The app's message: shown, and whether it is still there.
+    SHOW = "import('/shared/ui.js').then(ui => (ui.notice(%s, %s, %s), true))"
+    SHOWN = "!document.querySelector('#notice').hidden"
+
+    def point_at(self, page, selector):
+        """Move the mouse onto the middle of an element, or to the window's corner."""
+        x, y = page.evaluate(
+            "(() => { const e = document.querySelector(%s); if (!e) return [1, 1]; const r = e.getBoundingClientRect();"
+            " return [r.left + r.width / 2, r.top + r.height / 2]; })()" % json.dumps(selector)
+        )
+        page._command("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
+
+    def test_a_message_floats_over_the_page_and_a_confirmation_leaves_on_its_own(self):
+        """It used to push the whole page down, and stayed until the next one replaced it."""
+        page = self.open("/projects.html", "document.querySelector('#library-content article')")
+        top = "Math.round(document.querySelector('#library-content').getBoundingClientRect().top)"
+        before = page.evaluate(top)
+        page.evaluate(self.SHOW % ('"Project renamed."', "false", "{}"))
+        page.wait_for("document.querySelector('#notice > .up-notice-close')")
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#notice')).position"), "fixed")
+        self.assertEqual(page.evaluate(top), before, "the page did not move")
+        page.settle(4.0)
+        self.assertTrue(page.evaluate(self.SHOWN), "a confirmation can be read for a few seconds")
+        page.settle(2.0)
+        self.assertFalse(page.evaluate(self.SHOWN), "then it leaves on its own")
+
+        # While the mouse is on it, it waits, so it can be read to the end.
+        page.evaluate(self.SHOW % ('"Project renamed again."', "false", "{}"))
+        page.settle(0.5)
+        self.point_at(page, "#notice")
+        page.settle(6.5)
+        self.assertTrue(page.evaluate(self.SHOWN), "it waits while the mouse is on it")
+        self.point_at(page, "#no-such-element")
+        page.settle(2.5)
+        self.assertFalse(page.evaluate(self.SHOWN))
+
+        # A failure, and a warning given `keep`, stay until they are closed.
+        for words, error, options in (
+            ('"It failed."', "true", "{}"),
+            ('"Claude is not connected."', "false", "{keep: true}"),
+        ):
+            with self.subTest(words):
+                page.evaluate(self.SHOW % (words, error, options))
+                page.wait_for("document.querySelector('#notice > .up-notice-close')")
+                page.settle(6.0)
+                self.assertTrue(page.evaluate(self.SHOWN), "it stays")
+                page.click("#notice > .up-notice-close")
+                self.assertFalse(page.evaluate(self.SHOWN), "closed")
+        self.assertNoErrors(page)
+
     def rename_on_projects(self, section, project, name):
         """Press a row's pencil in Projects, write a name and press Enter. Gives what the box then says."""
         page = self.open("/projects.html#" + section, "document.querySelector('[data-project=\"%s\"]')" % project)

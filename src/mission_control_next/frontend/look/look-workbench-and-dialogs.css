@@ -264,17 +264,19 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
    A message used to drop over the top of the header and cover the project name, with no way to
    put it away. It now rises from the bottom of the window as a glass card clear of the page's
    controls, an error is marked warm, and it carries a close button. The wording is the app's. */
-html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {top: auto !important; right: auto !important; bottom: 76px !important; left: calc(50% + 34px) !important; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, calc(100vw - 120px));
+html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {top: auto !important; right: auto !important; bottom: 76px !important; left: calc(50% + 34px) !important; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, calc(100vw - 120px));
    background: linear-gradient(135deg, rgba(236,255,247,.09), rgba(236,255,247,.02) 50%), rgba(6,15,11,.88) !important; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 18px 44px -14px rgba(0,0,0,.85) !important; text-align: left; animation: up-notice-in .22s cubic-bezier(.2,.7,.2,1);}
-html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) { background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.9) !important; box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 18px 44px -14px rgba(0,0,0,.85), 0 0 30px -16px rgba(255,150,115,.8) !important; }
-html[data-upgrades="on"] body.guided-app #notice.error:not([hidden])::before {content: ""; position: absolute; left: 16px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
-html[data-upgrades="on"] body.guided-app #notice > button:not(.up-notice-close) {margin-left: 6px; vertical-align: middle;}
-html[data-upgrades="on"] body.guided-app #notice > .up-notice-close {position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: none; color: #b9d3c6; font: 400 20px/1 "Onest", system-ui, sans-serif; cursor: pointer; transition: color .2s, border-color .2s, background .2s;}
-html[data-upgrades="on"] body.guided-app #notice > .up-notice-close:is(:hover, :focus-visible) {color: #fff; border-color: rgba(200,238,219,.35); background: rgba(236,255,247,.07); outline: 0;}
+html[data-upgrades="on"] body[data-page] #notice.error:not([hidden]) { background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.9) !important; box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 18px 44px -14px rgba(0,0,0,.85), 0 0 30px -16px rgba(255,150,115,.8) !important; }
+html[data-upgrades="on"] body[data-page] #notice.error:not([hidden])::before {content: ""; position: absolute; left: 16px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
+html[data-upgrades="on"] body[data-page] #notice > button:not(.up-notice-close) {margin-left: 6px; vertical-align: middle;}
+html[data-upgrades="on"] body[data-page] #notice > .up-notice-close {position: absolute; top: 7px; right: 7px; width: 30px; height: 30px; min-height: 0; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: none; color: #b9d3c6; font: 400 20px/1 "Onest", system-ui, sans-serif; cursor: pointer; transition: color .2s, border-color .2s, background .2s;}
+html[data-upgrades="on"] body[data-page] #notice > .up-notice-close:is(:hover, :focus-visible) {color: #fff; border-color: rgba(200,238,219,.35); background: rgba(236,255,247,.07); outline: 0;}
 @keyframes up-notice-in {from {opacity: 0; transform: translate(-50%, 10px);} to {opacity: 1; transform: translate(-50%, 0);}}
-@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {animation: none;}}
-html[data-upgrades="on"] body.guided-app #notice > .up-notice-close::before {content: "\00d7";}
+@media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {animation: none;}}
+/* A confirmation leaving on its own fades out (shared/ui.js). */
+html[data-upgrades="on"] body[data-page] #notice.notice-leaving:not([hidden]) {opacity: 0; transition: opacity .2s ease-in;}
+html[data-upgrades="on"] body[data-page] #notice > .up-notice-close::before {content: "\00d7";}
 
 #notice > .up-notice-close {display: none;}
 
@@ -868,8 +870,8 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
   html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs > div {border: 1px solid rgba(200,238,219,.15);}
   html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-outputs > div[data-discrepancy] {border-color: rgba(255,179,152,.32);}
   html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-downloads {border-top: 1px solid rgba(200,238,219,.12);}
-  html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {border: 1px solid rgba(200,238,219,.24);}
-  html[data-upgrades="on"] body.guided-app #notice.error:not([hidden]) {border-color: rgba(255,179,152,.5);}
+  html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {border: 1px solid rgba(200,238,219,.24);}
+  html[data-upgrades="on"] body[data-page] #notice.error:not([hidden]) {border-color: rgba(255,179,152,.5);}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more {border: 1px solid rgba(200,238,219,.2);}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip > .up-more:is(:hover, :focus-visible), html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-more-open > .up-more {border-color: rgba(143,233,221,.6);}
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) {border: 1px solid rgba(225,255,240,.7);}

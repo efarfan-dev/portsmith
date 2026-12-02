@@ -44,6 +44,9 @@ Not in a published release yet. The 0.6.0 download made on 2 December has the fi
 - **A saved project or a draft can be renamed in Projects**, with the pencil beside its name. Only
   the name changes: its runs and reports still open, under the new name. An entry in Run history
   keeps the name its run had when it finished.
+- **The app's message floats at the foot of every page**, as it already did in the Workbench,
+  instead of pushing the page down. A confirmation leaves after five seconds, and waits while the
+  pointer or the keyboard is on it; a failure or a warning stays until it is closed.
 
 ## 0.6.0
 

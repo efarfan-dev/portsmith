@@ -315,7 +315,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-identity {flex: 1 1 auto; min-width: 0; max-width: 100%;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-hardware {flex: 0 0 auto;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > #project-tools {flex: 0 1 auto;}
-html[data-upgrades="on"] body.guided-app #notice:not([hidden]) {position: fixed; z-index: 70; margin: 0; padding: 12px 46px 12px 16px; border-radius: 14px;}
+html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {position: fixed; z-index: 70; margin: 0; padding: 12px 46px 12px 16px; border-radius: 14px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading {-webkit-line-clamp: none; line-clamp: none;}
 @container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-provider-mark {position: absolute;}}
 @container run-lane (max-width: 1500px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity > .lane-name {position: absolute; min-width: 0;}}
