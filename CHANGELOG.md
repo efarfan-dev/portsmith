@@ -29,6 +29,18 @@ Not in a published release yet. The 0.6.0 download made on 2 December has the fi
 - **Two gaps in tonight's repair changes, found in review, are closed**: a reduced request whose extra
   files do not fit is sent as it was before, not refused, and an answer that gives neither a whole file
   nor replacements is refused instead of read as an empty file.
+- **Settings can turn the Portsmith chat off**, for a computer too slow for it (Fernanda Quispe).
+  Then no button that opens the chat is shown, and its 3D scene is never fetched.
+- **Settings can turn off only the chat's animation.** The chat then opens as a plain window and
+  works the same, and its button shows its still icon instead of the moving sphere.
+- **Settings can turn the chat's weather off.** Then the chat never asks, so neither the city lookup
+  nor the forecast service is contacted.
+- **Settings can hold the background still**: the stars, the circuit board floor, the turning
+  processor and the slow decoration around the panels are drawn once. In Chrome with no graphics
+  card on our test Mac, with the chat closed, Chrome used about 160% of a processor core with
+  everything moving, about 62% with the background off, and about 8% with the chat's animation off too.
+  With the chat open, its animation off took Chrome from about 178% to 13%. Each was measured three
+  times for ten seconds, on one computer.
 
 ## 0.6.0
 

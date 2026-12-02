@@ -410,11 +410,17 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools:has(> :nth-child(2)) {flex: 1 0 100%; justify-content: flex-start;}}
 
 /* The Portsmith chat turned off in Settings (shared/chat-setting.js): its button in the side
-   panel and every button that opens it are left out. */
-html[data-chat="off"] :is(.up-core-button, .explanation-trigger, .chat-entry) {display: none !important;}
+   panel and every button that opens it are left out: "Ask for explanation", the checks' "Explain",
+   "Why this change?" at Review, and "Ask the Explainer" on the older project page. */
+html[data-chat="off"] :is(.up-core-button, .explanation-trigger, .chat-entry, .review-chat, #explainer-button) {display: none !important;}
+/* The chat's animation turned off in Settings: its button keeps the drawn icon, holding still. */
+html[data-chat-animation="off"] .up-core-button :is(.arc, .heart) {animation: none !important;}
 /* Settings: the App switches, under the accounts, in the same cards as the accounts */
 html[data-upgrades="on"] .account-inspector .connection-directory > .app-preferences-title {margin-top: 26px;}
 html[data-upgrades="on"] .account-inspector .app-preference {display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border: 1px solid rgba(167,214,190,.14); border-radius: 12px; cursor: pointer;}
+html[data-upgrades="on"] .account-inspector .app-preference + .app-preference {margin-top: 8px;}
+html[data-upgrades="on"] .account-inspector .app-preference:has(input:disabled) {opacity: .45; cursor: default;}
+html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"]:disabled {cursor: default;}
 html[data-upgrades="on"] .account-inspector .app-preference > span {display: grid; gap: 3px; min-width: 0;}
 html[data-upgrades="on"] .account-inspector .app-preference small {font-size: .72rem; line-height: 1.35; color: var(--glass-secondary);}
 html[data-upgrades="on"] .account-inspector .app-preference input[role="switch"] {appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border: 1px solid rgba(167,214,190,.35); border-radius: 11px; background: #050a08; cursor: pointer; transition: background .2s, border-color .2s;}

@@ -13,6 +13,8 @@ const TAU = Math.PI * 2;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const root = document.documentElement;
 const resting = () => root.classList.contains("up-chat-open") || document.hidden || idle();
+/* The background turned off in Settings (shared/background-setting.js) is drawn as for reduced motion: once, and still. */
+const still = () => reduce.matches || root.dataset.backgroundAnimation === "off";
 /* The sky is the same on every page and carries on across a change of page: everything in it is
    placed by fixed numbers and by the clock, never by chance, so a new page draws exactly the frame
    the last one would have drawn next. */
@@ -87,7 +89,7 @@ export function mountSpace(layer) {
     if (idle()) since ||= Date.now();
     else if (since) {away += Date.now() - since; since = 0;}
     if (resting()) return;
-    if (reduce.matches) {if (!drawn || c.width !== c.clientWidth || c.height !== c.clientHeight) draw(); return;}
+    if (still()) {if (!drawn || c.width !== c.clientWidth || c.height !== c.clientHeight) draw(); return;}
     draw();
   };
   requestAnimationFrame(tick);

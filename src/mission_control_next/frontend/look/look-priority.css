@@ -172,6 +172,10 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout {overflow-x: clip;}
 html.up-chat-open .up-pageboard *, html.up-chat-open .up-edge::after, html.up-chat-open .up-cpu *, html.up-chat-open .up-floor *,
 html.up-chat-open .up-matrix *, html.up-chat-open .up-route *, html.up-chat-open .route-signal, html.up-chat-open .up-core-button * {animation-play-state: paused;}
+/* The background turned off in Settings holds the same decoration still (shared/background-setting.js). */
+html[data-background-animation="off"] :is(.up-pageboard *, .up-cpu *, .up-floor *, .up-matrix *, .up-route *, .route-signal),
+html[data-background-animation="off"] .up-edge::after, html[data-background-animation="off"] .up-corners::before,
+html[data-background-animation="off"] .up-corners::after {animation-play-state: paused;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {overflow: hidden auto;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {animation: none;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {overflow: visible;}

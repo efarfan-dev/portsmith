@@ -224,7 +224,10 @@ export function mountCpu(figure) {
   const rest = {x: 34, y: -22};
   let rx = rest.x, ry = rest.y, vx = 0, vy = 0, tiltX = 0, tiltY = 0, tx = 0, ty = 0;
   let dragging = false, moved = 0, lastX = 0, lastY = 0, released = 0, t0 = performance.now(), ticks = 0;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  /* Reduced motion, or the background turned off in Settings (shared/background-setting.js): the
+     chip does not turn or float by itself, but still follows a drag and the pointer. */
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduce = {get matches() {return motion.matches || document.documentElement.dataset.backgroundAnimation === "off";}};
   const hero = figure.closest(".intake-hero") || face;
   hero.addEventListener("pointermove", e => {
     if (dragging) return;

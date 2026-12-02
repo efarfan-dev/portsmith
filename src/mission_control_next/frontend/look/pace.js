@@ -75,7 +75,9 @@ export function setupPace() {
   };
   const step = now => {
     const took = Math.min(now - before, 100); before = now;      // after a hidden tab it goes on from where it was
-    const look = steps++ % 15 === 0, chat = root.classList.contains("up-chat-open"), unused = idle();
+    /* Held still behind an open chat, and while the background is turned off in Settings (shared/background-setting.js). */
+    const look = steps++ % 15 === 0, unused = idle();
+    const chat = root.classList.contains("up-chat-open") || root.dataset.backgroundAnimation === "off";
     if (dirty || look) collect();               // twice a second as well, for one that a script starts again: that sends no event
     for (const [a, state] of paced) {
       /* Gone, or started, stopped or moved by something else: it is no longer ours to move. */

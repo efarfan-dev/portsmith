@@ -12,7 +12,8 @@ small and written down here:
 
 Nothing about the user or their projects is sent to either service: the lookup request has no
 content at all, and the forecast request carries only the rounded coordinates and the units.
-Setting the environment variable PORTSMITH_WEATHER=off stops both requests.
+Setting the environment variable PORTSMITH_WEATHER=off stops both requests. So does turning Weather
+off in Settings: that browser's chat then never asks (frontend/shared/weather-setting.js).
 """
 
 import json

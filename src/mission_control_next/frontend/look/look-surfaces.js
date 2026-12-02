@@ -1,5 +1,5 @@
 /* Mounts lights, titles, processor surfaces, and board art across app pages. */
-import { chatOn } from "/shared/chat-setting.js";
+import { animationOn, chatOn } from "/shared/chat-setting.js";
 
 export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
   /* ---------- 9 · Light follows the pointer across the glass ---------- */
@@ -131,7 +131,6 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       add("ellipse", {class: "orbit", cx: 12, cy: 12, rx: 8.4, ry: 3.2});
       add("circle", {class: "heart", cx: 12, cy: 12, r: 2.6});
       button.append(icon);
-      space.mountOrb(button);                             // the chat's particle sphere, small and live, in place of the drawn icon
       /* The app has two chat entries: one about a specific change (only valid when a change is on
          screen) and one about the stage (always valid). Use one the app is showing; otherwise the
          stage one, which lives on the Terminal tab. Never press a hidden "explain change". */
@@ -154,7 +153,12 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       };
       panel.append(button);
     }
-    const ready = !!document.querySelector('.journey-details-nav button[id$="-workbench-tab-Output"]');
+    /* The chat's particle sphere, small and live, in place of the drawn icon. With the chat's
+       animation turned off in Settings, the drawn icon stays and holds still. A removed sphere
+       stops drawing (space.js). */
+    if (animationOn()) space.mountOrb(button);
+    else if (button.classList.contains("has-orb")) {button.querySelector(":scope > .up-orb-live")?.remove(); button.classList.remove("has-orb");}
+    const ready =!!document.querySelector('.journey-details-nav button[id$="-workbench-tab-Output"]');
     const label = ready ? "Open Portsmith chat" : "Portsmith chat opens once a project is open in the Workbench";
     if (button.getAttribute("aria-label") !== label) {button.setAttribute("aria-label", label); button.title = label;}
     if (button.getAttribute("aria-disabled") !== String(!ready)) button.setAttribute("aria-disabled", String(!ready));

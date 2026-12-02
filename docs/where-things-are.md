@@ -144,9 +144,11 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 - Sends requests to Portsmith's web API for all app pages. [`api-client.js`](../src/mission_control_next/frontend/shared/api-client.js)
 - Mounts navigation and shared page chrome on all app pages. [`app-shell.js`](../src/mission_control_next/frontend/shared/app-shell.js)
+- Keeps the Settings choice to hold the background behind every page still. [`background-setting.js`](../src/mission_control_next/frontend/shared/background-setting.js)
 - Routes decorative wires around panels through the shared page shell. [`board-wires.js`](../src/mission_control_next/frontend/shared/board-wires.js)
 - Draws the canvas projection used by the shared explanation chat. [`chat-hologram.js`](../src/mission_control_next/frontend/shared/chat-hologram.js)
 - Mounts the explanation chat and its controls wherever a page opens the explainer. [`chat-presence.js`](../src/mission_control_next/frontend/shared/chat-presence.js)
+- Keeps the Settings choices to turn the chat, or only its animation, off. [`chat-setting.js`](../src/mission_control_next/frontend/shared/chat-setting.js)
 - Shows the distinct source-sharing approval for model requests in Workspace and Workbench. [`consent.js`](../src/mission_control_next/frontend/shared/consent.js)
 - Draws processor and platform connections on New Check and Workbench. [`cpu.js`](../src/mission_control_next/frontend/shared/cpu.js)
 - Offers English source preparation and downloads in Workbench. [`english-source.js`](../src/mission_control_next/frontend/shared/english-source.js)
@@ -161,6 +163,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Stores the Workbench source-language choice for later visits. [`source-language.js`](../src/mission_control_next/frontend/shared/source-language.js)
 - Supplies DOM elements, controls, and status helpers for all app pages. [`ui.js`](../src/mission_control_next/frontend/shared/ui.js)
 - Scopes DOM queries and preserves reading position in Workspace and Workbench. [`view-tools.js`](../src/mission_control_next/frontend/shared/view-tools.js)
+- Keeps the Settings choice to turn the chat's weather off. [`weather-setting.js`](../src/mission_control_next/frontend/shared/weather-setting.js)
 
 ### `src/mission_control_next/frontend/source-workspace`
 

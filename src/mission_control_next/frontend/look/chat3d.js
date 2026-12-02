@@ -5,6 +5,7 @@ import { drawCore } from "./chat-core.js";
 import { drawConversation, finishProjection } from "./chat-readouts.js";
 import { drawInstruments } from "./chat-instruments.js";
 import { follow, idle } from "./pace.js";
+import { weatherOn } from "/shared/weather-setting.js";
 /* The chat's projection, as one picture, in the manner of a film hologram.
    The conversation sits in the middle of a single field. Behind it hangs the core: a globe of
    points with a glowing nucleus, gyroscope rings and a ring of instruments. The message box is
@@ -243,12 +244,19 @@ export function mountChat(dialog) {
   dialog.append(skyWords);
   const saySky = () => {
     const deg = v => Math.round(v) + "°";
-    skyWords.textContent = !sky ? "" : sky.off ? "Weather is switched off."
+    skyWords.textContent = !sky ? "" : sky.settings ? "Weather is turned off in Settings." : sky.off ? "Weather is switched off."
       : !sky.set ? "" : sky.error ? "Weather for " + sky.name + " is not available right now."
       : "Weather in " + sky.name + ": " + deg(sky.temp) + ", " + String(sky.label).toLowerCase() + ". Feels like " + deg(sky.feels)
         + ". Wind " + Math.round(sky.wind) + " " + String(sky.wind_unit).toLowerCase() + ". Today " + deg(sky.low) + " to " + deg(sky.high) + ".";
   };
-  const readSky = () => {skyAt = performance.now(); fetch("/api/weather").then(r => r.ok ? r.json() : null).then(v => {if (v) {sky = v; saySky();}}).catch(() => {});};
+  /* Turned off in Settings, the chat never asks, so neither service is contacted. An answer that
+     arrives after it was turned off is dropped. Turned on or off, here or in another tab, it is read again. */
+  const readSky = () => {
+    skyAt = performance.now();
+    if (!weatherOn()) {sky = {set: false, off: true, settings: true}; saySky(); return;}
+    fetch("/api/weather").then(r => r.ok ? r.json() : null).then(v => {if (v && weatherOn()) {sky = v; saySky();}}).catch(() => {});
+  };
+  addEventListener("portsmith-weather", () => {if (dialog.isConnected) readSky();});
   let pointX = -1e4, pointY = -1e4, fresh = null, lastState = 0, stateAt = -9, typing = 1;
   let activeAt = performance.now(), restful = false;        // when the person last did something here, and whether the picture itself is at rest
   for (const kind of ["pointermove", "pointerdown", "keydown", "input", "wheel"]) dialog.addEventListener(kind, () => {activeAt = performance.now();}, {passive: true, capture: true});

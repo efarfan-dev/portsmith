@@ -2,15 +2,37 @@
 import { mountShell } from "../shared/app-shell.js";
 import { button, el } from "../shared/ui.js";
 import { mountSettingsPage } from "./settings.js";
-import { chatOn, setChatOn } from "../shared/chat-setting.js";
+import { animationOn, chatOn, setAnimationOn, setChatOn } from "../shared/chat-setting.js";
+import { setWeatherOn, weatherOn } from "../shared/weather-setting.js";
+import { backgroundOn, setBackgroundOn } from "../shared/background-setting.js";
 
-/* App · Portsmith chat: on or off, kept in this browser. */
+/* App: the chat, its animation, its weather and the background behind every page, each on or off,
+   kept in this browser. The animation matters only while the chat is on, and the weather only while
+   the animation is on (it is drawn in the scene), so a switch that would change nothing is greyed out. */
 const chatSwitch = document.getElementById("chat-switch");
-if (chatSwitch) {
-  chatSwitch.checked = chatOn();
-  chatSwitch.onchange = () => setChatOn(chatSwitch.checked);
-  addEventListener("portsmith-chat", () => {chatSwitch.checked = chatOn();});   // changed in another tab
+const animationSwitch = document.getElementById("animation-switch");
+const weatherSwitch = document.getElementById("weather-switch");
+const backgroundSwitch = document.getElementById("background-switch");
+function showSwitches() {
+  if (chatSwitch) chatSwitch.checked = chatOn();
+  if (backgroundSwitch) backgroundSwitch.checked = backgroundOn();
+  if (animationSwitch) {
+    animationSwitch.checked = animationOn();
+    animationSwitch.disabled = !chatOn();
+  }
+  if (weatherSwitch) {
+    weatherSwitch.checked = weatherOn();
+    weatherSwitch.disabled = !chatOn() || !animationOn();
+  }
 }
+if (chatSwitch) chatSwitch.onchange = () => setChatOn(chatSwitch.checked);
+if (animationSwitch) animationSwitch.onchange = () => setAnimationOn(animationSwitch.checked);
+if (weatherSwitch) weatherSwitch.onchange = () => setWeatherOn(weatherSwitch.checked);
+if (backgroundSwitch) backgroundSwitch.onchange = () => setBackgroundOn(backgroundSwitch.checked);
+showSwitches();
+addEventListener("portsmith-chat", showSwitches);   // changed here, or in another tab
+addEventListener("portsmith-weather", showSwitches);
+addEventListener("portsmith-background", showSwitches);
 
 const idPattern=/^[0-9a-f]{32}$/;
 const requested=new URLSearchParams(location.search).get("journey");

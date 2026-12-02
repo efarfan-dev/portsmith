@@ -8,15 +8,26 @@
   var on = true, mode = "on";
   try { localStorage.removeItem("portsmith-upgrades"); localStorage.removeItem("portsmith-titles"); } catch (e) {}
   document.documentElement.dataset.upgrades = "on";
-  /* The Portsmith chat can be turned off in Settings (shared/chat-setting.js). Read here, before
-     the first paint, so its button never shows for a moment. A change made in another tab of
-     this browser applies here too. */
-  var chatOff = function () { try { return localStorage.getItem("portsmith-chat") === "off"; } catch (e) { return false; } };
-  if (chatOff()) document.documentElement.dataset.chat = "off";
+  /* The Portsmith chat, and separately its animation, can be turned off in Settings
+     (shared/chat-setting.js), and so can the moving background behind every page
+     (shared/background-setting.js). Read here, before the first paint, so the chat's button never
+     shows for a moment and the background's first frame is already still. A change made in another
+     tab of this browser applies here too. */
+  var off = function (key) { try { return localStorage.getItem(key) === "off"; } catch (e) { return false; } };
+  var mark = function () {
+    var root = document.documentElement;
+    if (off("portsmith-chat")) root.dataset.chat = "off"; else delete root.dataset.chat;
+    if (off("portsmith-chat-animation")) root.dataset.chatAnimation = "off"; else delete root.dataset.chatAnimation;
+    if (off("portsmith-background-animation")) root.dataset.backgroundAnimation = "off"; else delete root.dataset.backgroundAnimation;
+  };
+  mark();
   addEventListener("storage", function (e) {
-    if (e.key !== null && e.key !== "portsmith-chat") return;
-    if (chatOff()) document.documentElement.dataset.chat = "off"; else delete document.documentElement.dataset.chat;
-    dispatchEvent(new Event("portsmith-chat"));
+    var chat = e.key === null || e.key === "portsmith-chat" || e.key === "portsmith-chat-animation";
+    var background = e.key === null || e.key === "portsmith-background-animation";
+    if (!chat && !background) return;
+    mark();
+    if (chat) dispatchEvent(new Event("portsmith-chat"));
+    if (background) dispatchEvent(new Event("portsmith-background"));
   });
   // A page restored by Back or Forward must not come back in its faded-out state.
   addEventListener("pageshow", function (e) { if (e.persisted) document.documentElement.classList.remove("up-leaving"); });

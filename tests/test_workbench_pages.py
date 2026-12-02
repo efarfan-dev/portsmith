@@ -1339,5 +1339,194 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
             self.assertEqual(self.pretend(900, [17, 17, 17], used=True)["levels"], [2])
 
 
+class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
+    """Settings can turn the Portsmith chat off, or only its animation, its weather, and the background.
+
+    Chat off, no control that opens the chat is shown on any page, and its 3D scene is never fetched.
+    Animation off, the chat opens and works without its scene, and its button holds still. Weather
+    off, the chat never asks for the weather. Background off, what is behind a page is drawn once and
+    holds still. Turned back on, each is back. The choices are kept in the browser, so each test ends
+    by putting them back as a browser starts: on.
+    """
+
+    # Every control that opens the chat, by what it says to a person (its label, else its words).
+    WAYS_IN = ["Open Portsmith chat", "Ask for explanation", "Why this change?", "Ask the Explainer"]
+    SHOWN = """[...document.querySelectorAll('button, a[href], [role=button]')].filter(e => e.getClientRects().length)
+        .map(e => e.getAttribute('aria-label') || e.textContent.trim().replace(/\\s+/g, ' '))
+        .filter(t => %s.includes(t) || t.startsWith('Explain ')).sort()"""
+    FETCHED = "performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === %s)"
+    # The older project page shows its button only for some projects; shown or not, a style must hide it.
+    OLDER_BUTTON = """(() => { const b = document.querySelector('#explainer-button'); b.hidden = false;
+        return getComputedStyle(b).display; })()"""
+    CHAT = "dialog.explanation-chat[open]"
+    GREYED = "['#animation-switch', '#weather-switch'].map(s => document.querySelector(s).disabled)"
+    SPHERE = "Boolean(document.querySelector('.up-core-button > .up-orb-live'))"
+    WEATHER_WORDS = "document.querySelector('%s [data-role=weather-in-words]')?.textContent" % CHAT
+
+    def tearDown(self):
+        for key in (
+            "portsmith-chat",
+            "portsmith-chat-animation",
+            "portsmith-weather",
+            "portsmith-background-animation",
+        ):
+            self.browser.evaluate("localStorage.removeItem('%s')" % key)
+
+    def fetched(self, path):
+        return self.browser.evaluate(self.FETCHED % json.dumps(path))
+
+    def ways_in(self, stage, off=False):
+        """What opens the chat at this stage, once the page has had time to fetch the chat's scene.
+        Off, the stage's row of actions is the same less any way into the chat."""
+        want = STAGES[stage]
+        self.workbench(self.run_of(want["run"]), want["stage"])
+        actions = [a for a in want["actions"] if not (off and a in self.WAYS_IN)]
+        self.until("%s.map(e => e.textContent.trim().replace(/\\s+/g, ' '))" % self.visible(ACTIONS), actions)
+        self.browser.settle(5.0)  # the scene is fetched once the page is idle, within four seconds
+        self.assertNoErrors()
+        return self.browser.evaluate(self.SHOWN % json.dumps(self.WAYS_IN)), self.fetched("/__up/chat3d.js")
+
+    def older_page(self):
+        self.open("/workspace.html?project=" + self.world.change.project, "document.querySelector('#explainer-button')")
+        return self.browser.evaluate(self.OLDER_BUTTON)
+
+    def flip(self, switch, now):
+        """Turn a switch under App in Settings on or off, from the other position."""
+        self.open("/settings.html", "document.querySelector('#%s')" % switch)
+        self.assertEqual(self.browser.evaluate("document.querySelector('#%s').checked" % switch), not now)
+        self.browser.click("#" + switch)
+        self.assertEqual(self.browser.evaluate("document.querySelector('#%s').checked" % switch), now)
+        self.assertNoErrors()
+
+    def open_chat(self):
+        self.workbench(self.world.change, "changes")
+        self.browser.wait_for("document.querySelector('.up-core-button[aria-disabled=false]')")
+        self.browser.click(".up-core-button")
+        self.browser.wait_for("document.querySelector('%s canvas.up-field')?.upFrame" % self.CHAT, 30)
+
+    def test_off_hides_every_way_into_the_chat_and_on_brings_each_back(self):
+        stages = ("Review with a proposed change", "waiting at Baseline")
+        on = {stage: self.ways_in(stage) for stage in stages}
+        # On (as a browser starts), the chat's ways in are there and its scene is fetched, so the
+        # checks below would see each of them if it were wrongly left on.
+        shown_on = sorted({way for ways, _ in on.values() for way in ways})
+        self.assertIn("Open Portsmith chat", shown_on)
+        self.assertIn("Why this change?", shown_on)
+        self.assertTrue(all(scene for _, scene in on.values()), "the chat's scene was not fetched")
+        self.assertNotEqual(self.older_page(), "none")
+
+        self.flip("chat-switch", False)
+        self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat')"), "off")
+        # With no chat, its animation and its weather would change nothing, so they are greyed out.
+        self.assertEqual(self.browser.evaluate(self.GREYED), [True, True])
+        for stage in stages:
+            with self.subTest(stage):
+                self.assertEqual(self.ways_in(stage, off=True), ([], False))
+                self.assertFalse(self.browser.evaluate("Boolean(document.querySelector('.up-core-button'))"))
+        self.assertEqual(self.older_page(), "none")
+
+        self.flip("chat-switch", True)
+        self.assertIsNone(self.browser.evaluate("localStorage.getItem('portsmith-chat')"))
+        self.assertEqual({stage: self.ways_in(stage) for stage in stages}, on)
+        self.assertNotEqual(self.older_page(), "none")
+
+    def test_weather_off_means_the_chat_never_asks_for_it(self):
+        # On (as a browser starts), the chat asks, and says the weather in words for a screen reader.
+        self.open_chat()
+        self.until("(%s || '').startsWith('Weather in Lisbon: ')" % self.WEATHER_WORDS, True)
+        self.assertTrue(self.fetched("/api/weather"))
+        # Turned off while the chat is open (as from Settings in another tab), it says so at once.
+        self.browser.evaluate("import('/shared/weather-setting.js').then(m => m.setWeatherOn(false))")
+        self.until(self.WEATHER_WORDS, "Weather is turned off in Settings.")
+        # And back on, it asks again.
+        self.browser.evaluate("import('/shared/weather-setting.js').then(m => m.setWeatherOn(true))")
+        self.until("(%s || '').startsWith('Weather in Lisbon: ')" % self.WEATHER_WORDS, True)
+
+        self.flip("weather-switch", False)
+        self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-weather')"), "off")
+        asked = len(self.world.internet.asked)
+        self.open_chat()
+        self.until(self.WEATHER_WORDS, "Weather is turned off in Settings.")
+        self.browser.settle(3.0)
+        self.assertFalse(self.fetched("/api/weather"), "the chat asked for the weather while it was off")
+        self.assertEqual(len(self.world.internet.asked), asked)
+        self.assertNoErrors()
+
+        self.flip("weather-switch", True)
+        self.open_chat()
+        self.until("(%s || '').startsWith('Weather in Lisbon: ')" % self.WEATHER_WORDS, True)
+        self.assertTrue(self.fetched("/api/weather"))
+
+    def test_animation_off_keeps_the_chat_and_leaves_out_its_scene(self):
+        # On (as a browser starts), the chat's button is the moving sphere, and the chat has its scene.
+        self.open_chat()
+        self.assertTrue(self.browser.evaluate(self.SPHERE))
+
+        self.flip("animation-switch", False)
+        self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat-animation')"), "off")
+        # The weather is drawn in the scene, so with no scene it would change nothing.
+        self.assertEqual(self.browser.evaluate(self.GREYED), [False, True])
+        self.workbench(self.world.change, "changes")
+        self.browser.wait_for("document.querySelector('.up-core-button[aria-disabled=false]')")
+        self.assertFalse(self.browser.evaluate(self.SPHERE))
+        self.assertEqual(
+            self.browser.evaluate(
+                "[...document.querySelectorAll('.up-core-button svg :is(.arc, .heart)')]"
+                ".map(e => e.getClientRects().length > 0 && getComputedStyle(e).animationName)"
+            ),
+            ["none", "none"],
+            "the button shows its drawn icon, holding still",
+        )
+        # The chat opens, and can be written in, as before.
+        self.browser.click(".up-core-button")
+        self.browser.wait_for("document.querySelector('%s .chat-composer textarea')" % self.CHAT, 30)
+        self.assertEqual(self.text(self.CHAT + " .evidence-title h2"), "Explanation chat")
+        self.browser.settle(5.0)  # long enough for the scene to be fetched and drawn, were it still on
+        self.assertFalse(self.browser.evaluate("Boolean(document.querySelector('%s canvas.up-field'))" % self.CHAT))
+        self.assertFalse(self.fetched("/__up/chat3d.js"), "the scene was fetched")
+        self.assertFalse(self.fetched("/api/weather"), "the weather was asked for")
+        self.assertNoErrors()
+
+        self.flip("animation-switch", True)
+        self.assertEqual(self.browser.evaluate(self.GREYED), [False, False])
+        self.open_chat()
+        self.assertTrue(self.browser.evaluate(self.SPHERE))
+
+    # What moves behind a page: the star field's pixels (a sample of them, folded into one number)
+    # and the turn of the processor chip.
+    BACKGROUND = """(() => { const c = document.querySelector('canvas.up-space'), cpu = document.querySelector('.up-cpu');
+        let sum = 0;
+        if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            for (let i = 0; i < d.length; i += 97) sum = (sum * 31 + d[i]) % 1000000007; }
+        return {stars: c ? sum : null, chip: cpu ? cpu.style.getPropertyValue('--ry') : null}; })()"""
+
+    def background(self):
+        """Two readings of what is behind the Workbench, two seconds apart."""
+        self.workbench(self.world.change, "changes")
+        self.browser.settle(3.0)
+        first = self.browser.evaluate(self.BACKGROUND)
+        self.browser.settle(2.0)
+        self.assertNoErrors()
+        return first, self.browser.evaluate(self.BACKGROUND)
+
+    def test_background_off_draws_it_once_and_holds_it_still(self):
+        # On (as a browser starts), the stars move and the processor turns, so the check below
+        # would see either of them move if it were wrongly left on.
+        first, second = self.background()
+        self.assertNotEqual(first["stars"], second["stars"], "the stars move while the background is on")
+        self.assertNotEqual(first["chip"], second["chip"], "the processor turns while the background is on")
+
+        self.flip("background-switch", False)
+        self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-background-animation')"), "off")
+        first, second = self.background()
+        self.assertNotIn(first["stars"], (None, 0), "the stars are drawn once")
+        self.assertEqual(first, second, "the background holds still")
+
+        self.flip("background-switch", True)
+        first, second = self.background()
+        self.assertNotEqual(first["stars"], second["stars"])
+        self.assertNotEqual(first["chip"], second["chip"])
+
+
 if __name__ == "__main__":
     unittest.main()

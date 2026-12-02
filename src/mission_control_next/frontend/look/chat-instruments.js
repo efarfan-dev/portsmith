@@ -216,7 +216,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
     /* WEATHER: the temperature, a window on the sky that behaves like the sky outside, and where today's temperature sits between its low and its high */
     panel(0, 0, "WEATHER", (bx, by, bw, bh) => {
       if (!sky) {text("FINDING YOUR PLACE", bx, by + 8, 10, "#dff7ec"); return null;}
-      if (sky.off) {text("WEATHER IS OFF", bx, by + 8, 10, "#dff7ec"); text("PORTSMITH_WEATHER=OFF", bx, by + 26, 9, DIM, "left", 500); return null;}
+      if (sky.off) {text("WEATHER IS OFF", bx, by + 8, 10, "#dff7ec"); text(sky.settings ? "OFF IN SETTINGS" : "PORTSMITH_WEATHER=OFF", bx, by + 26, 9, DIM, "left", 500); return null;}
       if (sky.set === false) {text("PLACE NOT FOUND", bx, by + 8, 10, "#dff7ec"); text("CHECK THE CONNECTION", bx, by + 26, 9, DIM, "left", 500); return null;}
       if (sky.error) {text(fit(String(sky.name).toUpperCase(), bw, 10), bx, by + 8, 10, KEY); text("NO SIGNAL", bx, by + 30, 12, "#dff7ec"); return null;}
       const demo = state.wxDemo >= 0 ? DEMOS[state.wxDemo] : null, hr = now2.getHours() + now2.getMinutes() / 60, dayNow = hr >= 6 && hr < 18;
