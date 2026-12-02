@@ -22,6 +22,8 @@ Not in a published release yet. The 0.6.0 download made on 2 December has the fi
   line endings.
 - **Tests behind a project's own valgrind switch are left out of the checks**, and the switch stays
   off, instead of being turned on and failing (jansson).
+- **A Windows build stopped by clang-cl's reading of `-Wall` says so** (cJSON, argh), instead of only
+  "The target failed".
 
 ## 0.6.0
 

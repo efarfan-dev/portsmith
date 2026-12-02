@@ -548,7 +548,7 @@ The other six, and why they still stop:
 ## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
-them again from Linux x64 to Windows x64: 37 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
+them again from Linux x64 to Windows x64: 39 GitHub runs in all, of the 40 the owner approved. We used the build helper already installed (release 19) and
 sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
@@ -604,7 +604,7 @@ All other plans are identical, apart from a fingerprint that includes each throw
 | argparse | **Same behaviour** | No result: one LLVM file the build helper keeps as evidence is larger than it may keep |
 | argh | **Same behaviour** | Builds, but its build log is larger than the build helper keeps, so the build counts as failed (see cJSON on Windows) |
 | libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before tonight | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below). Run again after that change, the run says so |
-| cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before tonight | **Does not build.** See below |
+| cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before tonight | **Does not build.** See below. Run again after that change, the run says why |
 | Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
 | argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
 | jansson | First run: no baseline, because the first ten of its tests included memcheck tests, which need valgrind. **After the planning fix (above): same behaviour, 10 of 10 checks** | not run |
@@ -620,7 +620,9 @@ the same kind of difference as the plain `char` in Thermal Drift, found in code 
 compiler that calls itself Clang. On Windows, Portsmith builds with clang-cl, which calls itself
 Clang and reads `-Wall` as "every warning there is". With `-Werror`, hundreds of harmless warnings
 stop the build. Anyone building cJSON with clang-cl would meet this. cJSON has its own switch for
-it, `ENABLE_CUSTOM_COMPILER_FLAGS`; Portsmith does not yet let a reviewer turn a switch off.
+it, `ENABLE_CUSTOM_COMPILER_FLAGS`; Portsmith does not yet let a reviewer turn a switch off. A run
+stopped this way now says so: that clang-cl reads `-Wall` as every warning, and that some of the
+errors may still point at a real problem.
 
 **libyaml on Windows.** The build helper reads past `.exe` on the program a plan runs, but not on a
 project's other test programs, so CTest's list of tests differed. As for line endings, the exact
