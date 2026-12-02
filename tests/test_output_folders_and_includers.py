@@ -339,5 +339,49 @@ class TheNextAttemptSendsWhatTheLastAnswerAskedFor(unittest.TestCase):
         self.assertNotIn("test/main.c", second["editable_paths"], "a test stays read-only")
 
 
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+class WhenTheFilesAskedForDoNotFit(unittest.TestCase):
+    """The next attempt is sent as it would have been before they were added, not refused."""
+
+    def test_the_request_goes_without_them(self):
+        import test_real_projects as real
+        from test_whole_check import PERSON, STAND_IN_ACCOUNT, StandInModel, answer
+        from mission_control_next.github import wire
+
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        workspace = Path(folder.name)
+        application.initialize(workspace)
+        account = patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT))
+        account.start()
+        self.addCleanup(account.stop)
+        files = real.AProjectTooLargeToSendEvenAsTheFilesABuildReads.FILES
+        view = application.import_submission("tally.zip", archive(files), "Tally", workspace, draft=True)
+        run = application.start_journey(
+            view["project"]["id"], "unknown", "linux-arm64", "", "codex", None, None, workspace
+        )
+        identifier = run["root"]["id"]
+        journey.decide(workspace, identifier, run["decision_hash"], "baseline_skip", PERSON, defer=True)
+
+        def asks(context):
+            reply = answer(context, [], decision="needs_information")
+            reply["questions"] = [
+                {"id": "unused", "question": "Please supply include/unused_00.h.", "why_required": "x"}
+            ]
+            return reply
+
+        model = StandInModel(asks)
+        value = journey.advance(workspace, identifier, provider=model, token=Event())
+        first = model.requests[0]["context"]
+        journey.decide(workspace, identifier, value["decision_hash"], "revise", PERSON, "Here it is.", defer=True)
+        # Room for the second request as it was, and not for an 11 KB header more.
+        with patch.object(journey, "SCOPED_REQUEST_BYTES", len(wire.encode(first)) + 3000):
+            journey.advance(workspace, identifier, provider=model, token=Event())
+        second = model.requests[1]["context"]
+        self.assertNotIn("include/unused_00.h", second["source_files"])
+        self.assertEqual(set(second["source_files"]), set(first["source_files"]))
+        self.assertEqual(second["source_scope"]["policy"], "files-the-failure-names-v1")
+
+
 if __name__ == "__main__":
     unittest.main()

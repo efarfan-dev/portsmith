@@ -585,6 +585,10 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
             if edit["content"] != "":
                 raise ValueError("An edit gives the whole file or exact replacements, not both.")
             text = _replaced(files[name].decode(), edit["replacements"])
+        elif "replacements" in edit and edit["content"] == "":
+            # The instructions say to leave content empty when giving replacements. An answer that leaves
+            # both empty means no change, not an empty file. (A reply from before has no such field.)
+            raise ValueError("An edit gives the whole new file or exact replacements; this one gives neither.")
         elif (
             not isinstance(edit["content"], str)
             or len(edit["content"].encode()) > LARGEST_EDIT

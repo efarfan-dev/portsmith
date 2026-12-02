@@ -132,6 +132,7 @@ class ALargeFileChangedByReplacements(unittest.TestCase):
             "both ways at once": dict(content="int x;\n"),
             "an ambiguous old text": dict(replacements=[{"old": "/* a long explanation", "new": "/*"}]),
             "the wrong original": dict(source_sha256="0" * 64),
+            "neither way": dict(replacements=[]),
         }
         for label, edit in cases.items():
             with self.subTest(label):

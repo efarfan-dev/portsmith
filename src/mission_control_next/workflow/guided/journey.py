@@ -1641,7 +1641,9 @@ def _failed_target_run(workspace: Path, root: Any, value: Any) -> Any:
     return failures[-1] if failures else None
 
 
-def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, failed: Any, asked: Any = ()) -> Any:
+def _files_the_failure_names(
+    view: Any, texts: Any, scope: Any, findings: Any, failed: Any, asked: Any = (), extras: bool = True
+) -> Any:
     """A smaller request, for a project too large to send even as the files a build reads.
 
     Kept: the build files, the files the failed target run names on its error lines (failing that,
@@ -1696,7 +1698,7 @@ def _files_the_failure_names(view: Any, texts: Any, scope: Any, findings: Any, f
     # for tests.cpp to see how the header is used. Such a file goes too, read as it is, without the headers
     # it includes (Mustache's test framework alone is 658 KB) and only when it is not large.
     including: set[str] = set()
-    if on_error_lines:
+    if on_error_lines and extras:
         chain = "\n".join(re.findall(r"(?m)^(?:In file included from|[ \t]+from)[ \t]+(\S+?):\d+[:,]", output))
         including = {name for name in named_in(chain) - keep if len(texts[name].encode()) <= INCLUDING_BYTES}
         keep |= including
@@ -1729,7 +1731,7 @@ def _files_asked_for(workspace: Path, root: Any) -> list[str]:
     ]
 
 
-def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> dict[str, Any]:
+def _context(workspace: Path, root: Any, value: Any, narrow: bool = False, extras: bool = True) -> dict[str, Any]:
     from mission_control_next.workflow.repairs import repair
     from mission_control_next.ai.shared.context_memory import attach
 
@@ -1738,9 +1740,9 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False) -> di
     texts, scope = _files_for_the_model(view, files)
     failed = _failed_target_run(workspace, root, value)
     if narrow:
-        asked = _files_asked_for(workspace, root)
+        asked = _files_asked_for(workspace, root) if extras else []
         fewer = (
-            _files_the_failure_names(view, texts, scope, value["analysis"]["findings"], failed, asked)
+            _files_the_failure_names(view, texts, scope, value["analysis"]["findings"], failed, asked, extras)
             if scope
             else None
         )
@@ -1941,7 +1943,14 @@ def _proposal(workspace: Path, root: Any, value: Any, token: Optional[Event], pr
         # other refusal, and a project that cannot be cut down further, stands as it is.
         if not str(error).startswith(("Source and ", "No room for ")):
             raise
-        context = _context(workspace, root, value, narrow=True)
+        try:
+            context = _context(workspace, root, value, narrow=True)
+        except ValueError as again:
+            # The files sent beside the ones the failure names (see _files_the_failure_names) did not fit:
+            # send what was sent before they were added, rather than nothing.
+            if not str(again).startswith(("Source and ", "No room for ")):
+                raise
+            context = _context(workspace, root, value, narrow=True, extras=False)
     if previous:
         prior = journal.child(workspace, previous[-1], "repair-result")
         if prior:
