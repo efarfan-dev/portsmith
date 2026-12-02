@@ -127,6 +127,72 @@ def line_ending_checks(target: Any) -> list[str]:
     return names
 
 
+# libyaml's three tests passed on Windows and printed what they printed on Linux, and the run still failed:
+# CTest listed test-reader.exe where Linux listed test-reader. The build helper reads past that suffix for
+# the program the plan runs, not for a project's other test programs. As with line endings, the exact
+# comparison stays the verdict, and the run says that the suffix is all that differs.
+PROGRAM_SUFFIX = (
+    "Every test passed on the target and printed the same as on the original; the list of tests differs only in"
+    " the .exe that Windows adds to the project's own test programs, in {checks}."
+)
+PROGRAM_SUFFIX_RESULT = (
+    "Only the .exe on the project's own test programs differs in {checks}; every test passed on both and"
+    " printed the same."
+)
+
+
+def program_suffix_checks(target: Any) -> list[str]:
+    """The CTest suites whose only difference from the original is a '.exe' at the end of a test's program.
+
+    Both sides passed, the same tests ran in the same order, nothing printed differs, and the inventories
+    are the same once a program path that ends in ".exe" is read without it, while not the same as they are.
+    """
+
+    def plain(inventory: Any) -> Any:
+        rows = []
+        for row in inventory if isinstance(inventory, list) else []:
+            if isinstance(row, dict) and isinstance(row.get("command"), list) and row["command"]:
+                program = row["command"][0]
+                if isinstance(program, str) and program.endswith(".exe"):
+                    row = dict(row, command=[program[: -len(".exe")]] + row["command"][1:])
+            rows.append(row)
+        return rows
+
+    names = []
+    for row in ((target or {}).get("comparison") or {}).get("checks", []):
+        expected, actual, fields = row.get("expected"), row.get("actual"), row.get("fields") or {}
+        if row.get("matched") or not expected or not actual or fields != {"inventory": False, "passed": True}:
+            continue
+        if (
+            expected.get("passed") is True
+            and actual.get("passed") is True
+            and expected.get("names") == actual.get("names")
+            and expected.get("inventory") != actual.get("inventory")
+            and plain(expected.get("inventory")) == plain(actual.get("inventory"))
+        ):
+            names.append(row["name"])
+    return names
+
+
+def _only_program_suffix(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed target run whose every difference is a '.exe' on a test's program: its record and those checks."""
+    names = program_suffix_checks(result)
+    comparison = result.get("comparison") or {}
+    unmatched = {row["name"] for row in comparison.get("checks", []) if not row.get("matched")}
+    output = result.get("output_comparison") or {}
+    if not names or not unmatched <= set(names) or output.get("different") or output.get("missing"):
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(record=record, checks=names) if record else None
+
+
 def _only_line_endings(workspace: Path, root: Any, result: Any) -> Any:
     """For a failed target run whose every difference is in line endings: its record and those checks."""
     names = line_ending_checks(result)
@@ -572,6 +638,14 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     }
     if endings:
         value["line_endings"] = endings
+    # Present only for runs whose target differed only in the .exe on the project's test programs.
+    suffixes = {
+        e["document"]["program_suffix"]["record"]: e["document"]["program_suffix"]["checks"]
+        for e in states
+        if e["document"].get("program_suffix")
+    }
+    if suffixes:
+        value["program_suffix"] = suffixes
     _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
     return value
 
@@ -841,6 +915,10 @@ def _add_target_decision_and_downloads(
         endings = (value.get("line_endings") or {}).get(target["id"]) if target else None
         if endings:
             said = LINE_ENDINGS_RESULT.format(checks=", ".join(endings), them="it" if len(endings) == 1 else "them")
+            value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+        suffix = (value.get("program_suffix") or {}).get(target["id"]) if target else None
+        if suffix:
+            said = PROGRAM_SUFFIX_RESULT.format(checks=", ".join(suffix))
             value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
@@ -1969,6 +2047,9 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     endings = None if stopped else _only_line_endings(workspace, root, result)
     if endings:
         return LINE_ENDINGS.format(checks=", ".join(endings["checks"])), dict(line_endings=endings)
+    suffix = None if stopped else _only_program_suffix(workspace, root, result)
+    if suffix:
+        return PROGRAM_SUFFIX.format(checks=", ".join(suffix["checks"])), dict(program_suffix=suffix)
     return stopped, {}
 
 
@@ -1997,6 +2078,9 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     endings = (value.get("line_endings") or {}).get(value["state"].get("line_endings", {}).get("record"))
     if endings and not stopped:
         stopped = LINE_ENDINGS.format(checks=", ".join(endings))
+    suffix = (value.get("program_suffix") or {}).get(value["state"].get("program_suffix", {}).get("record"))
+    if suffix and not stopped:
+        stopped = PROGRAM_SUFFIX.format(checks=", ".join(suffix))
     _event(
         workspace,
         root,
