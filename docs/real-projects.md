@@ -772,11 +772,9 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 - **No AI request** was made; the repair change was tried with a stand-in model only.
 - **Every result above is one run.** None was repeated to see whether it always comes out the same.
 - **fmt still has no result**, though its plan is now right: its ARM64 evidence did not fit (see above).
-- **A v22 helper** would let argh's analysis step keep going, would know that `XCODE` is false (yyjson), and
-  would keep a build's outputs only while they fit (magic_enum, fmt).
-  It was not written that night. It was written later on 3 December and self-tested, and it is not
-  installed: installing a helper needs the owner's yes ([build helper v22](working-notes/helper-v22.md)).
-  None of these four has been run with it.
+- **Helper v22** fixes argh's analysis, yyjson's Xcode package, and results too big to keep (magic_enum,
+  fmt). We didn't write it that night. We wrote it later on 3 December and installed it at 10:36 EST
+  ([build helper v22](working-notes/helper-v22.md)). We haven't run these four with it yet.
 - **zlib and parson** still stop, for the reasons in the table above.
 
 ## What these runs made us fix

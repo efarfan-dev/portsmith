@@ -14,11 +14,10 @@ that follow the first fourteen.
   frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
   to its end (argh on Windows). A large LLVM file is left out by name instead of stopping the run (argparse on
   Windows). Each was seen working on one real run.
-- **Build helper v22, written and not installed.** When a build makes more than a run may keep, the programs a
-  check runs and the compile records are kept, then the other build files that fit, and the rest are named
-  (magic_enum, fmt). An analysis step runs to its end however much it prints (argh on Windows). A package
-  only CMake's Xcode generator asks for no longer stops a project (yyjson). v21 still runs every check it can.
-  Self-tested only: nothing has run on GitHub with it.
+- **Build helper v22, installed on 3 December.** When a build makes more than a run can keep, we keep the
+  test programs first, then whatever else fits, and list the rest (magic_enum, fmt). The Windows analysis
+  keeps going even when it prints a lot (argh). A package only Xcode asks for no longer stops a project
+  (yyjson). v21 still works. We haven't run a build with v22 yet.
 - **Planning: 25 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
   name was a fuzzer.
 - **A project whose only CMake build is in a folder below the top, and uses files above it, can be planned**

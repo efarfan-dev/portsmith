@@ -83,7 +83,7 @@ the switch, and the order in which `.ll` files are kept.
 
 ## What v21 does not do
 
-The first three are what [build helper v22](helper-v22.md) does. It is written, not installed.
+[Build helper v22](helper-v22.md) fixes the first three. We installed it on 3 December and haven't run a build with it yet.
 
 - **The LLVM analysis step does not keep going.** argh to Windows built, then the analysis step, which
   compiles each file again with clang-cl and prints every warning `-Wall` turns on there, printed more than a
