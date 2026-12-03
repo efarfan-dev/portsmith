@@ -4,8 +4,21 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 
 ## After 0.6.0
 
-Not in a published release yet. The 0.6.0 download made on 2 December has the first three.
+Not in a published release yet. The 0.6.0 download made on 2 December has only the three entries
+that follow the first six.
 
+- **The app knows the build helper that is installed.** Release 19, installed on 1 December, comes in
+  with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
+- **Build helper v21, not yet installed.** A package that only a part of the build behind a switch that
+  is off needs, or only a folder such a switch adds, no longer stops a project (base64, SPSCQueue, yyjson,
+  frozen). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
+  to its end. A large LLVM file is left out by name instead of stopping the run (argparse on Windows).
+- **Planning: 24 of 29 real libraries, up from 20.**
+- **A Makefile's program is found when it is written with `-o $@`**, and a file the Makefile needs that
+  is not in the upload, such as a git submodule's, is named.
+- **Tests that build a separate CMake project are left out of the checks**, with a note (fmt).
+- **A repair of a project too large to send also gets the files the two computers' compilers disagree
+  about**, up to eight, besides the files the failure names.
 - **Three more libraries can be planned.** A program folder chosen `if(NOT DEFINED
   CMAKE_RUNTIME_OUTPUT_DIRECTORY)` is now known (libyaml, fmt), a test that runs its program by path
   is matched to it (cJSON), and what a search found, such as valgrind, is no longer turned on as if

@@ -150,6 +150,41 @@ def binary_digests(root, names):
     return result
 
 
+IR_LEFT_OUT = "retained/ir-left-out.txt"
+
+
+def retain_ir(folder, available):
+    """The IR a run keeps (v21): every record of how it was made, and each .ll file while it fits.
+
+    The app reads ir/commands.json, which holds the hash of every .ll file. On Windows the .ll of one C++
+    file that includes Microsoft's headers can be larger than all a run may keep: argparse's unit-11.ll
+    stopped its whole run on 2 December. Now the smallest .ll files are kept first, while they fit in half
+    of what is left, and the others are named in ir-left-out.txt. Every other file is kept, as before.
+    """
+    if not folder.is_dir():
+        return {}, []
+    kept, sizes = {}, {}
+    for path in sorted(folder.rglob("*")):
+        relative = path.relative_to(folder).as_posix()
+        ci.require(not path.is_symlink(), 'Symbolic links are not admitted in retained evidence.')
+        if path.is_file():
+            if path.suffix == ".ll":
+                sizes[relative] = path.stat().st_size
+            else:
+                kept[relative] = path.read_bytes()
+    used = sum(map(len, kept.values()))
+    within_storage(used <= available, "retained/ir")
+    room, left = (available - used) // 2, []
+    for relative in sorted(sizes, key=lambda name: (sizes[name], name)):
+        if sizes[relative] <= room:
+            kept[relative] = (folder / relative).read_bytes()
+            room -= sizes[relative]
+        else:
+            left.append("ir/" + relative)
+    within_storage(len(kept) <= ci.LIMITS['artifact_files'], "retained/ir")
+    return dict(sorted(kept.items())), sorted(left)
+
+
 def retain_deliverables(root, source, packages, protected):
     """Keep source, test inputs and outputs, build context and analysis, with an omission list."""
     retained = {"retained/package-cache/" + name: raw for name, raw in packages.items()}
@@ -157,6 +192,12 @@ def retain_deliverables(root, source, packages, protected):
     for folder in ("source", "build", "ir", "harnesses"):
         location = "retained/" + folder
         available = ci.LIMITS["artifact_bytes"] - sum(map(len, retained.values()))
+        if folder == "ir":
+            rows, left = retain_ir(root / folder, available)
+            retained.update({location + "/" + name: raw for name, raw in rows.items()})
+            if left:
+                retained[IR_LEFT_OUT] = ("\n".join(left) + "\n").encode()
+            continue
         rows = files(
             root / folder, available, links=links if folder == "build" else None, location=location,
             omissions=omissions if folder == "build" else None, protected=protected,

@@ -347,6 +347,9 @@ def _llvm_ir_units(
     for stage in stages:
         if stage["phase"] == "analysis" and "-emit-llvm" in stage["argv"]:
             ir_records.append(dict(stage, cwd=None))
+    # A v21 helper keeps an .ll file only while it fits, and names the others here (see retain_ir there).
+    # No earlier helper writes this file, so a missing .ll in an earlier run is still an integrity error.
+    left_out = set(files.get("retained/ir-left-out.txt", b"").decode().split())
     for row in ir_records:
         argv = row["argv"]
         output = argv[argv.index("-o") + 1] if "-o" in argv else None
@@ -356,10 +359,12 @@ def _llvm_ir_units(
         ]
         present = bool(member in files)
         digest = sha256(files[member]) if present else None
-        if row.get("llvm_sha256") and row["llvm_sha256"] != digest:
+        left = not present and member is not None and member.removeprefix("retained/") in left_out
+        if row.get("llvm_sha256") and row["llvm_sha256"] != digest and not left:
             raise IntegrityError("IR bytes differ from the authenticated compiler invocation record.")
         ir.append(
             {
+                **({"left_out": True} if left else {}),
                 "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
                 "member": member,
                 "sha256": digest,

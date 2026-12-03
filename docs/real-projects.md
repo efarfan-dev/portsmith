@@ -550,7 +550,7 @@ The other six, and why they still stop:
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
 them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 the owner approved. We used
-the build helper already installed (release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
+the build helper already installed (v18b, commit 19951d4e; an earlier version of this page said release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
 
@@ -637,7 +637,7 @@ errors may still point at a real problem.
 project's other test programs, so CTest's list of tests differed. As for line endings, the exact
 comparison stays the verdict, and the run now says that the `.exe` is all that differs.
 
-Three of these Windows results meet limits in the build helper (release 19): the evidence it keeps and
+Three of these Windows results meet limits in the build helper (v18b): the evidence it keeps and
 the length of a build log. clang-cl reads `-Wall` as every warning there is, which is what made argh's
 log so long. The helper is not changed tonight.
 
@@ -686,6 +686,62 @@ the owner approved for the night.
 - **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
   yet allow.
 
+## 3 December 2026: build helper v21, and real runs with v19
+
+Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
+packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
+is local and costs nothing; the real runs below used 12 of the 40 GitHub builds the owner approved, and
+no AI request.
+
+**The helper installed in the build repository was not one the app on main knew.** Release 19
+(`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
+never been committed. It is now in the app, archived, and checked by a self-test against the installed
+files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 is not
+installed**: publishing it to the build repository was held for the owner. Its own changes were tried
+with stand-ins only. The real runs below used v19, already installed.
+
+### Planning, from Linux x64 to Linux ARM64
+
+| | Before | After |
+| --- | --- | --- |
+| Libraries Portsmith can plan | 20 of 29 | 24 of 29 |
+| Newly planned | | base64, SPSCQueue and yyjson (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds) |
+| Still not | | magic_enum and zlib (packages Portsmith cannot yet show are unused), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has) |
+
+### What the real runs showed (helper v19, one run each)
+
+| Library | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
+| --- | --- | --- |
+| optional-lite | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December | not run |
+| span-lite | **Same behaviour**, 4 of 4 tests | not run |
+| cwalk | **Same behaviour**, all **25** chosen tests (more than v18b could run) | not run |
+| cJSON | **Same behaviour**, all 22 tests; what 5 of them printed was kept only in part and not compared, and the result says so | not run |
+| fmt | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed | not run |
+| argparse | not run | No result: one LLVM file (`unit-11.ll`) is larger than all a run may keep, even with v19's 64 MiB. **v21 keeps such a file only while it fits**; not yet run |
+
+"Same behaviour" means every test the plan chose printed the same on both machines and passed on
+both. Each was run once.
+
+### What changed in Portsmith
+
+- **Packages that only an unused part of the build needs no longer stop a project**, on both sides
+  (the app and the helper), with CMake still told not to look for them.
+- **Scripts in the project may run** (argtable3's build script), **long build logs no longer stop a
+  build** (argh on Windows), and **large LLVM files are left out by name instead of stopping a run**
+  (argparse and Mustache on Windows). All three are in v21, which is not installed.
+- **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
+  Makefile needs that is not in the upload is named.
+- **Tests that build a separate CMake project are left out of the checks** (fmt's five).
+- **A repair of a project too large to send** also gets up to eight files that our comparison of the
+  two computers' compilers points at, besides the files the failure names. Tried with a stand-in model.
+
+### What we did not do
+
+- **v21 has not run on a real machine.** Its own changes need the owner to publish it first.
+- **No AI request** was made; the repair change was tried with a stand-in model only.
+- **fmt** still needs a plan that leaves out tests a build machine cannot build (CUDA, C++20 modules).
+- **zlib, magic_enum and parson** still stop, for the reasons in the table above.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
@@ -719,12 +775,13 @@ them, and each is now fixed and covered by a self-test:
 
 ## What is still true after this
 
-- **Ten tests at most.** Portsmith checks up to ten of a project's tests per run: the first ten
-  by default, and you can swap others in. cwalk has 180; we ran ten.
+- **Up to 25 of a library's own tests per run** with helper v19 or later, and ten otherwise: the first
+  ones by default, and you can swap others in. cwalk has 180; on 3 December we ran 25.
 - **Tests for one system only are not checked.** A library's tests can run through several
   programs, but a test its build files build for only one of the two systems is left out and
   named in the plan.
-- **CMake only**, with tests registered through CTest.
+- **CMake, with tests registered through CTest**, or a Makefile when the project has no CMake file of
+  its own.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
 - **Thirteen AI requests on real libraries, on four failures,** with two models. On two of them, mio
@@ -739,12 +796,13 @@ them, and each is now fixed and covered by a self-test:
   Windows. Portsmith says when one of these is the only difference.
 - **A project too large to send to a model is cut down, not refused.** If the files a build reads
   do not fit a request, the model gets the build files and the files the failure names, with the
-  headers they include, the file the compiler was compiling when it reached them, and on a later
-  attempt the files the model asked for. Only when the failure names no file does the model step
+  headers they include, the file the compiler was compiling when it reached them, up to eight files our comparison of the
+  two computers points at, and on a later attempt the files the model asked for. Only when the failure names no file does the model step
   stop. Mustache was the first real library large enough to need it.
 - **A large file is changed with exact replacements.** A whole replacement file may be at most
   32 KB; a larger file can only be changed by exact replacements of text it contains once.
-- **Up to 2,000 files and 4 MB** of project.
+- **Up to 4,000 files and 16 MB** of project with helper v19 or later (2,000 files and 4 MB with
+  earlier helpers).
 - **Small libraries.** These three are 56 KB to 3 MB. We have not run a large project.
 - **Three projects is three projects.** Two of them are by the same author and share a build
   layout. This is a first real test, not a survey.
