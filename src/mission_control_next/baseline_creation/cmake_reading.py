@@ -40,7 +40,13 @@ RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
 BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
 # What CMake reads as false in `if(<variable>)`.
 FALSE_CONSTANTS = frozenset({"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"})
-SKIPPED = "<a branch that never runs>"  # never a CMake condition: it has spaces and angle brackets
+SKIPPED = "<a branch that never runs>"
+# Ways a project asks whether it is the top one: true for the project a check uploads, read from its top folder.
+TOP_PROJECT = (
+    {"CMAKE_PROJECT_NAME", "PROJECT_NAME"},
+    {"CMAKE_CURRENT_SOURCE_DIR", "CMAKE_SOURCE_DIR"},
+    {"PROJECT_SOURCE_DIR", "CMAKE_SOURCE_DIR"},
+)  # never a CMake condition: it has spaces and angle brackets
 # Commands that can bring in a build file in a way this reader does not follow.
 NOT_FOLLOWED = frozenset(
     "subdirs cmake_language while fetchcontent_declare fetchcontent_makeavailable fetchcontent_populate "
@@ -101,6 +107,8 @@ class Reading:
         self.nested_project = False  # a folder below the top one says project() again
         self.ctest_module = False
         self.probed: set[str] = set()  # names a configure-time probe (check_...) sets
+        # Switches whose default is a variable set only under a condition that is not settled here.
+        self.unsettled: set[str] = set()
         self.budget = COMMANDS
         self.work = WORK
         self.context: list[str] = []  # the conditions around the call being followed
@@ -242,6 +250,25 @@ class Reading:
         return None if value is None else value != bool(found)
 
     def _known(self, text: str, scope: list[str]) -> Optional[bool]:
+        if text == "CMAKE_CUDA_COMPILER":
+            return False  # set only when CMake finds a CUDA compiler, which no build machine has
+        top = re.fullmatch(r"([A-Z_]+)\s+STREQUAL\s+([A-Z_]+)", text)
+        if top and {top[1], top[2]} in TOP_PROJECT:
+            # Is this the top project? optional-lite, cxxopts and fmt decide their test switches' defaults so.
+            # It is, in the upload's top folder, when nothing there says project() again.
+            return True if self.variables.get("CMAKE_CURRENT_LIST_DIR") == HERE and not self.nested_project else None
+        defined = re.fullmatch(r"DEFINED\s+([A-Za-z_][A-Za-z0-9_]{0,63})", text)
+        if defined:
+            # fmt: `if (NOT DEFINED PROJECT_NAME)` before its project() call. A name the build files have set
+            # here is defined; one nothing has set, and that no build machine passes, is not. CMake's own
+            # names, and anything after a reading that could not follow every file, stay unknown.
+            name = defined[1]
+            if self.partial or name.startswith(("CMAKE_", "ENV")):
+                return None
+            if name in self.variables:
+                where = self.variable_conditions.get(name, frozenset())  # project() sets its names plainly
+                return True if where is not None and where <= frozenset(scope) else None
+            return True if name in self.options else False
         if text == "MSVC" and self.systems:
             windows = {system == "windows" for system in self.systems}
             return windows.pop() if len(windows) == 1 else None
@@ -428,6 +455,11 @@ class Reading:
             )
         elif name == "option" and values:
             self.options.setdefault(values[0], len(values) > 2 and values[2].upper() in ("ON", "TRUE", "YES", "1"))
+            scope = frozenset(conditions)
+            for used in re.findall(r"\$\{([A-Za-z0-9_.+-]+)\}", tokens[2] if len(tokens) > 2 else ""):
+                where = self.variable_conditions.get(used, frozenset())
+                if where is None or not where <= scope:
+                    self.unsettled.add(values[0])
         elif name == "enable_testing":
             pass
         elif name == "include" and values:

@@ -87,7 +87,8 @@ the switch, and the order in which `.ll` files are kept.
   compiles each file again with clang-cl and prints every warning `-Wall` turns on there, printed more than a
   log may hold. The run now says so in plain words. Letting that step keep going is a helper change: a v22.
 - **It keeps every file a build makes.** magic_enum builds 90 test programs, more than a run may keep, so
-  its run stopped after its tests passed. Keeping them only while they fit, and naming the rest, is a v22 change.
+  its run stopped after its tests passed; fmt's ARM64 run did the same after all 23 of its tests passed.
+  Keeping build outputs only while they fit, and naming the rest, is a v22 change.
 - **The package rule does not know that `XCODE` is always false** on the build machines. yyjson's
   `find_package(XCTest REQUIRED)` sits under `if(XCODE)` inside its tests switch, so turning the tests on
   stops the plan. This rule is shared with the helper, so it is a v22 change too.

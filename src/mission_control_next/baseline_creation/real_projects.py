@@ -465,7 +465,30 @@ def _either_way(reading: Any, named: list) -> dict[str, list[str]]:
     return found
 
 
-def _set_aside_notes(packaging: list, fuzzing: list, generated: list, either: dict) -> list:
+def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[str], list[str]]:
+    """Tests built only when a package Portsmith does not fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`),
+    and tests built only with a switch whose default the project works out under conditions planning cannot
+    settle (fmt's module-test, `if (FMT_MODULE)`, whose default follows FMT_USE_MODULES)."""
+    unfetched = {package.upper() + "_FOUND" for package in outside} | {package + "_FOUND" for package in outside}
+    never, maybe = [], []
+    for test in named:
+        name = cmake_reading.test_name(test["arguments"]) or ""
+        parts = [
+            part.strip()
+            for condition in test["conditions"]
+            if " OR " not in condition and "(" not in condition
+            for part in condition.split(" AND ")
+        ]
+        if any(part in unfetched and part not in reading.variables for part in parts):
+            never.append(name)
+        elif any(part in reading.unsettled for part in parts):
+            maybe.append(name)
+    return never, maybe
+
+
+def _set_aside_notes(
+    packaging: list, fuzzing: list, generated: list, either: dict, never_found: list, maybe: list
+) -> list:
     """One sentence for the tests set aside because they are not the kind that can be compared."""
     notes = []
     if packaging:
@@ -512,6 +535,29 @@ def _set_aside_notes(packaging: list, fuzzing: list, generated: list, either: di
                 switch,
                 ", ".join(names[:8]),
                 "that test is" if len(names) == 1 else "those tests are",
+            )
+        )
+    if never_found:
+        notes.append(
+            "%d test%s only built when a package Portsmith does not fetch is found (%s), so %s not among the checks."
+            % (
+                len(never_found),
+                " is" if len(never_found) == 1 else "s are",
+                ", ".join(never_found[:8]),
+                "it is" if len(never_found) == 1 else "they are",
+            )
+        )
+    if maybe:
+        notes.append(
+            "%d test%s only built with one of the project's own switches that the project turns on or off by itself, "
+            "depending on the compiler or the C++ version (%s). Whether %s built cannot be known before the build, "
+            "so %s not among the checks."
+            % (
+                len(maybe),
+                " is" if len(maybe) == 1 else "s are",
+                ", ".join(maybe[:8]),
+                "it is" if len(maybe) == 1 else "they are",
+                "it is" if len(maybe) == 1 else "they are",
             )
         )
     return notes
@@ -604,6 +650,9 @@ def library_tests(
     ]
     elsewhere = here + there + under_valgrind + never + packaging + fuzzing + generated
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
+    never_found, maybe = _never_or_maybe(reading, named, outside or set())
+    elsewhere += [name for name in never_found + maybe if name not in elsewhere]
+    named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     either = _either_way(reading, named)
     elsewhere += [name for names in either.values() for name in names if name not in elsewhere]
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
@@ -620,7 +669,7 @@ def library_tests(
     if elsewhere:
         result["elsewhere"] = elsewhere
     result["notes"] += _left_out_notes(reading, here, never, under_valgrind, there, behind, separate, apart)
-    result["notes"] += _set_aside_notes(packaging, fuzzing, generated, either)
+    result["notes"] += _set_aside_notes(packaging, fuzzing, generated, either, never_found, maybe)
     if apart:
         result["apart"] = apart
     if extra:

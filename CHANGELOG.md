@@ -28,6 +28,10 @@ that follow the first six.
 - **A switch the project sets off is not turned on when other planned tests are built only with it off**
   (argtable3: `test_static` sits in the `else()` of `if(BUILD_SHARED_LIBS)`). The tests that need it on are
   set aside, with a note.
+- **fmt's plan has only tests a build machine builds** (no `cuda-test`, no module tests). Planning knows no build
+  machine has a CUDA compiler, sets aside a test that needs a package Portsmith does not fetch, and one behind
+  a switch whose default the project decides by itself under conditions planning cannot settle. It now also
+  answers "is this the top project?" and `DEFINED`.
 - **magic_enum's tests are read by their real names.** A quoted list passed to a helper function stays one
   argument; what a compiler probe found is not turned on as a switch; a test built only with a CMake generator
   one of the two machines does not use is left out; and a test in a folder that only another test builds,

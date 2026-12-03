@@ -690,7 +690,7 @@ the owner approved for the night.
 
 Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
-is local and costs nothing; the real runs below used 34 of the 40 GitHub builds the owner approved, and
+is local and costs nothing; the real runs below used all 40 of the GitHub builds the owner approved, and
 no AI request.
 
 **The helper installed in the build repository was not one the app on main knew.** Release 19
@@ -717,11 +717,11 @@ machines; teaching the shared package rule that is a helper change for a v22.
 
 | Library | Helper | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
 | --- | --- | --- | --- |
-| optional-lite | v19 | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December | not run |
-| span-lite | v19 | **Same behaviour**, 4 of 4 tests | not run |
+| optional-lite | v19, v21 | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December. Run again with v21 and the plan that no longer turns on its tests switch (it is already on for a top project): **same behaviour, 4 of 4** | not run |
+| span-lite | v19, v21 | **Same behaviour**, 4 of 4 tests; again with v21 and the plan that no longer turns on its tests switch: **same behaviour, 4 of 4** | not run |
 | cwalk | v19 | **Same behaviour**, all **25** chosen tests (more than v18b could run) | not run |
 | cJSON | v19 | **Same behaviour**, all 22 tests; what 5 of them printed was kept only in part and not compared, and the result says so | not run |
-| fmt | v19 | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed | not run |
+| fmt | v19 | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed. **Third run (v21), with planning fixed: the baseline passed on Linux x64 for the first time, 23 of 23 tests; on Linux ARM64 all 23 passed too, and nothing differed where outputs were compared** (what 16 tests printed was kept only in part). The ARM64 run still counts as failed: its evidence was larger than a run may keep, the helper limit magic_enum also met | not run |
 | argparse | v19, v21 | not run | v19: no result, one LLVM file (`unit-11.ll`) was larger than all a run may keep. **v21: the run went through**, keeping 3 `.ll` files and naming 32 as left out. The output **differs only in line endings** (`\r\n` against `\n`), and the result says so |
 | Mustache | v21 | not run | **The run went through**, with its one `.ll` file named as left out. The output **differs only in line endings** |
 | argh | v21 | not run | **Its build ran to its end** (262 KB of warnings). The LLVM analysis step after it then printed more warnings than a log may hold, because clang-cl reads the project's `-Wall` as every warning there is. The run now says so |
@@ -756,6 +756,11 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
   top**, with a CMakeLists.txt Portsmith writes there that only adds that folder (utf8.h).
 - **A switch the project sets off stays off when other planned tests are built only with it off**; the tests
   that need it on are set aside, with a note (argtable3's `test_shared`).
+- **fmt's plan has only tests a build machine builds.** No build machine has a CUDA compiler; a test built
+  only when a package Portsmith does not fetch is found is set aside; so is a test behind a switch whose
+  default the project works out by itself under conditions planning cannot settle (`FMT_MODULE`). Planning
+  now also answers "is this the top project?" and `DEFINED`, which optional-lite, span-lite, cxxopts,
+  argparse and fmt use to decide their test switches' defaults.
 - **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
   Makefile needs that is not in the upload is named.
 - **Tests that build a separate CMake project are left out of the checks** (fmt's five).
@@ -766,15 +771,9 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 
 - **No AI request** was made; the repair change was tried with a stand-in model only.
 - **Every result above is one run.** None was repeated to see whether it always comes out the same.
-- **fmt** still plans tests a build machine does not build. The cause is in how planning reads a value
-  that is set only under a condition: fmt sets `CUDA_FOUND` only inside `if (CMAKE_CUDA_COMPILER)`, and
-  `FMT_USE_MODULES` ON only for C++20 or AppleClang, and planning reads both as always set. (argtable3 had
-  a different cause, a switch turned on that other planned tests need off, and it is fixed.) Reading them
-  as unknown is not enough on its own: planning would then turn `FMT_MODULE` on, which stops fmt's build,
-  and dropping every test behind a condition it cannot settle would also drop 42 of cJSON's 43 tests,
-  which match today. It needs its own change and real runs.
+- **fmt still has no result**, though its plan is now right: its ARM64 evidence did not fit (see above).
 - **A v22 helper** would let argh's analysis step keep going, would know that `XCODE` is false (yyjson), and
-  would keep a build's outputs only while they fit (magic_enum).
+  would keep a build's outputs only while they fit (magic_enum, fmt).
   It is not written: publishing a helper needs the owner's yes.
 - **zlib and parson** still stop, for the reasons in the table above.
 
