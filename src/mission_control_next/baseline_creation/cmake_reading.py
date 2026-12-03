@@ -20,7 +20,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Any, Iterator, Optional
 
-from mission_control_next.project_analysis.inspection import cmake_tokens, line_at, mask_non_code
+from mission_control_next.project_analysis.inspection import Quoted, cmake_tokens, line_at, mask_non_code
 
 COMMANDS = 20000  # a runaway loop or recursion in a hostile build file stops here
 DEPTH = 12
@@ -77,7 +77,7 @@ def commands(text: str) -> Iterator[tuple[str, list[str], int]]:
         if depth:
             return
         position = end
-        yield match[1].lower(), cmake_tokens(text[match.end() : end - 1]), line_at(text, match.start())
+        yield match[1].lower(), cmake_tokens(text[match.end() : end - 1], quoted=True), line_at(text, match.start())
 
 
 class Reading:
@@ -100,6 +100,7 @@ class Reading:
         self.partial = False  # something here could bring in a build file that was not read
         self.nested_project = False  # a folder below the top one says project() again
         self.ctest_module = False
+        self.probed: set[str] = set()  # names a configure-time probe (check_...) sets
         self.budget = COMMANDS
         self.work = WORK
         self.context: list[str] = []  # the conditions around the call being followed
@@ -121,11 +122,15 @@ class Reading:
         return token[:VALUE]
 
     def values(self, tokens: list[str]) -> list[str]:
-        """Arguments with variables filled in; a variable holding a list becomes several arguments."""
+        """Arguments with variables filled in; a variable holding a list becomes several arguments.
+
+        Not in double quotes: magic_enum passes "${test_sources}", a list of two files, to its helper function
+        as one argument. Split, it moved every later argument along one, and a source file became a test name.
+        """
         result: list[str] = []
         for token in tokens:
             filled = self.fill(token)
-            if ";" in filled:
+            if ";" in filled and not isinstance(token, Quoted):
                 result.extend(part for part in filled.split(";") if part)
             else:
                 result.append(filled)
@@ -409,6 +414,9 @@ class Reading:
                 self.runtime_defaults[values[0]] = ("" if len(values) == 1 else None, conditions)
         elif name in NOT_FOLLOWED:
             self.partial = True
+        elif name.startswith("check_"):
+            # check_cxx_compiler_flag(-std=c++20 HAS_CPP20_FLAG) and the like: what a probe finds, not a switch.
+            self.probed.update(v for v in values if re.fullmatch(SWITCH, v))
         elif name == "find_package" and "REQUIRED" in values[1:]:
             self.packages.append((values[0], conditions))
         elif name == "project" and values:
@@ -647,7 +655,7 @@ def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[s
             continue
         elif condition.startswith(("CMAKE_", "VCPKG_", "CONAN_")) or condition in reading.variables:
             unread.append(condition)
-        elif condition in NOT_SWITCHES or NOT_A_SWITCH.fullmatch(condition):
+        elif condition in NOT_SWITCHES or NOT_A_SWITCH.fullmatch(condition) or condition in reading.probed:
             # `if(WIN32)` asks what the machine is, and `if(HAVE_OFF64_T)` what a probe found. Turning
             # those "on" would tell a Linux build it is Windows. (Two real libraries showed this.)
             unread.append(condition)

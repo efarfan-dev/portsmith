@@ -121,7 +121,8 @@ class CMakeTimingOutput(unittest.TestCase):
         self.assertEqual(status["state"]["stage"], "complete")
         result = status["state"]["test_result"]
         self.assertTrue(result["matched"])
-        proof = dict(complete=True, different=[], missing=[], rules=V3)
+        # New results are made under the current rules; v4 sets CMake's times aside as v3 does.
+        proof = dict(complete=True, different=[], missing=[], rules=outcomes.OUTPUT_RULES)
         self.assertEqual(result["output_comparison"], proof)
         self.assertEqual(status["recorded_outcome"]["output_comparison"], proof)
         self.assertIn(TARGET, result["stages"][-1]["ctest_junit"])

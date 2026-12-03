@@ -199,12 +199,33 @@ def here_only(declarations: list, library: dict) -> list:
     ]
 
 
+def _separate_projects(reading: Any) -> set[str]:
+    """Folders that a test builds as a project of its own (ctest --build-and-test <folder>) and that the project's
+    own build never reads: magic_enum's test/installed_module, whose own test was planned as a check on
+    3 December although nothing but that one test ever builds it. Read from the top folder and from the
+    test's own folder, since this reader does not follow CMAKE_CURRENT_SOURCE_DIR into a folder."""
+    folders = set()
+    for test in reading.tests:
+        arguments = test["arguments"]
+        if "--build-and-test" not in arguments or arguments.index("--build-and-test") + 1 >= len(arguments):
+            continue
+        source = arguments[arguments.index("--build-and-test") + 1]  # one with a variable left in names no file
+        for folder in {
+            posixpath.normpath(source),
+            posixpath.normpath(posixpath.join(posixpath.dirname(test["path"]), source)),
+        }:
+            build = folder + "/CMakeLists.txt"
+            if not folder.startswith("..") and build in reading.files and build not in reading.included:
+                folders.add(folder)
+    return folders
+
+
 def _apart(reading: Any, declarations: list, places: dict[str, str]) -> list[dict]:
     """Listed tests in build files that the project's own build never reads, such as a separate project that
-    tries out the installed library. Empty unless every build file this one brings in was read. A test that
-    is also in the project's own build counts as that one. `places` gives the saved name of each file."""
-    if reading.partial:
-        return []
+    tries out the installed library. Unless every build file this one brings in was read, only those in a
+    folder another test builds as a project of its own. A test that is also in the project's own build counts
+    as that one. `places` gives the saved name of each file."""
+    separate = {places.get(f + "/CMakeLists.txt", f + "/CMakeLists.txt") for f in _separate_projects(reading)}
     read = {places.get(name, name) for name in reading.included}
     ours = set(places.values()) if places else set(reading.files)
     built = {cmake_reading.test_name(test["arguments"]) for test in reading.tests} - {None}
@@ -214,6 +235,7 @@ def _apart(reading: Any, declarations: list, places: dict[str, str]) -> list[dic
         if d["system"] == "ctest"
         and d["path"] in ours
         and d["path"] not in read
+        and (not reading.partial or d["path"] in separate)
         and cmake_reading.test_name(d["arguments"]) not in built
     ]
 
@@ -272,6 +294,33 @@ def built_for(conditions: list[str], system: Optional[str]) -> bool:
         name = found and (found[1] or found[2])
         if system and name in SYSTEMS and (system in SYSTEMS[name]) == bool(found and found[1]):
             return False
+    return True
+
+
+# The CMake generator the build helper uses on each system (github/wire.py): Ninja on Windows, Makefiles elsewhere.
+GENERATOR = re.compile(r"(NOT\s+)?(?:\$\{)?CMAKE_GENERATOR\}?\s+(STREQUAL|MATCHES)\s+([A-Za-z0-9|^$.()]{1,80})")
+
+
+def generator_built(conditions: list[str], system: Optional[str]) -> bool:
+    """False only when a condition is a plain `A AND B ...` and one part asks for a CMake generator the build
+    helper does not use on `system`. magic_enum builds two module tests only with Ninja; on Linux, where the
+    helper uses Makefiles, they were planned as checks that could never run."""
+    if not system:
+        return True
+    used = "Ninja" if system == "windows" else "Unix Makefiles"
+    for text in conditions:
+        if " OR " in text or "(" in text.replace("(?", ""):
+            continue
+        for part in text.split(" AND "):
+            found = GENERATOR.fullmatch(part.strip())
+            if not found:
+                continue
+            try:
+                meets = used == found[3] if found[2] == "STREQUAL" else bool(re.search(found[3], used))
+            except re.error:
+                continue
+            if meets == bool(found[1]):
+                return False
     return True
 
 
@@ -381,6 +430,57 @@ def _left_out_notes(
     return notes
 
 
+# What libFuzzer is told when it is to make up inputs and keep going: yyjson's test_fuzzer runs its fuzzer
+# with -dict=fuzzer.dict -max_total_time=300. On 3 December that was the one test the plan could name, and
+# the check ran out of time on the runner. Such a test is never the same twice, so it cannot be compared.
+LIBFUZZER_OPTIONS = ("-max_total_time=", "-runs=", "-dict=", "-fork=", "-jobs=", "-workers=")
+
+
+def fuzzes(arguments: list) -> bool:
+    """Whether a test's arguments tell libFuzzer to make up inputs (a fuzzer run on fixed inputs alone does not)."""
+    return any(isinstance(a, str) and a.startswith(LIBFUZZER_OPTIONS) for a in arguments)
+
+
+def _set_aside_notes(packaging: list, fuzzing: list, generated: list) -> list:
+    """One sentence for the tests set aside because they are not the kind that can be compared."""
+    notes = []
+    if packaging:
+        notes.append(
+            "%d test%s a separate CMake project as the test (%s). Such a test checks how the project is packaged, "
+            "not what its code computes, and needs settings from the project's own builds, so %s not among the "
+            "checks."
+            % (
+                len(packaging),
+                " builds" if len(packaging) == 1 else "s build",
+                ", ".join(packaging[:8]),
+                "it is" if len(packaging) == 1 else "they are",
+            )
+        )
+    if fuzzing:
+        notes.append(
+            "%d test%s a fuzzer that makes up its own inputs until it is stopped (%s). What it does is never the "
+            "same twice, so %s not among the checks."
+            % (
+                len(fuzzing),
+                " runs" if len(fuzzing) == 1 else "s run",
+                ", ".join(fuzzing[:8]),
+                "it is" if len(fuzzing) == 1 else "they are",
+            )
+        )
+    if generated:
+        notes.append(
+            "%d test%s built only with a CMake generator that one of this check's build machines does not use "
+            "(%s), so %s not among the checks."
+            % (
+                len(generated),
+                " is" if len(generated) == 1 else "s are",
+                ", ".join(generated[:8]),
+                "it is" if len(generated) == 1 else "they are",
+            )
+        )
+    return notes
+
+
 def library_tests(
     files: dict[str, bytes],
     declarations: list,
@@ -451,7 +551,22 @@ def library_tests(
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here + there + under_valgrind + never and "--build-and-test" in t["arguments"]
     ]
-    elsewhere = here + there + under_valgrind + never + packaging
+    fuzzing = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name and name not in here + there + under_valgrind + never + packaging and fuzzes(t["arguments"])
+    ]
+    # Built only with a CMake generator one of the two build machines does not use: magic_enum's module tests.
+    generated = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name
+        and name not in here + there + under_valgrind + never + packaging + fuzzing
+        and not all(generator_built(t["conditions"], s) for s in (system, target_system))
+    ]
+    elsewhere = here + there + under_valgrind + never + packaging + fuzzing + generated
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     behind = _behind_packages(reading, named, outside or set())
     elsewhere += [name for _, names in behind.values() for name in names if name not in elsewhere]
@@ -466,18 +581,7 @@ def library_tests(
     if elsewhere:
         result["elsewhere"] = elsewhere
     result["notes"] += _left_out_notes(reading, here, never, under_valgrind, there, behind, separate, apart)
-    if packaging:
-        result["notes"].append(
-            "%d test%s a separate CMake project as the test (%s). Such a test checks how the project is packaged, "
-            "not what its code computes, and needs settings from the project's own builds, so %s not among the "
-            "checks."
-            % (
-                len(packaging),
-                " builds" if len(packaging) == 1 else "s build",
-                ", ".join(packaging[:8]),
-                "it is" if len(packaging) == 1 else "they are",
-            )
-        )
+    result["notes"] += _set_aside_notes(packaging, fuzzing, generated)
     if apart:
         result["apart"] = apart
     if extra:

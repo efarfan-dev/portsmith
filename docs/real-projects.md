@@ -686,49 +686,71 @@ the owner approved for the night.
 - **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
   yet allow.
 
-## 3 December 2026: build helper v21, and real runs with v19
+## 3 December 2026: build helper v21, and real runs with v19 and v21
 
 Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
-is local and costs nothing; the real runs below used 12 of the 40 GitHub builds the owner approved, and
+is local and costs nothing; the real runs below used 29 of the 40 GitHub builds the owner approved, and
 no AI request.
 
 **The helper installed in the build repository was not one the app on main knew.** Release 19
 (`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
 never been committed. It is now in the app, archived, and checked by a self-test against the installed
-files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 is not
-installed**: publishing it to the build repository was held for the owner. Its own changes were tried
-with stand-ins only. The real runs below used v19, already installed.
+files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 was installed
+at 00:55 EST on 3 December**, with the owner's yes. The first twelve runs below used v19; the rest used v21.
 
-### Planning, from Linux x64 to Linux ARM64
+### Planning, from Linux x64 to Linux ARM64 and to Windows x64
 
 | | Before | After |
 | --- | --- | --- |
-| Libraries Portsmith can plan | 20 of 29 | 25 of 29 |
-| Newly planned | | base64, SPSCQueue and yyjson (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set) |
-| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has) |
+| Libraries Portsmith can plan | 20 of 29 | 24 of 29, to either target |
+| Newly planned | | base64 and SPSCQueue (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set; its tests are now read by their real names) |
+| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has), yyjson (see below) |
 
-### What the real runs showed (helper v19, one run each)
+yyjson was counted as planned for a few hours. The only test its plan could name was `test_fuzzer`, a
+libFuzzer run that makes up inputs for up to five minutes; on GitHub it ran out of time. A fuzzer told to
+make up inputs is now never a check. yyjson's real tests are named by a CMake loop over a file search,
+and turning them on asks for Apple's XCTest under `if(XCODE)`, which is never true on our build
+machines; teaching the shared package rule that is a helper change for a v22.
 
-| Library | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
-| --- | --- | --- |
-| optional-lite | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December | not run |
-| span-lite | **Same behaviour**, 4 of 4 tests | not run |
-| cwalk | **Same behaviour**, all **25** chosen tests (more than v18b could run) | not run |
-| cJSON | **Same behaviour**, all 22 tests; what 5 of them printed was kept only in part and not compared, and the result says so | not run |
-| fmt | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed | not run |
-| argparse | not run | No result: one LLVM file (`unit-11.ll`) is larger than all a run may keep, even with v19's 64 MiB. **v21 keeps such a file only while it fits**; not yet run |
+### What the real runs showed (one run each)
+
+| Library | Helper | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
+| --- | --- | --- | --- |
+| optional-lite | v19 | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December | not run |
+| span-lite | v19 | **Same behaviour**, 4 of 4 tests | not run |
+| cwalk | v19 | **Same behaviour**, all **25** chosen tests (more than v18b could run) | not run |
+| cJSON | v19 | **Same behaviour**, all 22 tests; what 5 of them printed was kept only in part and not compared, and the result says so | not run |
+| fmt | v19 | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed | not run |
+| argparse | v19, v21 | not run | v19: no result, one LLVM file (`unit-11.ll`) was larger than all a run may keep. **v21: the run went through**, keeping 3 `.ll` files and naming 32 as left out. The output **differs only in line endings** (`\r\n` against `\n`), and the result says so |
+| Mustache | v21 | not run | **The run went through**, with its one `.ll` file named as left out. The output **differs only in line endings** |
+| argh | v21 | not run | **Its build ran to its end** (262 KB of warnings). The LLVM analysis step after it then printed more warnings than a log may hold, because clang-cl reads the project's `-Wall` as every warning there is. The run now says so |
+| SPSCQueue | v21 | Built and ran on both machines. Its output **differs only in a measured time** ("5 ns/iter" against "9 ns/iter"). A second run, with the new app, named those lines itself ("7 ns/iter" against "12 ns/iter") | not run |
+| frozen | v21 | Built and ran on both machines. Its output **differs only in a random seed** it prints | not run |
+| base64 | v21 | Configured and built on Linux x64. Both its tests then stopped with an illegal instruction there, in the project's own processor-specific code, so it never reached ARM64 | not run |
+| argtable3 | v21 | **Its build ran its own script**, which stopped with Error 126 before. One planned test, `test_static`, is only built when the project builds static libraries, so the tests that ran differ from the plan | not run |
+| yyjson | v21 | Its only planned test was a fuzzer, which ran out of time. It is no longer planned | not run |
+| magic_enum | v21 | First run: its plan named a source file as a test, and the run stopped looking for a program of that name. **Second run, with planning fixed: configured, built, and all 25 chosen tests passed on Linux x64.** The run then stopped keeping its evidence: the helper keeps every file a build makes, and magic_enum's 90 test programs are more than a run may keep. Keeping build outputs only while they fit, as v21 does for LLVM files, is a helper change | not run |
 
 "Same behaviour" means every test the plan chose printed the same on both machines and passed on
-both. Each was run once.
+both. "Differs only in" is still a difference: the run does not pass, and the person decides. A measured
+time or a random seed changes from run to run, but a wrong answer can be a number too.
 
 ### What changed in Portsmith
 
 - **Packages that only an unused part of the build needs no longer stop a project**, on both sides
   (the app and the helper), with CMake still told not to look for them.
-- **Scripts in the project may run** (argtable3's build script), **long build logs no longer stop a
-  build** (argh on Windows), and **large LLVM files are left out by name instead of stopping a run**
-  (argparse and Mustache on Windows). All three are in v21, which is not installed.
+- **Scripts in the project may run** (argtable3), **long build logs no longer stop a build** (argh on
+  Windows), and **large LLVM files are left out by name instead of stopping a run** (argparse and Mustache
+  on Windows). All three are in v21, and each was seen working on one real run.
+- **A run whose output differs only in numbers it printed names the lines** (SPSCQueue, frozen). Results
+  made before this read as they did.
+- **A Windows run stopped in the LLVM analysis step by clang-cl's `-Wall` says so** (argh).
+- **Planning reads magic_enum's tests by their real names**: a quoted list stays one argument to a helper
+  function, what a compiler probe found is not turned on as a switch, a test built only with a CMake
+  generator one of the two machines does not use is left out, and so is a test in a folder that only
+  another test builds as a project of its own.
+- **A fuzzer told to make up inputs is not a check** (yyjson).
 - **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
   Makefile needs that is not in the upload is named.
 - **Tests that build a separate CMake project are left out of the checks** (fmt's five).
@@ -737,14 +759,18 @@ both. Each was run once.
 
 ### What we did not do
 
-- **v21 has not run on a real machine.** Its own changes need the owner to publish it first.
 - **No AI request** was made; the repair change was tried with a stand-in model only.
-- **fmt** still needs a plan that leaves out tests a build machine cannot build. The cause is in how
-  planning reads a value that is set only under a condition: fmt sets `CUDA_FOUND` only inside
+- **Every result above is one run.** None was repeated to see whether it always comes out the same.
+- **fmt and argtable3** still plan a test a build machine does not build. The cause is in how planning
+  reads a value that is set only under a condition: fmt sets `CUDA_FOUND` only inside
   `if (CMAKE_CUDA_COMPILER)`, and `FMT_USE_MODULES` ON only for C++20 or AppleClang, and planning
-  reads both as always set. Reading them as unknown is not enough on its own: planning would then turn
-  `FMT_MODULE` on, which stops fmt's build, and dropping every test behind a condition it cannot settle
-  would also drop 42 of cJSON's 43 tests, which match today. It needs its own change and real runs.
+  reads both as always set; argtable3 builds `test_static` only `if(NOT BUILD_SHARED_LIBS)`. Reading them
+  as unknown is not enough on its own: planning would then turn `FMT_MODULE` on, which stops fmt's build,
+  and dropping every test behind a condition it cannot settle would also drop 42 of cJSON's 43 tests,
+  which match today. It needs its own change and real runs.
+- **A v22 helper** would let argh's analysis step keep going, would know that `XCODE` is false (yyjson), and
+  would keep a build's outputs only while they fit (magic_enum).
+  It is not written: publishing a helper needs the owner's yes.
 - **zlib and parson** still stop, for the reasons in the table above.
 
 ## What these runs made us fix

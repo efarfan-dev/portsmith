@@ -9,11 +9,23 @@ that follow the first six.
 
 - **The app knows the build helper that is installed.** Release 19, installed on 1 December, comes in
   with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
-- **Build helper v21, not yet installed.** A package that only a part of the build behind a switch that
-  is off needs, or only a folder such a switch adds, no longer stops a project (base64, SPSCQueue, yyjson,
+- **Build helper v21, installed on 3 December.** A package that only a part of the build behind a switch that
+  is off needs, or only a folder such a switch adds, no longer stops a project (base64, SPSCQueue,
   frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
-  to its end. A large LLVM file is left out by name instead of stopping the run (argparse on Windows).
-- **Planning: 25 of 29 real libraries, up from 20.**
+  to its end (argh on Windows). A large LLVM file is left out by name instead of stopping the run (argparse on
+  Windows). Each was seen working on one real run.
+- **Planning: 24 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
+  name was a fuzzer.
+- **A run whose output differs only in numbers it printed names the lines**, such as "5 ns/iter" against
+  "9 ns/iter" (SPSCQueue) or a random seed (frozen). The result is still a difference: a wrong answer can be a
+  number too. Results made before this read as they did.
+- **A Windows run stopped in the LLVM analysis step by clang-cl's reading of `-Wall` says so** (argh), where it
+  said only "The target failed".
+- **A fuzzer told to make up its own inputs is not a check** (yyjson), with a note.
+- **magic_enum's tests are read by their real names.** A quoted list passed to a helper function stays one
+  argument; what a compiler probe found is not turned on as a switch; a test built only with a CMake generator
+  one of the two machines does not use is left out; and a test in a folder that only another test builds,
+  as a project of its own, is left out.
 - **A Makefile's program is found when it is written with `-o $@`**, and a file the Makefile needs that
   is not in the upload, such as a git submodule's, is named.
 - **Tests that build a separate CMake project are left out of the checks**, with a note (fmt).

@@ -14,7 +14,7 @@ from pathlib import Path
 from test_switches_and_packages import packed
 
 from mission_control_next import application as app
-from mission_control_next.baseline_creation import planner
+from mission_control_next.baseline_creation import planner, real_projects
 
 MAKEFILE = """CC?=gcc
 PROVE?=prove
@@ -140,6 +140,54 @@ class TestsThatBuildAnotherProject(unittest.TestCase):
         proposal, _ = plan({"CMakeLists.txt": build.encode(), **KIT})
         self.assertFalse([note for note in said(proposal) if "separate CMake project" in note])
         self.assertNotIn("find-package-test", proposal.get("tests_elsewhere", []))
+
+
+FUZZ = """cmake_minimum_required(VERSION 3.20)
+project(kit C)
+add_library(kit kit.c)
+enable_testing()
+add_executable(kit-test test.c)
+target_link_libraries(kit-test kit)
+add_test(NAME basics COMMAND kit-test)
+add_executable(fuzzer fuzz.c)
+target_link_libraries(fuzzer kit)
+add_test(test_fuzzer ${CMAKE_CURRENT_BINARY_DIR}/fuzzer -dict=fuzzer.dict -max_total_time=300 corpus)
+"""
+
+
+class TestsThatFuzz(unittest.TestCase):
+    """yyjson's test_fuzzer, on 3 December the one test its plan could name: libFuzzer made up inputs for
+    up to 300 seconds and the check ran out of time. Such a test is never the same twice."""
+
+    def plan(self, build):
+        files = {"CMakeLists.txt": build.encode(), "fuzz.c": b"int LLVMFuzzerTestOneInput(void) { return 0; }\n", **KIT}
+        return plan(files)[0]
+
+    def test_a_fuzzer_told_to_make_up_inputs_is_not_a_check(self):
+        proposal = self.plan(FUZZ)
+        self.assertIn("test_fuzzer", proposal["tests_elsewhere"])
+        self.assertNotIn("basics", proposal["tests_elsewhere"])
+        notes = [note for note in said(proposal) if "fuzzer" in note]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("(test_fuzzer)", notes[0])
+
+    def test_each_libfuzzer_option_counts_and_nothing_else_does(self):
+        for argument in ("-runs=100000", "-dict=x.dict", "-max_total_time=10", "-fork=2", "-jobs=4", "-workers=2"):
+            with self.subTest(argument=argument):
+                self.assertTrue(real_projects.fuzzes(["fuzzer", argument]))
+        for arguments in (
+            ["fuzzer", "corpus/crash-1"],
+            ["kit-test", "--runs", "3"],
+            ["kit-test", "-max_total_time"],
+            [],
+        ):
+            with self.subTest(arguments=arguments):
+                self.assertFalse(real_projects.fuzzes(arguments))
+
+    def test_a_fuzzer_run_on_fixed_inputs_stays_a_check(self):
+        proposal = self.plan(FUZZ.replace("-dict=fuzzer.dict -max_total_time=300 corpus", "corpus/crash-1"))
+        self.assertNotIn("test_fuzzer", proposal.get("tests_elsewhere", []))
+        self.assertFalse([note for note in said(proposal) if "makes up its own inputs" in note])
 
 
 if __name__ == "__main__":

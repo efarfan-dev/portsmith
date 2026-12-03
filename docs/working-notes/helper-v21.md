@@ -4,9 +4,10 @@ Helper v21 (`native-more-projects-v21`) is the build helper that ships with the 
 work of 2 and 3 December 2026. It builds on v19, which was already installed, and takes the rules first
 written for a v20 that was never installed.
 
-**v21 is not installed anywhere yet.** Publishing it to the build repository was held for the owner's
-own decision. Everything that only v21 does was tried with stand-ins on one Mac. What v19 does was tried
-on GitHub's real machines on 3 December: see [real-projects.md](../real-projects.md).
+**v21 was installed in the build repository on 3 December at 00:55 EST**, with the owner's yes, as one
+commit (`4c56f6a6`) on top of v19. Each of its changes was then seen working on one real run, listed
+under [What the real runs showed](#what-the-real-runs-showed). One run each is not proof that it always
+works; see [real-projects.md](../real-projects.md) for every result.
 
 ## Where v19 and v20 come from
 
@@ -40,6 +41,19 @@ A missing `.ll` file is accepted only when `ir-left-out.txt` names it. No earlie
 file, so in any other run a missing `.ll` is still an integrity error, as before. A unit that was kept
 reads exactly as it did; only a unit left out gets `"left_out": true`.
 
+## What the real runs showed
+
+One run each, on GitHub's machines, on 3 December.
+
+| Change | Library | What happened |
+| --- | --- | --- |
+| Package behind a switch that is off | base64, SPSCQueue | SPSCQueue configured, built and ran on both machines. base64 configured and built on Linux x64, where both its tests then stopped with an illegal instruction, so it never reached ARM64 |
+| Package only in a folder such a switch adds | frozen | Configured, built and ran on both machines |
+| A switch only read | magic_enum | Configured and built twice. With planning fixed the same night, all 25 chosen tests passed on Linux x64; the run then stopped keeping its evidence, because the helper keeps every file a build makes (see below) |
+| Scripts | argtable3 | Its build ran its own script, which had stopped with Error 126 before |
+| Long logs | argh to Windows | Its build printed 262 KB of warnings and ran to its end. The LLVM analysis step after it still stops at the log limit: that step is not one that keeps going (see below) |
+| Large IR | argparse to Windows | 3 `.ll` files kept, 32 named in `ir-left-out.txt`; the app read the run and compared its checks |
+
 ## Who has to update
 
 | Connected helper | Up to 10 chosen tests | 11 to 25 | A package behind a switch or a folder that is off | Scripts, long logs, large IR |
@@ -69,7 +83,14 @@ the switch, and the order in which `.ll` files are kept.
 
 ## What v21 does not do
 
-- **It is not installed, so none of its own changes has run on a real machine.**
+- **The LLVM analysis step does not keep going.** argh to Windows built, then the analysis step, which
+  compiles each file again with clang-cl and prints every warning `-Wall` turns on there, printed more than a
+  log may hold. The run now says so in plain words. Letting that step keep going is a helper change: a v22.
+- **It keeps every file a build makes.** magic_enum builds 90 test programs, more than a run may keep, so
+  its run stopped after its tests passed. Keeping them only while they fit, and naming the rest, is a v22 change.
+- **The package rule does not know that `XCODE` is always false** on the build machines. yyjson's
+  `find_package(XCTest REQUIRED)` sits under `if(XCODE)` inside its tests switch, so turning the tests on
+  stops the plan. This rule is shared with the helper, so it is a v22 change too.
 - zlib still stops: its extras are added through a CMake function with folder names it works out
   (`add_subdirectory(${dir}/)`), which this rule does not try to read.
 - A project that needs a library it does not ship and does not manage (no Conan or vcpkg manifest) still

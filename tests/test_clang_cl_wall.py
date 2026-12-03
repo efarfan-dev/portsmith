@@ -65,5 +65,74 @@ class WhenClangClReadsWallAsEverything(unittest.TestCase):
             )
 
 
+def evidence(*, reason="CLI_OUTPUT_LIMIT", name="llvm-evidence", phase="analysis"):
+    return dict(name=name, phase=phase, state="failed", exit_code=1, reason=reason, stdout='{"argv": []}', stderr="")
+
+
+PASSED = dict(state="passed", exit_code=0)
+
+
+class WhenTheAnalysisStepIsFloodedAfterTheBuild(unittest.TestCase):
+    """argh to Windows on 3 December: the build ran to its end with helper v21, then the LLVM analysis
+    step printed more warnings than a log may hold, and the run stopped before any check ran."""
+
+    def test_argh(self):
+        self.assertEqual(journey.clang_cl_wall(run(build(LONG_LOG, **PASSED), evidence())), "analysis")
+
+    def test_anything_else_is_not_this(self):
+        cases = {
+            "the analysis step stopped some other way": run(build(LONG_LOG, **PASSED), evidence(reason="CLI_TIMEOUT")),
+            "not the analysis step": run(
+                build(LONG_LOG, **PASSED), evidence(name="project_test_program", phase="check")
+            ),
+            "clang, not clang-cl": run(build(LONG_LOG.replace("clang-cl.exe", "clang.exe"), **PASSED), evidence()),
+            "no -Wall": run(build(LONG_LOG.replace(" -Wall", ""), **PASSED), evidence()),
+            "no build": run(evidence()),
+            "a build that failed some other way": run(build(CLANG_CL + "\nerror: x\n"), evidence()),
+            "one build failed, another passed": run(
+                build(CLANG_CL + "\nerror: x\n"), build(LONG_LOG, **PASSED), evidence()
+            ),
+            "another analysis step": run(build(LONG_LOG, **PASSED), evidence(name="clang-tidy")),
+        }
+        for label, value in cases.items():
+            with self.subTest(label):
+                self.assertIsNone(journey.clang_cl_wall(value))
+
+    def test_the_run_says_why(self):
+        record = [{"id": "result", "document": {"plan_id": "plan"}}]
+        with patch.object(journey, "_saved", return_value=record):
+            words, marked = journey._target_failure_words(
+                Path("."), {"id": "run"}, run(build(LONG_LOG, **PASSED), evidence())
+            )
+        self.assertTrue(words.startswith("The target built, and the run stopped before its checks."))
+        self.assertIn("reads -Wall as every warning there is", words)
+        self.assertEqual(marked, {"clang_cl_wall": {"record": "result", "kind": "analysis"}})
+
+    def test_a_run_waiting_for_a_model_says_why(self):
+        # How the real check ran: no model chosen, so the run stops, reads the kind it saved, and asks for one.
+        target = dict(
+            run(build(LONG_LOG, **PASSED), evidence()), label="Target tests", passed=False, source_revision="r"
+        )
+        value = dict(
+            state=dict(previous_downloads=["report"], clang_cl_wall={"record": "result", "kind": "analysis"}),
+            executions=[{"document": target}],
+            candidate_revision="r",
+        )
+        with patch.object(journey, "_event") as event:
+            journey._pause_for_a_model_choice(Path("."), {"id": "run"}, value)
+        message = event.call_args.args[3]
+        self.assertTrue(message.startswith(journey.CLANG_CL_WALL_ANALYSIS))
+        self.assertIn("Connect a provider", message)
+
+    def test_saved_kinds_read_as_they_did(self):
+        self.assertEqual(
+            journey.clang_cl_wall_words("werror"),
+            journey.CLANG_CL_WALL.format(rest=journey.CLANG_CL_WALL_REST["werror"]),
+        )
+        self.assertEqual(
+            journey.clang_cl_wall_words("log"), journey.CLANG_CL_WALL.format(rest=journey.CLANG_CL_WALL_REST["log"])
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

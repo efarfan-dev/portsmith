@@ -101,6 +101,41 @@ LINE_ENDINGS_RESULT = (
 )
 
 
+# SPSCQueue printed "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64 on 3 December, and frozen a
+# different random seed; the run said only "The target failed". The exact comparison stays the verdict.
+# A result made under the v4 output rules names the lines; these words say so, and say that a wrong
+# answer can be a number too.
+NUMBERS_ONLY = (
+    "The target's output differed from the original only in numbers it printed, in {checks}: {example}. "
+    "Measured times and random seeds change from run to run, and a wrong answer can be a number too: "
+    "compare the lines before you trust it."
+)
+
+
+def numbers_only_words(result: Any) -> Optional[str]:
+    """For a failed target run whose every difference is in numbers it printed: what to call it (None otherwise).
+
+    Only a result made under the v4 output rules names such lines, so every earlier run reads as before.
+    """
+    output = (result or {}).get("output_comparison") or {}
+    shown = output.get("numbers_only") or {}
+    unmatched = {
+        row["name"] for row in ((result or {}).get("comparison") or {}).get("checks", []) if not row.get("matched")
+    }
+    if (
+        not shown
+        or output.get("missing")
+        or set(output.get("different", [])) != set(shown)
+        or not unmatched <= set(shown)
+    ):
+        return None
+    name = output["different"][0]
+    first, second = shown[name][0]
+    return NUMBERS_ONLY.format(
+        checks=", ".join(output["different"]), example=f"“{first.strip()}” against “{second.strip()}”"
+    )
+
+
 def line_ending_checks(target: Any) -> list[str]:
     """The compared program checks whose output differs from the original's only in its line endings.
 
@@ -208,20 +243,51 @@ CLANG_CL_WALL_REST = {
     ),
     "log": "; the build printed more warnings than a build log may hold, so it counts as failed although it finished.",
 }
+# argh to Windows on 3 December, with helper v21: its build printed 262 KB of warnings and ran to its end,
+# and then the LLVM analysis step, which compiles each file again to keep its IR, printed more of them
+# than a log may hold. The run stopped before any check ran and said only "The target failed".
+CLANG_CL_WALL_ANALYSIS = (
+    "The target built, and the run stopped before its checks. The project passes -Wall to Clang, and"
+    " clang-cl, the Clang used on Windows, reads -Wall as every warning there is; the LLVM analysis step,"
+    " which compiles each file again to keep its IR, printed more of those warnings than a log may hold."
+)
+
+
+def clang_cl_wall_words(kind: str) -> str:
+    """What a run is called that clang-cl's reading of -Wall explains, for each way it can stop."""
+    return CLANG_CL_WALL_ANALYSIS if kind == "analysis" else CLANG_CL_WALL.format(rest=CLANG_CL_WALL_REST[kind])
 
 
 def clang_cl_wall(target: Any) -> Optional[str]:
-    """'werror' or 'log' when a target build failed after clang-cl read the project's -Wall as every warning."""
-    for stage in (target or {}).get("stages", []):
+    """'werror' or 'log' when a target build failed after clang-cl read the project's -Wall as every warning;
+    'analysis' when the build passed that way and the LLVM analysis step then printed more than a log holds."""
+
+    def wall(stage: Any) -> bool:
+        text = (stage.get("stdout") or "") + "\n" + (stage.get("stderr") or "")
+        return "clang-cl" in text and bool(re.search(r"(?<!\S)-Wall(?!\S)", text))
+
+    stages = (target or {}).get("stages", [])
+    for stage in stages:
         if stage.get("name") != "build" or stage.get("state") != "failed":
             continue
-        text = (stage.get("stdout") or "") + "\n" + (stage.get("stderr") or "")
-        if "clang-cl" not in text or not re.search(r"(?<!\S)-Wall(?!\S)", text):
+        if not wall(stage):
             return None
+        text = (stage.get("stdout") or "") + "\n" + (stage.get("stderr") or "")
         if stage.get("reason") == "CLI_OUTPUT_LIMIT":
             return "log"
         if re.search(r"error: [^\n]*\[-Werror,-W", text):
             return "werror"
+    if any(s.get("name") == "build" and s.get("state") == "failed" for s in stages):
+        return None
+    built = [s for s in stages if s.get("name") == "build" and s.get("state") == "passed" and s.get("exit_code") == 0]
+    flooded = any(
+        s.get("phase") == "analysis"
+        and str(s.get("name", "")).endswith("llvm-evidence")
+        and s.get("reason") == "CLI_OUTPUT_LIMIT"
+        for s in stages
+    )
+    if built and flooded and all(wall(s) for s in built):
+        return "analysis"
     return None
 
 
@@ -2144,8 +2210,8 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
         return PROGRAM_SUFFIX.format(checks=", ".join(suffix["checks"])), dict(program_suffix=suffix)
     wall = None if stopped else _clang_cl_wall(workspace, root, result)
     if wall:
-        return CLANG_CL_WALL.format(rest=CLANG_CL_WALL_REST[wall["kind"]]), dict(clang_cl_wall=wall)
-    return stopped, {}
+        return clang_cl_wall_words(wall["kind"]), dict(clang_cl_wall=wall)
+    return stopped or numbers_only_words(result), {}
 
 
 def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
@@ -2177,8 +2243,10 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     if suffix and not stopped:
         stopped = PROGRAM_SUFFIX.format(checks=", ".join(suffix))
     wall = value["state"].get("clang_cl_wall") or {}
-    if wall.get("kind") in CLANG_CL_WALL_REST and not stopped:
-        stopped = CLANG_CL_WALL.format(rest=CLANG_CL_WALL_REST[wall["kind"]])
+    if wall.get("kind") in (*CLANG_CL_WALL_REST, "analysis") and not stopped:
+        stopped = clang_cl_wall_words(wall["kind"])
+    if target and not target["passed"] and not stopped:
+        stopped = numbers_only_words(target)
     _event(
         workspace,
         root,
