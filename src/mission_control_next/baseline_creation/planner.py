@@ -5,6 +5,7 @@ from pathlib import Path
 
 from copy import deepcopy
 from pathlib import PurePosixPath
+import posixpath
 import re
 import time
 from uuid import uuid4
@@ -40,6 +41,47 @@ def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
     if len(outermost) == 1:
         return outermost[0]
     raise ValueError("Several build roots exist. Select build_root explicitly; none was preferred.")
+
+
+def _top_wrapper(originals: dict[str, bytes], root: str) -> Optional[tuple[str, str, str]]:
+    """(top folder, CMakeLists.txt to write at the top, the note that says so) when the project's only CMake build
+    is in a folder below the upload's top folder, and the top has none of its own. utf8.h keeps its one
+    CMakeLists.txt in test/ and builds ../utf8.h from there: with test/ as the root, the plan left utf8.h out."""
+    parents = [str(PurePosixPath(name).parent) for name in originals]
+    top = posixpath.commonpath(parents) if parents and all(p != "." for p in parents) else "."
+    if top in ("", "/"):
+        top = "."
+    inside = "" if root == top else root if top == "." else root[len(top) + 1 :] if root.startswith(top + "/") else ""
+    if not inside or (top + "/CMakeLists.txt" if top != "." else "CMakeLists.txt") in originals:
+        return None
+    wire.path(inside)
+    text = (
+        "# Written by Portsmith. The project's only CMake build is in %s/ and uses files above it, so this\n"
+        "# file builds that folder from the top of the upload. No file of the project is changed.\n"
+        "cmake_minimum_required(VERSION 3.16)\n"
+        "project(portsmith_top LANGUAGES C CXX)\n"
+        "enable_testing()\n"
+        "add_subdirectory(%s)\n" % (inside, inside)
+    )
+    note = (
+        "The project's only CMake build is in %s/ and uses files above it. Portsmith adds a CMakeLists.txt at the "
+        "top of the upload that only adds that folder, so the whole upload is built; no file of the project is "
+        "changed." % inside
+    )
+    return top, text, note
+
+
+def _rooted(originals: dict[str, bytes], root: str, options: dict) -> tuple[str, dict, dict, Any]:
+    """The build root, the execution name of each file under it, its files, and the top wrapper if one is needed."""
+    prefix = "" if root == "." else root + "/"
+    # A root changes execution-relative names only; no source byte is rewritten.
+    mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
+    chosen = options.get("build_root") is not None
+    wrapped = None if len(mapping) == len(originals) or chosen else _top_wrapper(originals, root)
+    if wrapped:
+        prefix = "" if wrapped[0] == "." else wrapped[0] + "/"
+        mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
+    return (wrapped[0] if wrapped else root), mapping, {n: originals[p] for n, p in mapping.items()}, wrapped
 
 
 def make_rules(text: str) -> dict[str, dict[str, list[str]]]:
@@ -256,17 +298,16 @@ def proposal(
     report = view["inspection"]
     if platform not in wire.PLATFORMS:
         raise ValueError("Select an original platform by operating system and CPU.")
-    root = _root(report, originals, options.get("build_root"))
+    root, mapping, files, wrapped = _rooted(originals, _root(report, originals, options.get("build_root")), options)
     prefix = "" if root == "." else root + "/"
-    # A root changes execution-relative names only; no source byte is rewritten.
-    mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
-    files = {n: originals[p] for n, p in mapping.items()}
     missing, warnings = [], ["Static configuration is a proposal until the remote compiler and tests confirm it."]
     if len(files) != len(originals):
         missing.append(
             "Selected build root excludes saved files. Repackage the complete project or choose a root retaining every file."
         )
     left_out = real_projects.leave_out(files, mapping)
+    # What the build reads: the upload, and a top CMakeLists.txt that Portsmith writes when it must.
+    readable = dict(files, **{"CMakeLists.txt": wrapped[1].encode()}) if wrapped else files
     # What Portsmith decided for a real repository; the run's log says each one to the person.
     notes = [real_projects.left_out_note(left_out)] if left_out else []
     recoded = encodings.note(
@@ -279,7 +320,7 @@ def proposal(
     if recoded:
         notes.append(recoded)
     try:
-        detected = wire.inspect(files)
+        detected = wire.inspect(readable)
     except (ValueError, UnicodeError) as error:
         detected = {"config": None, "dependencies": report["dependencies"]}
         missing.append(str(error))
@@ -287,13 +328,18 @@ def proposal(
     checks: list[dict[str, Any]]
     generated: dict[str, str]
     checks, generated, advice_id = [], {}, None
+    if wrapped:
+        generated["CMakeLists.txt"], note = wrapped[1:]
+        notes.append(note)
     test_assumptions: list[str]
     test_questions: list[dict[str, Any]]
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
     library = (
-        _read_build_files(files, mapping, report, detected, options.get("build", {}).get("target"), [platform, target])
-        if config and "CMakeLists.txt" in files
+        _read_build_files(
+            readable, mapping, report, detected, options.get("build", {}).get("target"), [platform, target]
+        )
+        if config and "CMakeLists.txt" in readable
         else {}
     )
     if library:
@@ -310,13 +356,13 @@ def proposal(
     make = [
         b for b in report["build"]["files"] if b["system"] == "make" and str(PurePosixPath(b["path"]).parent) == root
     ]
-    has_cmake = "CMakeLists.txt" in files
+    has_cmake = "CMakeLists.txt" in readable
     checks = _note_missing_build_details(
         config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
     )
     if config and not checks and library.get("test_run"):
         checks = [_test_program_check(library["test_run"])]
-    kept_off = _packages_kept_off(config, files)
+    kept_off = _packages_kept_off(config, readable)
     optional_notes = _optional_package_notes(config, detected, kept_off)
     notes.extend(optional_notes)
     warnings.extend(optional_notes)
@@ -364,9 +410,9 @@ def proposal(
         config["build"].pop("executable", None)
     if config and not test_questions and not language_conflict:
         try:
-            wire.configuration(files, config)
+            wire.configuration(readable, config)
             wire.normalize(checks)
-            commands = wire.steps(files, config, checks, wire.PLATFORMS[platform], "original")
+            commands = wire.steps(readable, config, checks, wire.PLATFORMS[platform], "original")
         except (ValueError, TypeError, KeyError) as error:
             missing.append(str(error))
             commands = []

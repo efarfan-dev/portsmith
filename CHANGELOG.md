@@ -14,8 +14,11 @@ that follow the first six.
   frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
   to its end (argh on Windows). A large LLVM file is left out by name instead of stopping the run (argparse on
   Windows). Each was seen working on one real run.
-- **Planning: 24 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
+- **Planning: 25 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
   name was a fuzzer.
+- **A project whose only CMake build is in a folder below the top, and uses files above it, can be planned**
+  (utf8.h). Portsmith writes a CMakeLists.txt at the top that only adds that folder; no file of the project
+  is changed.
 - **A run whose output differs only in numbers it printed names the lines**, such as "5 ns/iter" against
   "9 ns/iter" (SPSCQueue) or a random seed (frozen). The result is still a difference: a wrong answer can be a
   number too. Results made before this read as they did.

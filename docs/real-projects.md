@@ -690,7 +690,7 @@ the owner approved for the night.
 
 Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
-is local and costs nothing; the real runs below used 29 of the 40 GitHub builds the owner approved, and
+is local and costs nothing; the real runs below used 32 of the 40 GitHub builds the owner approved, and
 no AI request.
 
 **The helper installed in the build repository was not one the app on main knew.** Release 19
@@ -703,9 +703,9 @@ at 00:55 EST on 3 December**, with the owner's yes. The first twelve runs below 
 
 | | Before | After |
 | --- | --- | --- |
-| Libraries Portsmith can plan | 20 of 29 | 24 of 29, to either target |
-| Newly planned | | base64 and SPSCQueue (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set; its tests are now read by their real names) |
-| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has), yyjson (see below) |
+| Libraries Portsmith can plan | 20 of 29 | 25 of 29, to either target |
+| Newly planned | | base64 and SPSCQueue (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set; its tests are now read by their real names), utf8.h (its only CMake build is in `test/` and builds `../utf8.h`; Portsmith now writes a top CMakeLists.txt that adds `test/`) |
+| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), yyjson (see below) |
 
 yyjson was counted as planned for a few hours. The only test its plan could name was `test_fuzzer`, a
 libFuzzer run that makes up inputs for up to five minutes; on GitHub it ran out of time. A fuzzer told to
@@ -730,6 +730,7 @@ machines; teaching the shared package rule that is a helper change for a v22.
 | base64 | v21 | Configured and built on Linux x64. Both its tests then stopped with an illegal instruction there, in the project's own processor-specific code, so it never reached ARM64 | not run |
 | argtable3 | v21 | **Its build ran its own script**, which stopped with Error 126 before. One planned test, `test_static`, is only built when the project builds static libraries, so the tests that ran differ from the plan | not run |
 | yyjson | v21 | Its only planned test was a fuzzer, which ran out of time. It is no longer planned | not run |
+| utf8.h | v21 | **Built from the top with the CMakeLists.txt Portsmith writes**, with its own `-Weverything -Werror`. First run: Portsmith's undefined-behaviour sanitizer stopped its tests on Linux x64 on a real report in its test code, a call through a pointer of the wrong function type (`char8_t*` against `char*`). Run again with the sanitizer off, as the app offers: **both tests passed on both machines**; `utf8_no_malloc_test` differs only in the times it prints ("672ns" against "392ns"), and what `utf8_test` printed was kept only in part and not compared | not run |
 | magic_enum | v21 | First run: its plan named a source file as a test, and the run stopped looking for a program of that name. **Second run, with planning fixed: configured, built, and all 25 chosen tests passed on Linux x64.** The run then stopped keeping its evidence: the helper keeps every file a build makes, and magic_enum's 90 test programs are more than a run may keep. Keeping build outputs only while they fit, as v21 does for LLVM files, is a helper change | not run |
 
 "Same behaviour" means every test the plan chose printed the same on both machines and passed on
@@ -751,6 +752,8 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
   generator one of the two machines does not use is left out, and so is a test in a folder that only
   another test builds as a project of its own.
 - **A fuzzer told to make up inputs is not a check** (yyjson).
+- **A project whose only CMake build sits below its top folder and uses files above it is planned from the
+  top**, with a CMakeLists.txt Portsmith writes there that only adds that folder (utf8.h).
 - **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
   Makefile needs that is not in the upload is named.
 - **Tests that build a separate CMake project are left out of the checks** (fmt's five).
