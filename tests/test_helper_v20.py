@@ -25,8 +25,9 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.workflow.guided import journey, journey_execution
 
 V19 = "native-larger-projects-v19"
-# The rules first written for a v20 that was never installed ship in v21, with more of its own.
-V20 = "native-more-projects-v21"
+# The rules first written for a v20 that was never installed shipped in v21, with more of its own, and the
+# newest helper (v22 since 3 December) has them too. This is the newest helper's name.
+V20 = "native-results-that-fit-v22"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
 # Each file as it was installed, with the repository's name taken out of the first one.

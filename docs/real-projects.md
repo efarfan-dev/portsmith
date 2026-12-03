@@ -774,7 +774,9 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 - **fmt still has no result**, though its plan is now right: its ARM64 evidence did not fit (see above).
 - **A v22 helper** would let argh's analysis step keep going, would know that `XCODE` is false (yyjson), and
   would keep a build's outputs only while they fit (magic_enum, fmt).
-  It is not written: publishing a helper needs the owner's yes.
+  It was not written that night. It was written later on 3 December and self-tested, and it is not
+  installed: installing a helper needs the owner's yes ([build helper v22](working-notes/helper-v22.md)).
+  None of these four has been run with it.
 - **zlib and parson** still stop, for the reasons in the table above.
 
 ## What these runs made us fix

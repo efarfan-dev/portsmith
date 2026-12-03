@@ -47,12 +47,14 @@ def build_intermediate(name):
 
 
 def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None, *, location="project-evidence",
-          omissions=None, protected=()):
+          omissions=None, protected=(), sizes=None):
     """Every file under root, by name. A link is never followed and never kept.
 
     A project's own build may make links: a shared library is built as libname.so.1.2 with
     libname.so pointing at it. Given `links`, each one is written there as "name -> target" and
     left out. Without it a link is refused, which is the rule for the source folder.
+    Given `sizes`, nothing is read and nothing is refused for its size: each file's size is written
+    there instead, for fitted() to choose from (v22).
     """
     result={};total=0
     for folder,folders,names in os.walk(root,followlinks=False):
@@ -73,6 +75,8 @@ def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None, *, location="pr
                 if omissions is not None:
                     omissions.append(dict(path="build/" + relative, reason="symbolic link"))
                 if name in folders:folders.remove(name)
+            elif name in names and p.is_file() and sizes is not None:
+                sizes[relative]=p.stat().st_size
             elif name in names and p.is_file():
                 total+=p.stat().st_size
                 within_storage(total <= maximum and len(result) < ci.LIMITS['artifact_files'], location, relative)
@@ -185,13 +189,75 @@ def retain_ir(folder, available):
     return dict(sorted(kept.items())), sorted(left)
 
 
-def retain_deliverables(root, source, packages, protected):
-    """Keep source, test inputs and outputs, build context and analysis, with an omission list."""
+BUILD_LEFT_OUT = "retained/build-left-out.txt"
+DEPENDENCY_RECORDS = ("resolved.lock", "resolved-graph.json", "resolved-packages.json", "conan-profile")
+LEFT_OUT_TO_FIT = "more than a run may keep"
+
+
+def needed_by_the_app(name, protected):
+    """A build file a run always keeps: a program a check runs, or a compile_commands.json the app reads."""
+    return name in protected or PurePosixPath(name).name == "compile_commands.json"
+
+
+def fitted(folder, sizes, room, count, protected, reserve=0):
+    """The build files a run keeps when they do not all fit (v22), and the names of those it leaves out.
+
+    magic_enum builds 90 test programs and fmt's results with its build were more than a run may keep, so
+    both runs stopped on 3 December after their tests had passed. Now the programs a check runs and every
+    compile_commands.json are kept first; if those alone do not fit, the run stops as before. The other
+    files are kept smallest first while they fit, leaving `reserve` for the LLVM files kept after them.
+    """
+    must = sorted(name for name in sizes if needed_by_the_app(name, protected))
+    used = sum(sizes[name] for name in must)
+    if used > room or len(must) > count:
+        within_storage(False, "retained/build", next((n for n in must if sizes[n] > room), ""))
+    space, slots, kept, left = room - used - min(reserve, (room - used) // 2), count - len(must), list(must), []
+    for name in sorted((n for n in sizes if n not in must), key=lambda n: (sizes[n], n)):
+        if sizes[name] <= space and slots > 0:
+            kept.append(name)
+            space -= sizes[name]
+            slots -= 1
+        else:
+            left.append(name)
+    return {name: (folder / name).read_bytes() for name in sorted(kept)}, sorted(left)
+
+
+def folder_size(folder, keep=lambda path: True):
+    """Bytes and files under folder that a run keeps, without reading them."""
+    found = [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink() and keep(p)] if folder.is_dir() else []
+    return sum(p.stat().st_size for p in found), len(found)
+
+
+def retain_deliverables(root, source, packages, protected, room=None, count=None):
+    """Keep source, test inputs and outputs, build context and analysis, with an omission list.
+
+    Given a `room` in bytes and a `count` of files, everything is fitted into them, and the build files
+    that do not fit are left out and named (v22). Without them the rule is v21's: all or a stop.
+    """
     retained = {"retained/package-cache/" + name: raw for name, raw in packages.items()}
     links, omissions = [], []
+    limit = ci.LIMITS["artifact_bytes"] if room is None else room
     for folder in ("source", "build", "ir", "harnesses"):
         location = "retained/" + folder
-        available = ci.LIMITS["artifact_bytes"] - sum(map(len, retained.values()))
+        available = limit - sum(map(len, retained.values()))
+        if folder == "build" and room is not None:
+            sizes = {}
+            files(root / folder, links=links, location=location, omissions=omissions, protected=protected, sizes=sizes)
+            # Kept after the build files, so their room is set aside first: the harnesses, the records of
+            # how LLVM files were made, the dependency records, three lists of what was left out, and
+            # files for the LLVM files themselves, which are fitted by their own rule.
+            later = [folder_size(root / "harnesses"), folder_size(root / "ir", lambda path: path.suffix != ".ll")]
+            later += [(p.stat().st_size, 1) for p in map(root.joinpath, DEPENDENCY_RECORDS) if p.is_file()]
+            models = folder_size(root / "ir", lambda path: path.suffix == ".ll")
+            rows, left = fitted(
+                root / folder, sizes, available - sum(size for size, _ in later),
+                count - len(retained) - sum(n for _, n in later) - 3 - models[1], protected, 2 * models[0],
+            )
+            retained.update({location + "/" + name: raw for name, raw in rows.items()})
+            if left:
+                retained[BUILD_LEFT_OUT] = ("\n".join("build/" + name for name in left) + "\n").encode()
+                omissions.extend(dict(path="build/" + name, reason=LEFT_OUT_TO_FIT) for name in left)
+            continue
         if folder == "ir":
             rows, left = retain_ir(root / folder, available)
             retained.update({location + "/" + name: raw for name, raw in rows.items()})
@@ -205,7 +271,7 @@ def retain_deliverables(root, source, packages, protected):
         retained.update({location + "/" + name: raw for name, raw in rows.items()})
     if links:
         retained["retained/links-left-out.txt"] = ("\n".join("build/" + line for line in links) + "\n").encode()
-    for name in ("resolved.lock", "resolved-graph.json", "resolved-packages.json", "conan-profile"):
+    for name in DEPENDENCY_RECORDS:
         path = root / name
         if path.is_file():
             within_storage(path.stat().st_size <= ci.LIMITS["artifact_bytes"], "retained/" + name)
@@ -247,8 +313,8 @@ def environment(root,driver='clang'):
 
 
 def invoke(argv,env,stdin='',seconds=180,keep_going=False):
-    # A build or dependency step that prints more than a log may hold runs to its end (v21); a check never
-    # does, because what a check prints is what is compared.
+    # A build or dependency step that prints more than a log may hold runs to its end (v21), and so does an
+    # analysis step (v22); a check never does, because what a check prints is what is compared.
     return capture(argv,data=stdin.encode(),seconds=seconds,limit=ci.LIMITS['output_bytes'],env=env,keep_going=keep_going)
 
 
@@ -348,7 +414,9 @@ def emit_ir(root,mode=None,allowed=None):
         argv=item.get('arguments') or command_arguments(item['command'])
         output=ir/('unit-'+str(i)+'.ll')
         command=ir_command(argv,output)
-        result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'])
+        # A compile that prints more than a log may hold runs to its end (v22). Under clang-cl, -Wall is every
+        # warning Clang has, and argh's Windows analysis stopped on 3 December for what it printed.
+        result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'],keep_going=True)
         record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(),stderr=result['stderr'].decode(),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
         records.append(record)
         print(ci.encode(record).decode(),end='')
@@ -516,7 +584,7 @@ def run(request,retained,original=None):
             seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
             argv=step['argv']
-            result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency'))
+            result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
             stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
             stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
             for stream in ('stdout','stderr'):
@@ -549,7 +617,16 @@ def run(request,retained,original=None):
             s['state'] == 'passed' for s in stages
         ):
             binary_digests(root, names)
-        retained_files, omissions, added = retain_deliverables(root, source, packages, names)
+        try:
+            retained_files, omissions, added = retain_deliverables(root, source, packages, names)
+        except EvidenceFailure as error:
+            if (phase == 'target-build' or error.detail['kind'] != 'storage_bound'
+                    or not error.detail['path'].startswith('retained/build')):
+                raise
+            # At most this much room is left beside the receipt, so a first fit never keeps too little.
+            retained_files, omissions, added = retain_deliverables(
+                root, source, packages, names, ci.LIMITS['artifact_bytes'] - receipt_floor(request, stages),
+                ci.LIMITS['artifact_files'] - 2 * len(stages) - 1)
     except EvidenceFailure as error:
         failure = error.detail
         cache = None
@@ -570,11 +647,27 @@ def run(request,retained,original=None):
         report['build_files_left_out'] = omissions
     if failure is None and original_report:
         report['comparison'] = ci.compare_original(request, report, original_report)
-    write_receipt(root, out, request, report, retained_files, failure, original_report)
+    refit = None
+    if failure is None and phase != 'target-build':
+        # A build a later run uses (target-build) is kept whole or not at all; anything else may be fitted.
+        def refit(room, count):
+            return retain_deliverables(root, source, packages, names, room, count)
+    write_receipt(root, out, request, report, retained_files, failure, original_report, refit)
 
 
-def write_receipt(root, out, request, report, retained, failure, original):
-    """Fit the complete receipt and deliverables, falling back to a verified failure receipt."""
+def receipt_floor(request, stages):
+    """At least how many bytes a receipt takes beside the files it keeps: its report holds the request and
+    what every stage printed, and what a stage printed is kept again as two files."""
+    printed = sum(len(stage[stream].encode()) for stage in stages for stream in ("stdout", "stderr"))
+    return len(ci.encode(request)) + 2 * printed
+
+
+def write_receipt(root, out, request, report, retained, failure, original, refit=None):
+    """Fit the complete receipt and deliverables, falling back to a verified failure receipt.
+
+    With `refit`, a receipt that does not fit first keeps fewer build files (v22): only when what must be
+    kept does not fit either does the run stop for its size, as it did before.
+    """
     response = report["response"]
     stages = response["stages"]
 
@@ -590,6 +683,25 @@ def write_receipt(root, out, request, report, retained, failure, original):
                 <= ci.LIMITS["artifact_bytes"])
 
     raw = packed() if failure is None else None
+    room = sum(map(len, retained.values()))
+    for _ in range(4 if failure is None and refit is not None else 0):
+        if fits(raw, retained):
+            break
+        printed = sum(len(stage[stream].encode()) for stage in stages for stream in ("stdout", "stderr"))
+        room -= max(0, len(raw) + printed + sum(map(len, retained.values())) - ci.LIMITS["artifact_bytes"]) + 65536
+        try:
+            retained, omissions, added = refit(room, ci.LIMITS["artifact_files"] - 2 * len(stages) - 1)
+        except EvidenceFailure as error:
+            failure = error.detail
+            break
+        report["retained_files"] = ci.manifest(retained)
+        report.pop("build_files_left_out", None)
+        response.pop("source_added", None)
+        if omissions:
+            report["build_files_left_out"] = omissions
+        if added:
+            response["source_added"] = ci.manifest(added)
+        raw = packed()
     if failure is None and not fits(raw, retained):
         failure = EvidenceFailure("storage_bound", "project-evidence").detail
     if failure is not None:

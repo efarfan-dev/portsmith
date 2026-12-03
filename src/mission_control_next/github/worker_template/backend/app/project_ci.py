@@ -52,7 +52,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-more-projects-v21'
+WORKER_RELEASE = 'native-results-that-fit-v22'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -161,6 +161,9 @@ def _cmake_declarations(text, wanted=("find_package", "project", "add_library"))
 _OFF = ("OFF", "NO", "FALSE", "0")
 # Commands that only read a switch. Anything else that names one might set it, so it is not known to be off.
 _ONLY_READ = ("if", "elseif", "else", "endif", "add_feature_info", "mark_as_advanced", "message")
+# Set only by CMake's Xcode generator. The build machines use Ninja or Unix Makefiles, so it is never set (v22):
+# yyjson asks for XCTest, REQUIRED, under if(XCODE) inside its tests switch.
+_GENERATOR_ONLY = ("XCODE",)
 
 
 def _cmake_switches_off(texts, options):
@@ -171,7 +174,8 @@ def _cmake_switches_off(texts, options):
     cmake_dependent_option() must be off both when its condition holds and when it does not. A name
     still holding ${...} can mean different things in different files, so it is only known in the
     file that declares it. A name built with ${...} somewhere else could be any name that starts and
-    ends the same way. This only decides what is worth trying: the configure step also tells CMake
+    ends the same way. XCODE is off by the same rule, as if declared off in every file. This only
+    decides what is worth trying: the configure step also tells CMake
     not to look for these packages, and then a required one stops it with an error.
     """
     declared, named, built = {}, set(), set()
@@ -214,6 +218,11 @@ def _cmake_switches_off(texts, options):
                 result.add((rows[0][0], name))
         elif not any(name.startswith(start) and name.endswith(end) for start, end in built):
             result.add(("", name))
+    for name in _GENERATOR_ONLY:
+        # Off by the same rule as a switch, unless the project declares, sets or builds a name like it.
+        if name not in declared and name not in named and name not in turned_on:
+            if not any(name.startswith(start) and name.endswith(end) for start, end in built):
+                result.add(("", name))
     return result
 
 

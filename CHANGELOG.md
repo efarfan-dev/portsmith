@@ -5,7 +5,7 @@ The newest changes are at the top. Version numbers match `pyproject.toml`.
 ## After 0.6.0
 
 Not in a published release yet. The 0.6.0 download made on 2 December has only the three entries
-that follow the first six.
+that follow the first fourteen.
 
 - **The app knows the build helper that is installed.** Release 19, installed on 1 December, comes in
   with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
@@ -14,6 +14,11 @@ that follow the first six.
   frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
   to its end (argh on Windows). A large LLVM file is left out by name instead of stopping the run (argparse on
   Windows). Each was seen working on one real run.
+- **Build helper v22, written and not installed.** When a build makes more than a run may keep, the programs a
+  check runs and the compile records are kept, then the other build files that fit, and the rest are named
+  (magic_enum, fmt). An analysis step runs to its end however much it prints (argh on Windows). A package
+  only CMake's Xcode generator asks for no longer stops a project (yyjson). v21 still runs every check it can.
+  Self-tested only: nothing has run on GitHub with it.
 - **Planning: 25 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
   name was a fuzzer.
 - **A project whose only CMake build is in a folder below the top, and uses files above it, can be planned**

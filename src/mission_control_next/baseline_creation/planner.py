@@ -229,10 +229,28 @@ def _packages_kept_off(config: Any, files: dict[str, bytes]) -> dict[str, str]:
     return found.get("packages_kept_off", {})
 
 
+def _v21_refuses(config: Any, files: dict[str, bytes]) -> bool:
+    """Whether build helper v21, which may be the one installed, stops at a package this plan keeps off: one
+    that only CMake's Xcode generator asks for, say (yyjson). Asked of v21's own archived rules."""
+    from mission_control_next.github import worker
+
+    try:
+        rules = worker.archived_rules(worker.V21)
+        found = rules.dependency_metadata(files, options=config["build"].get("options", ()))
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return True
+    return bool(found["missing"])
+
+
 def _package_note(name: str, switch: Optional[str]) -> str:
     """Say what happens with a package that is not fetched, and which switch keeps it off, if one does."""
     if switch is None:
         return f"Optional CMake package {name} is not fetched. The project is built without it."
+    if switch in wire.GENERATOR_ONLY:
+        return (
+            f"CMake package {name} is only asked for when CMake makes an Xcode project, which the build machines "
+            "never do. It is not fetched, and the build stops with an error if it is needed after all."
+        )
     named = "" if "$" in switch else f" ({switch})"
     return (
         f"CMake package {name} is only needed with a switch that is off{named}. It is not fetched, and the "
@@ -456,6 +474,7 @@ def proposal(
         **({"test_programs": library["programs"]} if library.get("programs") else {}),
         **({"tests_elsewhere": library["elsewhere"]} if library.get("elsewhere") else {}),
         **({"packages_kept_off": kept_off} if kept_off else {}),
+        **({"packages_need_v22": True} if kept_off and _v21_refuses(config, readable) else {}),
         **({"notes": notes} if notes else {}),
     }, files
 

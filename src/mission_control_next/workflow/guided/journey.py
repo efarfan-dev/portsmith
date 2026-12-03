@@ -647,14 +647,20 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
         (len(c["command"]) - 1 for c in (preview_plan or {}).get("checks", []) if c["command"][0] == "{ctest}"),
         default=0,
     )
-    # Helpers before this one stop at a required package, even one behind a switch that is off.
+    # Helpers before v21 stop at a required package, even one behind a switch that is off; v21 also stops at
+    # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, bundle
 
-        # v19 runs chosen tests exactly as the current helper does, and v18b up to ten of them, so nobody
-        # has to update for those.
-        releases = (None,) if kept_off else (None, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V19)
+        # v21 and v19 run chosen tests exactly as the current helper does, and v18b up to ten of them, so
+        # nobody has to update for those.
+        if (preview_plan or {}).get("packages_need_v22"):
+            releases: tuple = (None,)
+        elif kept_off:
+            releases = (None, V21)
+        else:
+            releases = (None, V21, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V21, V19)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
             for release in releases

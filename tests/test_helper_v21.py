@@ -51,14 +51,14 @@ def may_run(path):
 
 
 class TheRelease(unittest.TestCase):
-    def test_v21_is_new_and_v19_and_v18b_still_run_new_checks(self):
-        self.assertEqual(wire.WORKER_RELEASE, V21)
-        self.assertNotIn(V21, worker.ARCHIVES)
+    def test_v21_v19_and_v18b_still_run_new_checks(self):
+        # v21 was installed on 3 December and ran real checks, so it is kept as it was (v22 came after it).
+        self.assertNotEqual(wire.WORKER_RELEASE, V21)
+        self.assertIn(V21, worker.ARCHIVES)
         self.assertIn(V19, worker.ARCHIVES)
         # The v20 written beside v19 was never installed, so there is nothing of it to keep.
         self.assertNotIn("native-packages-kept-off-v20", worker.ARCHIVES)
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V21)
+        self.assertEqual(worker.archived_rules(V21).WORKER_RELEASE, V21)
 
 
 @unittest.skipUnless(POSIX, "Windows has no mode that lets a file run")
@@ -104,7 +104,7 @@ class Scripts(unittest.TestCase):
         self.assertEqual(seen["build"], [True], "exactly one run, and its script may run")
         self.assertEqual(seen["plain"], [False])
         wire.verify_response(request, report, returned)
-        self.assertEqual(report["environment"]["worker_release"], V21)
+        self.assertEqual(report["environment"]["worker_release"], wire.WORKER_RELEASE)
         self.assertTrue(by_name(report["response"]["stages"]))
 
 
