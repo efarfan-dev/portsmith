@@ -2,10 +2,9 @@
 
 The newest changes are at the top. Version numbers match `pyproject.toml`.
 
-## After 0.6.0
+## 0.7.0
 
-Not in a published release yet. The 0.6.0 download made on 2 December has only the three entries
-that follow the first fourteen.
+The three entries that follow the first fourteen were already in the 0.6.0 download made on 2 December.
 
 - **The app knows the build helper that is installed.** Release 19, installed on 1 December, comes in
   with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
