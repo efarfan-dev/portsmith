@@ -183,6 +183,23 @@ checks could not work. These are the faults we found and fixed:
 - **A model is told which files are too large for it to replace.** Before, one of them in an answer
   meant that the whole answer was refused and the request was wasted.
 
+### Larger projects
+
+- **A project can have up to 4,000 files and 16 MB in total, and each file can be up to 2 MB.** The
+  limits were 2,000 files, 4 MB and 1 MB. A result holds the source twice, so 16 MB of source is
+  about 38 MB before anything is built. Results can now be up to 64 MB (it was 32) and 8,192 files
+  (it was 2,048), and requests can be larger too. Clang's checks on your computer take the same
+  sizes. They still read at most 64 source files and say how many they read.
+- **A new check of a library's own tests can run up to 25 of them.** Planned now: 23 for cargs, 25
+  for cwalk and 11 for cxxopts, instead of ten each. Programs, kits for another computer, and
+  plans that are already saved stay at ten.
+- **This needs build helper v19** (`native-larger-projects-v19`). You do not have to update from
+  v18b: it keeps its own limits and still runs up to ten chosen tests. Portsmith asks for v19 only
+  when you choose more. Saved checks are read with the limits they were made with.
+- **Not tried on a real build machine yet.** The helper's own code has run with stand-ins, with a
+  project of 4,000 files and almost 16 MB and with a check of 25 tests. See
+  [helper-v19.md](docs/working-notes/helper-v19.md).
+
 ### Real projects
 
 - **mio is a third built-in example.** It is a real C++ library, exactly as its authors publish it, with

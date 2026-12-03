@@ -9,6 +9,15 @@ Portsmith itself costs nothing. A check uses two things that are yours:
 
 We measured this on the 27 finished checks of Thermal Drift and Shopping Total saved on our own computers: one AI request and two builds for most of them, and 47 seconds for a typical build (the longest took under three minutes). A bigger project takes longer to build.
 
+## How much memory it needs
+
+We suggest a computer with 8 GB of memory, or 16 GB if you also keep a lot of browser tabs open. **This is advice. We haven't tested either size.** Portsmith builds and tests your code on GitHub's computers, so that part doesn't use your memory.
+
+We measured these on one Mac with 24 GB. They don't include the browser:
+
+- Portsmith used 53 to 109 MB while it was open.
+- Clang's checks used the most memory. The highest total we measured was about 1.9 GB, for a library called argparse.
+
 ## What it contacts on the internet
 
 - **Install and updates.** The one-line installer gets Portsmith from our GitHub releases. If no supported Python is installed, Portsmith downloads a pinned copy of Astral's uv and uses it to get a private Python from Astral's GitHub releases. The installer gets Portsmith's pinned packages from PyPI.

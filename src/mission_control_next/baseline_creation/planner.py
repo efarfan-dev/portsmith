@@ -117,14 +117,53 @@ def _test_program_check(program: str) -> dict[str, Any]:
     )
 
 
-def _optional_package_notes(config: Any, detected: Any) -> list[str]:
+def _packages_kept_off(config: Any, files: dict[str, bytes]) -> dict[str, str]:
+    """The packages this build would need if a switch that is off were on, as {package: switch}."""
+    if not config or config["build"]["system"] != "cmake" or config["dependencies"]["manager"] != "none":
+        return {}
+    try:
+        found = wire.dependency_metadata(files, options=config["build"].get("options", ()))
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return {}
+    return found.get("packages_kept_off", {})
+
+
+def _package_note(name: str, switch: Optional[str]) -> str:
+    """Say what happens with a package that is not fetched, and which switch keeps it off, if one does."""
+    if switch is None:
+        return f"Optional CMake package {name} is not fetched. The project is built without it."
+    named = "" if "$" in switch else f" ({switch})"
+    return (
+        f"CMake package {name} is only needed with a switch that is off{named}. It is not fetched, and the "
+        "build stops with an error if it is needed after all."
+    )
+
+
+def _optional_package_notes(config: Any, detected: Any, kept_off: dict[str, str]) -> list[str]:
     """Say which optional packages the project is built without."""
     if not config or config["dependencies"]["manager"] != "none":
         return []
-    return [
-        f"Optional CMake package {name} is not fetched. The project is built without it."
-        for name in detected["dependencies"].get("optional_packages", [])
-    ]
+    names = detected["dependencies"].get("optional_packages", [])
+    return [_package_note(name, kept_off.get(name)) for name in names]
+
+
+def _read_build_files(
+    files: dict[str, bytes], mapping: dict[str, str], report: Any, detected: Any, chosen: Any, platforms: list
+) -> dict[str, Any]:
+    """What following the project's own CMake files adds to the plan, between the original and the target."""
+    test_files = _test_files(report)
+    systems = [wire.PLATFORMS[name]["os"] if name in wire.PLATFORMS else None for name in platforms]
+    return real_projects.library_tests(
+        files,
+        report["tests"]["declarations"],
+        detected["detected"]["executable_targets"],
+        chosen,
+        systems[0],
+        systems[1],
+        {name for name, saved in mapping.items() if saved in test_files},
+        mapping,
+        {package["name"] for package in detected["dependencies"].get("external_packages", [])},
+    )
 
 
 def proposal(
@@ -193,17 +232,8 @@ def proposal(
     test_questions: list[dict[str, Any]]
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
-    test_files = _test_files(report)
     library = (
-        real_projects.library_tests(
-            files,
-            declarations,
-            detected["detected"]["executable_targets"],
-            options.get("build", {}).get("target"),
-            wire.PLATFORMS[platform]["os"],
-            wire.PLATFORMS[target]["os"] if target in wire.PLATFORMS else None,
-            {name for name, saved in mapping.items() if saved in test_files},
-        )
+        _read_build_files(files, mapping, report, detected, options.get("build", {}).get("target"), [platform, target])
         if config and "CMakeLists.txt" in files
         else {}
     )
@@ -227,7 +257,8 @@ def proposal(
     )
     if config and not checks and library.get("test_run"):
         checks = [_test_program_check(library["test_run"])]
-    optional_notes = _optional_package_notes(config, detected)
+    kept_off = _packages_kept_off(config, files)
+    optional_notes = _optional_package_notes(config, detected, kept_off)
     notes.extend(optional_notes)
     warnings.extend(optional_notes)
     # Reuse existing individual test executables as well as declared suites.
@@ -296,7 +327,7 @@ def proposal(
             {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
             **(
                 {"tests": dict(report["tests"], declarations=declarations)}
-                if library.get("declarations") or library.get("elsewhere")
+                if library.get("declarations") or library.get("elsewhere") or library.get("apart")
                 else {}
             ),
         ),
@@ -319,6 +350,7 @@ def proposal(
         **({"test_run": library["test_run"]} if library.get("test_run") else {}),
         **({"test_programs": library["programs"]} if library.get("programs") else {}),
         **({"tests_elsewhere": library["elsewhere"]} if library.get("elsewhere") else {}),
+        **({"packages_kept_off": kept_off} if kept_off else {}),
         **({"notes": notes} if notes else {}),
     }, files
 

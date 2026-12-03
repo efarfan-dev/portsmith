@@ -147,8 +147,10 @@ def produce(request, run_id, script, artifacts):
                 return folder / text
             return real_path(text)
 
-        def invoke(argv, env, stdin="", seconds=180):
+        def invoke(argv, env, stdin="", seconds=180, keep_going=False):
             step = next((s for s in module.ci.approved_steps(request) if s["argv"] == argv), None)
+            if step is not None:
+                step = dict(step, keep_going=keep_going)  # so a script can see how the helper asked for it
             outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)
             return dict(
                 exit_code=outcome.exit_code,

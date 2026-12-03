@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+from mission_control_next.baseline_creation import guided_checks
 from mission_control_next.baseline_creation import portable_format as fmt
 from mission_control_next.file_handling.archives import pack
 from mission_control_next.github import wire, worker
@@ -75,6 +76,11 @@ def kit(workspace: Path, value: Any, *, source_archive: bool = False) -> Any:
         },
     )
     if p.get("check_policy"):
+        if len(p["baseline_cases"]) > guided_checks.MAXIMUM:
+            raise ValueError(
+                "A kit for another computer can hold up to ten checks, and this baseline has %d. Remove some in Edit baseline, or run the baseline on GitHub."
+                % len(p["baseline_cases"])
+            )
         plan["baseline_cases"] = p["baseline_cases"]
     members.update(
         {

@@ -210,6 +210,19 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertIn("of 8 files", result["limitations"][0])
         self.assertFalse(result["target_compiled"], "not every file was compiled, so that is not claimed")
 
+    def test_the_local_checks_take_every_project_the_helper_takes(self):
+        self.assertEqual(local_analysis.LOCAL_FILES, wire.SOURCE_FILES)
+        self.assertEqual(local_analysis.LOCAL_BYTES, wire.LIMITS["source_bytes"])
+        files = {"h%04d.h" % i: b"int x;\n" for i in range(3999)}
+        files["main.c"] = b"int main(void) { return 0; }\n"
+        refused = "Local analysis is limited to 4000 files / 16 MiB."
+        found = local_analysis.analyze(files, wire.PLATFORMS["linux-arm64"])
+        self.assertNotIn(refused, " ".join(found["limitations"]))
+        self.assertEqual([stage["name"] for stage in found["stages"]][:1], ["Syntax inspection: main.c"])
+        files["one_more.h"] = b"\n"
+        found = local_analysis.analyze(files, wire.PLATFORMS["linux-arm64"])
+        self.assertIn(refused, " ".join(found["limitations"]))
+
     def test_a_project_only_partly_read_is_not_said_to_be_compiled_for_the_target(self):
         """Only a Linux computer makes the RISC-V object files this claim rests on, so that one step is stood
         in for: each file that passes the syntax check is given an object file of the right kind."""

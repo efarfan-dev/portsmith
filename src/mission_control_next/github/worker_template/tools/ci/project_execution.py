@@ -75,7 +75,7 @@ def files(root, maximum=ci.LIMITS['artifact_bytes'], links=None, *, location="pr
                 if name in folders:folders.remove(name)
             elif name in names and p.is_file():
                 total+=p.stat().st_size
-                within_storage(total <= maximum and len(result) < 2048, location, relative)
+                within_storage(total <= maximum and len(result) < ci.LIMITS['artifact_files'], location, relative)
                 result[relative]=p.read_bytes()
     return dict(sorted(result.items()))
 
@@ -174,6 +174,21 @@ def retain_deliverables(root, source, packages, protected):
     return retained, sorted(omissions, key=lambda row: row["path"]), added
 
 
+def mark_scripts(folder, source):
+    """Let the project run its own scripts: a file that starts with "#!" becomes one its owner may run.
+
+    An upload keeps no file modes, so argtable3's build stopped at its tools/build script with Error 126.
+    Which files may run is decided by their first two bytes alone, the same on every run of this request.
+    Windows has no such mode, and runs a script by what it is called.
+    """
+    if os.name == 'nt':
+        return []
+    marked = sorted(name for name, raw in source.items() if raw.startswith(b'#!'))
+    for name in marked:
+        (folder / name).chmod(0o700)
+    return marked
+
+
 def environment(root,driver='clang'):
     """No user authentication or GitHub token is inherited by project commands.
 
@@ -190,8 +205,10 @@ def environment(root,driver='clang'):
     return env
 
 
-def invoke(argv,env,stdin='',seconds=180):
-    return capture(argv,data=stdin.encode(),seconds=seconds,limit=ci.LIMITS['output_bytes'],env=env)
+def invoke(argv,env,stdin='',seconds=180,keep_going=False):
+    # A build or dependency step that prints more than a log may hold runs to its end (v21); a check never
+    # does, because what a check prints is what is compared.
+    return capture(argv,data=stdin.encode(),seconds=seconds,limit=ci.LIMITS['output_bytes'],env=env,keep_going=keep_going)
 
 
 def command_arguments(command):
@@ -392,6 +409,7 @@ def run(request,retained,original=None):
         (root/'ir'/mode['name']).mkdir()
     for name,raw in source.items():
         dest=root/'source'/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
+    mark_scripts(root/'source',source)
     for h in runner['config'].get('test_harnesses',[]):
         for name,raw in h['files'].items():
             dest=root/'harnesses'/h['name']/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(base64.b64decode(raw,validate=True))
@@ -457,7 +475,7 @@ def run(request,retained,original=None):
             seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
             argv=step['argv']
-            result=invoke(argv,env,step['stdin'],seconds)
+            result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency'))
             stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
             stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
             for stream in ('stdout','stderr'):
@@ -525,7 +543,7 @@ def write_receipt(root, out, request, report, retained, failure, original):
         return ci.encode(report)
 
     def fits(raw, deliverables):
-        return (len(deliverables) + 2 * len(stages) + 1 <= 2048
+        return (len(deliverables) + 2 * len(stages) + 1 <= ci.LIMITS["artifact_files"]
                 and len(raw) + sum(map(len, deliverables.values()))
                 + sum(len(stage[stream].encode()) for stage in stages for stream in ("stdout", "stderr"))
                 <= ci.LIMITS["artifact_bytes"])

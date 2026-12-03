@@ -26,8 +26,10 @@ from mission_control_next.ai.shared.process_io import capture, compiler_environm
 # How much source the local analysis takes on. Each translation unit is compiled a few times
 # with a time limit apiece, so the number of units is what bounds the wait. A project beyond
 # these is still checked on the build machines; it only goes without the local findings.
-LOCAL_FILES = 2000
-LOCAL_BYTES = 4 * 1048576
+# The first two are the largest project the build helper takes (github/wire.py). At that size, made-up
+# code took 13 seconds on one Mac, against 11 at the earlier limit (2000 files, 4 MiB).
+LOCAL_FILES = 4000
+LOCAL_BYTES = 16 * 1048576
 LOCAL_UNITS = 64
 
 
@@ -1755,7 +1757,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
         return result
     try:
         if len(files) > LOCAL_FILES or sum(map(len, files.values())) > LOCAL_BYTES:
-            raise ValueError("Local analysis is limited to 2000 files / 4 MiB.")
+            raise ValueError("Local analysis is limited to 4000 files / 16 MiB.")
         files = {name: raw for name, raw in files.items() if Path(name).suffix.lower() in SOURCE_SUFFIXES}
         joined = _as_the_compiler_reads_them(files)
         units = whole = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]

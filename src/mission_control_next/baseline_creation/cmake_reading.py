@@ -41,6 +41,11 @@ BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BIN
 # What CMake reads as false in `if(<variable>)`.
 FALSE_CONSTANTS = frozenset({"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"})
 SKIPPED = "<a branch that never runs>"  # never a CMake condition: it has spaces and angle brackets
+# Commands that can bring in a build file in a way this reader does not follow.
+NOT_FOLLOWED = frozenset(
+    "subdirs cmake_language while fetchcontent_declare fetchcontent_makeavailable fetchcontent_populate "
+    "externalproject_add variable_watch cmake_file_api load_command".split()
+)
 
 
 def from_the_top(value: str) -> Optional[str]:
@@ -91,6 +96,9 @@ class Reading:
         self.outward_defaults: list[RuntimeDefaults] = []
         self.variable_conditions: dict[str, Optional[frozenset[str]]] = {}
         self.included: set[str] = set()
+        self.packages: list[tuple[str, list[str]]] = []  # each package that must be found, and its conditions
+        self.partial = False  # something here could bring in a build file that was not read
+        self.nested_project = False  # a folder below the top one says project() again
         self.ctest_module = False
         self.budget = COMMANDS
         self.work = WORK
@@ -138,6 +146,7 @@ class Reading:
             index += 1
             self.budget -= 1
             if self.budget < 0 or depth > DEPTH:
+                self.partial = True
                 return
             skipped = any(SKIPPED in group for group in conditions)
             if name == "if":
@@ -286,11 +295,19 @@ class Reading:
         """Follow supported CMake loops so repeated declarations appear in the findings."""
         variable, rest = tokens[0], tokens[1:]
         if rest[:1] == ["RANGE"] or (rest[:1] == ["IN"] and rest[1:2] not in (["LISTS"], ["ITEMS"])):
+            self.partial = True
             return
         if rest[:2] == ["IN", "LISTS"]:
             items = [part for name in rest[2:] for part in self.variables.get(name, "").split(";") if part]
         else:
-            items = self.values(rest[2:] if rest[:2] == ["IN", "ITEMS"] else rest)
+            # A variable that holds nothing adds no turn to the loop. An empty item written out does.
+            items = [
+                item
+                for token in rest[2 * (rest[:2] == ["IN", "ITEMS"]) :]
+                for item in self.values([token])
+                if item or not token
+            ]
+        self.partial = self.partial or len(items) > ITEMS
         saved = self.variables.get(variable)
         for item in items[:ITEMS]:
             self.variables[variable] = item
@@ -390,7 +407,12 @@ class Reading:
                     self.outward_defaults[-1][values[0]] = ("", conditions)
             else:
                 self.runtime_defaults[values[0]] = ("" if len(values) == 1 else None, conditions)
+        elif name in NOT_FOLLOWED:
+            self.partial = True
+        elif name == "find_package" and "REQUIRED" in values[1:]:
+            self.packages.append((values[0], conditions))
         elif name == "project" and values:
+            self.nested_project = self.nested_project or bool(folder)
             self.variables.update(
                 PROJECT_NAME=values[0],
                 CMAKE_PROJECT_NAME=values[0],
@@ -486,16 +508,20 @@ class Reading:
             wanted = [n for n in self.files if PurePosixPath(n).name == name + ".cmake"]
         if len(wanted) == 1:
             self.file(wanted[0], folder, depth, conditions)
+        elif wanted or not re.fullmatch(r"[A-Za-z0-9_]+", name):
+            self.partial = True  # one of several files, or one that is not in the project: CMake's own have plain names
 
     def file(self, path: str, folder: str, depth: int, conditions: list[str]) -> None:
         """Read one CMake file within the current project and condition scope."""
         raw = self.files.get(path)
         if raw is None or path in self.included or len(raw) > 1048576:
+            self.partial = self.partial or path not in self.included
             return
         self.included.add(path)
         try:
             text = raw.decode()
         except UnicodeDecodeError:
+            self.partial = True
             return
         parent = str(PurePosixPath(path).parent)
         saved = self.variables.get("CMAKE_CURRENT_LIST_DIR")
@@ -593,17 +619,28 @@ NOT_A_SWITCH = re.compile(
 )
 
 
+SWITCH = r"[A-Za-z_][A-Za-z0-9_]{0,63}"
+
+
 def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[str]]:
     """The options to turn on so these conditions hold, and the conditions that cannot be met that way.
 
     Only `if(NAME)` is met by an option. `if(BUILD_TESTING)` already holds when the project includes
-    CMake's CTest module, and an option the project declares ON needs nothing.
+    CMake's CTest module, and an option the project declares ON needs nothing. `if(A AND B)` is A and B,
+    when both are plain names.
     """
     on: list[str] = []
     unread: list[str] = []
-    for condition in dict.fromkeys(conditions):
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", condition):
+    each: dict[str, None] = {}
+    for condition in conditions:
+        parts = condition.split(" AND ")
+        plain = all(re.fullmatch(SWITCH, part) for part in parts)
+        each.update(dict.fromkeys(parts if plain else [condition]))
+    for condition in each:
+        if not re.fullmatch(SWITCH, condition):
             unread.append(condition)
+        elif condition == "PROJECT_IS_TOP_LEVEL" and "PROJECT_NAME" in reading.variables and not reading.nested_project:
+            continue  # the project being built is the top one, and nothing below it says project() again
         elif reading.options.get(condition) or (condition == "BUILD_TESTING" and reading.ctest_module):
             continue
         elif reading.variables.get(condition, "").upper() in ("ON", "TRUE", "YES", "1"):

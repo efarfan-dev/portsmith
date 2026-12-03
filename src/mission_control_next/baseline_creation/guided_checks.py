@@ -62,6 +62,23 @@ def own_tests_only(plan: dict) -> bool:
     return True
 
 
+def most(plan: dict) -> int:
+    """The most checks this plan may have.
+
+    Only a library's own tests can be more than ten, and only when the plan was made for a build
+    helper that runs more (see allow_more_tests). A plan saved before that has no limit of its own
+    and keeps ten. Checks with made-up input stay at ten: they are what a kit for another computer
+    can hold (portable_format.py, which must not change).
+    """
+    return plan.get("check_limit", MAXIMUM) if own_tests_only(plan) else MAXIMUM
+
+
+def allow_more_tests(plan: dict, allowed: int) -> None:
+    """Record a new plan's higher limit. A plan that cannot use it is left exactly as it was."""
+    if allowed > MAXIMUM and len(declarations(plan)) > MAXIMUM and own_tests_only(plan):
+        plan["check_limit"] = allowed
+
+
 def add_own_test(plan: dict) -> None:
     """Select the next of the project's own tests that is not yet a check."""
     if runs_its_test_program(plan):
@@ -203,16 +220,17 @@ def prepare(original: dict, files: dict, operation: Any = None, identifier: Any 
     """Apply the owner's case selections and additions to a copy of the proposed plan."""
     plan = deepcopy(original)
     rows = cases(plan)
+    maximum = most(plan)
     if not plan.get("check_policy"):
-        select(plan, [row["id"] for row in rows[:MAXIMUM]])
+        select(plan, [row["id"] for row in rows[:maximum]])
     own = own_tests_only(plan)
     minimum = 1 if own else MINIMUM
     while len(cases(plan)) < minimum:
         add_case(plan, files)
     rows = cases(plan)
     if operation == "baseline_generate":
-        if len(rows) >= MAXIMUM:
-            raise ValueError("A baseline can contain up to ten checks.")
+        if len(rows) >= maximum:
+            raise ValueError("A baseline can contain up to %s checks." % ("ten" if maximum == MAXIMUM else maximum))
         if own:
             add_own_test(plan)
         else:

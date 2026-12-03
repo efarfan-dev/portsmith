@@ -6,13 +6,59 @@ import subprocess
 import time
 from backend.app.worker_data import Refused
 
-def capture(argv, *, data=None, seconds=15, limit=16384, env=None, cwd=None):
+class _Stream:
+    """One output stream: all of it up to `limit`, then, if it keeps going, only its last part.
+
+    With `keep_going`, a command that prints more than a log may hold runs to its end instead of being
+    stopped. What is kept is its start and its end, whole lines only, with a line between them saying how
+    many bytes were left out, and all of it fits in `limit`. Without it, too much output stops the command,
+    as it always has.
+    """
+
+    def __init__(self, limit, keep_going):
+        self.limit, self.keep_going = limit, keep_going
+        self.start, self.end, self.dropped, self.over = bytearray(), bytearray(), 0, False
+
+    def add(self, raw):
+        """Keep raw; False when the command must be stopped because it printed too much."""
+        room = self.limit - len(self.start)
+        self.start.extend(raw[:room])
+        rest = raw[room:]
+        if not rest:
+            return True
+        self.over = True
+        if not self.keep_going:
+            return False
+        self.end.extend(rest)
+        surplus = len(self.end) - self.limit // 2
+        if surplus > 0:
+            del self.end[:surplus]
+            self.dropped += surplus
+        return True
+
+    def kept(self):
+        if not self.over or not self.keep_going:
+            return bytes(self.start)
+        total = len(self.start) + self.dropped + len(self.end)
+        half = self.limit // 2 - 128
+        head = bytes(self.start[:half])
+        head = head[: head.rfind(b"\n") + 1] or head
+        whole = bytes(self.start) + bytes(self.end) if not self.dropped else bytes(self.end)
+        tail = whole[-half:]
+        tail = tail[tail.find(b"\n") + 1 :] if b"\n" in tail[:-1] else tail
+        head = head.decode("utf-8", "ignore").encode()
+        tail = tail.decode("utf-8", "ignore").encode()
+        note = ("[Portsmith left out %d bytes of this output here]\n" % (total - len(head) - len(tail))).encode()
+        return head + note + tail
+
+
+def capture(argv, *, data=None, seconds=15, limit=16384, env=None, cwd=None, keep_going=False):
     """Bound streams/lifetime and reap the process group after each command."""
     if os.name == 'nt':
-        return _windows_capture(argv, data=data, seconds=seconds, limit=limit, env=env, cwd=cwd)
+        return _windows_capture(argv, data=data, seconds=seconds, limit=limit, env=env, cwd=cwd, keep_going=keep_going)
     child = subprocess.Popen(argv, stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=cwd, start_new_session=True)
-    buffers = {'stdout': bytearray(), 'stderr': bytearray()}
+    buffers = {'stdout': _Stream(limit, keep_going), 'stderr': _Stream(limit, keep_going)}
     started = time.monotonic()
     offset = 0
     reason = None
@@ -42,9 +88,7 @@ def capture(argv, *, data=None, seconds=15, limit=16384, env=None, cwd=None):
                         if not raw:
                             selection.unregister(key.fileobj)
                             continue
-                        remaining = limit - len(buffers[key.data])
-                        buffers[key.data].extend(raw[:remaining])
-                        if len(raw) > remaining:
+                        if not buffers[key.data].add(raw):
                             reason = 'CLI_OUTPUT_LIMIT'
                             break
                 if reason:
@@ -61,12 +105,12 @@ def capture(argv, *, data=None, seconds=15, limit=16384, env=None, cwd=None):
         for pipe in (child.stdin, child.stdout, child.stderr):
             if pipe and not pipe.closed:
                 pipe.close()
-    return dict(exit_code=code, reason=reason, stdout=bytes(buffers['stdout']),
-                stderr=bytes(buffers['stderr']), child_reaped=True,
+    return dict(exit_code=code, reason=reason, stdout=buffers['stdout'].kept(),
+                stderr=buffers['stderr'].kept(), child_reaped=True,
                 elapsed_seconds=round(time.monotonic() - started, 3))
 
 
-def _windows_capture(argv, *, data, seconds, limit, env, cwd):
+def _windows_capture(argv, *, data, seconds, limit, env, cwd, keep_going=False):
     """Native pipes plus a kill-on-close Windows Job Object for descendants."""
     import ctypes as C
     from ctypes import wintypes as W
@@ -88,7 +132,7 @@ def _windows_capture(argv, *, data, seconds, limit, env, cwd):
     if not job or not kernel.SetInformationJobObject(job,9,C.byref(info),C.sizeof(info)):
         if job:kernel.CloseHandle(job)
         raise Refused('Windows process-tree cleanup could not be armed; no command was started.')
-    child=None;threads=[];buffers={'stdout':bytearray(),'stderr':bytearray()};overflow=threading.Event();started=time.monotonic();reason=None
+    child=None;threads=[];buffers={'stdout':_Stream(limit,keep_going),'stderr':_Stream(limit,keep_going)};overflow=threading.Event();started=time.monotonic();reason=None
     try:
         child=subprocess.Popen(argv,stdin=subprocess.PIPE if data is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env,cwd=cwd,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
@@ -99,8 +143,7 @@ def _windows_capture(argv, *, data, seconds, limit, env, cwd):
             while True:
                 chunk=pipe.read(4096)
                 if not chunk:break
-                remaining=limit-len(buffers[label]);buffers[label].extend(chunk[:remaining])
-                if len(chunk)>remaining:overflow.set()
+                if not buffers[label].add(chunk):overflow.set()
         for label in buffers:
             thread=threading.Thread(target=read,args=(getattr(child,label),label),daemon=True);thread.start();threads.append(thread)
         def write():
@@ -122,4 +165,4 @@ def _windows_capture(argv, *, data, seconds, limit, env, cwd):
             for pipe in (child.stdin,child.stdout,child.stderr):
                 if pipe and not pipe.closed:pipe.close()
     if overflow.is_set():reason=reason or 'CLI_OUTPUT_LIMIT'
-    return dict(exit_code=code,reason=reason,stdout=bytes(buffers['stdout']),stderr=bytes(buffers['stderr']),child_reaped=True,elapsed_seconds=round(time.monotonic()-started,3))
+    return dict(exit_code=code,reason=reason,stdout=buffers['stdout'].kept(),stderr=buffers['stderr'].kept(),child_reaped=True,elapsed_seconds=round(time.monotonic()-started,3))

@@ -17,7 +17,13 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
+# Earlier releases that still run new checks. v19 only refuses a project with a required package behind a
+# switch that is off. v18b refuses those too, has smaller limits, and runs up to ten chosen tests.
+V19 = "native-larger-projects-v19"
+V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V19: "worker_larger_projects_v19.zip",
+    V18B: "worker_runtime_evidence_v18b.zip",
     "native-optional-packages-v18": "worker_optional_packages_v18.zip",
     "native-compiler-short-names-v17": "worker_compiler_short_names_v17.zip",
     "native-windows-msvc-mode-v16": "worker_windows_msvc_mode_v16.zip",

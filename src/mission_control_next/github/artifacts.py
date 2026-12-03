@@ -13,10 +13,11 @@ class EmptyArchive(ValueError):
     """A ZIP with nothing in it. GitHub sends one as the log of a run that never started."""
 
 
-ZIP_BYTES = 32 * 1048576
-EXPANDED_BYTES = 64 * 1048576
-MEMBER_BYTES = 32 * 1048576
-ENTRIES = 2048
+# At least what the build helper may keep (wire.LIMITS: artifact_bytes and artifact_files).
+ZIP_BYTES = 64 * 1048576
+EXPANDED_BYTES = 128 * 1048576
+MEMBER_BYTES = 64 * 1048576
+ENTRIES = 8192
 
 
 def read_archive(raw: bytes) -> Any:

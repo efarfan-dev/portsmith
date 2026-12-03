@@ -699,6 +699,6 @@ def _project_level_findings(
     if len(files) > wire.SOURCE_FILES or sum(r["size"] for r in files.values()) > wire.LIMITS["source_bytes"]:
         issue(
             "planned_execution_limit",
-            "Upload is preserved, but exceeds the 2000-file/4-MiB execution scope. Review a complete smaller scope before execution.",
+            "Upload is preserved, but exceeds the 4000-file/16-MiB execution scope. Review a complete smaller scope before execution.",
         )
     return project_type, managers

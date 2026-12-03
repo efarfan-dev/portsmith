@@ -213,6 +213,7 @@ function reviewChecks(opener, value, controls, run) {
   }
   function draw() {
     const cases = checkRows(value.plan), count = cases.length, scope = value.execution_scope;
+    const most = value.plan.own_tests_only && value.plan.check_limit || 10;
     const toolbar = el("div",null,"check-manager-tools");
     const meter = el("h3");
     meter.append(el("strong",count),count === 1 ? " check selected" : " checks selected");
@@ -227,17 +228,17 @@ function reviewChecks(opener, value, controls, run) {
     if (editing) {
       const generate = button(value.plan.own_tests_only ? "Add next test" : "Generate a check",() => change("baseline_generate",{}),"secondary generate-check");
       generate.prepend(icon("plus"));
-      generate.disabled = count >= 10;
+      generate.disabled = count >= most;
       toolbar.append(generate);
     }
     checklist.append(toolbar);
-    if (editing) checklist.append(el("p",(value.plan.own_tests_only ? "These checks are the project's own tests. Keep 1–10." : "Keep 5–10 checks.") + " Adding or removing a check updates this baseline immediately.","helper"));
+    if (editing) checklist.append(el("p",(value.plan.own_tests_only ? "These checks are the project's own tests. Keep 1–" + most + "." : "Keep 5–10 checks.") + " Adding or removing a check updates this baseline immediately.","helper"));
     checklist.append(checkList(value,{cases,selected:true,removeCase:editing ? id=>change("baseline_delete",{id}) : null,explain}));
     modal.body.replaceChildren();
     footer.replaceChildren();
     if (!run) {
       modal.body.append(checklist);
-      if (scope.needs_check_worker) modal.body.append(link("Review worker update in Settings","/settings.html"));
+      if (scope.needs_check_worker) modal.body.append(link("Review helper update in Settings","/settings.html"));
       const review = button("Review baseline run", () => {
         modal.dialog.close();
         reviewChecks(currentOpener() || opener,value,controls,true);
@@ -261,7 +262,7 @@ function reviewChecks(opener, value, controls, run) {
       approve.append(icon("arrow"));
       footer.append(executionLimits(scope.limits || {}), approve);
     } else {
-      const issue = scope.needs_check_worker ? "Update the execution worker to run the selected CTest checks."
+      const issue = scope.needs_check_worker ? "Your build helper is too old to run the tests you chose. Update it in Settings."
         : !scope.repository ? "To run the baseline, get the GitHub CLI if needed and connect GitHub in Settings."
         : !scope.runner ? "Select an original platform with a configured runner." : value.plan.missing_configuration.join(" ");
       footer.append(el("p", issue || "Execution commands are unavailable for this plan."),

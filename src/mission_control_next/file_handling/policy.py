@@ -41,8 +41,8 @@ LIMITS = {
     "upload_bytes": 16 * 1024 * 1024,
     "expanded_bytes": 64 * 1024 * 1024,
     "file_bytes": 8 * 1024 * 1024,
-    "files": 2048,
-    "archive_entries": 4096,
+    "files": 4096,
+    "archive_entries": 8192,
     "path_bytes": 1024,
     "path_depth": 32,
 }

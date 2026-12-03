@@ -231,7 +231,9 @@ class RuntimeAndEvidence(unittest.TestCase):
         binding = dict(self.binding, worker={"files": {name: wire.sha(raw) for name, raw in old_files.items()}})
         older = worker.protocol(binding)
         self.assertEqual(older.WORKER_RELEASE, V18)
-        self.assertEqual(older.LIMITS, wire.LIMITS)
+        # Its limits were the newest ones until v19 raised them. They must still be known, and be its own.
+        self.assertIn(older.LIMITS, wire.EARLIER_LIMITS)
+        self.assertEqual((older.LIMITS["source_bytes"], older.LIMITS["artifact_bytes"]), (4 * 1048576, 32 * 1048576))
         files = project()
         plan, selected = self.plan(files)
         request = a_request(older, selected, plan["configuration"], plan["checks"], PLATFORM)

@@ -431,6 +431,8 @@ def baseline_plan(
         value["warnings"].append(
             "Choose the original environment only if you want to execute its baseline. Source-only analysis can continue without it."
         )
+    helper = connected_limits(settings.load(workspace).get("github") or {})
+    guided_checks.allow_more_tests(value, helper.get("tests", guided_checks.MAXIMUM))
     return guided_checks.prepare(value, execution_files)
 
 
@@ -575,16 +577,24 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     )
     if pending_upgrade:
         decision_hash = identity([decision_hash, preview_plan])
-    if (
-        preview_plan
-        and github.get("worker")
-        and any(c["command"][0] == "{ctest}" and len(c["command"]) > 1 for c in preview_plan["checks"])
-    ):
-        from mission_control_next.github.worker import bundle
+    named = max(
+        (len(c["command"]) - 1 for c in (preview_plan or {}).get("checks", []) if c["command"][0] == "{ctest}"),
+        default=0,
+    )
+    # Helpers before this one stop at a required package, even one behind a switch that is off.
+    kept_off = bool((preview_plan or {}).get("packages_kept_off"))
+    if (named or kept_off) and github.get("worker"):
+        from mission_control_next.github.worker import V18B, V19, bundle
 
-        producer = bundle(github["repository"]["full_name"])["backend/app/project_ci.py"]
-        execution_scope["needs_check_worker"] = github["worker"]["files"].get("backend/app/project_ci.py") != sha256(
-            producer
+        # v19 runs chosen tests exactly as the current helper does, and v18b up to ten of them, so nobody
+        # has to update for those.
+        releases = (None,) if kept_off else (None, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V19)
+        producers = {
+            sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
+            for release in releases
+        }
+        execution_scope["needs_check_worker"] = (
+            github["worker"]["files"].get("backend/app/project_ci.py") not in producers
         )
     from mission_control_next.workflow.guided.portable_baseline import capture_name
 
@@ -785,9 +795,9 @@ def _execution_scope(
             if current["stage"] == "baseline"
             else root["document"]["target"]
         ),
-        # This page already presents the time and payload limits. The include cap belongs to
-        # the worker request and must not alter the page record when no worker was selected.
-        limits={key: cap for key, cap in limits.items() if key != "include_dirs"},
+        # This page already presents the time and payload limits. The other caps belong to the
+        # worker request and must not alter the page record when no worker was selected.
+        limits={key: cap for key, cap in limits.items() if key in wire.SHOWN_LIMITS},
     )
     failed = next(
         (
@@ -1245,9 +1255,7 @@ def _execution_binding_for(
     if decision == "baseline_without_sanitizer":
         decision = "baseline_capture"
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
-        raise ValueError(
-            "Review the GitHub Actions worker update in Settings to run a selection of named CTest checks."
-        )
+        raise ValueError("Your build helper is too old for this check. Update it in Settings first.")
     if decision == "baseline_capture" and value["plan"].get("original") not in wire.PLATFORMS:
         raise ValueError(
             "Choose the original environment in Edit baseline before its GitHub check. The no-GitHub path remains available."

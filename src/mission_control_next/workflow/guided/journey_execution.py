@@ -11,6 +11,7 @@ from mission_control_next.github.artifacts import read_archive
 from mission_control_next.storage import project_store
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.workflow.records import journal
+from mission_control_next.baseline_creation import guided_checks
 from mission_control_next.baseline_creation.observations import summarize
 
 
@@ -77,6 +78,8 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-larger-projects-v19",
+            "native-runtime-evidence-v18b",
             "native-optional-packages-v18",
             "native-compiler-short-names-v17",
             "native-windows-msvc-mode-v16",
@@ -388,9 +391,9 @@ def _verify_and_record(
         ]
         try:
             if value["plan"].get("own_tests_only"):
-                # A library's checks are its own tests, one to ten of them, and nothing else ran.
+                # A library's checks are its own tests, up to its plan's limit, and nothing else ran.
                 reviewed = sorted(case["name"] for case in value["plan"]["baseline_cases"])
-                if not 1 <= len(names) <= 10 or sorted(names) != reviewed:
+                if not 1 <= len(names) <= guided_checks.most(value["plan"]) or sorted(names) != reviewed:
                     raise ValueError("The project's tests that ran differ from the reviewed checks.")
             else:
                 validate_case_names(value["plan"]["baseline_cases"], names)

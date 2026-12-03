@@ -245,6 +245,24 @@ class CompilerEvidence(unittest.TestCase):
                 self.assertEqual(summary["outcome"], "execution_resource_or_cleanup_failure")
                 self.assertEqual(summary["compilation"]["succeeded"], reaped)
 
+    def test_each_helpers_compile_database_is_read_up_to_its_own_size(self):
+        """A saved summary is made again when its run is opened, so an earlier run must keep its limit."""
+        member, newest = "retained/build/compile_commands.json", self.plan
+        earlier = deepcopy(newest)
+        request = earlier["request"]
+        request["capture_plan"]["runner"]["limits"] = wire._V18
+        request["capture_plan_sha256"] = wire.identity(request["capture_plan"])
+        request["review_sha256"] = wire.identity({k: v for k, v in request.items() if k != "review_sha256"})
+        stages = [self.stage("configure"), self.stage("build")]
+        for plan, mebibytes in ((earlier, 1), (newest, 4)):
+            for over in (0, 1):
+                with self.subTest(limit=mebibytes, over=over), patch.object(type(self), "plan", plan):
+                    files = {member: b" " * (mebibytes * 1048576 + over)}
+                    found = self.summarize(stages, files)["compile_commands"]["unexamined_databases"]
+                    self.assertEqual([issue["member"] for issue in found], [member])
+                    said = "Compile database exceeds the %d MiB parsing limit." % mebibytes
+                    (self.assertIn if over else self.assertNotIn)(said, found[0]["reason"])
+
     def test_a_bad_compile_database_contributes_no_rows_and_a_database_is_not_a_build_log(self):
         good = "retained/build/compile_commands.json"
         bad = "retained/build/other/compile_commands.json"
@@ -256,7 +274,7 @@ class CompilerEvidence(unittest.TestCase):
         files = {
             good: json.dumps([delta, unseen]).encode(),
             bad: json.dumps([calibration, dict(delta, arguments=["clang++", "-o"])]).encode(),
-            large: b" " * 1048577,
+            large: b" " * (4 * 1048576 + 1),
         }
         build = self.stage(
             "build",
@@ -269,7 +287,7 @@ class CompilerEvidence(unittest.TestCase):
             [(issue["member"], issue["sha256"]) for issue in database["unexamined_databases"]],
             [(bad, sha256(files[bad])), (large, sha256(files[large]))],
         )
-        self.assertIn("1 MiB", database["unexamined_databases"][1]["reason"])
+        self.assertIn("4 MiB", database["unexamined_databases"][1]["reason"])
         self.assertEqual(
             [(row["source"]["execution_path"], row["build_stream_lines"]) for row in database["contexts"]],
             [("src/delta.cpp", [2]), ("src/main.cpp", [])],

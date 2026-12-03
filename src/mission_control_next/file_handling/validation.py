@@ -170,7 +170,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                 entries = archive.infolist()
                 if not entries or len(entries) > policy.LIMITS["archive_entries"]:
                     raise UploadError(
-                        "That ZIP is empty or holds more than 4096 items. Choose a smaller part of the project."
+                        "That ZIP is empty or holds more than 8192 items. Choose a smaller part of the project."
                     )
                 for entry in entries:
                     if entry.orig_filename != entry.filename:
@@ -219,7 +219,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                             "That ZIP unpacks to more than 64 MB, or holds a file larger than 8 MB. Nothing was added. Choose a smaller part of the project."
                         )
                     if len(files) >= policy.LIMITS["files"]:
-                        raise UploadError("That ZIP holds more than 2048 files. Choose a smaller part of the project.")
+                        raise UploadError("That ZIP holds more than 4096 files. Choose a smaller part of the project.")
                     with archive.open(entry) as stream:
                         data = stream.read(policy.LIMITS["file_bytes"] + 1)
                     if len(data) != entry.file_size or len(data) > policy.LIMITS["file_bytes"]:

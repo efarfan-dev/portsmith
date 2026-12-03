@@ -17,7 +17,7 @@ CONTROL = re.compile(
 
 
 # The reading view sends a file's tokens to a model, so it takes files of up to this many. The include
-# check only reads them, and a project is at most 4 MiB, so it takes any file a project can hold:
+# check only reads them, so it takes far more. A file with more than that is left out and named:
 # pugixml.cpp has 69,698 tokens and was refused by the reading view's limit, with 63 files behind it.
 READING_VIEW_TOKENS = 20000
 INCLUDE_CHECK_TOKENS = 1000000
