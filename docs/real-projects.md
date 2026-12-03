@@ -739,7 +739,12 @@ both. Each was run once.
 
 - **v21 has not run on a real machine.** Its own changes need the owner to publish it first.
 - **No AI request** was made; the repair change was tried with a stand-in model only.
-- **fmt** still needs a plan that leaves out tests a build machine cannot build (CUDA, C++20 modules).
+- **fmt** still needs a plan that leaves out tests a build machine cannot build. The cause is in how
+  planning reads a value that is set only under a condition: fmt sets `CUDA_FOUND` only inside
+  `if (CMAKE_CUDA_COMPILER)`, and `FMT_USE_MODULES` ON only for C++20 or AppleClang, and planning
+  reads both as always set. Reading them as unknown is not enough on its own: planning would then turn
+  `FMT_MODULE` on, which stops fmt's build, and dropping every test behind a condition it cannot settle
+  would also drop 42 of cJSON's 43 tests, which match today. It needs its own change and real runs.
 - **zlib, magic_enum and parson** still stop, for the reasons in the table above.
 
 ## What these runs made us fix
