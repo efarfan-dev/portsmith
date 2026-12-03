@@ -25,6 +25,9 @@ that follow the first six.
 - **A Windows run stopped in the LLVM analysis step by clang-cl's reading of `-Wall` says so** (argh), where it
   said only "The target failed".
 - **A fuzzer told to make up its own inputs is not a check** (yyjson), with a note.
+- **A switch the project sets off is not turned on when other planned tests are built only with it off**
+  (argtable3: `test_static` sits in the `else()` of `if(BUILD_SHARED_LIBS)`). The tests that need it on are
+  set aside, with a note.
 - **magic_enum's tests are read by their real names.** A quoted list passed to a helper function stays one
   argument; what a compiler probe found is not turned on as a switch; a test built only with a CMake generator
   one of the two machines does not use is left out; and a test in a folder that only another test builds,

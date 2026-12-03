@@ -690,7 +690,7 @@ the owner approved for the night.
 
 Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
-is local and costs nothing; the real runs below used 32 of the 40 GitHub builds the owner approved, and
+is local and costs nothing; the real runs below used 34 of the 40 GitHub builds the owner approved, and
 no AI request.
 
 **The helper installed in the build repository was not one the app on main knew.** Release 19
@@ -728,7 +728,7 @@ machines; teaching the shared package rule that is a helper change for a v22.
 | SPSCQueue | v21 | Built and ran on both machines. Its output **differs only in a measured time** ("5 ns/iter" against "9 ns/iter"). A second run, with the new app, named those lines itself ("7 ns/iter" against "12 ns/iter") | not run |
 | frozen | v21 | Built and ran on both machines. Its output **differs only in a random seed** it prints | not run |
 | base64 | v21 | Configured and built on Linux x64. Both its tests then stopped with an illegal instruction there, in the project's own processor-specific code, so it never reached ARM64 | not run |
-| argtable3 | v21 | **Its build ran its own script**, which stopped with Error 126 before. One planned test, `test_static`, is only built when the project builds static libraries, so the tests that ran differ from the plan | not run |
+| argtable3 | v21 | First run: **its build ran its own script**, which stopped with Error 126 before; but the plan had turned `BUILD_SHARED_LIBS` on for `test_shared`, so `test_static`, also planned, was never built. With planning fixed, the switch stays off as the project sets it: **same behaviour, 3 of 3 tests** | not run |
 | yyjson | v21 | Its only planned test was a fuzzer, which ran out of time. It is no longer planned | not run |
 | utf8.h | v21 | **Built from the top with the CMakeLists.txt Portsmith writes**, with its own `-Weverything -Werror`. First run: Portsmith's undefined-behaviour sanitizer stopped its tests on Linux x64 on a real report in its test code, a call through a pointer of the wrong function type (`char8_t*` against `char*`). Run again with the sanitizer off, as the app offers: **both tests passed on both machines**; `utf8_no_malloc_test` differs only in the times it prints ("672ns" against "392ns"), and what `utf8_test` printed was kept only in part and not compared | not run |
 | magic_enum | v21 | First run: its plan named a source file as a test, and the run stopped looking for a program of that name. **Second run, with planning fixed: configured, built, and all 25 chosen tests passed on Linux x64.** The run then stopped keeping its evidence: the helper keeps every file a build makes, and magic_enum's 90 test programs are more than a run may keep. Keeping build outputs only while they fit, as v21 does for LLVM files, is a helper change | not run |
@@ -754,6 +754,8 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 - **A fuzzer told to make up inputs is not a check** (yyjson).
 - **A project whose only CMake build sits below its top folder and uses files above it is planned from the
   top**, with a CMakeLists.txt Portsmith writes there that only adds that folder (utf8.h).
+- **A switch the project sets off stays off when other planned tests are built only with it off**; the tests
+  that need it on are set aside, with a note (argtable3's `test_shared`).
 - **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
   Makefile needs that is not in the upload is named.
 - **Tests that build a separate CMake project are left out of the checks** (fmt's five).
@@ -764,10 +766,10 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 
 - **No AI request** was made; the repair change was tried with a stand-in model only.
 - **Every result above is one run.** None was repeated to see whether it always comes out the same.
-- **fmt and argtable3** still plan a test a build machine does not build. The cause is in how planning
-  reads a value that is set only under a condition: fmt sets `CUDA_FOUND` only inside
-  `if (CMAKE_CUDA_COMPILER)`, and `FMT_USE_MODULES` ON only for C++20 or AppleClang, and planning
-  reads both as always set; argtable3 builds `test_static` only `if(NOT BUILD_SHARED_LIBS)`. Reading them
+- **fmt** still plans tests a build machine does not build. The cause is in how planning reads a value
+  that is set only under a condition: fmt sets `CUDA_FOUND` only inside `if (CMAKE_CUDA_COMPILER)`, and
+  `FMT_USE_MODULES` ON only for C++20 or AppleClang, and planning reads both as always set. (argtable3 had
+  a different cause, a switch turned on that other planned tests need off, and it is fixed.) Reading them
   as unknown is not enough on its own: planning would then turn `FMT_MODULE` on, which stops fmt's build,
   and dropping every test behind a condition it cannot settle would also drop 42 of cJSON's 43 tests,
   which match today. It needs its own change and real runs.

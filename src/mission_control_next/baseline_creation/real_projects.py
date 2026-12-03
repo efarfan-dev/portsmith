@@ -441,7 +441,31 @@ def fuzzes(arguments: list) -> bool:
     return any(isinstance(a, str) and a.startswith(LIBFUZZER_OPTIONS) for a in arguments)
 
 
-def _set_aside_notes(packaging: list, fuzzing: list, generated: list) -> list:
+def _either_way(reading: Any, named: list) -> dict[str, list[str]]:
+    """{switch: [tests]} for tests built only with one of the project's own switches on, when the project sets
+    that switch off and other tests are built only with it off. The switch stays as the project sets it:
+    argtable3's test_static is built in the else() of if(BUILD_SHARED_LIBS), and turning the switch on for
+    test_shared left it out of the build."""
+    off = set()
+    for test in named:
+        for condition in test["conditions"]:
+            negated = re.fullmatch(
+                r"not \(([A-Za-z_][A-Za-z0-9_]{0,63})\)|NOT ([A-Za-z_][A-Za-z0-9_]{0,63})", condition
+            )
+            if negated:
+                off.add(negated[1] or negated[2])
+    found: dict[str, list[str]] = {}
+    for switch in sorted(off):
+        if reading.options.get(switch) is not False:
+            continue
+        on = (switch, "not (NOT %s)" % switch)  # if(S), or the else() of if(NOT S)
+        names = [cmake_reading.test_name(t["arguments"]) or "" for t in named if set(on) & set(t["conditions"])]
+        if names:
+            found[switch] = names
+    return found
+
+
+def _set_aside_notes(packaging: list, fuzzing: list, generated: list, either: dict) -> list:
     """One sentence for the tests set aside because they are not the kind that can be compared."""
     notes = []
     if packaging:
@@ -476,6 +500,18 @@ def _set_aside_notes(packaging: list, fuzzing: list, generated: list) -> list:
                 " is" if len(generated) == 1 else "s are",
                 ", ".join(generated[:8]),
                 "it is" if len(generated) == 1 else "they are",
+            )
+        )
+    for switch, names in either.items():
+        notes.append(
+            "%d test%s only built with the project's own switch %s on (%s), and other tests only with it off. The "
+            "project sets it off, so it stays off and %s not among the checks."
+            % (
+                len(names),
+                " is" if len(names) == 1 else "s are",
+                switch,
+                ", ".join(names[:8]),
+                "that test is" if len(names) == 1 else "those tests are",
             )
         )
     return notes
@@ -568,6 +604,9 @@ def library_tests(
     ]
     elsewhere = here + there + under_valgrind + never + packaging + fuzzing + generated
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
+    either = _either_way(reading, named)
+    elsewhere += [name for names in either.values() for name in names if name not in elsewhere]
+    named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     behind = _behind_packages(reading, named, outside or set())
     elsewhere += [name for _, names in behind.values() for name in names if name not in elsewhere]
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
@@ -581,7 +620,7 @@ def library_tests(
     if elsewhere:
         result["elsewhere"] = elsewhere
     result["notes"] += _left_out_notes(reading, here, never, under_valgrind, there, behind, separate, apart)
-    result["notes"] += _set_aside_notes(packaging, fuzzing, generated)
+    result["notes"] += _set_aside_notes(packaging, fuzzing, generated, either)
     if apart:
         result["apart"] = apart
     if extra:
