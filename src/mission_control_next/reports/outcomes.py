@@ -68,7 +68,13 @@ _PART_KEPT = _PART_KEPT_BEFORE + ("test output was removed since it exceeds the 
 # Saved with a result made under these rules. A result without it is read as it was made.
 _PARTIAL_OUTPUT_RULES = "output-kept-in-part-is-not-compared-v2"
 _CMAKE_TIMING_RULES = "cmake-elapsed-times-v3"
-OUTPUT_RULES = _CMAKE_TIMING_RULES
+# The same comparison as v3. A result made under it also names, for each check that differed only in
+# the numbers it printed, the first lines that differ (`numbers_only`). On 3 December SPSCQueue printed
+# "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64, and frozen printed a different random seed; the run
+# said only that the output differed. The verdict stays exact: a wrong answer can be a number too.
+_NUMBERS_SHOWN_RULES = "numbers-only-differences-shown-v4"
+_TIMING_IGNORED = (_CMAKE_TIMING_RULES, _NUMBERS_SHOWN_RULES)
+OUTPUT_RULES = _NUMBERS_SHOWN_RULES
 
 # Capture the whole prefix and only discard the numeric field. Splitting preserves the
 # exact prefix, spacing, units and line endings, and cannot collide with a printed placeholder.
@@ -81,7 +87,7 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
     With `rules` and `not_kept`, the names of tests whose output CTest kept only in part are added
     to `not_kept`: their output cannot be compared, which is not the same as it being absent.
     """
-    markers = _PART_KEPT if rules in (_PARTIAL_OUTPUT_RULES, _CMAKE_TIMING_RULES) else _PART_KEPT_BEFORE
+    markers = _PART_KEPT if rules in (_PARTIAL_OUTPUT_RULES, *_TIMING_IGNORED) else _PART_KEPT_BEFORE
     values = {}
     for stage in stages:
         if stage.get("phase") != "check" or stage.get("reason"):
@@ -118,12 +124,42 @@ def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
     """Compare the observed streams and exit status under the run's recorded rules."""
     if left == right:
         return True
-    if rules != _CMAKE_TIMING_RULES or left[2] != right[2]:
+    if rules not in _TIMING_IGNORED or left[2] != right[2]:
         return False
     return all(
         a == b or isinstance(a, str) and isinstance(b, str) and _CMAKE_ELAPSED.split(a) == _CMAKE_ELAPSED.split(b)
         for a, b in zip(left[:2], right[:2])
     )
+
+
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+NUMBER_LINES = 3
+
+
+def numbers_only(left: tuple, right: tuple) -> list:
+    """The first lines that differ, when two outputs differ only in the numbers they print ([] otherwise).
+
+    Exit status equal, the same lines in the same order, and each line the same once every number in it
+    is set aside. Only lines are given back, at most three, each cut to 160 characters.
+    """
+    if left == right or left[2] != right[2]:
+        return []
+    lines = []
+    for a, b in zip(left[:2], right[:2]):
+        if a == b:
+            continue
+        if not isinstance(a, str) or not isinstance(b, str):
+            return []
+        first, second = a.splitlines(keepends=True), b.splitlines(keepends=True)
+        if len(first) != len(second):
+            return []
+        for x, y in zip(first, second):
+            if x == y:
+                continue
+            if _NUMBER.split(x) != _NUMBER.split(y):
+                return []
+            lines.append([x.rstrip("\r\n")[:160], y.rstrip("\r\n")[:160]])
+    return lines[:NUMBER_LINES]
 
 
 def compare_outputs(
@@ -143,6 +179,10 @@ def compare_outputs(
     result = dict(complete=bool(names) and not missing, different=different, missing=missing)
     if partly:
         result["not_kept"] = partly
+    if rules == _NUMBERS_SHOWN_RULES:
+        shown = {name: numbers_only(left[name], right[name]) for name in different}
+        if any(shown.values()):
+            result["numbers_only"] = {name: lines for name, lines in shown.items() if lines}
     if rules:
         result["rules"] = rules
     return result
@@ -251,10 +291,18 @@ def describe(
             elif proof["different"]:
                 heading = proof["different"][0] + " differed on " + target_name
                 name = proof["different"][0]
-                detail = (
-                    f'{original_name} returned {left[name][0].strip()[:140] or "(empty)"}. {target_name} returned {right[name][0].strip()[:140] or "(empty)"}. '
-                    + detail
-                )
+                lines = (proof.get("numbers_only") or {}).get(name)
+                if lines:
+                    # Only for a result made under v4: the lines that differ, not the start of each output.
+                    detail = (
+                        f"Only numbers differ. {original_name} printed “{lines[0][0].strip()}”; "
+                        f"{target_name} printed “{lines[0][1].strip()}”. " + detail
+                    )
+                else:
+                    detail = (
+                        f'{original_name} returned {left[name][0].strip()[:140] or "(empty)"}. {target_name} returned {right[name][0].strip()[:140] or "(empty)"}. '
+                        + detail
+                    )
             elif checks_passed:
                 heading = f"{passed}/{len(actual)} target checks passed on {target_name}"
             else:

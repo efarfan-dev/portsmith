@@ -496,7 +496,7 @@ class ProjectsOfRealSize(unittest.TestCase):
         for files in (too_many, one_too_large):
             with self.assertRaises(ValueError) as refused:
                 github.wire.source_files(files)
-            self.assertIn("at most 2000", str(refused.exception))
+            self.assertIn("at most 4000 files, 2 MiB a file and 16 MiB in all", str(refused.exception))
 
     def test_builds_recorded_before_logs_could_be_longer_keep_their_limits(self):
         from mission_control_next.github import worker
@@ -816,7 +816,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-runtime-evidence-v18b")
+        self.assertEqual(environment["worker_release"], "native-results-that-fit-v22")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -866,16 +866,16 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
 
         from mission_control_next.github import worker
 
-        allowed = set(re.findall(r'"(native-[a-z0-9-]+-v\d+)"', inspect.getsource(journey_execution.prepare)))
+        allowed = set(re.findall(r'"(native-[a-z0-9-]+-v\d+[a-z]?)"', inspect.getsource(journey_execution.prepare)))
         self.assertIn(V15, allowed)
         for release in worker.ARCHIVES:
             with self.subTest(release):
                 protocol = released(release)
-                number = int(re.search(r"-v(\d+)$", release)[1])
+                number = int(re.search(r"-v(\d+)[a-z]?$", release)[1])
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-runtime-evidence-v18b")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-results-that-fit-v22")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):

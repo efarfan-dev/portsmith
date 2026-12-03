@@ -114,7 +114,7 @@ def store_build(workspace: Path, plan_id: Any) -> Any:
     payload["cache/provenance.json"] = wire.encode(provenance)
     archive = pack(payload)
     if len(archive) > wire.LIMITS["artifact_bytes"]:
-        raise ValueError("Cache artifact exceeds the 32 MiB limit; no partial entry was saved.")
+        raise ValueError("Cache artifact exceeds the 64 MiB limit; no partial entry was saved.")
     if read_archive(archive) != payload:
         raise IntegrityError("Cached artifact failed bounded archive validation before admission.")
     document = dict(

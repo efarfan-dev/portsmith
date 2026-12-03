@@ -90,7 +90,10 @@ class AFolderChosenOnlyWhenNothingElseHasChosen(Planned):
     def test_anything_else_is_still_not_known(self):
         for guard in (
             GUARD.replace(b"NOT DEFINED", b"not defined"),  # CMake's words are upper case; this is not one
-            GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"OUR_OUTPUT_DIRECTORY)"),
+            # A name of the project's own that may or may not be set when the condition is read. (This was a
+            # name nothing sets; on the build machines that one is never defined, so its branch is known to run.)
+            b"if(FAST)\n  set(OUR_OUTPUT_DIRECTORY x)\nendif()\n"
+            + GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"OUR_OUTPUT_DIRECTORY)"),
             GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"CMAKE_RUNTIME_OUTPUT_DIRECTORY AND FAST)"),
         ):
             with self.subTest(guard=guard):

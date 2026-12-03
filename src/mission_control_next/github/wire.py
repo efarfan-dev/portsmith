@@ -58,10 +58,22 @@ _UP_TO_V17 = dict(
     artifact_bytes=32 * 1048576,
     retries=0,
 )
-LIMITS = dict(_UP_TO_V17, include_dirs=20)
-# A project of real size: up to 2000 files, 1 MiB a file, 4 MiB in all (LIMITS["source_bytes"]).
-SOURCE_FILES = 2000
-SOURCE_FILE_BYTES = 1048576
+_V18 = dict(_UP_TO_V17, include_dirs=20)
+# A project of real size: up to 4000 files, 2 MiB a file, 16 MiB in all. A result holds the source
+# twice, in its report and as files, so 16 MiB of source is about 38 MiB before anything is built.
+LIMITS = dict(
+    _V18,
+    source_bytes=16 * 1048576,
+    artifact_bytes=64 * 1048576,
+    source_files=4000,
+    source_file_bytes=2 * 1048576,
+    artifact_files=8192,
+    tests=25,
+)
+# The limits a check's page shows. They are the same eight for every release of the helper.
+SHOWN_LIMITS = tuple(_UP_TO_V17)
+SOURCE_FILES = LIMITS["source_files"]
+SOURCE_FILE_BYTES = LIMITS["source_file_bytes"]
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
 # it; a larger one is uploaded to the build repository first and fetched by its fingerprint
 # (github/jobs.py: GitHub.dispatch; worker: tools/ci/project_execution.py: reviewed_request).
@@ -69,8 +81,8 @@ SOURCE_FILE_BYTES = 1048576
 SOURCE_UNITS = 256
 SOURCE_UNITS_TEXT = 20000
 INLINE_REQUEST = 60000
-REFERENCE_BYTES = 8 * 1048576
-REQUEST_BYTES = 16 * 1048576
+REFERENCE_BYTES = 24 * 1048576
+REQUEST_BYTES = 32 * 1048576
 # App side only (the worker's own copy has no need of it): limits of earlier reviewed workers.
 # A request reviewed for one of those workers keeps its limits. It runs at that worker's immutable
 # tag, which enforces them, so the app must go on recognising such requests after the limits rise.
@@ -87,7 +99,10 @@ _UP_TO_V11 = dict(
 # Workers v12 and v13 already took projects of real size, but cut any command off once it had
 # printed 16 KiB. A verbose build of a few dozen files prints more than that.
 _UP_TO_V13 = dict(_UP_TO_V11, build_seconds=900, check_seconds=300, source_bytes=4 * 1048576)
-EARLIER_LIMITS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13, _UP_TO_V17)
+# Up to v17 the commands were different too, not only the limits. v18 and v18b build and test exactly as
+# v19 does, so a request made for them keeps its smaller limits and today's commands.
+_EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13, _UP_TO_V17)
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -95,7 +110,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-runtime-evidence-v18b"
+WORKER_RELEASE = "native-results-that-fit-v22"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -150,7 +165,7 @@ def source_files(files):
         and 0 < len(files) <= SOURCE_FILES
         and all(isinstance(v, bytes) and len(v) <= SOURCE_FILE_BYTES for v in files.values())
         and sum(len(v) for v in files.values()) <= LIMITS["source_bytes"],
-        "GitHub execution supports at most 2000 files, 1 MiB a file and 4 MiB in all; reduce the submitted execution scope.",
+        "GitHub execution supports at most 4000 files, 2 MiB a file and 16 MiB in all; reduce the submitted execution scope.",
     )
     require(
         len({n.casefold() for n in files}) == len(files),
@@ -185,8 +200,11 @@ _CMAKE_TOKENS = re.compile(
 _PACKAGE_NAME = re.compile(r"[A-Za-z0-9_.+-]+")
 
 
-def _cmake_declarations(text):
-    """Read literal commands as data, including arguments across lines and past comments."""
+def _cmake_declarations(text, wanted=("find_package", "project", "add_library")):
+    """Read literal commands as data, including arguments across lines and past comments.
+
+    With `wanted` None, every command is read, with or without arguments.
+    """
     position, depth, command = 0, 0, ""
     while token := _CMAKE_TOKENS.search(text, position):
         raw = token[0]
@@ -212,19 +230,175 @@ def _cmake_declarations(text):
                 depth += 1
             elif depth:
                 depth -= 1
-                if not depth and arguments:
+                if not depth and (arguments or wanted is None and command):
                     yield command, arguments, text[tail : token.start()].strip()
             continue
         if not depth:
             command = raw.lower() if token["bare"] else ""
-        elif command in ("find_package", "project", "add_library"):
+        elif wanted is None or command in wanted:
             if not arguments:
                 tail = position
             arguments.append(literal if literal is not None else raw[1:-1] if token["quoted"] else raw)
 
 
-def _cmake_packages(files, *, earlier=False):
-    """List outside packages and whether the helper must leave their resolution to review."""
+_OFF = ("OFF", "NO", "FALSE", "0")
+# Commands that only read a switch. Anything else that names one might set it, so it is not known to be off.
+_ONLY_READ = ("if", "elseif", "else", "endif", "add_feature_info", "mark_as_advanced", "message")
+# Set only by CMake's Xcode generator. The build machines use Ninja or Unix Makefiles, so it is never set (v22):
+# yyjson asks for XCTest, REQUIRED, under if(XCODE) inside its tests switch.
+_GENERATOR_ONLY = ("XCODE",)
+GENERATOR_ONLY = _GENERATOR_ONLY  # app side only: planning words a package these keep off differently
+
+
+def _cmake_switches_off(texts, options):
+    """The switches that stay off, as {(where it is known, its name)}: "" for every file, or one file.
+
+    A switch is off when the project declares it with option(), off by default, the reviewed options do
+    not turn it on, and no other command in any build file names it. One declared with
+    cmake_dependent_option() must be off both when its condition holds and when it does not. A name
+    still holding ${...} can mean different things in different files, so it is only known in the
+    file that declares it. A name built with ${...} somewhere else could be any name that starts and
+    ends the same way. XCODE is off by the same rule, as if declared off in every file. This only
+    decides what is worth trying: the configure step also tells CMake
+    not to look for these packages, and then a required one stops it with an error.
+    """
+    declared, named, built = {}, set(), set()
+    for file, text in texts.items():
+        for command, args, _ in _cmake_declarations(text, None):
+            off = None
+            if command == "option" and args:
+                off = len(args) == 2 or len(args) == 3 and args[2].upper() in _OFF
+                args, used = args[:1], args[2:]
+            elif command == "cmake_dependent_option" and len(args) == 5:
+                off = args[2].upper() in _OFF and args[4].upper() in _OFF
+                args, used = args[:1], args[2:]
+            else:
+                used = [] if command in _ONLY_READ else args
+            if off is not None:
+                declared.setdefault(args[0], []).append((file, off))
+            for argument in used:
+                # Also a name inside a longer argument, such as -DSWITCH=ON or "SWITCH;OTHER".
+                argument = argument.replace("-D", " ")
+                # ${NAME} reads NAME's value and can never set NAME: magic_enum passes its switch on as
+                # "-DMAGIC_ENUM_EXPECT_FMT=${MAGIC_ENUM_MODULE_WITH_FMT}" (v21).
+                named.update(
+                    re.findall(r"[A-Za-z_][A-Za-z0-9_]*", re.sub(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", " ", argument))
+                )
+                for part in re.split(r"[;=\s]", argument):
+                    if "${" in part:
+                        ends = part.partition("${")[0], part.rpartition("}")[2]
+                        if any(ends):
+                            built.add(ends)
+    turned_on = {option.partition("=")[0] for option in options if not option.endswith("=OFF")}
+    unfinished = sum("${" in name for name in declared)
+    if len(declared) * len(built) + unfinished * (len(declared) + len(named) + len(turned_on)) > 1000000:
+        return set()  # far more than anyone writes, and comparing them all would be very slow
+    result = set()
+    for name, rows in declared.items():
+        if name in named or name in turned_on or not all(off for _, off in rows):
+            continue
+        if "${" in name:
+            start, end = name.partition("${")[0], name.rpartition("}")[2]
+            others = named | turned_on | {other for other in declared if other != name}
+            if len(rows) == 1 and not any(other.startswith(start) and other.endswith(end) for other in others):
+                result.add((rows[0][0], name))
+        elif not any(name.startswith(start) and name.endswith(end) for start, end in built):
+            result.add(("", name))
+    for name in _GENERATOR_ONLY:
+        # Off by the same rule as a switch, unless the project declares, sets or builds a name like it.
+        if name not in declared and name not in named and name not in turned_on:
+            if not any(name.startswith(start) and name.endswith(end) for start, end in built):
+                result.add(("", name))
+    return result
+
+
+def _cmake_package_calls(file, text, off):
+    """Every find_package call in a file: its arguments, its text, and the switch that keeps it from running."""
+    blocks = [None]  # for each open if(), the outermost switch that is off, counting those around it
+    for command, args, tail in _cmake_declarations(text, None):
+        if command == "if":
+            name = args[0] if len(args) == 1 else None
+            blocks.append(blocks[-1] or (name if {("", name), (file, name)} & off else None))
+        elif command in ("elseif", "else") and len(blocks) > 1:
+            blocks[-1] = blocks[-2]
+        elif command == "endif" and len(blocks) > 1:
+            blocks.pop()
+        elif command == "find_package" and args:
+            yield args, tail, blocks[-1]
+
+
+# Commands that bring in build files some other way than a written-out add_subdirectory(). With any of them,
+# which build files are read is not known, and no folder is kept off.
+_BRINGS_IN = ("subdirs", "cmake_language", "fetchcontent_makeavailable", "fetchcontent_populate", "externalproject_add")
+
+
+def _cmake_build_file(parent, written):
+    """The CMakeLists.txt that add_subdirectory(written) names from the build file `parent`, or None."""
+    if not written or written.startswith("/") or ":" in written or "$" in written or "\\" in written:
+        return None
+    parts = list(PurePosixPath(parent).parent.parts)
+    for part in written.split("/"):
+        if part == "..":
+            if not parts:
+                return None  # above the project
+            parts.pop()
+        elif part not in ("", "."):
+            parts.append(part)
+    return "/".join(parts + ["CMakeLists.txt"])
+
+
+def _cmake_files_kept_off(texts, off):
+    """The build files that only a switch that is off brings in, as {file: switch}.
+
+    CMake reads a folder's CMakeLists.txt only when an add_subdirectory() names that folder. A file whose every
+    such call is inside an if() for a switch that is off, or in a file that is itself kept off, is never read,
+    and nor is anything it asks for. This is only known when every add_subdirectory() writes its folder out,
+    none sits in a function() or macro() or a .cmake file, and nothing brings in build files another way;
+    otherwise nothing is kept off. As with packages behind a switch, CMake is also told not to look for those
+    packages, so a wrong answer here stops the build with an error.
+    """
+    children = {}  # parent file -> [(child file, switch or None)]
+    for file, text in texts.items():
+        blocks, defining = [None], 0
+        for command, args, _ in _cmake_declarations(text, None):
+            if command in _BRINGS_IN:
+                return {}
+            if command in ("function", "macro"):
+                defining += 1
+            elif command in ("endfunction", "endmacro"):
+                defining = max(0, defining - 1)
+            elif command == "if":
+                name = args[0] if len(args) == 1 else None
+                blocks.append(blocks[-1] or (name if {("", name), (file, name)} & off else None))
+            elif command in ("elseif", "else") and len(blocks) > 1:
+                blocks[-1] = blocks[-2]
+            elif command == "endif" and len(blocks) > 1:
+                blocks.pop()
+            elif command == "add_subdirectory":
+                child = _cmake_build_file(file, args[0]) if args else None
+                if child is None or defining or PurePosixPath(file).name != "CMakeLists.txt":
+                    return {}
+                children.setdefault(file, []).append((child, blocks[-1]))
+    read, waiting = {"CMakeLists.txt"}, ["CMakeLists.txt"]
+    while waiting:
+        for child, switch in children.get(waiting.pop(), ()):
+            if switch is None and child not in read:
+                read.add(child)
+                waiting.append(child)
+    result, changed = {}, True
+    while changed:
+        changed = False
+        for parent, rows in children.items():
+            for child, switch in rows:
+                known = switch or (result.get(parent) if parent not in read else None)
+                if child in texts and child not in read and child not in result and known:
+                    result[child] = known
+                    changed = True
+    return result
+
+
+def _cmake_packages(files, *, earlier=False, options=()):
+    """List outside packages, whether the helper must leave their resolution to review, and those a switch keeps off."""
     root = files.get("CMakeLists.txt", b"").decode()
     if earlier:
         own = {
@@ -236,11 +410,13 @@ def _cmake_packages(files, *, earlier=False):
             for command, args, _ in _cmake_declarations(root)
             if command != "find_package" and _PACKAGE_NAME.fullmatch(args[0])
         }
-    packages = []
-    for name, raw in files.items():
-        if PurePosixPath(name).name != "CMakeLists.txt" and PurePosixPath(name).suffix.lower() != ".cmake":
-            continue
-        text = raw.decode()
+    texts = {
+        name: raw.decode()
+        for name, raw in files.items()
+        if PurePosixPath(name).name == "CMakeLists.txt" or PurePosixPath(name).suffix.lower() == ".cmake"
+    }
+    packages, kept_off = [], {}
+    for text in texts.values():
         if "find_package" not in text.lower():
             continue
         if earlier:
@@ -255,14 +431,38 @@ def _cmake_packages(files, *, earlier=False):
                 if command == "find_package"
             )
         packages.extend((dict(name=name, declaration=tail), required) for name, tail, required in calls)
-    outside = [(p, required) for p, required in packages if p["name"] != "Threads" and p["name"].casefold() not in own]
-    return [p for p, _ in packages], [p for p, _ in outside], any(required for _, required in outside)
+
+    def outside(package):
+        return package["name"] != "Threads" and package["name"].casefold() not in own
+
+    required = any(needed for package, needed in packages if outside(package))
+    if required and not earlier:
+        # Only a project that would stop here is read again, for switches that keep those packages off.
+        off = _cmake_switches_off(texts, options)
+        folders = _cmake_files_kept_off(texts, off) if off else {}
+        calls = (
+            [
+                (args, tail, switch or folders.get(file))
+                for file, text in texts.items()
+                for args, tail, switch in _cmake_package_calls(file, text, off)
+            ]
+            if off
+            else []
+        )
+        required = not off
+        for args, _, switch in calls:
+            if outside(dict(name=args[0])) and ("REQUIRED" in args[1:] or not _PACKAGE_NAME.fullmatch(args[0])):
+                if switch and _PACKAGE_NAME.fullmatch(args[0]):
+                    kept_off.setdefault(args[0], switch)
+                else:
+                    required = True
+    return [p for p, _ in packages], [p for p, _ in packages if outside(p)], required, dict(sorted(kept_off.items()))
 
 
 DEPENDENCY_MANIFESTS = ("conanfile.txt", "conanfile.py", "conan.lock", "vcpkg.json", "vcpkg-configuration.json")
 
 
-def dependency_metadata(files, manager=None, *, earlier=False):
+def dependency_metadata(files, manager=None, *, earlier=False, options=()):
     """Inspect declarations as data; no install, Python recipe import or lookup."""
     original_files = files
     if manager == "conan":
@@ -301,7 +501,9 @@ def dependency_metadata(files, manager=None, *, earlier=False):
         result["per_manager"] = {}
         for chosen in managers:
             try:
-                result["per_manager"][chosen] = dependency_metadata(original_files, chosen, earlier=earlier)
+                result["per_manager"][chosen] = dependency_metadata(
+                    original_files, chosen, earlier=earlier, options=options
+                )
             except (ValueError, KeyError, TypeError) as error:
                 result["per_manager"][chosen] = dict(missing=[str(error)])
         result["declared"] = [r for row in result["per_manager"].values() for r in row.get("declared", [])]
@@ -373,7 +575,7 @@ def dependency_metadata(files, manager=None, *, earlier=False):
             "https://learn.microsoft.com/vcpkg/consume/manifest-mode",
             "https://learn.microsoft.com/vcpkg/reference/vcpkg-json",
         ]
-    found, outside, required = _cmake_packages(files, earlier=earlier)
+    found, outside, required, kept_off = _cmake_packages(files, earlier=earlier, options=options)
     result["cmake_packages"], result["external_packages"] = found, outside
     if not managers and outside:
         if required or result["manifests"]:
@@ -382,6 +584,8 @@ def dependency_metadata(files, manager=None, *, earlier=False):
             )
         else:
             result["optional_packages"] = sorted({package["name"] for package in outside})
+            if kept_off:
+                result["packages_kept_off"] = kept_off
     return result
 
 
@@ -523,7 +727,9 @@ def configuration(files, value, *, earlier=False):
         set(d) == {"manager", "manifest", "tool_version"} and d["manager"] in ("none", "conan", "vcpkg"),
         "Select one existing dependency manager.",
     )
-    metadata = dependency_metadata(files, d["manager"] if d["manager"] != "none" else None, earlier=earlier)
+    metadata = dependency_metadata(
+        files, d["manager"] if d["manager"] != "none" else None, earlier=earlier, options=b.get("options", ())
+    )
     if d["manager"] == "none":
         require(
             not metadata["manifests"]
@@ -637,10 +843,10 @@ def normalize(checks):
         if cmd[0] == "{ctest}":
             require(
                 not c["inputs"]["stdin"]
-                and len(cmd) <= 11
+                and len(cmd) <= 1 + LIMITS["tests"]
                 and len(set(cmd[1:])) == len(cmd) - 1
                 and all(re.fullmatch(r"[A-Za-z0-9_.+:-]{1,96}", n) for n in cmd[1:]),
-                "Select up to ten literal CTest names without arguments or stdin.",
+                "Select up to 25 literal CTest names without arguments or stdin.",
             )
         require(
             isinstance(c["behavior"], str) and 0 < len(c["behavior"]) <= 512,
@@ -937,7 +1143,7 @@ def _configure_steps(
         if d["manager"] == "none" and not earlier:
             argv += [
                 "-DCMAKE_DISABLE_FIND_PACKAGE_" + name + "=TRUE"
-                for name in dependency_metadata(files).get("optional_packages", [])
+                for name in dependency_metadata(files, options=b.get("options", ())).get("optional_packages", [])
             ]
         add("configure", argv)
         add(
@@ -1265,9 +1471,9 @@ def validate(value, *, historical=True):
         p["manifest"] == manifest(files) and p["source_sha256"] == identity(manifest(files)),
         "Source bytes differ from the reviewed immutable revision.",
     )
-    earlier = r.get("limits") in EARLIER_LIMITS
+    earlier = r.get("limits") in _EARLIER_COMMANDS
     expected = describe(files, p["checks"], p["platform"], p["nonce"], r["config"], earlier=earlier)
-    if earlier:
+    if r.get("limits") in EARLIER_LIMITS:
         expected = dict(expected, limits=r["limits"])
     # A request reviewed for a helper up to v15 has its toolchain without the CMake pin or driver.
     if isinstance(r, dict) and r.get("toolchain") == toolchain(r["config"], p["platform"], earlier=True):
@@ -1385,7 +1591,7 @@ def approved_steps(request):
         p["platform"],
         request["phase"],
         toolchain=p["runner"]["toolchain"],
-        earlier=p["runner"]["limits"] in EARLIER_LIMITS,
+        earlier=p["runner"]["limits"] in _EARLIER_COMMANDS,
     )
     if p.get("dependency_lock"):
         for command in commands:

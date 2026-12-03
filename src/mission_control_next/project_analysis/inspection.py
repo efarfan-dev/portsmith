@@ -90,8 +90,15 @@ def cmake_commands(text: str) -> Iterator[Any]:
         yield match[1].lower(), cmake_tokens(body), line_at(text, match.start())
 
 
-def cmake_tokens(body: str) -> list:
-    """Read the arguments of a CMake declaration for source inspection."""
+class Quoted(str):
+    """A CMake argument written in double quotes. CMake passes it as one argument, semicolons and all."""
+
+
+def cmake_tokens(body: str, quoted: bool = False) -> list:
+    """Read the arguments of a CMake declaration for source inspection.
+
+    With `quoted`, an argument written in double quotes comes back as a `Quoted`, which is still a str.
+    """
     result, i = [], 0
     while i < len(body):
         if body[i].isspace() or body[i] == ";":
@@ -106,7 +113,7 @@ def cmake_tokens(body: str) -> list:
             start = i = i + 1
             while i < len(body) and body[i] != '"':
                 i += 2 if body[i] == "\\" else 1
-            result.append(body[start:i])
+            result.append(Quoted(body[start:i]) if quoted else body[start:i])
             i += 1
         else:
             start = i
@@ -699,6 +706,6 @@ def _project_level_findings(
     if len(files) > wire.SOURCE_FILES or sum(r["size"] for r in files.values()) > wire.LIMITS["source_bytes"]:
         issue(
             "planned_execution_limit",
-            "Upload is preserved, but exceeds the 2000-file/4-MiB execution scope. Review a complete smaller scope before execution.",
+            "Upload is preserved, but exceeds the 4000-file/16-MiB execution scope. Review a complete smaller scope before execution.",
         )
     return project_type, managers

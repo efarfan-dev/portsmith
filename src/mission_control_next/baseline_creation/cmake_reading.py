@@ -20,7 +20,7 @@ import re
 from pathlib import PurePosixPath
 from typing import Any, Iterator, Optional
 
-from mission_control_next.project_analysis.inspection import cmake_tokens, line_at, mask_non_code
+from mission_control_next.project_analysis.inspection import Quoted, cmake_tokens, line_at, mask_non_code
 
 COMMANDS = 20000  # a runaway loop or recursion in a hostile build file stops here
 DEPTH = 12
@@ -40,7 +40,18 @@ RuntimeDefaults = dict[str, tuple[Optional[str], list[str]]]
 BINARY_VARIABLES = ("CMAKE_CURRENT_BINARY_DIR", "PROJECT_BINARY_DIR", "CMAKE_BINARY_DIR")
 # What CMake reads as false in `if(<variable>)`.
 FALSE_CONSTANTS = frozenset({"", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND"})
-SKIPPED = "<a branch that never runs>"  # never a CMake condition: it has spaces and angle brackets
+SKIPPED = "<a branch that never runs>"
+# Ways a project asks whether it is the top one: true for the project a check uploads, read from its top folder.
+TOP_PROJECT = (
+    {"CMAKE_PROJECT_NAME", "PROJECT_NAME"},
+    {"CMAKE_CURRENT_SOURCE_DIR", "CMAKE_SOURCE_DIR"},
+    {"PROJECT_SOURCE_DIR", "CMAKE_SOURCE_DIR"},
+)  # never a CMake condition: it has spaces and angle brackets
+# Commands that can bring in a build file in a way this reader does not follow.
+NOT_FOLLOWED = frozenset(
+    "subdirs cmake_language while fetchcontent_declare fetchcontent_makeavailable fetchcontent_populate "
+    "externalproject_add variable_watch cmake_file_api load_command".split()
+)
 
 
 def from_the_top(value: str) -> Optional[str]:
@@ -72,7 +83,7 @@ def commands(text: str) -> Iterator[tuple[str, list[str], int]]:
         if depth:
             return
         position = end
-        yield match[1].lower(), cmake_tokens(text[match.end() : end - 1]), line_at(text, match.start())
+        yield match[1].lower(), cmake_tokens(text[match.end() : end - 1], quoted=True), line_at(text, match.start())
 
 
 class Reading:
@@ -91,7 +102,13 @@ class Reading:
         self.outward_defaults: list[RuntimeDefaults] = []
         self.variable_conditions: dict[str, Optional[frozenset[str]]] = {}
         self.included: set[str] = set()
+        self.packages: list[tuple[str, list[str]]] = []  # each package that must be found, and its conditions
+        self.partial = False  # something here could bring in a build file that was not read
+        self.nested_project = False  # a folder below the top one says project() again
         self.ctest_module = False
+        self.probed: set[str] = set()  # names a configure-time probe (check_...) sets
+        # Switches whose default is a variable set only under a condition that is not settled here.
+        self.unsettled: set[str] = set()
         self.budget = COMMANDS
         self.work = WORK
         self.context: list[str] = []  # the conditions around the call being followed
@@ -113,11 +130,15 @@ class Reading:
         return token[:VALUE]
 
     def values(self, tokens: list[str]) -> list[str]:
-        """Arguments with variables filled in; a variable holding a list becomes several arguments."""
+        """Arguments with variables filled in; a variable holding a list becomes several arguments.
+
+        Not in double quotes: magic_enum passes "${test_sources}", a list of two files, to its helper function
+        as one argument. Split, it moved every later argument along one, and a source file became a test name.
+        """
         result: list[str] = []
         for token in tokens:
             filled = self.fill(token)
-            if ";" in filled:
+            if ";" in filled and not isinstance(token, Quoted):
                 result.extend(part for part in filled.split(";") if part)
             else:
                 result.append(filled)
@@ -138,6 +159,7 @@ class Reading:
             index += 1
             self.budget -= 1
             if self.budget < 0 or depth > DEPTH:
+                self.partial = True
                 return
             skipped = any(SKIPPED in group for group in conditions)
             if name == "if":
@@ -228,6 +250,25 @@ class Reading:
         return None if value is None else value != bool(found)
 
     def _known(self, text: str, scope: list[str]) -> Optional[bool]:
+        if text == "CMAKE_CUDA_COMPILER":
+            return False  # set only when CMake finds a CUDA compiler, which no build machine has
+        top = re.fullmatch(r"([A-Z_]+)\s+STREQUAL\s+([A-Z_]+)", text)
+        if top and {top[1], top[2]} in TOP_PROJECT:
+            # Is this the top project? optional-lite, cxxopts and fmt decide their test switches' defaults so.
+            # It is, in the upload's top folder, when nothing there says project() again.
+            return True if self.variables.get("CMAKE_CURRENT_LIST_DIR") == HERE and not self.nested_project else None
+        defined = re.fullmatch(r"DEFINED\s+([A-Za-z_][A-Za-z0-9_]{0,63})", text)
+        if defined:
+            # fmt: `if (NOT DEFINED PROJECT_NAME)` before its project() call. A name the build files have set
+            # here is defined; one nothing has set, and that no build machine passes, is not. CMake's own
+            # names, and anything after a reading that could not follow every file, stay unknown.
+            name = defined[1]
+            if self.partial or name.startswith(("CMAKE_", "ENV")):
+                return None
+            if name in self.variables:
+                where = self.variable_conditions.get(name, frozenset())  # project() sets its names plainly
+                return True if where is not None and where <= frozenset(scope) else None
+            return True if name in self.options else False
         if text == "MSVC" and self.systems:
             windows = {system == "windows" for system in self.systems}
             return windows.pop() if len(windows) == 1 else None
@@ -286,11 +327,19 @@ class Reading:
         """Follow supported CMake loops so repeated declarations appear in the findings."""
         variable, rest = tokens[0], tokens[1:]
         if rest[:1] == ["RANGE"] or (rest[:1] == ["IN"] and rest[1:2] not in (["LISTS"], ["ITEMS"])):
+            self.partial = True
             return
         if rest[:2] == ["IN", "LISTS"]:
             items = [part for name in rest[2:] for part in self.variables.get(name, "").split(";") if part]
         else:
-            items = self.values(rest[2:] if rest[:2] == ["IN", "ITEMS"] else rest)
+            # A variable that holds nothing adds no turn to the loop. An empty item written out does.
+            items = [
+                item
+                for token in rest[2 * (rest[:2] == ["IN", "ITEMS"]) :]
+                for item in self.values([token])
+                if item or not token
+            ]
+        self.partial = self.partial or len(items) > ITEMS
         saved = self.variables.get(variable)
         for item in items[:ITEMS]:
             self.variables[variable] = item
@@ -390,7 +439,15 @@ class Reading:
                     self.outward_defaults[-1][values[0]] = ("", conditions)
             else:
                 self.runtime_defaults[values[0]] = ("" if len(values) == 1 else None, conditions)
+        elif name in NOT_FOLLOWED:
+            self.partial = True
+        elif name.startswith("check_"):
+            # check_cxx_compiler_flag(-std=c++20 HAS_CPP20_FLAG) and the like: what a probe finds, not a switch.
+            self.probed.update(v for v in values if re.fullmatch(SWITCH, v))
+        elif name == "find_package" and "REQUIRED" in values[1:]:
+            self.packages.append((values[0], conditions))
         elif name == "project" and values:
+            self.nested_project = self.nested_project or bool(folder)
             self.variables.update(
                 PROJECT_NAME=values[0],
                 CMAKE_PROJECT_NAME=values[0],
@@ -398,6 +455,11 @@ class Reading:
             )
         elif name == "option" and values:
             self.options.setdefault(values[0], len(values) > 2 and values[2].upper() in ("ON", "TRUE", "YES", "1"))
+            scope = frozenset(conditions)
+            for used in re.findall(r"\$\{([A-Za-z0-9_.+-]+)\}", tokens[2] if len(tokens) > 2 else ""):
+                where = self.variable_conditions.get(used, frozenset())
+                if where is None or not where <= scope:
+                    self.unsettled.add(values[0])
         elif name == "enable_testing":
             pass
         elif name == "include" and values:
@@ -486,16 +548,20 @@ class Reading:
             wanted = [n for n in self.files if PurePosixPath(n).name == name + ".cmake"]
         if len(wanted) == 1:
             self.file(wanted[0], folder, depth, conditions)
+        elif wanted or not re.fullmatch(r"[A-Za-z0-9_]+", name):
+            self.partial = True  # one of several files, or one that is not in the project: CMake's own have plain names
 
     def file(self, path: str, folder: str, depth: int, conditions: list[str]) -> None:
         """Read one CMake file within the current project and condition scope."""
         raw = self.files.get(path)
         if raw is None or path in self.included or len(raw) > 1048576:
+            self.partial = self.partial or path not in self.included
             return
         self.included.add(path)
         try:
             text = raw.decode()
         except UnicodeDecodeError:
+            self.partial = True
             return
         parent = str(PurePosixPath(path).parent)
         saved = self.variables.get("CMAKE_CURRENT_LIST_DIR")
@@ -593,24 +659,35 @@ NOT_A_SWITCH = re.compile(
 )
 
 
+SWITCH = r"[A-Za-z_][A-Za-z0-9_]{0,63}"
+
+
 def switches(reading: Reading, conditions: list[str]) -> tuple[list[str], list[str]]:
     """The options to turn on so these conditions hold, and the conditions that cannot be met that way.
 
     Only `if(NAME)` is met by an option. `if(BUILD_TESTING)` already holds when the project includes
-    CMake's CTest module, and an option the project declares ON needs nothing.
+    CMake's CTest module, and an option the project declares ON needs nothing. `if(A AND B)` is A and B,
+    when both are plain names.
     """
     on: list[str] = []
     unread: list[str] = []
-    for condition in dict.fromkeys(conditions):
-        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", condition):
+    each: dict[str, None] = {}
+    for condition in conditions:
+        parts = condition.split(" AND ")
+        plain = all(re.fullmatch(SWITCH, part) for part in parts)
+        each.update(dict.fromkeys(parts if plain else [condition]))
+    for condition in each:
+        if not re.fullmatch(SWITCH, condition):
             unread.append(condition)
+        elif condition == "PROJECT_IS_TOP_LEVEL" and "PROJECT_NAME" in reading.variables and not reading.nested_project:
+            continue  # the project being built is the top one, and nothing below it says project() again
         elif reading.options.get(condition) or (condition == "BUILD_TESTING" and reading.ctest_module):
             continue
         elif reading.variables.get(condition, "").upper() in ("ON", "TRUE", "YES", "1"):
             continue
         elif condition.startswith(("CMAKE_", "VCPKG_", "CONAN_")) or condition in reading.variables:
             unread.append(condition)
-        elif condition in NOT_SWITCHES or NOT_A_SWITCH.fullmatch(condition):
+        elif condition in NOT_SWITCHES or NOT_A_SWITCH.fullmatch(condition) or condition in reading.probed:
             # `if(WIN32)` asks what the machine is, and `if(HAVE_OFF64_T)` what a probe found. Turning
             # those "on" would tell a Linux build it is Windows. (Two real libraries showed this.)
             unread.append(condition)

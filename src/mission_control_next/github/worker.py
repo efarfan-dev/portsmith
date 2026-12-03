@@ -5,6 +5,7 @@ import mission_control_next.github.repository as repository
 import mission_control_next.storage.settings as settings
 
 import base64
+import functools
 import difflib
 import json
 from pathlib import Path
@@ -17,7 +18,17 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
+# Earlier releases that still run new checks. v21 only refuses a project with a required package that only
+# CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
+# too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
+# those too, has smaller limits, and runs up to ten chosen tests.
+V21 = "native-more-projects-v21"
+V19 = "native-larger-projects-v19"
+V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V21: "worker_more_projects_v21.zip",
+    V19: "worker_larger_projects_v19.zip",
+    V18B: "worker_runtime_evidence_v18b.zip",
     "native-optional-packages-v18": "worker_optional_packages_v18.zip",
     "native-compiler-short-names-v17": "worker_compiler_short_names_v17.zip",
     "native-windows-msvc-mode-v16": "worker_windows_msvc_mode_v16.zip",
@@ -61,10 +72,31 @@ def bundle(repository, *, legacy=False, release=None):
     return files
 
 
-def protocol(binding):
-    """Replay shipped, digest-matched producer rules; never execute uploaded code."""
+def _compiled(files, release):
+    """An archived helper's rules as a module. Only immutable package-owned archives reach compile;
+    connection/source text is never executable. The data serializer is identical and local."""
     import types
 
+    raw = files["backend/app/project_ci.py"].decode()
+    raw = raw.replace(
+        "from backend.app.project_execution_data import encode, decode, sha, identity, manifest",
+        "from mission_control_next.github.data import encode, decode, sha, identity, manifest",
+    )
+    module = types.ModuleType("retained_worker_protocol")
+    exec(compile(raw, "package-owned-worker-" + release, "exec"), module.__dict__)
+    return module
+
+
+@functools.lru_cache(maxsize=4)
+def archived_rules(release):
+    """An earlier helper's own rules, to ask what it would accept before a check is sent to it."""
+    if release not in ARCHIVES:
+        raise ValueError("Unknown archived worker version.")
+    return _compiled(bundle("portsmith/rules", release=release), release)
+
+
+def protocol(binding):
+    """Replay shipped, digest-matched producer rules; never execute uploaded code."""
     repository_name = binding["repository"]["full_name"]
     candidates = [(release, bundle(repository_name, release=release)) for release in (None, *ARCHIVES)]
     for release, files in candidates:
@@ -72,15 +104,7 @@ def protocol(binding):
             continue
         if release is None:
             return wire
-        # Only immutable package-owned archives reach compile; connection/source
-        # text is never executable. The data serializer is identical and local.
-        raw = files["backend/app/project_ci.py"].decode()
-        raw = raw.replace(
-            "from backend.app.project_execution_data import encode, decode, sha, identity, manifest",
-            "from mission_control_next.github.data import encode, decode, sha, identity, manifest",
-        )
-        module = types.ModuleType("retained_worker_protocol")
-        exec(compile(raw, "package-owned-worker-" + release, "exec"), module.__dict__)
+        module = _compiled(files, release)
         # Archived producers bind the repository when their template is rendered.
         archived_request = module.request
 

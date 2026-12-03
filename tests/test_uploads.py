@@ -208,9 +208,13 @@ class RefusedUploads(unittest.TestCase):
         self.assertLess(len(bomb), 64 * 1024, "the bomb should be tiny on disk")
         self.assertRefused("project.zip", bomb, saying="larger than 8 MB")
         crowd = project_zip(
+            *[("project/f%05d.c" % i, b"int x;\n") for i in range(8200)], compression=zipfile.ZIP_STORED
+        )
+        self.assertRefused("project.zip", crowd, saying="more than 8192 items")
+        files = project_zip(
             *[("project/f%05d.c" % i, b"int x;\n") for i in range(4200)], compression=zipfile.ZIP_STORED
         )
-        self.assertRefused("project.zip", crowd, saying="more than 4096 items")
+        self.assertRefused("project.zip", files, saying="more than 4096 files")
 
     def test_two_files_with_the_same_name(self):
         self.assertRefused("project.zip", project_zip(("project/MAIN.c", GOOD_C)), saying="same name")

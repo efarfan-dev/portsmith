@@ -550,7 +550,7 @@ The other six, and why they still stop:
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
 them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 the owner approved. We used
-the build helper already installed (release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
+the build helper already installed (v18b, commit 19951d4e; an earlier version of this page said release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
 
@@ -637,7 +637,7 @@ errors may still point at a real problem.
 project's other test programs, so CTest's list of tests differed. As for line endings, the exact
 comparison stays the verdict, and the run now says that the `.exe` is all that differs.
 
-Three of these Windows results meet limits in the build helper (release 19): the evidence it keeps and
+Three of these Windows results meet limits in the build helper (v18b): the evidence it keeps and
 the length of a build log. clang-cl reads `-Wall` as every warning there is, which is what made argh's
 log so long. The helper is not changed tonight.
 
@@ -686,6 +686,113 @@ the owner approved for the night.
 - **cJSON on Windows** needs a reviewer to turn one of its own switches off, which Portsmith does not
   yet allow.
 
+## 3 December 2026: build helper v21, and real runs with v19 and v21
+
+Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
+packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
+is local and costs nothing; the real runs below used all 40 of the GitHub builds the owner approved, and
+no AI request.
+
+**The helper installed in the build repository was not one the app on main knew.** Release 19
+(`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
+never been committed. It is now in the app, archived, and checked by a self-test against the installed
+files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 was installed
+at 00:55 EST on 3 December**, with the owner's yes. The first twelve runs below used v19; the rest used v21.
+
+### Planning, from Linux x64 to Linux ARM64 and to Windows x64
+
+| | Before | After |
+| --- | --- | --- |
+| Libraries Portsmith can plan | 20 of 29 | 25 of 29, to either target |
+| Newly planned | | base64 and SPSCQueue (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set; its tests are now read by their real names), utf8.h (its only CMake build is in `test/` and builds `../utf8.h`; Portsmith now writes a top CMakeLists.txt that adds `test/`) |
+| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), yyjson (see below) |
+
+yyjson was counted as planned for a few hours. The only test its plan could name was `test_fuzzer`, a
+libFuzzer run that makes up inputs for up to five minutes; on GitHub it ran out of time. A fuzzer told to
+make up inputs is now never a check. yyjson's real tests are named by a CMake loop over a file search,
+and turning them on asks for Apple's XCTest under `if(XCODE)`, which is never true on our build
+machines; teaching the shared package rule that is a helper change for a v22.
+
+### What the real runs showed (one run each)
+
+| Library | Helper | Linux x64 to Linux ARM64 | Linux x64 to Windows x64 |
+| --- | --- | --- | --- |
+| optional-lite | v19, v21 | **Same behaviour**, 4 of 4 tests, after the planning fix of 2 December. Run again with v21 and the plan that no longer turns on its tests switch (it is already on for a top project): **same behaviour, 4 of 4** | not run |
+| span-lite | v19, v21 | **Same behaviour**, 4 of 4 tests; again with v21 and the plan that no longer turns on its tests switch: **same behaviour, 4 of 4** | not run |
+| cwalk | v19 | **Same behaviour**, all **25** chosen tests (more than v18b could run) | not run |
+| cJSON | v19 | **Same behaviour**, all 22 tests; what 5 of them printed was kept only in part and not compared, and the result says so | not run |
+| fmt | v19 | **Its evidence now fits** (v19 keeps 64 MiB). The first run: 18 of 22 tests passed on Linux x64; the four that failed each build a separate CMake project. Planning now leaves such tests out. The second run: all 22 tests that ran passed, but three planned tests were never built (`cuda-test` and two C++20 module tests), so the baseline still counts as failed. **Third run (v21), with planning fixed: the baseline passed on Linux x64 for the first time, 23 of 23 tests; on Linux ARM64 all 23 passed too, and nothing differed where outputs were compared** (what 16 tests printed was kept only in part). The ARM64 run still counts as failed: its evidence was larger than a run may keep, the helper limit magic_enum also met | not run |
+| argparse | v19, v21 | not run | v19: no result, one LLVM file (`unit-11.ll`) was larger than all a run may keep. **v21: the run went through**, keeping 3 `.ll` files and naming 32 as left out. The output **differs only in line endings** (`\r\n` against `\n`), and the result says so |
+| Mustache | v21 | not run | **The run went through**, with its one `.ll` file named as left out. The output **differs only in line endings** |
+| argh | v21 | not run | **Its build ran to its end** (262 KB of warnings). The LLVM analysis step after it then printed more warnings than a log may hold, because clang-cl reads the project's `-Wall` as every warning there is. The run now says so |
+| SPSCQueue | v21 | Built and ran on both machines. Its output **differs only in a measured time** ("5 ns/iter" against "9 ns/iter"). A second run, with the new app, named those lines itself ("7 ns/iter" against "12 ns/iter") | not run |
+| frozen | v21 | Built and ran on both machines. Its output **differs only in a random seed** it prints | not run |
+| base64 | v21 | Configured and built on Linux x64. Both its tests then stopped with an illegal instruction there, in the project's own processor-specific code, so it never reached ARM64 | not run |
+| argtable3 | v21 | First run: **its build ran its own script**, which stopped with Error 126 before; but the plan had turned `BUILD_SHARED_LIBS` on for `test_shared`, so `test_static`, also planned, was never built. With planning fixed, the switch stays off as the project sets it: **same behaviour, 3 of 3 tests** | not run |
+| yyjson | v21 | Its only planned test was a fuzzer, which ran out of time. It is no longer planned | not run |
+| utf8.h | v21 | **Built from the top with the CMakeLists.txt Portsmith writes**, with its own `-Weverything -Werror`. First run: Portsmith's undefined-behaviour sanitizer stopped its tests on Linux x64 on a real report in its test code, a call through a pointer of the wrong function type (`char8_t*` against `char*`). Run again with the sanitizer off, as the app offers: **both tests passed on both machines**; `utf8_no_malloc_test` differs only in the times it prints ("672ns" against "392ns"), and what `utf8_test` printed was kept only in part and not compared | not run |
+| magic_enum | v21 | First run: its plan named a source file as a test, and the run stopped looking for a program of that name. **Second run, with planning fixed: configured, built, and all 25 chosen tests passed on Linux x64.** The run then stopped keeping its evidence: the helper keeps every file a build makes, and magic_enum's 90 test programs are more than a run may keep. Keeping build outputs only while they fit, as v21 does for LLVM files, is a helper change | not run |
+
+"Same behaviour" means every test the plan chose printed the same on both machines and passed on
+both. "Differs only in" is still a difference: the run does not pass, and the person decides. A measured
+time or a random seed changes from run to run, but a wrong answer can be a number too.
+
+### What changed in Portsmith
+
+- **Packages that only an unused part of the build needs no longer stop a project**, on both sides
+  (the app and the helper), with CMake still told not to look for them.
+- **Scripts in the project may run** (argtable3), **long build logs no longer stop a build** (argh on
+  Windows), and **large LLVM files are left out by name instead of stopping a run** (argparse and Mustache
+  on Windows). All three are in v21, and each was seen working on one real run.
+- **A run whose output differs only in numbers it printed names the lines** (SPSCQueue, frozen). Results
+  made before this read as they did.
+- **A Windows run stopped in the LLVM analysis step by clang-cl's `-Wall` says so** (argh).
+- **Planning reads magic_enum's tests by their real names**: a quoted list stays one argument to a helper
+  function, what a compiler probe found is not turned on as a switch, a test built only with a CMake
+  generator one of the two machines does not use is left out, and so is a test in a folder that only
+  another test builds as a project of its own.
+- **A fuzzer told to make up inputs is not a check** (yyjson).
+- **A project whose only CMake build sits below its top folder and uses files above it is planned from the
+  top**, with a CMakeLists.txt Portsmith writes there that only adds that folder (utf8.h).
+- **A switch the project sets off stays off when other planned tests are built only with it off**; the tests
+  that need it on are set aside, with a note (argtable3's `test_shared`).
+- **fmt's plan has only tests a build machine builds.** No build machine has a CUDA compiler; a test built
+  only when a package Portsmith does not fetch is found is set aside; so is a test behind a switch whose
+  default the project works out by itself under conditions planning cannot settle (`FMT_MODULE`). Planning
+  now also answers "is this the top project?" and `DEFINED`, which optional-lite, span-lite, cxxopts,
+  argparse and fmt use to decide their test switches' defaults.
+- **A Makefile that writes its program with `-o $@` is read for that program**, and a file the
+  Makefile needs that is not in the upload is named.
+- **Tests that build a separate CMake project are left out of the checks** (fmt's five).
+- **A repair of a project too large to send** also gets up to eight files that our comparison of the
+  two computers' compilers points at, besides the files the failure names. Tried with a stand-in model.
+
+### What we did not do
+
+- **No AI request** was made; the repair change was tried with a stand-in model only.
+- **Every result above is one run.** None was repeated to see whether it always comes out the same.
+- **fmt still had no result that night**, though its plan was right: its ARM64 evidence did not fit. It
+  has one now, with v22 (next section).
+- **Helper v22** fixes argh's analysis, yyjson's Xcode package, and results too big to keep (magic_enum,
+  fmt). We didn't write it that night. We wrote it later on 3 December and installed it at 10:36 EST
+  ([build helper v22](working-notes/helper-v22.md)). We ran magic_enum and fmt with it that morning (next
+  section). We haven't run argh or yyjson with it yet.
+- **zlib and parson** still stop, for the reasons in the table above.
+
+## 3 December 2026, later: magic_enum and fmt with helper v22
+
+The owner asked us to run magic_enum and fmt with v22. That was 4 builds on GitHub, one check each, from
+Linux x64 to Linux ARM64, with no AI request. **Both worked: same results on both machines.**
+
+| Library | Result | What v22 left out |
+| --- | --- | --- |
+| magic_enum | **All 25 chosen tests passed on both machines, with the same results** | 4 build files on x64 and 8 on ARM64. All were programs for C++20, C++23 and C++26 test variants that weren't among the 25 we chose |
+| fmt | **All 23 tests passed on both machines, with the same results.** What 16 tests printed was too long to keep whole, so it wasn't compared | Nothing on x64. On ARM64, one file: `libgtest.a`, the test framework's library |
+
+Last night both runs stopped because their results were too big to keep, even though the tests had passed.
+This time every result was made by v22 (`native-results-that-fit-v22`), and the app checked each one. Each
+result is one run; we haven't repeated them.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
@@ -719,12 +826,13 @@ them, and each is now fixed and covered by a self-test:
 
 ## What is still true after this
 
-- **Ten tests at most.** Portsmith checks up to ten of a project's tests per run: the first ten
-  by default, and you can swap others in. cwalk has 180; we ran ten.
+- **Up to 25 of a library's own tests per run** with helper v19 or later, and ten otherwise: the first
+  ones by default, and you can swap others in. cwalk has 180; on 3 December we ran 25.
 - **Tests for one system only are not checked.** A library's tests can run through several
   programs, but a test its build files build for only one of the two systems is left out and
   named in the plan.
-- **CMake only**, with tests registered through CTest.
+- **CMake, with tests registered through CTest**, or a Makefile when the project has no CMake file of
+  its own.
 - **Clang on every platform.** On Windows, for a CMake project without outside libraries, it is
   Clang in its Microsoft-compatible mode; Microsoft's own compiler is never used.
 - **Thirteen AI requests on real libraries, on four failures,** with two models. On two of them, mio
@@ -739,12 +847,13 @@ them, and each is now fixed and covered by a self-test:
   Windows. Portsmith says when one of these is the only difference.
 - **A project too large to send to a model is cut down, not refused.** If the files a build reads
   do not fit a request, the model gets the build files and the files the failure names, with the
-  headers they include, the file the compiler was compiling when it reached them, and on a later
-  attempt the files the model asked for. Only when the failure names no file does the model step
+  headers they include, the file the compiler was compiling when it reached them, up to eight files our comparison of the
+  two computers points at, and on a later attempt the files the model asked for. Only when the failure names no file does the model step
   stop. Mustache was the first real library large enough to need it.
 - **A large file is changed with exact replacements.** A whole replacement file may be at most
   32 KB; a larger file can only be changed by exact replacements of text it contains once.
-- **Up to 2,000 files and 4 MB** of project.
+- **Up to 4,000 files and 16 MB** of project with helper v19 or later (2,000 files and 4 MB with
+  earlier helpers).
 - **Small libraries.** These three are 56 KB to 3 MB. We have not run a large project.
 - **Three projects is three projects.** Two of them are by the same author and share a build
   layout. This is a first real test, not a survey.

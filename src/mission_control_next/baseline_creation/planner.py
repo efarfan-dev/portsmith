@@ -5,6 +5,7 @@ from pathlib import Path
 
 from copy import deepcopy
 from pathlib import PurePosixPath
+import posixpath
 import re
 import time
 from uuid import uuid4
@@ -42,6 +43,94 @@ def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
     raise ValueError("Several build roots exist. Select build_root explicitly; none was preferred.")
 
 
+def _top_wrapper(originals: dict[str, bytes], root: str) -> Optional[tuple[str, str, str]]:
+    """(top folder, CMakeLists.txt to write at the top, the note that says so) when the project's only CMake build
+    is in a folder below the upload's top folder, and the top has none of its own. utf8.h keeps its one
+    CMakeLists.txt in test/ and builds ../utf8.h from there: with test/ as the root, the plan left utf8.h out."""
+    parents = [str(PurePosixPath(name).parent) for name in originals]
+    top = posixpath.commonpath(parents) if parents and all(p != "." for p in parents) else "."
+    if top in ("", "/"):
+        top = "."
+    inside = "" if root == top else root if top == "." else root[len(top) + 1 :] if root.startswith(top + "/") else ""
+    if not inside or (top + "/CMakeLists.txt" if top != "." else "CMakeLists.txt") in originals:
+        return None
+    wire.path(inside)
+    text = (
+        "# Written by Portsmith. The project's only CMake build is in %s/ and uses files above it, so this\n"
+        "# file builds that folder from the top of the upload. No file of the project is changed.\n"
+        "cmake_minimum_required(VERSION 3.16)\n"
+        "project(portsmith_top LANGUAGES C CXX)\n"
+        "enable_testing()\n"
+        "add_subdirectory(%s)\n" % (inside, inside)
+    )
+    note = (
+        "The project's only CMake build is in %s/ and uses files above it. Portsmith adds a CMakeLists.txt at the "
+        "top of the upload that only adds that folder, so the whole upload is built; no file of the project is "
+        "changed." % inside
+    )
+    return top, text, note
+
+
+def _rooted(originals: dict[str, bytes], root: str, options: dict) -> tuple[str, dict, dict, Any]:
+    """The build root, the execution name of each file under it, its files, and the top wrapper if one is needed."""
+    prefix = "" if root == "." else root + "/"
+    # A root changes execution-relative names only; no source byte is rewritten.
+    mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
+    chosen = options.get("build_root") is not None
+    wrapped = None if len(mapping) == len(originals) or chosen else _top_wrapper(originals, root)
+    if wrapped:
+        prefix = "" if wrapped[0] == "." else wrapped[0] + "/"
+        mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
+    return (wrapped[0] if wrapped else root), mapping, {n: originals[p] for n, p in mapping.items()}, wrapped
+
+
+def make_rules(text: str) -> dict[str, dict[str, list[str]]]:
+    """A Makefile's plain rules, {target: {"needs": prerequisites, "recipe": lines}}, read as text.
+
+    Only a line that names one target, such as `test-bin: picohttpparser.c test.c`, starts a rule, and
+    only the lines that begin with a tab after it are its recipe. Assignments (`CC?=gcc`, `X := y`),
+    patterns and anything else are not rules here. Nothing is run.
+    """
+    rules: dict[str, dict[str, list[str]]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("\t"):
+            if current is not None:
+                rules[current]["recipe"].append(line.strip())
+            continue
+        current = None
+        found = re.match(r"([A-Za-z0-9_./+-]+)[ \t]*:(?![:=])([^=;#]*)$", line)
+        if found:  # a pattern such as %.o: %.c never matches: % is not in a target name here
+            current = found[1]
+            rules.setdefault(current, {"needs": [], "recipe": []})["needs"] += found[2].split()
+    return rules
+
+
+def _make_program(rules: dict[str, dict[str, list[str]]], start: list[str]) -> str:
+    """The one program these targets build: a rule whose recipe writes `-o $@`, reached through prerequisites."""
+    seen, waiting, built = set(), list(start), []
+    while waiting:
+        target = waiting.pop(0)
+        if target in seen or target not in rules:
+            continue
+        seen.add(target)
+        if any(re.search(r"(?:^|\s)-o\s*\$@(?:\s|$)", line) for line in rules[target]["recipe"]):
+            built.append(target)
+        waiting += [need for need in rules[target]["needs"] if "$" not in need]
+    return built[0] if len(set(built)) == 1 else ""
+
+
+def make_files_missing(files: dict[str, bytes], rules: dict[str, dict[str, list[str]]], program: str) -> list[str]:
+    """Files the rule for `program` needs that are not in the upload, such as a git submodule's sources."""
+    if program not in rules:
+        return []
+    return sorted(
+        need
+        for need in rules[program]["needs"]
+        if "$" not in need and need not in rules and "." in PurePosixPath(need).name and need not in files
+    )
+
+
 def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any) -> Any:
     """Invoke the original Make graph in a disposable copy, through the worker."""
     targets = [
@@ -66,6 +155,18 @@ def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any)
         r"(?:^|\s)-o\s+([A-Za-z0-9_./+-]+)", files.get("Makefile", files.get("makefile", b"")).decode()
     )
     executable = selected.get("executable", outputs[0] if len(set(outputs)) == 1 else "")
+    if not executable and "executable" not in selected:
+        # `$(CC) -o $@ ...` names no program in the text: the program is the target's own name. Followed from
+        # the test targets, then from the build target; picohttpparser's `test` needs `test-bin`, built so.
+        rules = make_rules(files.get("Makefile", files.get("makefile", b"")).decode())
+        executable = _make_program(rules, tests + [build_target])
+        missing = make_files_missing(files, rules, executable)
+        if missing:
+            raise ValueError(
+                "The Makefile needs %s to build %s, and %s not in the upload. A git submodule is left out of "
+                "GitHub's Download ZIP; upload the project with it."
+                % (", ".join(missing[:4]), executable, "it is" if len(missing) == 1 else "they are")
+            )
     wire.path(executable)
     wire.path(build_target)
     for name in tests:
@@ -117,14 +218,71 @@ def _test_program_check(program: str) -> dict[str, Any]:
     )
 
 
-def _optional_package_notes(config: Any, detected: Any) -> list[str]:
+def _packages_kept_off(config: Any, files: dict[str, bytes]) -> dict[str, str]:
+    """The packages this build would need if a switch that is off were on, as {package: switch}."""
+    if not config or config["build"]["system"] != "cmake" or config["dependencies"]["manager"] != "none":
+        return {}
+    try:
+        found = wire.dependency_metadata(files, options=config["build"].get("options", ()))
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return {}
+    return found.get("packages_kept_off", {})
+
+
+def _v21_refuses(config: Any, files: dict[str, bytes]) -> bool:
+    """Whether build helper v21, which may be the one installed, stops at a package this plan keeps off: one
+    that only CMake's Xcode generator asks for, say (yyjson). Asked of v21's own archived rules."""
+    from mission_control_next.github import worker
+
+    try:
+        rules = worker.archived_rules(worker.V21)
+        found = rules.dependency_metadata(files, options=config["build"].get("options", ()))
+    except (ValueError, UnicodeError, KeyError, TypeError):
+        return True
+    return bool(found["missing"])
+
+
+def _package_note(name: str, switch: Optional[str]) -> str:
+    """Say what happens with a package that is not fetched, and which switch keeps it off, if one does."""
+    if switch is None:
+        return f"Optional CMake package {name} is not fetched. The project is built without it."
+    if switch in wire.GENERATOR_ONLY:
+        return (
+            f"CMake package {name} is only asked for when CMake makes an Xcode project, which the build machines "
+            "never do. It is not fetched, and the build stops with an error if it is needed after all."
+        )
+    named = "" if "$" in switch else f" ({switch})"
+    return (
+        f"CMake package {name} is only needed with a switch that is off{named}. It is not fetched, and the "
+        "build stops with an error if it is needed after all."
+    )
+
+
+def _optional_package_notes(config: Any, detected: Any, kept_off: dict[str, str]) -> list[str]:
     """Say which optional packages the project is built without."""
     if not config or config["dependencies"]["manager"] != "none":
         return []
-    return [
-        f"Optional CMake package {name} is not fetched. The project is built without it."
-        for name in detected["dependencies"].get("optional_packages", [])
-    ]
+    names = detected["dependencies"].get("optional_packages", [])
+    return [_package_note(name, kept_off.get(name)) for name in names]
+
+
+def _read_build_files(
+    files: dict[str, bytes], mapping: dict[str, str], report: Any, detected: Any, chosen: Any, platforms: list
+) -> dict[str, Any]:
+    """What following the project's own CMake files adds to the plan, between the original and the target."""
+    test_files = _test_files(report)
+    systems = [wire.PLATFORMS[name]["os"] if name in wire.PLATFORMS else None for name in platforms]
+    return real_projects.library_tests(
+        files,
+        report["tests"]["declarations"],
+        detected["detected"]["executable_targets"],
+        chosen,
+        systems[0],
+        systems[1],
+        {name for name, saved in mapping.items() if saved in test_files},
+        mapping,
+        {package["name"] for package in detected["dependencies"].get("external_packages", [])},
+    )
 
 
 def proposal(
@@ -158,17 +316,16 @@ def proposal(
     report = view["inspection"]
     if platform not in wire.PLATFORMS:
         raise ValueError("Select an original platform by operating system and CPU.")
-    root = _root(report, originals, options.get("build_root"))
+    root, mapping, files, wrapped = _rooted(originals, _root(report, originals, options.get("build_root")), options)
     prefix = "" if root == "." else root + "/"
-    # A root changes execution-relative names only; no source byte is rewritten.
-    mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
-    files = {n: originals[p] for n, p in mapping.items()}
     missing, warnings = [], ["Static configuration is a proposal until the remote compiler and tests confirm it."]
     if len(files) != len(originals):
         missing.append(
             "Selected build root excludes saved files. Repackage the complete project or choose a root retaining every file."
         )
     left_out = real_projects.leave_out(files, mapping)
+    # What the build reads: the upload, and a top CMakeLists.txt that Portsmith writes when it must.
+    readable = dict(files, **{"CMakeLists.txt": wrapped[1].encode()}) if wrapped else files
     # What Portsmith decided for a real repository; the run's log says each one to the person.
     notes = [real_projects.left_out_note(left_out)] if left_out else []
     recoded = encodings.note(
@@ -181,7 +338,7 @@ def proposal(
     if recoded:
         notes.append(recoded)
     try:
-        detected = wire.inspect(files)
+        detected = wire.inspect(readable)
     except (ValueError, UnicodeError) as error:
         detected = {"config": None, "dependencies": report["dependencies"]}
         missing.append(str(error))
@@ -189,22 +346,18 @@ def proposal(
     checks: list[dict[str, Any]]
     generated: dict[str, str]
     checks, generated, advice_id = [], {}, None
+    if wrapped:
+        generated["CMakeLists.txt"], note = wrapped[1:]
+        notes.append(note)
     test_assumptions: list[str]
     test_questions: list[dict[str, Any]]
     test_assumptions, test_questions = [], []
     declarations = report["tests"]["declarations"]
-    test_files = _test_files(report)
     library = (
-        real_projects.library_tests(
-            files,
-            declarations,
-            detected["detected"]["executable_targets"],
-            options.get("build", {}).get("target"),
-            wire.PLATFORMS[platform]["os"],
-            wire.PLATFORMS[target]["os"] if target in wire.PLATFORMS else None,
-            {name for name, saved in mapping.items() if saved in test_files},
+        _read_build_files(
+            readable, mapping, report, detected, options.get("build", {}).get("target"), [platform, target]
         )
-        if config and "CMakeLists.txt" in files
+        if config and "CMakeLists.txt" in readable
         else {}
     )
     if library:
@@ -221,13 +374,14 @@ def proposal(
     make = [
         b for b in report["build"]["files"] if b["system"] == "make" and str(PurePosixPath(b["path"]).parent) == root
     ]
-    has_cmake = "CMakeLists.txt" in files
+    has_cmake = "CMakeLists.txt" in readable
     checks = _note_missing_build_details(
         config, has_cmake, detected, options, missing, report, make, files, root, generated, warnings, ctest, checks
     )
     if config and not checks and library.get("test_run"):
         checks = [_test_program_check(library["test_run"])]
-    optional_notes = _optional_package_notes(config, detected)
+    kept_off = _packages_kept_off(config, readable)
+    optional_notes = _optional_package_notes(config, detected, kept_off)
     notes.extend(optional_notes)
     warnings.extend(optional_notes)
     # Reuse existing individual test executables as well as declared suites.
@@ -274,9 +428,9 @@ def proposal(
         config["build"].pop("executable", None)
     if config and not test_questions and not language_conflict:
         try:
-            wire.configuration(files, config)
+            wire.configuration(readable, config)
             wire.normalize(checks)
-            commands = wire.steps(files, config, checks, wire.PLATFORMS[platform], "original")
+            commands = wire.steps(readable, config, checks, wire.PLATFORMS[platform], "original")
         except (ValueError, TypeError, KeyError) as error:
             missing.append(str(error))
             commands = []
@@ -296,7 +450,7 @@ def proposal(
             {k: report[k] for k in ("project_type", "build", "tests", "dependencies", "requirements")},
             **(
                 {"tests": dict(report["tests"], declarations=declarations)}
-                if library.get("declarations") or library.get("elsewhere")
+                if library.get("declarations") or library.get("elsewhere") or library.get("apart")
                 else {}
             ),
         ),
@@ -319,6 +473,8 @@ def proposal(
         **({"test_run": library["test_run"]} if library.get("test_run") else {}),
         **({"test_programs": library["programs"]} if library.get("programs") else {}),
         **({"tests_elsewhere": library["elsewhere"]} if library.get("elsewhere") else {}),
+        **({"packages_kept_off": kept_off} if kept_off else {}),
+        **({"packages_need_v22": True} if kept_off and _v21_refuses(config, readable) else {}),
         **({"notes": notes} if notes else {}),
     }, files
 

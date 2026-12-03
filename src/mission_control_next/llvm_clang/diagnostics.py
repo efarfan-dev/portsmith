@@ -16,9 +16,16 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.project_store import IntegrityError
 
 
-# The most compile commands read back from one build: one per source file a project of the
-# largest admitted size could have (github/wire.py: SOURCE_FILES).
+# The most compile commands read back from one build: one per source file a project of the largest
+# size its build helper admitted could have. Helpers before v19 admitted 2,000 files and did not
+# write that in the request.
 CONTEXTS = 2000
+
+
+def most_contexts(capture: Any) -> Any:
+    """The limit of the helper this run was made for. A saved summary is made again and compared
+    each time it is opened, so a run must always be read with its own limit, never today's."""
+    return capture["runner"].get("limits", {}).get("source_files", CONTEXTS)
 
 
 def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2) -> Any:
@@ -230,15 +237,15 @@ def _compile_contexts(
     database_state: Any,
 ) -> Any:
     """Read the compile databases a build left behind: which file was compiled with which options."""
+    most = most_contexts(capture)
+    mebibytes = 1 if most <= CONTEXTS else 4
     for member, raw in databases:
         try:
-            if len(raw) > 1048576:
-                raise ValueError("Compile database exceeds the 1 MiB parsing limit.")
+            if len(raw) > mebibytes * 1048576:
+                raise ValueError("Compile database exceeds the %d MiB parsing limit." % mebibytes)
             rows = wire.decode(raw)
-            if not isinstance(rows, list) or not 0 < len(rows) <= CONTEXTS or len(rows) + len(contexts) > CONTEXTS:
-                raise ValueError(
-                    "Compile database is not a nonempty bounded array (%d total contexts maximum)." % CONTEXTS
-                )
+            if not isinstance(rows, list) or not 0 < len(rows) <= most or len(rows) + len(contexts) > most:
+                raise ValueError("Compile database is not a nonempty bounded array (%d total contexts maximum)." % most)
             parsed = []
             for row in rows:
                 argv = row.get("arguments") or shlex.split(row["command"])
@@ -318,7 +325,7 @@ def _llvm_ir_units(
     for name, raw in files.items():
         if name.startswith("retained/ir/") and name.endswith("commands.json"):
             rows = wire.decode(raw)
-            if not isinstance(rows, list) or len(rows) > CONTEXTS:
+            if not isinstance(rows, list) or len(rows) > most_contexts(capture):
                 raise IntegrityError("Invalid bounded IR command evidence.")
             ir_records.extend(rows)
     # A failed replay may only report completed invocations on stdout.
@@ -340,6 +347,9 @@ def _llvm_ir_units(
     for stage in stages:
         if stage["phase"] == "analysis" and "-emit-llvm" in stage["argv"]:
             ir_records.append(dict(stage, cwd=None))
+    # A v21 helper keeps an .ll file only while it fits, and names the others here (see retain_ir there).
+    # No earlier helper writes this file, so a missing .ll in an earlier run is still an integrity error.
+    left_out = set(files.get("retained/ir-left-out.txt", b"").decode().split())
     for row in ir_records:
         argv = row["argv"]
         output = argv[argv.index("-o") + 1] if "-o" in argv else None
@@ -349,10 +359,12 @@ def _llvm_ir_units(
         ]
         present = bool(member in files)
         digest = sha256(files[member]) if present else None
-        if row.get("llvm_sha256") and row["llvm_sha256"] != digest:
+        left = not present and member is not None and member.removeprefix("retained/") in left_out
+        if row.get("llvm_sha256") and row["llvm_sha256"] != digest and not left:
             raise IntegrityError("IR bytes differ from the authenticated compiler invocation record.")
         ir.append(
             {
+                **({"left_out": True} if left else {}),
                 "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
                 "member": member,
                 "sha256": digest,
@@ -406,7 +418,7 @@ def _outcome_of(
     requested = capture["runner"]["config"]["build"]["sources"]
     produced = {r["source"]["execution_path"] for r in ir if r["available"] and r["source"]}
     limits = list(plan["scope"]["limitations"])
-    if len(contexts) > CONTEXTS:
+    if len(contexts) > most_contexts(capture):
         raise IntegrityError("Compile context coverage exceeded its bound; no subset was claimed complete.")
     if database_state != "Available" and capture["runner"]["config"]["build"]["system"] == "cmake":
         limits.append(

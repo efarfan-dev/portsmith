@@ -2,10 +2,49 @@
 
 The newest changes are at the top. Version numbers match `pyproject.toml`.
 
-## After 0.6.0
+## 0.7.0
 
-Not in a published release yet. The 0.6.0 download made on 2 December has the first three.
+The three entries that follow the first fourteen were already in the 0.6.0 download made on 2 December.
 
+- **The app knows the build helper that is installed.** Release 19, installed on 1 December, comes in
+  with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
+- **Build helper v21, installed on 3 December.** A package that only a part of the build behind a switch that
+  is off needs, or only a folder such a switch adds, no longer stops a project (base64, SPSCQueue,
+  frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
+  to its end (argh on Windows). A large LLVM file is left out by name instead of stopping the run (argparse on
+  Windows). Each was seen working on one real run.
+- **Build helper v22, installed on 3 December.** When a build makes more than a run can keep, we keep the
+  test programs first, then whatever else fits, and list the rest (magic_enum, fmt). The Windows analysis
+  keeps going even when it prints a lot (argh). A package only Xcode asks for no longer stops a project
+  (yyjson). v21 still works. With v22, magic_enum and fmt now pass with the same results on both machines
+  (one run each).
+- **Planning: 25 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
+  name was a fuzzer.
+- **A project whose only CMake build is in a folder below the top, and uses files above it, can be planned**
+  (utf8.h). Portsmith writes a CMakeLists.txt at the top that only adds that folder; no file of the project
+  is changed.
+- **A run whose output differs only in numbers it printed names the lines**, such as "5 ns/iter" against
+  "9 ns/iter" (SPSCQueue) or a random seed (frozen). The result is still a difference: a wrong answer can be a
+  number too. Results made before this read as they did.
+- **A Windows run stopped in the LLVM analysis step by clang-cl's reading of `-Wall` says so** (argh), where it
+  said only "The target failed".
+- **A fuzzer told to make up its own inputs is not a check** (yyjson), with a note.
+- **A switch the project sets off is not turned on when other planned tests are built only with it off**
+  (argtable3: `test_static` sits in the `else()` of `if(BUILD_SHARED_LIBS)`). The tests that need it on are
+  set aside, with a note.
+- **fmt's plan has only tests a build machine builds** (no `cuda-test`, no module tests). Planning knows no build
+  machine has a CUDA compiler, sets aside a test that needs a package Portsmith does not fetch, and one behind
+  a switch whose default the project decides by itself under conditions planning cannot settle. It now also
+  answers "is this the top project?" and `DEFINED`.
+- **magic_enum's tests are read by their real names.** A quoted list passed to a helper function stays one
+  argument; what a compiler probe found is not turned on as a switch; a test built only with a CMake generator
+  one of the two machines does not use is left out; and a test in a folder that only another test builds,
+  as a project of its own, is left out.
+- **A Makefile's program is found when it is written with `-o $@`**, and a file the Makefile needs that
+  is not in the upload, such as a git submodule's, is named.
+- **Tests that build a separate CMake project are left out of the checks**, with a note (fmt).
+- **A repair of a project too large to send also gets the files the two computers' compilers disagree
+  about**, up to eight, besides the files the failure names.
 - **Three more libraries can be planned.** A program folder chosen `if(NOT DEFINED
   CMAKE_RUNTIME_OUTPUT_DIRECTORY)` is now known (libyaml, fmt), a test that runs its program by path
   is matched to it (cJSON), and what a search found, such as valgrind, is no longer turned on as if
@@ -182,6 +221,23 @@ checks could not work. These are the faults we found and fixed:
   loading or open. If that draft is gone or its check was started, the example opens again.
 - **A model is told which files are too large for it to replace.** Before, one of them in an answer
   meant that the whole answer was refused and the request was wasted.
+
+### Larger projects
+
+- **A project can have up to 4,000 files and 16 MB in total, and each file can be up to 2 MB.** The
+  limits were 2,000 files, 4 MB and 1 MB. A result holds the source twice, so 16 MB of source is
+  about 38 MB before anything is built. Results can now be up to 64 MB (it was 32) and 8,192 files
+  (it was 2,048), and requests can be larger too. Clang's checks on your computer take the same
+  sizes. They still read at most 64 source files and say how many they read.
+- **A new check of a library's own tests can run up to 25 of them.** Planned now: 23 for cargs, 25
+  for cwalk and 11 for cxxopts, instead of ten each. Programs, kits for another computer, and
+  plans that are already saved stay at ten.
+- **This needs build helper v19** (`native-larger-projects-v19`). You do not have to update from
+  v18b: it keeps its own limits and still runs up to ten chosen tests. Portsmith asks for v19 only
+  when you choose more. Saved checks are read with the limits they were made with.
+- **Not tried on a real build machine yet.** The helper's own code has run with stand-ins, with a
+  project of 4,000 files and almost 16 MB and with a check of 25 tests. See
+  [helper-v19.md](docs/working-notes/helper-v19.md).
 
 ### Real projects
 
