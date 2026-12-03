@@ -17,7 +17,8 @@ that follow the first fourteen.
 - **Build helper v22, installed on 3 December.** When a build makes more than a run can keep, we keep the
   test programs first, then whatever else fits, and list the rest (magic_enum, fmt). The Windows analysis
   keeps going even when it prints a lot (argh). A package only Xcode asks for no longer stops a project
-  (yyjson). v21 still works. We haven't run a build with v22 yet.
+  (yyjson). v21 still works. With v22, magic_enum and fmt now pass with the same results on both machines
+  (one run each).
 - **Planning: 25 of 29 real libraries, up from 20.** yyjson is no longer counted: the one test its plan could
   name was a fuzzer.
 - **A project whose only CMake build is in a folder below the top, and uses files above it, can be planned**

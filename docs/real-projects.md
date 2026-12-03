@@ -771,11 +771,27 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 
 - **No AI request** was made; the repair change was tried with a stand-in model only.
 - **Every result above is one run.** None was repeated to see whether it always comes out the same.
-- **fmt still has no result**, though its plan is now right: its ARM64 evidence did not fit (see above).
+- **fmt still had no result that night**, though its plan was right: its ARM64 evidence did not fit. It
+  has one now, with v22 (next section).
 - **Helper v22** fixes argh's analysis, yyjson's Xcode package, and results too big to keep (magic_enum,
   fmt). We didn't write it that night. We wrote it later on 3 December and installed it at 10:36 EST
-  ([build helper v22](working-notes/helper-v22.md)). We haven't run these four with it yet.
+  ([build helper v22](working-notes/helper-v22.md)). We ran magic_enum and fmt with it that morning (next
+  section). We haven't run argh or yyjson with it yet.
 - **zlib and parson** still stop, for the reasons in the table above.
+
+## 3 December 2026, later: magic_enum and fmt with helper v22
+
+The owner asked us to run magic_enum and fmt with v22. That was 4 builds on GitHub, one check each, from
+Linux x64 to Linux ARM64, with no AI request. **Both worked: same results on both machines.**
+
+| Library | Result | What v22 left out |
+| --- | --- | --- |
+| magic_enum | **All 25 chosen tests passed on both machines, with the same results** | 4 build files on x64 and 8 on ARM64. All were programs for C++20, C++23 and C++26 test variants that weren't among the 25 we chose |
+| fmt | **All 23 tests passed on both machines, with the same results.** What 16 tests printed was too long to keep whole, so it wasn't compared | Nothing on x64. On ARM64, one file: `libgtest.a`, the test framework's library |
+
+Last night both runs stopped because their results were too big to keep, even though the tests had passed.
+This time every result was made by v22 (`native-results-that-fit-v22`), and the app checked each one. Each
+result is one run; we haven't repeated them.
 
 ## What these runs made us fix
 

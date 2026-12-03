@@ -4,8 +4,8 @@ On 3 December, three real checks stopped with helper v21 even though the project
 all three.
 
 We installed v22 on the build repo on 3 December at 10:36 EST (commit `b2fd2c4f`, on top of v21). Only two
-files changed, and we checked that every installed file matches our code (`23624a1`). **We haven't run a
-build with it yet.**
+files changed, and we checked that every installed file matches our code (`23624a1`). Later that morning
+we ran magic_enum and fmt with it. Both passed, with the same results on both machines.
 
 ## What it fixes
 
@@ -54,7 +54,8 @@ no build ran on GitHub, and no AI was asked anything.
 
 ## Not done yet
 
-- **No real run.** We don't know yet if magic_enum and fmt fit, if argh's Windows analysis finishes, or
-  if yyjson builds. Each run needs the owner's yes.
+- **Only two real runs so far.** magic_enum and fmt now work, one run each: same results on both
+  machines ([real-projects.md](../real-projects.md)). We don't know yet if argh's Windows analysis
+  finishes, or if yyjson builds. Each run needs the owner's yes.
 - zlib still stops. Its build adds folders through a CMake function we don't read.
 - The results page doesn't say yet that build files were left out. The run's files list them.
