@@ -15,6 +15,10 @@ import webbrowser
 from mission_control_next import __version__
 from mission_control_next.startup.processes import desktop_path, module_command
 
+# The folder this copy of Portsmith runs from. A server started from another folder, or from an
+# earlier version, may answer on the port while the files it serves are gone or out of date.
+PROGRAM = str(Path(__file__).resolve().parent.parent)
+
 
 def default_home():
     """Choose the desktop app's data directory for the current operating system."""
@@ -57,10 +61,25 @@ def running(file, port):
         local = json.loads(file.read_text(encoding="utf-8"))
         actual = remote(port, "identity")
         if local["instance"] == actual.get("instance") and local["pid"] == actual.get("pid"):
-            return local
+            return dict(local, version=actual.get("version"), program=actual.get("program"))
     except (OSError, ValueError, KeyError, error.URLError):
         pass
     return None
+
+
+def same_program(entry):
+    """Tell whether a running server is this version, started from this copy's own folder."""
+    return entry.get("version") == __version__ and entry.get("program") == PROGRAM
+
+
+def replace_old(control, port, entry):
+    """Stop a server left by another copy or version so this one can serve the port."""
+    remote(port, "stop", entry["secret"])
+    for _ in range(100):
+        if not running(control, port):
+            return True
+        time.sleep(0.1)
+    return False
 
 
 def desktop_server(home, workspace, port, entry):
@@ -97,7 +116,7 @@ def serve(home, workspace, port, control):
             if req.headers.get("host") != f"127.0.0.1:{port}":
                 return JSONResponse({}, status_code=403)
             return JSONResponse(
-                dict(instance=entry["instance"], pid=os.getpid(), version=__version__),
+                dict(instance=entry["instance"], pid=os.getpid(), version=__version__, program=PROGRAM),
                 headers={"Cache-Control": "no-store"},
             )
 
@@ -156,6 +175,7 @@ def main():
     entry = running(control, args.port)
     if args.action == "start" and args.desktop:
         args.port, entry = desktop_server(home, workspace, args.port, entry)
+        control = home / ("server-" + str(args.port) + ".json")
     if entry and entry["workspace"] != str(workspace):
         cli.exit(1, "This port is serving a different workspace. Choose that workspace or a different port.\n")
     if args.action == "status":
@@ -172,6 +192,20 @@ def main():
                 cli.exit(1, "Shutdown is still in progress.\n")
         print("Stopped" if entry else "No managed server")
         return
+    if entry and not same_program(entry):
+        # An earlier version or another copy of Portsmith still holds the port. Its pages may be
+        # gone or out of date, so this copy takes over instead of opening the browser on it.
+        try:
+            stopped = replace_old(control, args.port, entry)
+        except (OSError, ValueError, KeyError):
+            stopped = False
+        if not stopped:
+            cli.exit(
+                1,
+                "An earlier copy of Portsmith is still running on this port and did not stop. "
+                "Quit it or choose a different port.\n",
+            )
+        entry = None
     if not entry:
         flags = (
             {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS}

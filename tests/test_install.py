@@ -583,6 +583,17 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertEqual(snapshot(self.root), before)
 
 
+def current(workspace, **changes):
+    """Describe a running server as the launcher sees it: this version, from this copy's folder."""
+    from mission_control_next import __version__
+    from mission_control_next.startup import launcher
+
+    return dict(
+        dict(workspace=str(workspace), secret="s", instance="i", pid=1, version=__version__, program=launcher.PROGRAM),
+        **changes,
+    )
+
+
 class DesktopLocationsAndReuse(unittest.TestCase):
     def test_each_platform_uses_its_own_applications_folder(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -607,7 +618,7 @@ class DesktopLocationsAndReuse(unittest.TestCase):
             # The other port answers, but belongs to another workspace.
             for port in (8765, 8799, 8921):
                 (home / f"server-{port}.json").touch()
-            entries = {8765: None, 8799: {"workspace": str(home / "elsewhere")}, 8921: {"workspace": str(workspace)}}
+            entries = {8765: None, 8799: current(home / "elsewhere"), 8921: current(workspace)}
             with (
                 mock.patch.object(launcher, "default_home", return_value=home),
                 mock.patch.object(launcher, "workspace_for", return_value=workspace),
@@ -632,7 +643,7 @@ class DesktopLocationsAndReuse(unittest.TestCase):
                 with (
                     mock.patch.object(launcher, "default_home", return_value=home),
                     mock.patch.object(launcher, "workspace_for", return_value=workspace),
-                    mock.patch.object(launcher, "running", return_value={"workspace": str(workspace)}),
+                    mock.patch.object(launcher, "running", return_value=current(workspace)),
                     mock.patch.object(launcher.subprocess, "Popen", side_effect=AssertionError("a server started")),
                     mock.patch.object(launcher.webbrowser, "open") as opened,
                     mock.patch.object(sys, "argv", ["portsmith", "start", "--port", "8921", *options]),
@@ -642,6 +653,104 @@ class DesktopLocationsAndReuse(unittest.TestCase):
                 self.assertEqual(printed.getvalue(), "http://127.0.0.1:8921/\n")
                 wanted = [mock.call("http://127.0.0.1:8921" + opened_at)] if opened_at else []
                 self.assertEqual(opened.mock_calls, wanted)
+
+
+class EarlierServerOnThePort(unittest.TestCase):
+    """A server left by an earlier version or another copy is replaced, never reused."""
+
+    def launch(self, servers, argv, stops=True):
+        """Run the launcher against stand-in servers keyed by port; report what it did."""
+        from mission_control_next.startup import launcher
+
+        home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        workspace = home / "projects"
+        for port in servers:
+            (home / f"server-{port}.json").touch()
+        servers = {port: (made(workspace) if made else None) for port, made in servers.items()}
+        asked, started = [], []
+
+        def running(path, port):
+            asked.append((path.name, port))
+            return servers.get(port)
+
+        def remote(port, path, secret=None):
+            self.assertEqual((path, secret), ("stop", "s"))
+            if stops:
+                servers[port] = None
+            return {"stopping": True}
+
+        def popen(cmd, **_):
+            port = int(cmd[cmd.index("--port") + 1])
+            servers[port] = current(workspace)
+            started.append(port)
+            return mock.Mock(poll=mock.Mock(return_value=None))
+
+        out = io.StringIO()
+        with (
+            mock.patch.object(launcher, "default_home", return_value=home),
+            mock.patch.object(launcher, "workspace_for", return_value=workspace),
+            mock.patch.object(launcher, "running", side_effect=running),
+            mock.patch.object(launcher, "remote", side_effect=remote) as stopped,
+            mock.patch.object(launcher.subprocess, "Popen", side_effect=popen),
+            mock.patch.object(launcher.time, "sleep"),
+            mock.patch.object(launcher.webbrowser, "open") as opened,
+            mock.patch.object(sys, "argv", ["portsmith", *argv]),
+            redirect_stdout(out),
+        ):
+            try:
+                launcher.main()
+                code = 0
+            except SystemExit as leaving:
+                code = leaving.code
+        return SimpleNamespace(code=code, stops=stopped.call_count, started=started, opened=opened, asked=asked)
+
+    def test_an_earlier_version_is_stopped_and_this_copy_starts_on_the_port(self):
+        did = self.launch({8765: lambda w: current(w, version="0.6.9")}, ["start", "--desktop"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 1, [8765]))
+        did.opened.assert_called_once_with("http://127.0.0.1:8765/#opening")
+
+    def test_another_copy_of_the_same_version_is_replaced_too(self):
+        """The server that showed "Unknown resource" was this version, run from a folder now gone."""
+        did = self.launch({8765: lambda w: current(w, program="/private/var/folders/gone/Portsmith")}, ["start"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 1, [8765]))
+
+    def test_a_server_from_before_the_identity_said_its_folder_is_replaced(self):
+        did = self.launch({8765: lambda w: current(w, version=None, program=None)}, ["start"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 1, [8765]))
+
+    def test_this_copy_already_running_is_reused_and_nothing_is_stopped(self):
+        did = self.launch({8765: current}, ["start", "--desktop"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 0, []))
+        did.opened.assert_called_once_with("http://127.0.0.1:8765/#opening")
+
+    def test_an_earlier_server_that_will_not_stop_leaves_the_browser_closed(self):
+        did = self.launch({8765: lambda w: current(w, version="0.6.9")}, ["start", "--desktop"], stops=False)
+        self.assertEqual((did.code, did.started), (1, []))
+        did.opened.assert_not_called()
+
+    def test_an_earlier_server_on_another_port_is_replaced_on_that_port(self):
+        """The desktop finds the workspace on 8921; the wait for the new server must read that port's record."""
+        did = self.launch({8765: None, 8921: lambda w: current(w, version="0.6.9")}, ["start", "--desktop"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 1, [8921]))
+        did.opened.assert_called_once_with("http://127.0.0.1:8921/#opening")
+        self.assertNotIn(("server-8765.json", 8921), did.asked)
+
+    def test_status_and_stop_still_reach_an_earlier_server(self):
+        did = self.launch({8765: lambda w: current(w, version="0.6.9")}, ["stop"])
+        self.assertEqual((did.code, did.stops, did.started), (0, 1, []))
+
+    def test_the_identity_answer_carries_the_version_and_folder_into_the_record(self):
+        from mission_control_next.startup import launcher
+
+        with tempfile.TemporaryDirectory() as folder:
+            record = Path(folder) / "server-8765.json"
+            record.write_text(json.dumps(dict(instance="i", pid=7, secret="s", workspace="/w")))
+            answer = dict(instance="i", pid=7, version="0.6.9", program="/old")
+            with mock.patch.object(launcher, "remote", return_value=answer):
+                entry = launcher.running(record, 8765)
+            self.assertEqual((entry["version"], entry["program"], entry["secret"]), ("0.6.9", "/old", "s"))
+            self.assertFalse(launcher.same_program(entry))
+            self.assertTrue(launcher.same_program(dict(entry, version=launcher.__version__, program=launcher.PROGRAM)))
 
 
 def release_tree():
