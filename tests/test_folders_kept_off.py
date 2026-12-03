@@ -172,6 +172,32 @@ class AFolderBehindASwitch(EachSide):
         self.assertLess(time.monotonic() - started, 5)
 
 
+class ASwitchThatIsOnlyRead(EachSide):
+    """magic_enum passes its switch on as -DMAGIC_ENUM_EXPECT_FMT=${MAGIC_ENUM_MODULE_WITH_FMT}: a read, never a set."""
+
+    BEHIND = "if(KIT_BENCH)\n  find_package(benchmark REQUIRED)\nendif()\n"
+
+    def test_a_switch_whose_value_is_only_read_stays_off(self):
+        for reads in (
+            'kit_check(FLAGS "-DKIT_EXPECT_BENCH=${KIT_BENCH}")\n',
+            "set(KIT_SUMMARY ${KIT_BENCH})\n",
+            "list(APPEND KIT_FLAGS ${KIT_BENCH} ${OTHER})\n",
+        ):
+            with self.subTest(reads):
+                self.assertKeptOff({"CMakeLists.txt": HEAD + SWITCH + self.BEHIND + reads})
+
+    def test_anything_that_could_set_it_still_keeps_the_package_needed(self):
+        for sets in (
+            "kit_check(FLAGS -DKIT_BENCH=ON)\n",
+            "set(KIT_BENCH ON)\n",
+            "kit_check(FLAGS -DKIT_${part}=ON)\n",  # a name made with ${...}, which could be this one
+            "set(${prefix}_BENCH ON)\n",
+            'kit_check("-DKIT_BENCH=${ON_OR_OFF}")\n',
+        ):
+            with self.subTest(sets):
+                self.assertNeeded({"CMakeLists.txt": HEAD + SWITCH + self.BEHIND + sets})
+
+
 class Planned(unittest.TestCase):
     def plan(self, files, **more):
         files = {

@@ -704,9 +704,9 @@ with stand-ins only. The real runs below used v19, already installed.
 
 | | Before | After |
 | --- | --- | --- |
-| Libraries Portsmith can plan | 20 of 29 | 24 of 29 |
-| Newly planned | | base64, SPSCQueue and yyjson (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds) |
-| Still not | | magic_enum and zlib (packages Portsmith cannot yet show are unused), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has) |
+| Libraries Portsmith can plan | 20 of 29 | 25 of 29 |
+| Newly planned | | base64, SPSCQueue and yyjson (a required package only behind a switch that is off), frozen (a package only in a folder that such a switch adds), magic_enum (its switch is only read elsewhere, never set) |
+| Still not | | zlib (packages Portsmith cannot yet show are unused: its extras are added by a CMake function), parson (its tests are in a Makefile beside a CMake file without tests), picohttpparser (its test needs `picotest`, a git submodule that GitHub's Download ZIP leaves out; the plan now says so), utf8.h (its tests depend on which sanitizers a machine has) |
 
 ### What the real runs showed (helper v19, one run each)
 
@@ -745,7 +745,7 @@ both. Each was run once.
   reads both as always set. Reading them as unknown is not enough on its own: planning would then turn
   `FMT_MODULE` on, which stops fmt's build, and dropping every test behind a condition it cannot settle
   would also drop 42 of cJSON's 43 tests, which match today. It needs its own change and real runs.
-- **zlib, magic_enum and parson** still stop, for the reasons in the table above.
+- **zlib and parson** still stop, for the reasons in the table above.
 
 ## What these runs made us fix
 

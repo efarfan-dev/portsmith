@@ -24,6 +24,7 @@ on GitHub's real machines on 3 December: see [real-projects.md](../real-projects
 | --- | --- | --- |
 | A required package that only a part of the build behind a switch that is off asks for is left off | It never runs, so it is not needed (the v20 rule) | base64, SPSCQueue, yyjson |
 | ... and so is one asked for in a folder that only such a switch adds | CMake never reads that folder's CMakeLists.txt | frozen |
+| A switch whose value is only read elsewhere (`${NAME}`) is still known to be off | A `${NAME}` can never set NAME | magic_enum |
 | A file that starts with `#!` becomes one its owner may run | An upload keeps no file modes; a build that runs the project's own script stopped with Error 126 | argtable3 |
 | A build or dependency step that prints more than a log may hold runs to its end | It keeps the start and the end, and says how many bytes were left out between them. A check still stops: what it prints is compared | argh on Windows |
 | An LLVM IR file (`.ll`) is kept only while it fits | The app reads only the records, which hold each file's hash; the others are named in `ir-left-out.txt` | argparse and Mustache on Windows |
@@ -58,6 +59,7 @@ Faults planted one at a time, each caught by a self-test before it was trusted:
 | Where | Faults |
 | --- | --- |
 | Folder rule | A switched add counts as read; FetchContent ignored; adds in a function count; worked-out folder names count; the helper differs from the app |
+| A switch only read | Reads count as sets again, on both sides or in the helper only; anything with `${` ignored, so a name built with `${...}` no longer counts |
 | Scripts | Never called in a run; every file may run; a `#!` after the start counts |
 | Long logs | Never asked to keep going; every step keeps going; only the start is kept; the wrong count of bytes left out |
 | IR | Every unit kept; the list never written; the largest kept first; the whole room used instead of half; the records not checked; a left-out unit still refused; anything missing counted as left out; the new field on every unit |

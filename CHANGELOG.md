@@ -11,9 +11,9 @@ that follow the first six.
   with its larger limits: 4,000 files, 16 MB, and up to 25 of a library's own tests per run.
 - **Build helper v21, not yet installed.** A package that only a part of the build behind a switch that
   is off needs, or only a folder such a switch adds, no longer stops a project (base64, SPSCQueue, yyjson,
-  frozen). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
+  frozen, magic_enum). A project may run its own scripts (argtable3). A build that prints more than a log holds runs
   to its end. A large LLVM file is left out by name instead of stopping the run (argparse on Windows).
-- **Planning: 24 of 29 real libraries, up from 20.**
+- **Planning: 25 of 29 real libraries, up from 20.**
 - **A Makefile's program is found when it is written with `-o $@`**, and a file the Makefile needs that
   is not in the upload, such as a git submodule's, is named.
 - **Tests that build a separate CMake project are left out of the checks**, with a note (fmt).

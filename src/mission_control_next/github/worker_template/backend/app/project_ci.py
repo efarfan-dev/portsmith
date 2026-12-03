@@ -191,7 +191,9 @@ def _cmake_switches_off(texts, options):
             for argument in used:
                 # Also a name inside a longer argument, such as -DSWITCH=ON or "SWITCH;OTHER".
                 argument = argument.replace("-D", " ")
-                named.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", argument))
+                # ${NAME} reads NAME's value and can never set NAME: magic_enum passes its switch on as
+                # "-DMAGIC_ENUM_EXPECT_FMT=${MAGIC_ENUM_MODULE_WITH_FMT}" (v21).
+                named.update(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", re.sub(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", " ", argument)))
                 for part in re.split(r"[;=\s]", argument):
                     if "${" in part:
                         ends = part.partition("${")[0], part.rpartition("}")[2]
