@@ -1563,6 +1563,14 @@ INCLUDING_SCOPE = (
     " compiler named them on its 'In file included from' lines, and the files the previous answer asked for"
     " by name; the headers those files include were not sent."
 )
+# Findings that say a line reads differently on the two computers, not guesses about the code: what only the
+# target's compiler reports (platform-), and functions that read a plain char as a number (signedness-).
+DIFFERS = ("platform-", "signedness-")
+DIFFERING_FILES = 8  # at most this many files are sent because such a finding points at them
+DIFFERS_SCOPE = (
+    " Also supplied are files that the comparison of the two computers' compilers points at, without the"
+    " headers they include."
+)
 NARROW_SCOPE = (
     " This project is too large to send whole, so only its build files and the files its failure names, with the"
     " headers they include, are supplied. The project's other files, listed under source_scope, were not sent and"
@@ -1715,12 +1723,29 @@ def _files_the_failure_names(
     # answer asked for, among the files a build reads, each only when it is not large.
     including |= {name for name in named_in("\n".join(asked)) - keep if len(texts[name].encode()) <= INCLUDING_BYTES}
     keep |= including
+    # Thermal Drift's failure printed only its test's output, while the line that read a byte as a plain char
+    # was in src/delta.cpp, which our check had pointed at. A file such a finding points at goes too, read as it
+    # is and only when it is not large; what the failure names still comes first.
+    differ: set[str] = set()
+    if extras:
+        for finding in findings:
+            path = finding.get("path")
+            if str(finding.get("id", "")).startswith(DIFFERS) and path in texts and path not in keep:
+                if len(texts[path].encode()) <= INCLUDING_BYTES and len(differ) < DIFFERING_FILES:
+                    differ.add(path)
+    if keep | differ >= set(texts):
+        differ = set()  # they would leave nothing out, and a request that must send less would not be made
+    keep |= differ
     if keep >= set(texts):
         return None
     not_sent = sorted(set(scope["not_sent"]) | (set(texts) - keep))
     policy = "files-the-failure-names-v2" if including else "files-the-failure-names-v1"
+    more: dict[str, Any] = {}
+    if differ:
+        # A new name, so that a request saved with v1 or v2 reads exactly as it did.
+        policy, more = "files-the-failure-names-v3", dict(differ=sorted(differ), including=bool(including))
     return {name: text for name, text in texts.items() if name in keep}, dict(
-        policy=policy, sent=len(keep), not_sent=not_sent[:400], total=scope["total"]
+        policy=policy, sent=len(keep), not_sent=not_sent[:400], total=scope["total"], **more
     )
 
 
@@ -1825,8 +1850,10 @@ def _context(workspace: Path, root: Any, value: Any, narrow: bool = False, extra
     if scope:
         context["source_scope"] = scope
         context["instructions"] += NARROW_SCOPE if narrow else SOURCE_SCOPE
-        if scope.get("policy") == "files-the-failure-names-v2":
+        if scope.get("policy") == "files-the-failure-names-v2" or scope.get("including"):
             context["instructions"] += INCLUDING_SCOPE
+        if scope.get("differ"):
+            context["instructions"] += DIFFERS_SCOPE
         _for_the_files_sent(context)
     # A repair between two systems (Linux to Windows, say) may also add a compiler definition for
     # the target system alone; repair.SYSTEM_CONDITIONS says why and how narrowly. Between two
