@@ -216,9 +216,14 @@ class RuntimeAndEvidence(unittest.TestCase):
         self.assertEqual([step["name"] for step in report["response"]["stages"]], ["configure", "build"])
 
     def test_oversized_kept_evidence_has_an_authenticated_failure_receipt(self):
+        # Since v22 a build file the app does not need is left out and named instead (test_helper_v22), so the
+        # file that is too large is one a run must keep: the compile records the app reads.
         report = self.guided_failure(
-            scripted(["test-suite"], writes={"build/required.data": b"x" * (wire.LIMITS["artifact_bytes"] + 1)}),
-            "Evidence at retained/build/required.data exceeds the reviewed storage bound.",
+            scripted(
+                ["test-suite"],
+                writes={"build/compile_commands.json": b"x" * (wire.LIMITS["artifact_bytes"] + 1)},
+            ),
+            "Evidence at retained/build/compile_commands.json exceeds the reviewed storage bound.",
             "storage_bound",
         )
         self.assertEqual(report["response"]["stages"][-1]["state"], "passed")
