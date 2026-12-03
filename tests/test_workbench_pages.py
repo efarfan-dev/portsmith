@@ -1391,8 +1391,11 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         return self.browser.evaluate(self.OLDER_BUTTON)
 
     def flip(self, switch, now):
-        """Turn a switch under App in Settings on or off, from the other position."""
-        self.open("/settings.html", "document.querySelector('#%s')" % switch)
+        """Turn a switch under App in Settings on or off, from the other position.
+
+        The switch is in the page before the page's script has read the saved choice and listens to it,
+        so the click waits for that: on a slow machine (GitHub's Linux ones) an earlier click was lost."""
+        self.open("/settings.html", "document.querySelector('#%s')?.onchange" % switch)
         self.assertEqual(self.browser.evaluate("document.querySelector('#%s').checked" % switch), not now)
         self.browser.click("#" + switch)
         self.assertEqual(self.browser.evaluate("document.querySelector('#%s').checked" % switch), now)
