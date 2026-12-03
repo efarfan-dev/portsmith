@@ -42,6 +42,53 @@ def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
     raise ValueError("Several build roots exist. Select build_root explicitly; none was preferred.")
 
 
+def make_rules(text: str) -> dict[str, dict[str, list[str]]]:
+    """A Makefile's plain rules, {target: {"needs": prerequisites, "recipe": lines}}, read as text.
+
+    Only a line that names one target, such as `test-bin: picohttpparser.c test.c`, starts a rule, and
+    only the lines that begin with a tab after it are its recipe. Assignments (`CC?=gcc`, `X := y`),
+    patterns and anything else are not rules here. Nothing is run.
+    """
+    rules: dict[str, dict[str, list[str]]] = {}
+    current = None
+    for line in text.splitlines():
+        if line.startswith("\t"):
+            if current is not None:
+                rules[current]["recipe"].append(line.strip())
+            continue
+        current = None
+        found = re.match(r"([A-Za-z0-9_./+-]+)[ \t]*:(?![:=])([^=;#]*)$", line)
+        if found:  # a pattern such as %.o: %.c never matches: % is not in a target name here
+            current = found[1]
+            rules.setdefault(current, {"needs": [], "recipe": []})["needs"] += found[2].split()
+    return rules
+
+
+def _make_program(rules: dict[str, dict[str, list[str]]], start: list[str]) -> str:
+    """The one program these targets build: a rule whose recipe writes `-o $@`, reached through prerequisites."""
+    seen, waiting, built = set(), list(start), []
+    while waiting:
+        target = waiting.pop(0)
+        if target in seen or target not in rules:
+            continue
+        seen.add(target)
+        if any(re.search(r"(?:^|\s)-o\s*\$@(?:\s|$)", line) for line in rules[target]["recipe"]):
+            built.append(target)
+        waiting += [need for need in rules[target]["needs"] if "$" not in need]
+    return built[0] if len(set(built)) == 1 else ""
+
+
+def make_files_missing(files: dict[str, bytes], rules: dict[str, dict[str, list[str]]], program: str) -> list[str]:
+    """Files the rule for `program` needs that are not in the upload, such as a git submodule's sources."""
+    if program not in rules:
+        return []
+    return sorted(
+        need
+        for need in rules[program]["needs"]
+        if "$" not in need and need not in rules and "." in PurePosixPath(need).name and need not in files
+    )
+
+
 def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any) -> Any:
     """Invoke the original Make graph in a disposable copy, through the worker."""
     targets = [
@@ -66,6 +113,18 @@ def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any)
         r"(?:^|\s)-o\s+([A-Za-z0-9_./+-]+)", files.get("Makefile", files.get("makefile", b"")).decode()
     )
     executable = selected.get("executable", outputs[0] if len(set(outputs)) == 1 else "")
+    if not executable and "executable" not in selected:
+        # `$(CC) -o $@ ...` names no program in the text: the program is the target's own name. Followed from
+        # the test targets, then from the build target; picohttpparser's `test` needs `test-bin`, built so.
+        rules = make_rules(files.get("Makefile", files.get("makefile", b"")).decode())
+        executable = _make_program(rules, tests + [build_target])
+        missing = make_files_missing(files, rules, executable)
+        if missing:
+            raise ValueError(
+                "The Makefile needs %s to build %s, and %s not in the upload. A git submodule is left out of "
+                "GitHub's Download ZIP; upload the project with it."
+                % (", ".join(missing[:4]), executable, "it is" if len(missing) == 1 else "they are")
+            )
     wire.path(executable)
     wire.path(build_target)
     for name in tests:

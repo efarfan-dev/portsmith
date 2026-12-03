@@ -442,7 +442,16 @@ def library_tests(
     # `else()` for a compiler with no standard-version flags. The text of the build files still lists them.
     declared = {cmake_reading.test_name(t["arguments"]) for t in reading.tests}
     never = sorted({name for name in reading.never_built if name not in declared})
-    elsewhere = here + there + under_valgrind + never
+    # A test that configures and builds a separate CMake project (ctest --build-and-test), such as fmt's
+    # find-package-test: it checks how the project is packaged, not what its code computes, and it takes
+    # settings from the project's own CI. On 2 December fmt's four such tests failed before anything ran.
+    packaging = [
+        name
+        for t in named
+        for name in [cmake_reading.test_name(t["arguments"])]
+        if name and name not in here + there + under_valgrind + never and "--build-and-test" in t["arguments"]
+    ]
+    elsewhere = here + there + under_valgrind + never + packaging
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     behind = _behind_packages(reading, named, outside or set())
     elsewhere += [name for _, names in behind.values() for name in names if name not in elsewhere]
@@ -457,6 +466,18 @@ def library_tests(
     if elsewhere:
         result["elsewhere"] = elsewhere
     result["notes"] += _left_out_notes(reading, here, never, under_valgrind, there, behind, separate, apart)
+    if packaging:
+        result["notes"].append(
+            "%d test%s a separate CMake project as the test (%s). Such a test checks how the project is packaged, "
+            "not what its code computes, and needs settings from the project's own builds, so %s not among the "
+            "checks."
+            % (
+                len(packaging),
+                " builds" if len(packaging) == 1 else "s build",
+                ", ".join(packaging[:8]),
+                "it is" if len(packaging) == 1 else "they are",
+            )
+        )
     if apart:
         result["apart"] = apart
     if extra:
