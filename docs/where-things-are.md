@@ -653,6 +653,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks that decoration moves together, at its usual speed, and stops when nobody is there. [`test_pace.py`](../tests/test_pace.py)
 - Checks that a Windows run says when only the `.exe` on a project's test programs differs. [`test_program_suffix.py`](../tests/test_program_suffix.py)
 - Checks browser layouts across pages and viewport widths. [`test_pages_in_a_browser.py`](../tests/test_pages_in_a_browser.py)
+- Checks that the page self-tests wait longer for Chrome's start than for any later answer. [`test_browser_start.py`](../tests/test_browser_start.py)
 - Checks project memory isolation and approval binding. [`test_project_memory.py`](../tests/test_project_memory.py)
 - Checks real-project planning and stand-in build evidence. [`test_real_projects.py`](../tests/test_real_projects.py)
 - Checks remote execution contracts with the GitHub stand-in. [`test_remote_build.py`](../tests/test_remote_build.py)

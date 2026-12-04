@@ -25,6 +25,11 @@ CANDIDATES = (
 )
 
 
+# How long Chrome has to answer a command, and how long it has to answer the first one, which is its start.
+ANSWERING = 30
+STARTING = 180
+
+
 def find_chrome():
     """The path of a Chrome or Chromium on this computer, or None."""
     if os.name != "posix":
@@ -85,7 +90,11 @@ class Browser:
         )
         os.close(to_chrome_read)
         os.close(from_chrome_write)
-        target = self._command("Target.createTarget", url="about:blank")["targetId"]
+        # Chrome's first answer is its own start. On GitHub's shared machines that took more than 30
+        # seconds twice on 4 December 2026 ("Chrome did not answer Target.createTarget"), in changes that
+        # touched no page. Every answer after it keeps the 30 seconds, so a page that stops answering is
+        # still found as quickly.
+        target = self._command("Target.createTarget", STARTING, url="about:blank")["targetId"]
         self._session = self._command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
         for domain in ("Page", "Runtime", "Network", "Log"):
             self._command(domain + ".enable")
@@ -154,14 +163,14 @@ class Browser:
         elif method == "Network.loadingFailed" and not params.get("canceled"):
             self.errors.append("request failed: " + params.get("errorText", ""))
 
-    def _command(self, method, **params):
+    def _command(self, method, seconds=ANSWERING, **params):
         self._next += 1
         message = {"id": self._next, "method": method, "params": params}
         if self._session:
             message["sessionId"] = self._session
         os.write(self._to_chrome, json.dumps(message).encode() + b"\0")
         while True:
-            answer = self._read(30)
+            answer = self._read(seconds)
             if answer is None:
                 raise RuntimeError("Chrome did not answer " + method)
             if answer.get("id") == self._next:
