@@ -25,9 +25,9 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.workflow.guided import journey, journey_execution
 
 V19 = "native-larger-projects-v19"
-# The rules first written for a v20 that was never installed shipped in v21, with more of its own, and the
-# newest helper (v22 since 3 December) has them too. This is the newest helper's name.
-V20 = "native-results-that-fit-v22"
+# The rules first written for a v20 that was never installed shipped in v21, with more of its own, and every
+# helper since has them too. This is the newest helper's name (v23).
+V20 = "native-tests-run-twice-v24"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
 # Each file as it was installed, with the repository's name taken out of the first one.
@@ -87,13 +87,26 @@ class TheInstalledV19(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differ from every supported producer"):
             worker.protocol({**binding, "worker": {"files": changed}})
 
-    def test_its_requests_have_the_same_limits_and_commands(self):
-        self.assertEqual(self.older.LIMITS, wire.LIMITS)
+    def test_its_requests_keep_their_limits_and_its_commands_differ_from_the_newest_by_one_argument(self):
+        """Up to v22 this said v19's limits and commands were the newest helper's own. v23 keeps what a passing
+        test prints up to 64 KiB: two limits are new and the test command has one more argument. So v19's
+        limits are an earlier set the app still knows, and its commands are the newest's without that argument."""
+        self.assertIn(self.older.LIMITS, wire.EARLIER_LIMITS)
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in self.older.LIMITS}, self.older.LIMITS)
+        self.assertEqual(
+            set(wire.LIMITS) - set(self.older.LIMITS), {"passed_output_bytes", "junit_bytes", "original_test_runs"}
+        )
         self.assertEqual(wire.validate(self.request), self.files)
         self.assertEqual(wire.approved_steps(self.request), self.older.approved_steps(self.request))
         newer = a_request(wire, self.files, built(self.files), suite(TWENTY_FIVE), PLATFORM)
-        self.assertEqual(self.older.validate(newer), self.files)
-        self.assertEqual(self.older.approved_steps(newer), wire.approved_steps(newer))
+        with self.assertRaises(ValueError):
+            self.older.validate(newer)  # made for the newest helper: v19 is never sent it
+        kept = ["--test-output-size-passed", str(wire.LIMITS["passed_output_bytes"])]
+        # v24 also runs each check of the original a second time, after all of them.
+        once = [step for step in wire.approved_steps(newer) if step["phase"] != "repeat"]
+        without = [dict(step, argv=[a for a in step["argv"] if a not in kept]) for step in once]
+        self.assertEqual(without, wire.approved_steps(self.request))
+        self.assertNotEqual(wire.approved_steps(newer), wire.approved_steps(self.request))
 
     def test_both_sides_read_its_results(self):
         bundle = worker.bundle

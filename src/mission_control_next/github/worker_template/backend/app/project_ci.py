@@ -39,8 +39,16 @@ _UP_TO_V17 = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
 _V18 = dict(_UP_TO_V17, include_dirs=20)
 # A project of real size: up to 4000 files, 2 MiB a file, 16 MiB in all. A result holds the source
 # twice, in its report and as files, so 16 MiB of source is about 38 MiB before anything is built.
-LIMITS = dict(_V18, source_bytes=16*1048576, artifact_bytes=64*1048576, source_files=4000,
-              source_file_bytes=2*1048576, artifact_files=8192, tests=25)
+_V19 = dict(_V18, source_bytes=16*1048576, artifact_bytes=64*1048576, source_files=4000,
+            source_file_bytes=2*1048576, artifact_files=8192, tests=25)
+# v23 keeps what a passing test prints up to 64 KiB, where CTest by itself keeps 1,024 bytes, and its record
+# of one test run up to 2 MiB. What CTest cut off was never compared: on 3 December that was what 16 of fmt's
+# 23 tests printed, and 5 of cJSON's 22.
+_V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2*1048576)
+# v24 runs each check of the original a second time, after all of them. What a test prints differently on the
+# same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
+# between the two machines. The second run decides nothing else: whether a check passed is its first run.
+LIMITS = dict(_V23, original_test_runs=2)
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -52,7 +60,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-results-that-fit-v22'
+WORKER_RELEASE = 'native-tests-run-twice-v24'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -601,7 +609,7 @@ def cacheable_packages(files, config, platform):
                     for n in doc['dependencies']))
 
 
-def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=False):
+def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=False, whole_output=False):
     """Deterministic commands; all uploaded build instructions execute remotely."""
     configuration(files,config,earlier=earlier);normalize(checks)
     require(not any(c['command'][0]=='{ctest}' for c in checks) or config['build']['system']=='cmake','Existing CTest checks require the root CMake project; direct builds cannot invent a suite.')
@@ -677,7 +685,8 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
                 selected = c['command'][1:]
                 match = ['-R', '^(' + '|'.join(re.escape(n) for n in selected) + ')$'] if selected else []
                 add(c['name']+'-inventory',['ctest','--test-dir',build,*match,'--show-only=json-v1'],'inventory')
-                add(c['name'],['ctest','--test-dir',build,*match,'--output-on-failure','--no-tests=error','--output-junit',root+'/'+c['name']+'-junit.xml'],'check')
+                kept=['--test-output-size-passed',str(LIMITS['passed_output_bytes'])] if whole_output else []
+                add(c['name'],['ctest','--test-dir',build,*match,'--output-on-failure','--no-tests=error',*kept,'--output-junit',root+'/'+c['name']+'-junit.xml'],'check')
             else:
                 executable=b['executable']
                 if c['command'][0].startswith('{harness:'):
@@ -688,19 +697,34 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
     return result
 
 
-def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False):
+def _again(commands):
+    """Each check a second time, after all of them. Only the name, the phase and CTest's record file differ."""
+    again=[]
+    for c in commands:
+        if c['phase']!='check':continue
+        argv=list(c['argv'])
+        if argv[0]=='ctest' and '--output-junit' in argv:argv[-1]=argv[-1][:-len('-junit.xml')]+'-again-junit.xml'
+        again.append(dict(c,name=c['name']+'-again',phase='repeat',argv=argv))
+    names=[c['name'] for c in commands+again]
+    require(len(names)==len(set(names)),'A check is named like the second run of another check; rename one of them.')
+    return commands+again
+
+
+def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False,whole_output=False,twice=False):
     """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
     configuration(files,config,earlier=earlier);normalize(checks)
     driver=cmake_driver(config,platform) if toolchain is None else toolchain.get('driver','clang')
+    twice=twice and phase=='original'
     if not config.get('build_modes'):
-        return _steps(files,config,checks,platform,phase,driver,earlier=earlier)
+        result=_steps(files,config,checks,platform,phase,driver,earlier=earlier,whole_output=whole_output)
+        return _again(result) if twice else result
     result=[]
     for mode in config['build_modes']:
         subset=[{k:v for k,v in c.items() if k!='mode'} for c in checks if c.get('mode')==mode['name']]
         require(subset,'Each frozen build mode needs its original reviewed inputs.')
         selected={k:v for k,v in config.items() if k!='build_modes'}
         selected=dict(selected,sanitizers=mode['sanitizers'])
-        for command in _steps(files,selected,subset,platform,phase,driver,earlier=earlier):
+        for command in _steps(files,selected,subset,platform,phase,driver,earlier=earlier,whole_output=whole_output):
             command=dict(command)
             if command['phase']!='check':command['name']=mode['name']+'-'+command['name']
             command['mode']=mode['name']
@@ -723,7 +747,8 @@ def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False):
                 command['argv']=[optimization(a) for a in command['argv']]
             if command['name'].endswith('llvm-evidence'):command['argv']+=['--mode',mode['name']]
             result.append(command)
-    return [s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
+    result=[s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
+    return _again(result) if twice else result
 
 
 def describe(files,checks,platform,nonce,config,*,earlier=False):
@@ -756,11 +781,14 @@ def validate(value,*,historical=True):
     files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
     require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
     earlier=r.get('limits')==_UP_TO_V17
-    # v18 and v18b had smaller limits and the same commands, so only their limits differ here.
-    require(historical or not (earlier or r.get('limits')==_V18),'This request was reviewed for an earlier build helper; review it again.')
+    # v18 and v18b had smaller limits and the same commands, so only their limits differ here. v19 to v22 let
+    # CTest keep 1,024 bytes of what a passing test prints: only their limits and that one argument differ.
+    # v23 ran each check of the original once: only its limits and the second runs differ.
+    before=r.get('limits') in (_V18,_V19,_V23)
+    require(historical or not (earlier or before),'This request was reviewed for an earlier build helper; review it again.')
     expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'],earlier=earlier)
     if earlier:expected=dict(expected,limits=_UP_TO_V17)
-    elif r.get('limits')==_V18:expected=dict(expected,limits=_V18)
+    elif before:expected=dict(expected,limits=r['limits'])
     # A request reviewed for a helper up to v15 (a retained build verified here) has the earlier toolchain form.
     if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
@@ -789,7 +817,7 @@ def artifact(value,run):return 'project-execution-'+str(run)+'-'+value['review_s
 
 def approved_steps(request):
     p=request['capture_plan']
-    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'],earlier=p['runner']['limits']==_UP_TO_V17)
+    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'],earlier=p['runner']['limits']==_UP_TO_V17,whole_output='passed_output_bytes' in p['runner']['limits'],twice='original_test_runs' in p['runner']['limits'])
     if p.get('dependency_lock'):
         for command in commands:
             if command['name'].endswith('dependencies'):
@@ -893,6 +921,51 @@ def baseline_report(request,files):
     return report
 
 
+# ---- What a check prints differently on the same machine (v24) ----
+# A field is a run of letters, digits and . _ : + -, so a number, a time of day or an address is one field.
+_FIELD=re.compile(r'([0-9A-Za-z_.:+\-]+)')
+SET_ASIDE_LINES=3
+
+
+def _line_set_aside(first,again,target):
+    if target==first:return True
+    if first==again:return False
+    a,b,t=_FIELD.split(first),_FIELD.split(again),_FIELD.split(target)
+    # The same shape twice: the target may differ only in the fields that differed by themselves.
+    if len(a)==len(b):return len(t)==len(a) and all(x==z or x!=y for x,y,z in zip(a,b,t))
+    # Another shape the second time: the target must keep what both runs begin and end with.
+    most=min(len(first),len(again));head=0
+    while head<most and first[head]==again[head]:head+=1
+    tail=0
+    while tail<most-head and first[-1-tail]==again[-1-tail]:tail+=1
+    return len(target)>=head+tail and target[:head]==first[:head] and (not tail or target[-tail:]==first[-tail:])
+
+
+def set_aside(first,again,target):
+    """Whether `target` differs from `first` only where `again`, a second run on the first's machine, does too.
+
+    None when anything else differs. Otherwise the first lines that show it, each as [first, again, target]
+    and cut to 160 characters; [] when the two are the same. Line by line, so a line more or less is a
+    difference, and so is a line ending.
+    """
+    if first==target:return []
+    if not all(isinstance(v,str) for v in (first,again,target)):return None
+    a,b,t=(v.splitlines(keepends=True) for v in (first,again,target))
+    if not len(a)==len(b)==len(t):return None
+    shown=[]
+    for x,y,z in zip(a,b,t):
+        if x==z:continue
+        if not _line_set_aside(x,y,z):return None
+        if len(shown)<SET_ASIDE_LINES:shown.append([v.rstrip('\r\n')[:160] for v in (x,y,z)])
+    return shown
+
+
+def second_runs(report):
+    """What each check gave on its second run of the original, keyed by the check's own name."""
+    stages=(report.get('response') or {}).get('stages',report.get('stages',[]))
+    return {s['name'][:-len('-again')]:s for s in stages if s['phase']=='repeat' and s['name'].endswith('-again')}
+
+
 def observations(report):
     """Raw captured observations keyed by frozen input name, without an oracle."""
     stages=(report.get('response') or {}).get('stages',report.get('stages',[]))
@@ -918,12 +991,14 @@ def suite_observation(report,name,portable_paths=False):
         if isinstance(value,list):return [relative(v) for v in value]
         if isinstance(value,dict):return {k:relative(v) for k,v in value.items()}
         return value
-    return dict(names=names,inventory=relative([{k:t.get(k) for k in ('name','command','properties')} for t in tests]),passed=suite_result(check['ctest_junit'],names)['passed'] and check['exit_code']==0 and not check.get('reason'))
+    return dict(names=names,inventory=relative([{k:t.get(k) for k in ('name','command','properties')} for t in tests]),passed=suite_result(check['ctest_junit'],names,LIMITS['junit_bytes'])['passed'] and check['exit_code']==0 and not check.get('reason'))
 
 
 def compare_original(request,report,original):
     require(request['phase'] in ('target-verify','target-check'),'Behavior comparison belongs to target verification only.')
     expected=observations(original);actual=observations(report);rows=[]
+    # v24: the original ran each check twice. What it printed differently by itself is set aside, and listed.
+    twice='original_test_runs' in request['capture_plan']['runner']['limits'];again=second_runs(original) if twice else {}
     require(set(expected)=={c['name'] for c in request['capture_plan']['checks']},'Frozen original input membership changed; no check can be omitted or replaced.')
     for c in request['capture_plan']['checks']:
         old,current=expected[c['name']],actual.get(c['name'])
@@ -935,5 +1010,12 @@ def compare_original(request,report,original):
             rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,expected=left,actual=right))
         else:
             fields={k:bool(current and not current.get('reason') and current.get('child_reaped') is True and current[k]==old[k]) for k in ('stdout','stderr','exit_code')}
-            rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None))
-    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))
+            second=again.get(c['name']);by_itself={}
+            if second and not second.get('reason') and second.get('child_reaped') is True and second['exit_code']==old['exit_code'] and fields['exit_code']:
+                for k in ('stdout','stderr'):
+                    lines=None if fields[k] else set_aside(old[k],second[k],current[k])
+                    if lines:fields[k]=True;by_itself[k]=lines
+            row=dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None)
+            if by_itself:row['changes_by_itself']=by_itself
+            rows.append(row)
+    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else '')+(' What the original printed differently on its own second run is set aside.' if twice else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))

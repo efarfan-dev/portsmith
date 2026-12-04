@@ -14,8 +14,12 @@ _artifact_lock = RLock()
 
 def generator(root: dict, value: Optional[dict] = None) -> str:
     """Identify the report format appropriate to the recorded guided check."""
+    from mission_control_next.reports import answer_first
+
     version = (
-        "journey-report-v9-translation-output" if root["document"].get("translation_review") else GENERATOR_VERSION
+        "journey-report-v9-translation-output"
+        if root["document"].get("translation_review")
+        else answer_first.GENERATOR_VERSION if answer_first.applies(root) else GENERATOR_VERSION
     )
     receipt = ((value or {}).get("original_recheck") or {}).get("result_id")
     return version + "/" + receipt if receipt else version
@@ -32,6 +36,11 @@ def outcome(value: dict) -> str:
     """Describe the final result supported by the guided check's saved evidence."""
     if value["state"].get("stage") == "complete" and value["state"].get("outcome"):
         return value["state"]["outcome"]
+    # A person accepted the one harmless kind of difference in the target run (journey.ACCEPTABLE). The run
+    # did not match and is not said to: the words name the difference and who accepted it.
+    display = value.get("recorded_outcome") or {}
+    if display.get("accepted_difference"):
+        return display["heading"]
     tested = value["state"].get("test_result")
     if value["state"].get("proposal_unavailable"):
         return "Original unchanged · proposal unavailable · not tested"
@@ -43,6 +52,13 @@ def outcome(value: dict) -> str:
         return (
             "Recorded baseline and target checks matched · what %s printed was kept only in part and not compared"
             % ("1 test" if len(partly) == 1 else "%d tests" % len(partly))
+        )
+    by_itself = ((tested or {}).get("output_comparison") or {}).get("changes_by_itself") or {}
+    if tested and tested.get("matched") and by_itself:
+        # Part of what these printed changes from one run to the next on the original itself (helper v24).
+        return (
+            "Recorded baseline and target checks matched · part of what %s printed changes by itself and was not compared"
+            % ("1 check" if len(by_itself) == 1 else "%d checks" % len(by_itself))
         )
     return (
         "Recorded baseline and target checks matched"
@@ -101,7 +117,12 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
 
     revision = value["candidate_revision"]
     view, files, _ = project_store._load(workspace, root["document"]["project_id"], revision)
-    display = value.get("recorded_outcome") or {}
+    # A check started under the answer-first format says more, and says it first (reports/answer_first.py).
+    # Every other check is written exactly as it always was.
+    from mission_control_next.reports import answer_first
+
+    answers_first = answer_first.applies(root)
+    display = answer_first.display(value, root) if answers_first else value.get("recorded_outcome") or {}
     title = display.get("heading") or outcome(value)
     tested = value["state"].get("test_result")
     proposal = value.get("proposal")
@@ -131,6 +152,8 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
     )
     if value.get("imported_baseline"):
         metadata["imported_baseline"] = value["imported_baseline"]
+    if answers_first:
+        metadata["report"] = external(answer_first.summary(value, root))
     members = {"source/" + name: raw for name, raw in files.items()}
     translation = None
     if root["document"].get("translation_review"):
@@ -165,7 +188,8 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
         story.append(Paragraph(escape(text).replace("\n", "<br/>"), style))
 
     p("Portsmith · " + view["project"]["name"], heading)
-    _write_attempts_and_route(value, p, title, heading, display, root)
+    if not answers_first:
+        _write_attempts_and_route(value, p, title, heading, display, root)
 
     def explanation(text: str) -> str:
         findings = {
@@ -180,8 +204,13 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
             text,
         )
 
-    _write_accepted_changes(p, heading, translation, proposal, value, explanation)
-    _write_baseline_and_limits(value, p, tested, heading, matched, proposal)
+    if answers_first:
+        code = ParagraphStyle("JourneyCode", parent=body, fontName="MCNotoMono", fontSize=8, leading=11, spaceAfter=2)
+        answer_first.write(p, dict(heading=heading, code=code), value, root, display, title, explanation)
+        _write_baseline_and_limits(value, answer_first.limits(p, heading, value), tested, heading, matched, proposal)
+    else:
+        _write_accepted_changes(p, heading, translation, proposal, value, explanation)
+        _write_baseline_and_limits(value, p, tested, heading, matched, proposal)
 
     def footer(canvas: Any, document: Any) -> None:
         canvas.saveState()

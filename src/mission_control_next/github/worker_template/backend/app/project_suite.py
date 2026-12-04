@@ -2,9 +2,12 @@
 import xml.etree.ElementTree as ET
 from .worker_data import Refused
 
-def suite_result(raw, expected_names):
-    """Read named CTest results without depending on human summary wording."""
-    if len(raw.encode()) > 262144 or "<!DOCTYPE" in raw or "<!ENTITY" in raw:
+def suite_result(raw, expected_names, limit=262144):
+    """Read named CTest results without depending on human summary wording.
+
+    `limit` is the most the record may hold: 256 KiB up to helper v22, and what v23 keeps since.
+    """
+    if len(raw.encode()) > limit or "<!DOCTYPE" in raw or "<!ENTITY" in raw:
         raise Refused("Unexpected CTest XML content")
     try:
         root = ET.fromstring(raw)

@@ -143,7 +143,7 @@ export function createJourneyDecisions(journeyContext) {
           el("h3",sharedBaselineStatus(journeyContext.compareRuns()?.[0] || snapshot)+" · "+journeyContext.envName(snapshot.plan.original)),checkList(snapshot));
         if (choice==="baseline_capture") {
           modal.body.append(el("p","A compatible original run is reused when available. If a new run is needed, GitHub receives the source in "+(snapshot.execution_scope.repository || "the selected repository")+"."),
-            reviewCommands(snapshot.plan.commands || [],"Review exact commands"));
+            reviewCommands((snapshot.execution_scope.commands?.length ? snapshot.execution_scope.commands : snapshot.plan.commands) || [],"Review exact commands"));
         }
         const footer=el("footer",null,"model-picker-actions");
         footer.append(button("Approve sharing and start run",async()=>{
@@ -331,11 +331,15 @@ export function createJourneyDecisions(journeyContext) {
     } else if (state === "attention" && journeyContext.value.state.resume_stage === "provider_selection") {
       const issue = localDiagnostic(journeyContext.value);
       const controls = el("div",null,"decision-actions");
+      // Every difference in the failed target run is one harmless kind: the heading says which, where
+      // "checks failed" would read as the code behaving differently.
+      const harmless = journeyContext.value.acceptable_difference;
+      const onlyThis = {line_endings:"Only line endings differ on ", program_suffix:"Only the .exe on test programs differs on ", numbers:"Only printed numbers differ on "};
       if (journeyContext.value.execution_scope?.retained_failure) {
         // A failed target run with "review a failed run" ticked stops here too: say what happened, not what step this is.
         // It comes first: what the target machine found is the news, also when this computer's own
         // inspection stopped at a header it does not have (mio on Windows: <windows.h>).
-        box.append(el("h2","Target checks failed on " + journeyContext.envName(journeyContext.value.root.document.target)), el("p",journeyContext.value.state.message));
+        box.append(el("h2",(harmless ? onlyThis[harmless.kind] : "Target checks failed on ") + journeyContext.envName(journeyContext.value.root.document.target)), el("p",journeyContext.value.state.message));
         if (issue) controls.append(button("View diagnostic",() => journeyContext.openDiagnostic(issue),"primary"));
       } else if (issue) {
         box.append(el("h2","Local inspection incomplete"),
@@ -358,11 +362,19 @@ export function createJourneyDecisions(journeyContext) {
         box.append(el("h2","Local inspection complete"),
           el("p",found ? found + " " + message.replace(/^Local inspection finished\. /,"") : message));
       }
+      // Accepting it comes first, and is the one main button, since asking for a repair of line
+      // endings is seldom what is wanted.
+      if (harmless) {
+        const reviewed = journeyContext.value.decision_hash;
+        const accept = button("Accept difference", opener => journeyContext.acceptDifference(opener, reviewed), "primary");
+        accept.dataset.decision = "accept_difference";
+        controls.append(journeyContext.tip(accept, "Accept that the target differs only in " + harmless.what + ". The result will say so."));
+      }
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());
-        controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue));
+        controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue && !harmless));
       }
-      controls.append(journeyContext.action("Review target build","keep_after_analysis",!issue && !journeyContext.value.provider_selected));
+      controls.append(journeyContext.action("Review target build","keep_after_analysis",!issue && !journeyContext.value.provider_selected && !harmless));
       box.append(controls);
     } else if (state === "attention") {
       // The sanitizer stopped the original tests: said as such, with a way forward in place of

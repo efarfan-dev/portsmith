@@ -576,12 +576,12 @@ def run(request,retained,original=None):
     try:
         for step in ci.approved_steps(request):
             checked_source(root, source)
-            if step['phase'] in ('inventory', 'check'):
+            if step['phase'] in ('inventory', 'check', 'repeat'):
                 observed = binary_digests(root, names)
                 if binary_before is None:
                     binary_before = observed
                 ci.require(observed == binary_before, 'A retained executable changed before check execution.')
-            seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
+            seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase'] in ('check','repeat') else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
             argv=step['argv']
             result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
@@ -608,9 +608,10 @@ def run(request,retained,original=None):
             if '--output-junit' in argv:
                 receipt = Path(argv[-1])
                 ci.require(not receipt.is_symlink(), 'Unsafe CTest result.')
-                within_storage(not receipt.exists() or receipt.stat().st_size <= 262144, receipt.name)
+                within_storage(not receipt.exists() or receipt.stat().st_size <= ci.LIMITS['junit_bytes'], receipt.name)
                 stage['ctest_junit'] = receipt.read_text() if receipt.exists() else None
-            if step['phase']!='check' and (stage['exit_code'] or stage['reason']):break
+            # A check's second run (v24) decides nothing, so it stops nothing either.
+            if step['phase'] not in ('check','repeat') and (stage['exit_code'] or stage['reason']):break
         if binary_before is not None:
             ci.require(binary_digests(root, names) == binary_before, 'An executable changed during checks.')
         elif any(s['name'] == 'build' and s['state'] == 'passed' for s in stages) and all(

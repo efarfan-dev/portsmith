@@ -1,10 +1,10 @@
 """Install, start or stop the local Portsmith application.
 
-python3 mission_control.py install   set up Portsmith's own Python environment (once, and after updates)
-python3 mission_control.py           start the installed copy at http://127.0.0.1:8765/
-python3 mission_control.py dev       run THIS folder's files at http://127.0.0.1:8766/ (for editing)
-python3 mission_control.py test      run every developer check in tests/
-python3 mission_control.py stop      stop the installed copy
+python3 install/mission_control.py install   set up Portsmith's own Python environment (once, and after updates)
+python3 install/mission_control.py           start the installed copy at http://127.0.0.1:8765/
+python3 install/mission_control.py dev       run THIS folder's files at http://127.0.0.1:8766/ (for editing)
+python3 install/mission_control.py test      run every developer check in tests/
+python3 install/mission_control.py stop      stop the installed copy
 """
 
 import os
@@ -15,7 +15,7 @@ import sys
 import tempfile
 import venv
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 # The bootstrap uses only standard-library code from the source launcher.
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "src"))

@@ -74,14 +74,22 @@ export function checkPairs(value, readCases=namedChecks) {
   for(const c of file?.cases || [])if(c.stdout || c.stderr)a.set(c.name,{text:c.stdout || c.stderr,input:""});
   // Checks whose output differed from the original only in its line endings (\r\n against \n).
   const endings=new Set(value.line_endings?.[targetRecord?.id] || []);
+  // Checks whose output differs only where the original's own second run does (helper v24): [[first, second, target]].
+  const byItself=outputProof?.changes_by_itself || {};
   return [...names].map(name=>({name,original:original.get(name)||null,target:actual.get(name)||null,
     status:decisions.get(name)||'open',
-    ...(endings.has(name) && decisions.get(name)==='different' ? {lineEndings:true} : {}),...(a.has(name) || b.has(name) ? {
+    ...(endings.has(name) && decisions.get(name)==='different' ? {lineEndings:true} : {}),
+    ...(byItself[name]?.length && decisions.get(name)!=='different' ? {byItself:byItself[name]} : {}),...(a.has(name) || b.has(name) ? {
       input:b.get(name)?.input || a.get(name)?.input || '',
       originalInput:a.get(name)?.input || '',targetInput:b.get(name)?.input || '',
       originalOutput:a.get(name)?.text || '',targetOutput:b.get(name)?.text || ''}: {})}));
 }
 export const LINE_ENDINGS_LABEL = "Line endings differ";
+export const BY_ITSELF_LABEL = "Matched · part not compared";
+export function byItselfNote(row) {
+  const [first, second, target] = row.byItself[0];
+  return "Part of what this check prints changes from one run to the next on the original machine itself: “" + first.trim() + "”, then “" + second.trim() + "”. The target printed “" + target.trim() + "”. That part was not compared; everything else is the same.";
+}
 export const LINE_ENDINGS_NOTE = "Only the line endings differ (\\r\\n against \\n). Everything else about this check is the same. The comparison is exact, so it still counts as different.";
 function failedObservation(value) {
   const exit = /^Exit (-?\d+)(?: ·|$)/.exec(value);
@@ -197,7 +205,7 @@ export function createCheckDisplay() {
         return;
       }
       const head = el("div", null, "shelf-check-heading");
-      head.append(el("h4", row.name), el("span", row.lineEndings ? LINE_ENDINGS_LABEL : {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
+      head.append(el("h4", row.name), el("span", row.lineEndings ? LINE_ENDINGS_LABEL : row.byItself ? BY_ITSELF_LABEL : {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
       head.dataset.state = row.status;
       const values = el("dl", null, "shelf-observations");
       for (const [side, label, skipped] of [["original", "Original", originalSkipped], ["target", "Target", targetSkipped]]) {
@@ -212,6 +220,7 @@ export function createCheckDisplay() {
       }
       reader.replaceChildren(head, totals, values);
       if (row.lineEndings) values.after(el("p", LINE_ENDINGS_NOTE));
+      if (row.byItself) values.after(el("p", byItselfNote(row)));
       reader.scrollTop = 0;
     }
     pick(selected);

@@ -22,6 +22,17 @@ CONTROL = re.compile(
 READING_VIEW_TOKENS = 20000
 INCLUDE_CHECK_TOKENS = 1000000
 
+# Each is tried at a place in the text, never on a copy of the rest of it. With copies, twice the text
+# took four times as long: 8 seconds for 1 MiB of ordinary code, and 2 MiB is allowed.
+_LINE_END = re.compile(r"[\r\n]")
+_RAW_STRING = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
+_QUOTE = re.compile(r"(?:u8|u|U|L)?[\"\']")
+_NUMBER = re.compile(r"(?:\d|\.\d)[\w.\'\u0080-\uffff]*(?:[eEpP][+-][\w.\']+)?")
+_ESCAPED = re.compile(r"\\(?:u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})")
+_PUNCTUATION = re.compile(
+    r"(?:%:%:|<=>|>>=|<<=|->\*|\.\.\.|::|->|\.\*|\+\+|--|&&|\|\||==|!=|<=|>=|<<|>>|\+=|-=|\*=|/=|%=|&=|\|=|\^=|##|<:|:>|<%|%>|%:)"
+)
+
 
 def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
     """Identify C and C++ tokens and their byte spans for reviewing source edits."""
@@ -45,8 +56,8 @@ def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
             continue
         if text.startswith(("//", "/*"), i):
             if text.startswith("//", i):
-                stop = re.search(r"[\r\n]", text[i:])
-                i = len(text) if stop is None else i + stop.start()
+                stop = _LINE_END.search(text, i)
+                i = len(text) if stop is None else stop.start()
             else:
                 stop = text.find("*/", i + 2)
                 if stop < 0:
@@ -54,18 +65,18 @@ def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
                 i = stop + 2
             emit("comment", a, i)
             continue
-        raw_string = re.match(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(', text[i:])
+        raw_string = _RAW_STRING.match(text, i)
         if raw_string:
-            stop = text.find(")" + raw_string[1] + '"', i + raw_string.end())
+            stop = text.find(")" + raw_string[1] + '"', raw_string.end())
             if stop < 0:
                 raise ValueError("Unterminated C++ raw literal.")
             i = stop + len(raw_string[1]) + 2
             emit("literal", a, i)
             continue
-        quoted = re.match(r"(?:u8|u|U|L)?[\"\']", text[i:])
+        quoted = _QUOTE.match(text, i)
         if quoted:
             quote = quoted[0][-1]
-            i += quoted.end()
+            i = quoted.end()
             while i < len(text):
                 if text[i] == "\\":
                     i += 2
@@ -79,16 +90,16 @@ def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
             emit("literal", a, i)
             continue
         # Preprocessing numbers, including C++ digit separators, are immutable.
-        number = re.match(r"(?:\d|\.\d)[\w.\'\u0080-\uffff]*(?:[eEpP][+-][\w.\']+)?", text[i:])
+        number = _NUMBER.match(text, i)
         if number:
-            i += number.end()
+            i = number.end()
             emit("number", a, i)
             continue
 
         def identifier_char(position: int, first: bool = False) -> Any:
-            escaped = re.match(r"\\(?:u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})", text[position:])
+            escaped = _ESCAPED.match(text, position)
             if escaped:
-                return escaped.end()
+                return escaped.end() - position
             char = text[position]
             return 1 if (char.isidentifier() if first else ("x" + char).isidentifier()) else 0
 
@@ -102,11 +113,8 @@ def tokens(raw: Any, most: int = READING_VIEW_TOKENS) -> Any:
                 i += length
             emit("identifier", a, i)
             continue
-        punct = re.match(
-            r"(?:%:%:|<=>|>>=|<<=|->\*|\.\.\.|::|->|\.\*|\+\+|--|&&|\|\||==|!=|<=|>=|<<|>>|\+=|-=|\*=|/=|%=|&=|\|=|\^=|##|<:|:>|<%|%>|%:)",
-            text[i:],
-        )
-        i += punct.end() if punct else 1
+        punct = _PUNCTUATION.match(text, i)
+        i = punct.end() if punct else i + 1
         emit("punctuation", a, i)
     if len(out) > most:
         raise ValueError("Translation token count exceeds %d." % most)
@@ -142,10 +150,11 @@ def includes_safe(files: dict) -> Any:
             raise ValueError("Alternative preprocessing directives require explicit review.")
         masked = list(text)
         # Preserve directive strings while removing comments, including # tokens in them.
+        at = b = 0  # the same place in bytes and in characters: how far the comments have been found
         for token in read:
             if token["kind"] == "comment":
-                a = len(raw[: token["start"]].decode())
-                b = len(raw[: token["end"]].decode())
+                a = b + len(raw[at : token["start"]].decode())
+                b, at = a + len(raw[token["start"] : token["end"]].decode()), token["end"]
                 masked[a:b] = ["\n" if c == "\n" else " " for c in text[a:b]]
         # A byte-order mark is invisible and the compiler skips it, so a directive right after
         # one is still a directive. It is removed here so the checks below see that line too.

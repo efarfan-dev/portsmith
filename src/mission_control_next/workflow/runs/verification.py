@@ -17,7 +17,7 @@ def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
     wire.require(names and len(names) == len(set(names)), "Original/target CTest inventory is empty or ambiguous.")
     raw = check["ctest_junit"]
     wire.require(
-        len(raw.encode()) <= 262144 and "<!DOCTYPE" not in raw and "<!ENTITY" not in raw,
+        len(raw.encode()) <= wire.JUNIT_BYTES and "<!DOCTYPE" not in raw and "<!ENTITY" not in raw,
         "Unexpected CTest XML content.",
     )
     try:
@@ -73,6 +73,26 @@ def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
     )
 
 
+def _set_aside_in(fields: dict, old: dict, second: Any, current: Any) -> dict:
+    """For a program's check: mark as the same each stream that differs from the original's only where the
+    original's own second run does, and give those lines. `fields` is changed in place."""
+    by_itself: dict = {}
+    usable = (
+        second
+        and not second.get("reason")
+        and second.get("child_reaped") is True
+        and second["exit_code"] == old["exit_code"]
+        and fields["exit_code"]
+    )
+    if usable:
+        for k in ("stdout", "stderr"):
+            lines = None if fields[k] else wire.set_aside(old[k], second[k], current[k])
+            if lines:
+                fields[k] = True
+                by_itself[k] = lines
+    return by_itself
+
+
 def compare(request: dict, report: dict, original: dict) -> dict:
     """Compare recorded target checks with the approved original behavior."""
     wire.require(
@@ -83,6 +103,9 @@ def compare(request: dict, report: dict, original: dict) -> dict:
     actual = {s["name"]: s for s in report["response"]["stages"] if s["phase"] == "check"}
     checks = request["capture_plan"]["checks"]
     wire.require(set(expected) == {c["name"] for c in checks}, "Frozen input membership changed.")
+    # v24: the original ran each check twice. What it printed differently by itself is set aside, and listed.
+    twice = "original_test_runs" in request["capture_plan"]["runner"]["limits"]
+    again = wire.second_runs(original) if twice else {}
     rows = []
     for check in checks:
         old, current = expected[check["name"]], actual.get(check["name"])
@@ -111,20 +134,22 @@ def compare(request: dict, report: dict, original: dict) -> dict:
                 )
                 for k in ("stdout", "stderr", "exit_code")
             }
-            rows.append(
-                dict(
-                    name=check["name"],
-                    matched=all(fields.values()),
-                    fields=fields,
-                    inputs=dict(argv=check["command"][1:], stdin=check["inputs"]["stdin"]),
-                    expected={k: old[k] for k in ("stdout", "stderr", "exit_code")},
-                    actual=(
-                        {k: current.get(k) for k in ("stdout", "stderr", "exit_code", "reason", "child_reaped")}
-                        if current
-                        else None
-                    ),
-                )
+            by_itself = _set_aside_in(fields, old, again.get(check["name"]), current)
+            row = dict(
+                name=check["name"],
+                matched=all(fields.values()),
+                fields=fields,
+                inputs=dict(argv=check["command"][1:], stdin=check["inputs"]["stdin"]),
+                expected={k: old[k] for k in ("stdout", "stderr", "exit_code")},
+                actual=(
+                    {k: current.get(k) for k in ("stdout", "stderr", "exit_code", "reason", "child_reaped")}
+                    if current
+                    else None
+                ),
             )
+            if by_itself:
+                row["changes_by_itself"] = by_itself
+            rows.append(row)
     return dict(
         baseline=request["capture_plan"]["baseline_reference"],
         policy="Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison."
@@ -132,7 +157,8 @@ def compare(request: dict, report: dict, original: dict) -> dict:
             " Native program path/.exe suffix normalized in CTest inventory."
             if request["phase"] == "target-check"
             else ""
-        ),
+        )
+        + (" What the original printed differently on its own second run is set aside." if twice else ""),
         checks=rows,
         matched=bool(rows) and all(r["matched"] for r in rows),
     )
