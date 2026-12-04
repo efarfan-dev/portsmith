@@ -77,7 +77,12 @@ _V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2 * 1048576)
 # v24 runs each check of the original a second time, after all of them. What a test prints differently on the
 # same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
 # between the two machines. The second run decides nothing else: whether a check passed is its first run.
-LIMITS = dict(_V23, original_test_runs=2)
+_V24 = dict(_V23, original_test_runs=2)
+# v25 can build a Windows CMake project with Microsoft's own compiler, when a person chooses that for a check.
+# The Clang used on Windows, clang-cl, calls itself Clang, so a project that adds -Wall for Clang gets every
+# warning there is: cJSON's -Werror then stopped its build, and argh's build printed more than a log holds.
+# The people who build those projects on Windows use Microsoft's compiler and never meet this.
+LIMITS = dict(_V24, windows_compilers=2)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -116,7 +121,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v19 to v22 build and test as v23 does, but for one argument: they let CTest keep 1,024 bytes of what a
 # passing test prints. A request made for one of them keeps its limits and that command (`whole_output`).
 # v23 ran each check of the original once: a request made for it keeps its limits and has no second runs.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23)
+# v24 builds and tests as v25 does, and knows one compiler on Windows: a request made for it names no other.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -124,7 +130,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-tests-run-twice-v24"
+WORKER_RELEASE = "native-microsoft-compiler-v25"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -679,7 +685,7 @@ def configuration(files, value, *, earlier=False):
     )
     b, d = value["build"], value["dependencies"]
     require(
-        set(b) - {"options"}
+        set(b) - {"options", "compiler"}
         == {"system", "target", "executable", "sources", "include_dirs", "c_standard", "cxx_standard", "definitions"},
         "Unknown build configuration fields.",
     )
@@ -770,6 +776,20 @@ def configuration(files, value, *, earlier=False):
             and metadata["pinned"],
             "vcpkg execution requires its exact existing builtin-baseline commit and root CMake.",
         )
+    # Microsoft's own compiler for the Windows build (helper v25). It has no undefined-behaviour sanitizer and
+    # writes no LLVM, and a test harness is compiled by Clang, so it is for a plain CMake project only.
+    require(
+        "compiler" not in b
+        or (
+            b["compiler"] == "msvc"
+            and b["system"] == "cmake"
+            and d["manager"] == "none"
+            and not value.get("test_harnesses")
+            and not value.get("build_modes")
+        ),
+        "Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or "
+        "vcpkg and has no test harness or build mode of ours.",
+    )
     modes = value.get("build_modes", [])
     require(isinstance(modes, list) and len(modes) <= 3, "Review at most3 optimization/sanitizer modes.")
     for mode in modes:
@@ -923,7 +943,8 @@ def cmake_driver(config, platform):
     """
     windows = platform["os"] == "windows"
     if windows and config["build"]["system"] == "cmake" and config["dependencies"]["manager"] == "none":
-        return "clang-cl"
+        # "cl" is Microsoft's own compiler, when a person chose it for this check (helper v25).
+        return "cl" if config["build"].get("compiler") == "msvc" else "clang-cl"
     return "clang"
 
 
@@ -947,6 +968,16 @@ def toolchain(config, platform, earlier=False):
         " reviewed dependency setup only. Binaries built from source, not retained IR."
     )
     value["commands"] += [["ctest", "--version"], *([["clang-cl", "--version"]] if driver == "clang-cl" else [])]
+    if driver == "cl":
+        # Asked with no argument, cl names itself and its version and compiles nothing.
+        value["policy"] = (
+            "Microsoft's C/C++ compiler from the preinstalled Visual Studio tools, chosen for this check; CMake "
+            + CMAKE_VERSION
+            + " installed by the build helper and checked. No sanitizer and no LLVM output with this compiler."
+            " Binaries built from source."
+        )
+        value["commands"] += [["cl"]]
+        value["sanitizers"] = []
     value.update(cmake=CMAKE_VERSION, driver=driver)
     return value
 
@@ -991,7 +1022,7 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
             b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver, earlier
         )
         _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform)
-        _analysis_steps(phase, windows, b, d, add, src, root)
+        _analysis_steps(phase, windows, b, d, add, src, root, driver)
     _check_steps(phase, checks, add, build, root, b, config, platform, whole_output)
     return result
 
@@ -1108,6 +1139,13 @@ def _clang_cl_flags(b, key, config):
     return flags
 
 
+def _cl_flags(b):
+    """What Microsoft's compiler is given beyond the project's own settings: the reviewed definitions, and
+    nothing else. Its warnings and optimization are the project's and CMake's, as for the project's own
+    Windows users. It has no undefined-behaviour sanitizer, so none is asked for."""
+    return ["-D" + v for v in b["definitions"]]
+
+
 def _configure_steps(
     b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver, earlier
 ):
@@ -1119,6 +1157,10 @@ def _configure_steps(
             cl = " ".join(_clang_cl_flags(b, platform_id(platform), config))
             compilers = ["-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl"]
             options = ["-DCMAKE_C_FLAGS_INIT=" + cl, "-DCMAKE_CXX_FLAGS_INIT=" + cl]
+        elif driver == "cl":
+            cl = " ".join(_cl_flags(b))
+            compilers = ["-DCMAKE_C_COMPILER=cl", "-DCMAKE_CXX_COMPILER=cl"]
+            options = ["-DCMAKE_C_FLAGS_INIT=" + cl, "-DCMAKE_CXX_FLAGS_INIT=" + cl] if cl else []
         else:
             compilers = ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
             options = ["-DCMAKE_C_FLAGS=" + " ".join(flags), "-DCMAKE_CXX_FLAGS=" + " ".join(flags)]
@@ -1215,8 +1257,13 @@ def _harness_and_build_steps(phase, config, add, b, flags, src, root, build, pla
             )
 
 
-def _analysis_steps(phase, windows, b, d, add, src, root):
-    """The steps that write out LLVM's intermediate form for inspection. Nothing is run."""
+def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang"):
+    """The steps that write out LLVM's intermediate form for inspection. Nothing is run.
+
+    None for a build made with Microsoft's compiler: its compile commands are not Clang's.
+    """
+    if driver == "cl":
+        return
     if phase == "target-analysis" or (windows and phase == "target-check"):
         # LLVM is generated from source on this target. These IR files are
         # diagnostic artifacts, never claimed as the input of target builds.
@@ -1578,6 +1625,11 @@ def validate(value, *, historical=True):
     if isinstance(r, dict) and r.get("toolchain") == toolchain(r["config"], p["platform"], earlier=True):
         expected = dict(expected, toolchain=r["toolchain"])
     require(r == expected, "Commands, dependencies, configuration or platform changed.")
+    # Only a request made for a helper from v25 on may name Microsoft's compiler: an earlier one has no such build.
+    require(
+        "compiler" not in r["config"]["build"] or "windows_compilers" in r["limits"],
+        "This request names Microsoft's compiler, which its build helper does not have.",
+    )
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):
         require(

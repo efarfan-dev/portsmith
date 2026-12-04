@@ -370,6 +370,11 @@ export function createJourneyDecisions(journeyContext) {
         accept.dataset.decision = "accept_difference";
         controls.append(journeyContext.tip(accept, "Accept that the target differs only in " + harmless.what + ". The result will say so."));
       }
+      // A Windows build that Clang's reading of the project's -Wall stopped can be made again with
+      // Microsoft's own compiler (build helper v25). A person asks for it; it is the one main button here.
+      if (journeyContext.value.microsoft_compiler)
+        controls.append(journeyContext.tip(journeyContext.action("Build with Microsoft's compiler", "build_with_microsoft_compiler", true),
+          "Build on Windows again with Microsoft's compiler, as the project's own Windows users do. That build has no sanitizer, and the result will say so."));
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());
         controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue && !harmless));

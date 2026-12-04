@@ -221,6 +221,12 @@ def produce(request, run_id, script, artifacts):
         return buffer.getvalue(), printed.getvalue()
 
 
+CL_BANNER = (
+    b"Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35207 for x64\r\n"
+    b"Copyright (C) Microsoft Corporation.  All rights reserved.\r\n\r\n"
+)
+
+
 def _tool_answer(argv, plan):
     """What the runner's own tools print when asked for their version (or, for Clang, its folder).
 
@@ -231,6 +237,9 @@ def _tool_answer(argv, plan):
     cmake = toolchain.get("cmake", "3.31.0")
     if argv[1:] == ["-print-resource-dir"]:
         return Outcome(stdout=b"C:/Program Files/LLVM/lib/clang/%d\n" % major)
+    if argv == ["cl"]:
+        # Microsoft's compiler, asked with no argument: its name and version go to the error stream.
+        return Outcome(stdout=b"usage: cl [ option... ] filename... [ /link linkoption... ]\n", stderr=CL_BANNER)
     names = {
         "clang": "clang version %d.1.0" % major,
         "clang++": "clang version %d.1.0" % major,
