@@ -418,6 +418,48 @@ def _plan_with_microsoft_compiler(workspace: Path, root: Any, value: Any, doc: A
     )
 
 
+# cJSON to Windows on 4 December 2026, built with Microsoft's compiler: 19 of 22 tests passed and three could not
+# start, because Windows did not find a library of cJSON's own that the build had put in another folder. The
+# run said only "The target failed".
+MISSING_LIBRARY = (
+    "{count} could not start on the target: {checks}. Windows did not find a library (.dll) that {need} "
+    "(exit code 0xC0000135).{others} This is about where the build puts the project's own libraries, not about "
+    "what the code does."
+)
+
+
+def missing_library_words(found: Any) -> str:
+    """What a Windows run is called whose failed checks could not start for a library Windows did not find."""
+    checks = found["checks"]
+    named = ", ".join(checks[:3]) + (" and %d more" % (len(checks) - 3) if len(checks) > 3 else "")
+    one = len(checks) == 1
+    return MISSING_LIBRARY.format(
+        count="1 check" if one else "%d checks" % len(checks),
+        checks=named,
+        need="it needs" if one else "they need",
+        others=" The other %d ran." % found["others"] if found.get("others") else "",
+    )
+
+
+def _could_not_start(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed Windows target run whose failed checks could not start for a missing library: its record,
+    those checks, and how many others ran."""
+    from mission_control_next.reports.outcomes import could_not_start
+
+    found = could_not_start(result)
+    if not found or wire.PLATFORMS.get(root["document"].get("target"), {}).get("os") != "windows":
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(found, record=record) if record else None
+
+
 def _clang_cl_wall(workspace: Path, root: Any, result: Any) -> Any:
     """For a failed target build that clang-cl's reading of -Wall explains: its record and which way it failed."""
     kind = clang_cl_wall(result)
@@ -2608,6 +2650,9 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     wall = None if stopped else _clang_cl_wall(workspace, root, result)
     if wall:
         return clang_cl_wall_words(wall["kind"]), dict(clang_cl_wall=wall)
+    missing = None if stopped else _could_not_start(workspace, root, result)
+    if missing:
+        return missing_library_words(missing), dict(missing_library=missing)
     return stopped or numbers_only_words(result), {}
 
 
@@ -2682,6 +2727,9 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     if wall.get("kind") in (*CLANG_CL_WALL_REST, "analysis") and not stopped:
         stopped = clang_cl_wall_words(wall["kind"])
         microsoft = _microsoft_compiler_can_build(workspace, root, value.get("plan"), wall)
+    missing = value["state"].get("missing_library")
+    if isinstance(missing, dict) and not stopped:
+        stopped = missing_library_words(missing)
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target)
     offered = _offer(workspace, root, target)

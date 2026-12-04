@@ -641,6 +641,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks setup and uninstallation behavior with temporary locations. [`test_install.py`](../tests/test_install.py)
 - Checks that the times Google Test prints for each test are left out of a comparison, and nothing else with them. [`test_google_test_times.py`](../tests/test_google_test_times.py)
 - Checks line-ending normalization at supported comparison boundaries. [`test_line_endings.py`](../tests/test_line_endings.py)
+- Checks that a Windows run whose tests could not start for a missing library says so, and that no other run does. [`test_missing_library.py`](../tests/test_missing_library.py)
 - Checks static analysis findings on representative C and C++ source. [`test_local_analysis_real_code.py`](../tests/test_local_analysis_real_code.py)
 - Checks that the shared visual modules and assets are installed and served. [`test_look.py`](../tests/test_look.py)
 - Checks computed appearance against the recorded browser reference. [`test_look_unchanged.py`](../tests/test_look_unchanged.py)
