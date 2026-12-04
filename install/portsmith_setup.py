@@ -10,7 +10,7 @@ You normally run this through install/install.sh (macOS, Linux) or install/insta
 
 What install adds, and nothing else:
   - the environment: Portsmith and its pinned packages, in "environment" inside the data folder
-    (the same place `python3 mission_control.py install` uses, so the two share one copy);
+    (the same place `python3 install/mission_control.py install` uses, so the two share one copy);
   - the start command: portsmith (portsmith.cmd on Windows);
   - the desktop app: an Applications bundle, applications menu entry, or Start menu shortcut;
   - install-record.json, which identifies the files and folders the installer owns.
@@ -47,7 +47,7 @@ from mission_control_next.launcher import default_home, running, workspace_for  
 
 MARKER = "Portsmith start command, written by install/portsmith_setup.py"
 APP_MARKER = "Portsmith app, written by install/portsmith_setup.py"
-# Drawn by design-previews/app_icon.py. A Mac picture leaves a margin around the tile for its shadow.
+# Drawn by tests/design-previews/app_icon.py. A Mac picture leaves a margin around the tile for its shadow.
 ICON = Path("src/mission_control_next/frontend/images/portsmith-icon.png")
 MAC_ICON = Path("install/portsmith-icon-mac.png")
 WINDOWS_ICON = Path("install/Portsmith.ico")

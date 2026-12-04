@@ -17,7 +17,7 @@ from pathlib import Path
 
 try:
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = None
 
 from mission_control_next import application as app
@@ -25,7 +25,7 @@ from mission_control_next import application as app
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class ServerRequests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
