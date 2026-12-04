@@ -1,11 +1,12 @@
 /* Opens Workbench's check report with recorded cases and evidence links. */
 import { commonField, outputField } from "./check-observations.js";
 import { evidenceDialog } from "./evidence-dialog.js";
-import { checkPairs, checkSummary, targetCheckFailed, LINE_ENDINGS_LABEL, LINE_ENDINGS_NOTE } from "./check-tracks.js";
+import { checkPairs, checkSummary, targetCheckFailed, LINE_ENDINGS_LABEL, LINE_ENDINGS_NOTE, BY_ITSELF_LABEL, byItselfNote } from "./check-tracks.js";
 import { icon } from "../shared/icons.js";
 import { el, link } from "../shared/ui.js";
 
 function comparisonLabel(row) {
+  if (row?.byItself) return BY_ITSELF_LABEL;
   if (row?.status === "matched") return "Matched";
   if (row?.lineEndings) return LINE_ENDINGS_LABEL;
   if (row?.status === "different") return "Different";
@@ -77,6 +78,7 @@ function outputPair(column, row, comparison) {
   }
   group.append(values);
   if (row.lineEndings) group.append(el("p", LINE_ENDINGS_NOTE));
+  if (row.byItself) group.append(el("p", byItselfNote(row)));
   return group;
 }
 

@@ -46,7 +46,7 @@ class InstallerWithoutPython(unittest.TestCase):
         for name in ("install.sh", "uninstall.sh", "bootstrap.sh"):
             shutil.copyfile(ROOT / "install" / name, self.folder / name)
         for name in ("install.sh", "Install Portsmith.command"):
-            shutil.copyfile(ROOT / name, self.folder.parent / name)
+            shutil.copyfile(ROOT / "install" / "start-here" / name, self.folder.parent / name)
         self.tools = self.root / "system tools"
         self.tools.mkdir()
         for name in (

@@ -11,15 +11,15 @@ If you use an AI coding tool, have it read [AGENTS.md](../AGENTS.md) first.
 You need Python 3.9 or newer. In a terminal, in the project folder:
 
 ```sh
-python3 mission_control.py install
-python3 mission_control.py dev
+python3 install/mission_control.py install
+python3 install/mission_control.py dev
 ```
 
 Then open **http://127.0.0.1:8766/**. On Windows use `py -3` in place of `python3`.
 
 - `install` sets up Portsmith's own Python environment. Run it once, and again after an update. It needs internet access.
 - `dev` runs **the files in the project folder**. Change a page or a style, refresh the browser, and you see it. A change to Python code needs a restart: press Ctrl+C, then run `dev` again.
-- `python3 mission_control.py` with no word after it starts the *installed copy* at http://127.0.0.1:8765/. That copy does not show your edits until you run `install` again. Use it to run Portsmith, not to work on it.
+- `python3 install/mission_control.py` with no word after it starts the *installed copy* at http://127.0.0.1:8765/. That copy does not show your edits until you run `install` again. Use it to run Portsmith, not to work on it.
 
 Your project list starts empty. Projects and sign-ins are saved in your own user folder (on macOS, `~/Library/Application Support/Mission Control Next`), never in the project folder.
 
@@ -29,10 +29,11 @@ Your project list starts empty. Projects and sign-ins are saved in your own user
 | --- | --- |
 | `src/mission_control_next/` | The app: the backend, the browser screens in `frontend/`, and the look in `frontend/look/` |
 | `examples/` | The two example projects we wrote and the script that packs them |
-| `design-previews/` | An optional relay with extras for working on the look |
+| `tests/design-previews/` | An optional relay with extras for working on the look |
 | `tests/` | Developer checks. Not shipped to users |
 | `docs/screenshots/` | The pictures used on this page |
-| `mission_control.py` | Install, start, stop, `dev` and `test` |
+| `install/mission_control.py` | Install, start, stop, `dev` and `test` |
+| `install/start-here/` | The file a person opens in a download. The download builder puts it at the top of each ZIP |
 | `pyproject.toml` | Version, dependencies and which files are packaged |
 
 The [Portsmith code map](where-things-are.md) explains what each file does and where to start a change. The [working notes](working-notes/index.md) record earlier changes and how we checked them.
@@ -47,7 +48,7 @@ Every path below is inside `src/mission_control_next/`. These are the only copie
 | --- | --- |
 | The upload page (New check) | `frontend/new-check/index.html` for the words, `frontend/new-check/setup.js` for what it does, `frontend/styles/setup.css` for its look |
 | The side navigation and the P logo | `frontend/shared/app-shell.js` builds the navigation. The logo images are `frontend/images/portsmith-mark.png` and `frontend/images/portsmith-wordmark.png`. Look: `frontend/styles/console-shell.css` |
-| The desktop and browser tab icons | Change the colours or the glass in `design-previews/app_icon.py` (outside `src`) and run it. It draws all of them, in `install/` and `frontend/images/` |
+| The desktop and browser tab icons | Change the colours or the glass in `tests/design-previews/app_icon.py` (outside `src`) and run it. It draws all of them, in `install/` and `frontend/images/` |
 | The short opening | `frontend/look/opening.js` for what moves and when, `frontend/look/look-opening.css` for how it looks. The desktop app opens New check at `/#opening`, and each browser plays it once. Add `#intro` to the New check address to see it again |
 | The project list | `frontend/projects/projects.html`, `frontend/projects/projects.js`, `frontend/projects/library-rows.js`. Look: `frontend/styles/projects.css` |
 | The Workbench (a run) | `frontend/workbench/journey.html` and `frontend/workbench/journey-page.js`. Look: `frontend/styles/journey.css` and `frontend/styles/mission-console.css` |
@@ -78,7 +79,7 @@ Portsmith's look (the glass panels, the star field, the 3D chip, the one button 
 
 If a style change in `frontend/styles/` does not show, a rule in one of the `look/look-….css` files is overriding it: change it there. The older style files are being merged into the look, so `look/` is the place to start for anything visual.
 
-`design-previews/` holds an optional relay with a few extras for working on the look (pages reload when a look file changes, and saved earlier states of a run can be replayed). You do not need it to run or change the app. See its README.
+`tests/design-previews/` holds an optional relay with a few extras for working on the look (pages reload when a look file changes, and saved earlier states of a run can be replayed). You do not need it to run or change the app. See its README.
 
 ## The checks run by themselves
 
@@ -91,7 +92,7 @@ Together they run about two thirds of Portsmith's Python code (66% when we last 
 Want to run them on your own computer before you send anything? That's optional, and it takes about a minute:
 
 ```sh
-python3 mission_control.py test
+python3 install/mission_control.py test
 ```
 
 ## What we tried on real code

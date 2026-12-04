@@ -1,5 +1,5 @@
 # Runs every developer check on each push and pull request, once this project is on GitHub.
-# The same checks run on your own computer with:  python3 mission_control.py test
+# The same checks run on your own computer with:  python3 install/mission_control.py test
 name: Tests
 on: [push, pull_request]
 jobs:

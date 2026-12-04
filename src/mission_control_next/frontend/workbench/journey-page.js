@@ -65,6 +65,7 @@ function showCheckResult(heading, count, total, failed, platform) {
 
 export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () => null, projectName = "", initialValue = null) {
   const journeyContext = {
+    get acceptDifference() { return decisions.acceptDifference; },
     get action() { return decisions.action; },
     get actions() { return actions; },
     get area() { return area; },

@@ -12,15 +12,10 @@ from typing import NamedTuple
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-INCLUDE = (
-    "src",
-    "install",
-    "pyproject.toml",
-    "LICENSE",
-    "install.sh",
-    "Install Portsmith.command",
-    "Install Portsmith.cmd",
-)
+INCLUDE = ("src", "install", "pyproject.toml", "LICENSE")
+# The one file a person opens. In the project these are kept in this folder; in a download each sits at
+# the top, beside the install folder it starts, exactly as before.
+START_HERE = "install/start-here/"
 COMMON = ("LICENSE", "pyproject.toml", "install/portsmith_setup.py")
 MAC_BUNDLES = {
     "AppleSilicon": "Portsmith-macOS-AppleSilicon.zip",
@@ -126,7 +121,8 @@ def write_downloads(output, tree):
         output.mkdir(parents=True, exist_ok=True)
         for system, platform in PLATFORMS.items():
             guide = f"install/read-first/{system}.txt"
-            entries = {name: members[name] for name in (*COMMON, *source, platform.entry, *platform.installer_files)}
+            entries = {name: members[name] for name in (*COMMON, *source, *platform.installer_files)}
+            entries[platform.entry] = members[START_HERE + platform.entry]
             entries["READ-FIRST.txt"] = members[guide]
             destination = output / INSTALLER.format(version=version, system=system)
             with ZipFile(destination, "x", compression=ZIP_STORED) as bundle:
