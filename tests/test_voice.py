@@ -29,7 +29,7 @@ from browser import Browser, find_chrome
 try:
     from mission_control_next.web_api import voice
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = voice = None
 
 from mission_control_next.web_api import voice_process
@@ -173,7 +173,7 @@ class WhatIsSpoken(unittest.TestCase):
         self.assertEqual(frames(raw[12:]), b"yes.")
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class OrdinaryWritingOnly(unittest.TestCase):
     def test_usual_replies_are_not_changed(self):
         for text in (
@@ -192,7 +192,7 @@ class OrdinaryWritingOnly(unittest.TestCase):
             self.assertLessEqual(max(map(len, words)), 60)
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class TheVoiceItself(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -373,7 +373,7 @@ class TheVoiceItself(unittest.TestCase):
         self.assertNotIn("private", seen.output[0])
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class WhereTheVoiceComesFrom(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -528,7 +528,7 @@ class RunningServer:
             connection.close()
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class AskingToSpeak(RunningServer, unittest.TestCase):
     def setUp(self):
         self.voice = self.use(self.command)
@@ -596,7 +596,7 @@ class AskingToSpeak(RunningServer, unittest.TestCase):
         self.assertEqual(sorted(path for path in self.workspace.rglob("*")), before)
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class Stopping(unittest.TestCase):
     def test_the_voice_stops_with_portsmith(self):
         class Own(RunningServer):

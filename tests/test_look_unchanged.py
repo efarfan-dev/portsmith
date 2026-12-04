@@ -43,7 +43,7 @@ from browser import find_chrome
 
 try:
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = None
 
 REFERENCE = look_compare.read_reference() if look_compare.REFERENCE.exists() else None

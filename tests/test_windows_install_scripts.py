@@ -72,7 +72,7 @@ class WindowsInstallerModules(unittest.TestCase):
         self.assertIn("$env:PSModulePath = [IO.Path]::Combine($desktop, 'Modules')", online[:launch])
         self.assertIn("$env:PSModulePath = $previousModules", online[launch:])
 
-        command = (ROOT / "Install Portsmith.cmd").read_text().splitlines()
+        command = (ROOT / "install" / "start-here" / "Install Portsmith.cmd").read_text().splitlines()
         launcher = next(index for index, line in enumerate(command) if "powershell.exe" in line)
         self.assertIn(
             r'set "PSModulePath=%SystemRoot%\System32\WindowsPowerShell\v1.0\Modules"',

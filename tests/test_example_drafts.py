@@ -21,7 +21,7 @@ from mission_control_next import application as app
 
 try:
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = None
 
 CHOOSE = """(() => {

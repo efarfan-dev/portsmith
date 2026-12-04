@@ -326,6 +326,164 @@ def _only_line_endings(workspace: Path, root: Any, result: Any) -> Any:
     return dict(record=record, checks=names) if record else None
 
 
+# Of the 21 real-library target runs that did not pass by 2 December, 10 differed from the original only in
+# a way that is not about behaviour: line endings, the .exe on a test program, a printed time. Each run said
+# so and still could only fail. A person may now accept such a difference, and nothing wider: it must be the
+# only kind of difference in the run, and one of the kinds named here. The exact comparison stays recorded as
+# it was made (the run did not match); the result says who accepted what, and why.
+ACCEPTABLE = {
+    "line_endings": "its line endings (\\r\\n against \\n)",
+    "program_suffix": "the .exe on the project's own test programs",
+    "numbers": "numbers it printed",
+}
+ACCEPT_DIFFERENCE = " Accept this difference if it is the one you expect, or ask for a change."
+# With no model chosen. The first real run of this (termcolor, 4 December 2026) offered the difference and
+# its message still named only the two older choices.
+ACCEPT_OR_CONNECT = (
+    " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source."
+)
+ACCEPTED = "{actor} accepted that the target differs from the original only in {what}, in {checks}."
+# The heading is short enough to be read whole in a run panel; who accepted it, and why, is in the detail.
+ACCEPTED_SHORT = {
+    "line_endings": "Only line endings differ",
+    "program_suffix": "Only the .exe on test programs differs",
+    "numbers": "Only printed numbers differ",
+}
+ACCEPTED_HEADING = "{short} on {target} · accepted"
+
+
+def harmless_difference(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed target run whose every difference is one kind a person may accept: that kind, the run's
+    record and the checks concerned. None for any other run, and for one that did not run to its end."""
+    if not result or result.get("passed") or result.get("evidence_failure") or sanitizer_stopped(result, "target"):
+        return None
+    endings = _only_line_endings(workspace, root, result)
+    if endings:
+        return dict(endings, kind="line_endings")
+    suffix = _only_program_suffix(workspace, root, result)
+    if suffix:
+        return dict(suffix, kind="program_suffix")
+    if not numbers_only_words(result):
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    checks = list((result.get("output_comparison") or {}).get("different", []))
+    return dict(record=record, checks=checks, kind="numbers") if record and checks else None
+
+
+def _acceptable_difference(workspace: Path, root: Any, current: Any, executions: Any, candidate: Any) -> Any:
+    """The difference a person may accept now: the latest target run of the source in use stopped the check, and
+    every difference in it is one harmless kind.
+
+    A run shared with a model comparison is left out, as it is for the sanitizer choice: both runs are judged
+    the same way, and accepting a difference in one alone would make them read differently.
+    """
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "provider_selection"
+        or root["document"].get("comparison_parent")
+    ):
+        return None
+    target = next(
+        (
+            r
+            for r in reversed(executions)
+            if r["document"]["label"] == "Target tests" and r["document"].get("source_revision") == candidate
+        ),
+        None,
+    )
+    if not target or not target["document"].get("authenticated"):
+        return None
+    found = harmless_difference(workspace, root, target["document"])
+    return found if found and found["record"] == target["id"] else None
+
+
+def _difference_being_accepted(decision: str, value: Any, options: Any, feedback: str) -> Any:
+    """The offered difference a person is accepting with this decision (None for any other decision). Raises
+    unless it is the one offered now, named as the kind it is and for the run it is in."""
+    if decision != "accept_difference":
+        return None
+    offered = value.get("acceptable_difference")
+    if (
+        not offered
+        or value["active"]
+        or not isinstance(options, dict)
+        or set(options) != {"kind", "record"}
+        or options["kind"] != offered["kind"]
+        or options["record"] != offered["record"]
+    ):
+        raise ValueError(
+            "Only a target run whose every difference is one of these can be accepted, and only as what it is: "
+            "line endings, the .exe on a test program, or numbers it printed. Not in a check shared with a "
+            "model comparison."
+        )
+    if offered["kind"] == "numbers" and not feedback.strip():
+        raise ValueError(
+            "Say why these numbers may differ, such as a measured time or a random seed. "
+            "A wrong answer can be a number too."
+        )
+    return offered
+
+
+def _finish_with_the_difference_accepted(workspace: Path, root: Any, value: Any, accepted: Any) -> None:
+    """Take the check to its downloads with the run whose difference a person accepted as its test result."""
+    target = next(r["document"] for r in value["executions"] if r["id"] == accepted["record"])
+    _event(
+        workspace,
+        root,
+        "packaging",
+        "Difference accepted. Preparing downloads.",
+        candidate_revision=value["candidate_revision"],
+        changed=value["state"].get("changed", False),
+        test_result=target,
+        accepted_difference=accepted,
+    )
+
+
+def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
+    """Put a person's accepted difference into the recorded outcome of the run it was accepted for.
+
+    The run still did not match, and `matched` says so. The heading and one sentence say what was decided.
+    """
+    accepted = value.get("accepted_difference")
+    if not accepted or not target or accepted["record"] != target["id"] or target["document"]["passed"]:
+        return
+    from mission_control_next.reports.outcomes import platform_name
+
+    said = ACCEPTED.format(
+        actor=accepted["actor"], what=ACCEPTABLE[accepted["kind"]], checks=", ".join(accepted["checks"])
+    )
+    if accepted["reason"]:
+        said += " Their reason: " + accepted["reason"]
+    value["recorded_outcome"]["heading"] = ACCEPTED_HEADING.format(
+        short=ACCEPTED_SHORT[accepted["kind"]], target=platform_name(root["document"].get("target"))
+    )
+    value["recorded_outcome"]["accepted_difference"] = dict(
+        kind=accepted["kind"], checks=accepted["checks"], chosen_by=accepted["actor"]
+    )
+    names = (platform_name((value.get("plan") or {}).get("original")), platform_name(root["document"].get("target")))
+    detail = _without_output_starts(value["recorded_outcome"].get("detail", ""), names)
+    value["recorded_outcome"]["detail"] = (detail + " " + said).strip()
+
+
+def _without_output_starts(detail: str, names: tuple) -> str:
+    """An outcome's detail without the start of what each machine printed (at most 140 characters from each).
+
+    For an accepted difference only. The first real one (termcolor, 4 December 2026) began with two starts that
+    read the same: its outputs differ only in line endings, which a start of the text does not show.
+    """
+    start = names[0] + " returned "
+    most = len(start) + len(names[1] + " returned ") + 2 * (140 + 2)
+    at = detail.find("The ZIP contains ")
+    return detail[at:] if detail.startswith(start) and 0 < at <= most else detail
+
+
 _worker_limits = {}
 
 
@@ -554,6 +712,11 @@ def start(
             existing["document"].get(k) == doc.get(k) for k in ("comparison_parent", "model", "reasoning_effort")
         ) and all(existing["document"].get(k) == v for k, v in doc.items()):
             return status(workspace, existing["id"])
+    # The report this check gets, kept with it from its start (reports/answer_first.py). It is set after the
+    # search above, so starting the same check again still opens the one already there.
+    from mission_control_next.reports.answer_first import FORMAT
+
+    doc["report"] = FORMAT
     signature = identity(doc)
     from mission_control_next.storage.memory import retrieve
 
@@ -778,8 +941,34 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     }
     if suffixes:
         value["program_suffix"] = suffixes
+    _add_difference_a_person_accepts(value, workspace, root, current, executions, records)
     _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
     return value
+
+
+def _add_difference_a_person_accepts(
+    value: Any, workspace: Path, root: Any, current: Any, executions: Any, records: Any
+) -> None:
+    """Present only while a difference waits that a person may accept, and once someone accepted one."""
+    offered = _acceptable_difference(workspace, root, current, executions, value["candidate_revision"])
+    if offered:
+        # `what` is the words for the kind, so the page says the same thing the result will.
+        value["acceptable_difference"] = dict(offered, what=ACCEPTABLE[offered["kind"]])
+    taken = next(
+        (
+            r
+            for r in reversed(records)
+            if r["kind"] == "journey-decision" and r["document"]["decision"] == "accept_difference"
+        ),
+        None,
+    )
+    if taken:
+        value["accepted_difference"] = dict(
+            taken["document"]["accepted_difference"],
+            decision=taken["id"],
+            actor=taken["document"]["actor"],
+            reason=taken["document"].get("feedback", ""),
+        )
 
 
 def _sanitizer_stop(root: Any, current: Any, executions: Any, plan: Any) -> Any:
@@ -1066,6 +1255,7 @@ def _add_target_decision_and_downloads(
         if suffix:
             said = PROGRAM_SUFFIX_RESULT.format(checks=", ".join(suffix))
             value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+        _say_what_was_accepted(value, root, target)
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
             value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
@@ -1189,6 +1379,7 @@ def _decide(
             "Only a baseline the sanitizer stopped can be built and tested again without it, "
             "and not in a check shared with a model comparison."
         )
+    offered = _difference_being_accepted(decision, value, options, feedback)
     imported = None
     if decision == "baseline_import":
         from mission_control_next.workflow.guided.portable_baseline import selected
@@ -1238,6 +1429,9 @@ def _decide(
         # What the sanitizer said, kept with the person's choice so that it can always be quoted.
         doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
         doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
+    if offered:
+        # Which run, which kind and which checks: kept with the person's choice, so it covers that run alone.
+        doc["accepted_difference"] = dict(kind=offered["kind"], record=offered["record"], checks=offered["checks"])
     journal.append(
         workspace,
         root["revision_id"],
@@ -1285,6 +1479,7 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "baseline_without_sanitizer",
             "authorize_provider",
             "keep_after_analysis",
+            "accept_difference",
         },
     }
     if decision in ("revise", "retry_proposal", "authorize_provider") and not value["attempts_remaining"]:
@@ -1387,7 +1582,9 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             round=len(_saved(workspace, root, "repair-request")),
         )
     elif stage == "attention":
-        if decision == "keep_after_analysis":
+        if decision == "accept_difference":
+            _finish_with_the_difference_accepted(workspace, root, value, doc["accepted_difference"])
+        elif decision == "keep_after_analysis":
             _event(
                 workspace,
                 root,
@@ -2236,6 +2433,26 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     return stopped or numbers_only_words(result), {}
 
 
+def _waits_for_a_person(workspace: Path, root: Any, result: Any, latest_test: Any) -> Optional[str]:
+    """After a failed target run: the words that end its message when the check waits for a person here, and
+    None when it goes on.
+
+    It waits when the person asked to review a failed run. It also waits when a model would be asked next and
+    every difference is one a person may accept: such a difference is not sent to a model to be repaired. A
+    check with no model chosen waits a step later, as it always has, and one shared with a model comparison
+    goes on as before.
+    """
+    if latest_test.get("review_failure"):
+        return " Review the recorded failure before requesting another proposal."
+    choices = _saved(workspace, root, "journey-decision")
+    asks_a_model = not any(r["document"].get("local_analysis_only") for r in choices) or any(
+        r["document"]["decision"] == "authorize_provider" for r in choices
+    )
+    if asks_a_model and not root["document"].get("comparison_parent") and harmless_difference(workspace, root, result):
+        return ACCEPT_DIFFERENCE
+    return None
+
+
 def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     """Stop a check that has no model chosen, and say why it stopped.
 
@@ -2269,12 +2486,19 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         stopped = clang_cl_wall_words(wall["kind"])
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target)
+    offered = (
+        target
+        and target.get("authenticated")
+        and not root["document"].get("comparison_parent")
+        and harmless_difference(workspace, root, target)
+    )
+    choices = ACCEPT_OR_CONNECT if offered else " Connect a provider for a repair proposal or keep this source."
     _event(
         workspace,
         root,
         "attention",
         (
-            (stopped or "The target failed.") + " Connect a provider for a repair proposal or keep this source."
+            (stopped or "The target failed.") + choices
             if failed_run
             else "Local inspection finished. Connect a provider for a repair proposal or continue with this source."
         ),
@@ -2353,13 +2577,13 @@ def advance(
                         {},
                     )
                     stopped, marked = _target_failure_words(workspace, root, result)
-                    if latest_test.get("review_failure"):
+                    waits = _waits_for_a_person(workspace, root, result, latest_test)
+                    if waits:
                         _event(
                             workspace,
                             root,
                             "attention",
-                            (stopped or "The target failed.")
-                            + " Review the recorded failure before requesting another proposal.",
+                            (stopped or "The target failed.") + waits,
                             resume_stage="provider_selection",
                             candidate_revision=value["candidate_revision"],
                             changed=value["state"].get("changed", False),

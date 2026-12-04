@@ -1,6 +1,6 @@
 """Draw Portsmith's desktop icons: the P from the side panel, on a tile of the app's dark green glass.
 
-    python design-previews/app_icon.py
+    python tests/design-previews/app_icon.py
 
 It needs Pillow and Google Chrome on a Mac. In install/ it writes the Mac picture and Portsmith.ico,
 and with the app's images the large icon, which Linux also uses, and the browser tab's icon. The P's shape is the app's own logo file, and its
@@ -18,7 +18,7 @@ import tempfile
 
 from PIL import Image, ImageFilter
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 IMAGES = ROOT / "src/mission_control_next/frontend/images"
 MARK = IMAGES / "portsmith-mark.png"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
