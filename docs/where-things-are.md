@@ -471,12 +471,14 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 **Start here**
 
 - Change the current Workbench downloads or evidence bundle in [`journey_report.py`](../src/mission_control_next/reports/journey_report.py).
+- Change what a new check's report says, and in what order, in [`answer_first.py`](../src/mission_control_next/reports/answer_first.py).
 - Change the older Workspace PDF in [`pdf.py`](../src/mission_control_next/reports/pdf.py).
 - Change the result language or comparison status in [`outcomes.py`](../src/mission_control_next/reports/outcomes.py).
 
 ### `src/mission_control_next/reports`
 
 - Defines the package that produces reports from saved evidence. [`__init__.py`](../src/mission_control_next/reports/__init__.py)
+- Says a new check's answer first: why, what changed, what ran and each check by name. [`answer_first.py`](../src/mission_control_next/reports/answer_first.py)
 - Generates guided-check PDFs, evidence archives, and logs. [`journey_report.py`](../src/mission_control_next/reports/journey_report.py)
 - Describes confirmed outcomes and their limitations. [`outcomes.py`](../src/mission_control_next/reports/outcomes.py)
 - Snapshots and renders the older Workspace PDF report. [`pdf.py`](../src/mission_control_next/reports/pdf.py)
