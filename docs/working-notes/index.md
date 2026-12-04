@@ -5,7 +5,7 @@ the current package layout and entry points, see the [code map](../where-things-
 
 | Area | Notes |
 | --- | --- |
-| Project pages | [Older workspace](older-page.md), [Page test races](page-test-races.md), [Frontend tidy](frontend-tidy.md), [Style cleanup](style-cleanup.md), [Second style cleanup](style-cleanup-2.md) |
+| Project pages | [Older workspace](older-page.md), [Page test races](page-test-races.md), [Chrome's slow start](chrome-slow-start.md), [Frontend tidy](frontend-tidy.md), [Style cleanup](style-cleanup.md), [Second style cleanup](style-cleanup-2.md) |
 | Reports | [A report that says the answer first](answer-first-report.md) |
 | Backend and tests | [Python organization](organize-python.md), [Code review](code-review.md), [Type hints](type-hints.md), [Second type hints](type-hints-2.md), [Additional self-tests](more-tests.md), [The repair form says what is required](form-says-what-is-required.md) |
 | Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [v19](helper-v19.md), [v20](helper-v20.md), [v21](helper-v21.md), [v22](helper-v22.md), [v23](helper-v23.md) and [v24](helper-v24.md), [CMake output timings](output-timings.md), [Reading as both computers](both-computers.md) and its [known bugs](../known-bugs.md), [Reading large files](large-file-reading.md) |
