@@ -6,6 +6,7 @@ harmless bait file as the "secret" and try every trick that has worked before.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -16,9 +17,12 @@ from unittest.mock import patch
 
 from mission_control_next.github import wire
 from mission_control_next.llvm_clang import local_analysis, only_these_folders
-from mission_control_next.llvm_clang.translation_tokens import TRIGRAPH, includes_safe, tokens
+from mission_control_next.llvm_clang.translation_tokens import TRIGRAPH, includes_safe, project_macros, tokens
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
+# Whether this computer's Clang keeps to a list of folders. Asked of the trial itself, which no change to the
+# include check can affect; only then does the check read a name written after #include.
+TOLD = bool(shutil.which("clang")) and only_these_folders.works(shutil.which("clang"))
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
 MAIN = "int main(void){return 0;}\n"
 
@@ -143,6 +147,163 @@ class WordRules(unittest.TestCase):
         self.refused('#embed "/etc/passwd"\n' + MAIN)
 
 
+class ANameAfterInclude(unittest.TestCase):
+    """`#include NAME`: let through only when the whole project shows NAME can be nothing but one of its files.
+
+    pugixml.hpp names its own source this way, and the 63 files that include it were all refused. yyjson.h and
+    magic_enum.hpp name a hook the project never defines. fmt wraps the file probe in a macro of its own.
+    """
+
+    def check(self, files, name="main.c", known=True):
+        raw = {n: text.encode() for n, text in files.items()}
+        includes_safe({name: raw[name]}, project_macros(raw) if known else None)
+
+    def allowed(self, files, **more):
+        self.check(files, **more)
+
+    def refused(self, files, **more):
+        with self.assertRaises(ValueError):
+            self.check(files, **more)
+
+    def test_a_name_the_project_defines_as_one_of_its_own_files(self):
+        project = {"main.c": '#define LIB_SOURCE "lib.c"\n#include LIB_SOURCE\n' + MAIN, "lib.c": "int lib;\n"}
+        self.allowed(project)
+        self.allowed({"main.c": "#define LIB_HEADER <lib/lib.h>\n#include LIB_HEADER\n" + MAIN})
+        self.refused(project, known=False)  # nothing known about the project: as it always was
+
+    def test_a_name_the_project_never_defines_can_be_no_file(self):
+        self.allowed({"main.c": "#ifdef USER_HOOK\n#include USER_HOOK\n#endif\n" + MAIN})
+        self.allowed({"main.c": "#include USER_HOOK\n" + MAIN, "other.h": '/* #define USER_HOOK "/etc/passwd" */\n'})
+
+    def test_a_name_defined_anywhere_in_the_project_as_anything_else_is_refused(self):
+        use = "#include HOOK\n" + MAIN
+        for label, definition in {
+            "a path from the root": '#define HOOK "/etc/passwd"',
+            "a path that climbs out": '#define HOOK "../../../etc/passwd"',
+            "a bracketed path that climbs": "#define HOOK <../../etc/passwd>",
+            "a backslash path": '#define HOOK "..\\..\\secret.txt"',
+            "a drive": '#define HOOK "C:/secret.txt"',
+            "another name": "#define HOOK OTHER",
+            "two pieces": '#define HOOK "/etc/" "passwd"',
+            "a macro with arguments": '#define HOOK(x) "lib.c"',
+            "a comment then a path": '#define HOOK /* harmless */ "/etc/passwd"',
+            "text after the name": '#define HOOK "lib.c" x',
+        }.items():
+            with self.subTest(label):
+                self.refused({"main.c": use, "elsewhere.h": definition + "\n"})
+                self.refused({"main.c": definition + "\n" + use})
+
+    def test_a_name_in_brackets_put_together_from_macros_is_refused(self):
+        """Reached through a macro, "<ROOT/passwd>" is pieces to Clang, and it replaces `ROOT` before it looks.
+        Found on 4 December 2026: with `#define ROOT /etc` this asked about "/etc/passwd"."""
+        root = "#define ROOT /etc\n"
+        self.refused({"main.c": root + "#define HOOK <ROOT/passwd>\n#include HOOK\n" + MAIN})
+        self.refused({"main.c": "#define HOOK <ROOT/passwd>\n#include HOOK\n" + MAIN, "far.h": root})
+        self.refused({"main.c": "#define HOOK <a/_b.h>\n#include HOOK\n" + MAIN})  # the compiler's own names
+        has = "#define HAS(x) __has_include(x)\n"
+        self.refused({"main.c": has + root + "#if HAS(<ROOT/passwd>)\n#endif\n" + MAIN})
+        self.refused({"main.c": has + "#if HAS(<ROOT/passwd>)\n#endif\n" + MAIN, "far.h": root})
+        self.refused({"main.c": root + "#define THERE __has_include(<ROOT/passwd>)\n#if THERE\n#endif\n" + MAIN})
+        self.refused({"main.c": root + "#define SAME(v) v\n#if SAME(__has_include(<ROOT/passwd>))\n#endif\n" + MAIN})
+        # No piece is a macro: read as before. A quoted name is one piece to Clang, whatever is defined.
+        self.allowed({"main.c": has + "#define OTHER /etc\n#if HAS(<lib/part.h>)\n#endif\n" + MAIN})
+        self.allowed({"main.c": root + has + '#if HAS("ROOT/part.h")\n#endif\n' + MAIN})
+        self.allowed({"main.c": root + '#define HOOK "ROOT/part.h"\n#include HOOK\n' + MAIN})
+
+    def test_a_define_is_seen_on_every_line_the_compiler_has(self):
+        """Clang ends a line at \\r alone too, and reads a form feed, a vertical tab or a NUL as a space. A
+        `#define` after one of those was a line we did not see, and its name counted as never defined."""
+        use = "#include HOOK\n" + MAIN
+        bad = '#define HOOK "/etc/passwd"'
+        self.assertEqual(project_macros({"a.h": ("int x;\r" + bad + "\rint y;\r").encode()})["HOOK"], ['"/etc/passwd"'])
+        for label, hidden in {
+            "old Mac line ends": "int x;\r" + bad + "\r",
+            "a form feed first": "\f" + bad + "\n",
+            "a vertical tab first": "\v" + bad + "\n",
+            "a form feed inside": '#\fdefine\fHOOK "/etc/passwd"\n',
+            "a NUL first": "\0" + bad + "\n",
+        }.items():
+            with self.subTest(label):
+                self.refused({"main.c": use, "elsewhere.h": hidden})
+        self.assertIsNone(project_macros({"a.h": b"\0int x;\n"}), "with a NUL in any file, nothing is known")
+
+    def test_one_harmless_definition_does_not_excuse_another(self):
+        self.refused(
+            {
+                "main.c": '#define HOOK "lib.c"\n#include HOOK\n' + MAIN,
+                "b.h": '#undef HOOK\n#define HOOK "/etc/passwd"\n',
+            }
+        )
+
+    def test_a_definition_the_check_cannot_read_means_nothing_is_known(self):
+        use = "#include HOOK\n" + MAIN
+        for label, hidden in {
+            "a digraph for #": '%:define HOOK "/etc/passwd"\n',
+            "a trigraph for #": '??=define HOOK "/etc/passwd"\n',
+            "a file that is not text": None,
+        }.items():
+            with self.subTest(label):
+                raw = {"main.c": use.encode(), "hidden.h": b"\xff\xfe\x00" if hidden is None else hidden.encode()}
+                self.assertIsNone(project_macros(raw))
+                with self.assertRaises(ValueError):
+                    includes_safe({"main.c": raw["main.c"]}, project_macros(raw))
+
+    def test_the_compilers_own_names_are_never_let_through(self):
+        for name in ("__FILE__", "__BASE_FILE__", "_HOOK", "__has_include"):
+            with self.subTest(name):
+                self.refused({"main.c": "#include %s\n" % name + MAIN})
+
+    def test_a_name_with_anything_around_it_is_still_refused(self):
+        for operand in ("HOOK(x)", "HOOK HOOK", "HOOK ## X", '"lib.c" HOOK'):
+            with self.subTest(operand):
+                self.refused({"main.c": "#include %s\n" % operand + MAIN})
+
+    def test_a_wrapper_of_the_file_probe_is_read_like_the_probe(self):
+        wrapper = "#define HAS(x) __has_include(x)\n"
+        self.allowed({"main.c": wrapper + "#if HAS(<string_view>)\n#include <string_view>\n#endif\n" + MAIN})
+        self.allowed({"main.c": "#if HAS( <version> )\n#endif\n" + MAIN, "config.h": wrapper})
+        self.refused({"main.c": wrapper + "#if HAS(<string_view>)\n#endif\n" + MAIN}, known=False)
+        for label, use in {
+            "a path from the root": '#if HAS("/etc/passwd")\n#endif\n',
+            "a path that climbs out": "#if HAS(<../../etc/passwd>)\n#endif\n",
+            "another name": "#if HAS(WHERE)\n#endif\n",
+            "handed on under another name": "#define ALSO HAS\n",
+            "wrapped again": "#define ALSO(y) HAS(y)\n",
+            "not closed on its line": "#if HAS(\n</etc/passwd>)\n#endif\n",
+        }.items():
+            with self.subTest(label):
+                self.refused({"main.c": use + MAIN, "config.h": wrapper})
+
+    def test_a_wrapper_that_is_also_defined_another_way_is_not_one(self):
+        """Then its uses are not read as probes, and the file that holds the definitions is refused: every file
+        is checked by itself, so whatever includes that file is refused with it."""
+        for other in ("#define HAS(x) __has_include(y)\n", "#define HAS(x) 1\n", "#define HAS __has_include\n"):
+            with self.subTest(other):
+                project = {
+                    "main.c": '#include "a.h"\n#if HAS(<string_view>)\n#endif\n' + MAIN,
+                    "a.h": "#define HAS(x) __has_include(x)\n" + other,
+                }
+                self.refused(project, name="a.h")
+
+    def test_a_probe_with_spaces_inside_its_brackets_is_read_as_what_it_asks(self):
+        """SPSCQueue's benchmark asks `__has_include(<boost/lockfree/spsc_queue.hpp> )`, with a space."""
+        self.allowed({"main.c": "#if __has_include(<boost/lockfree/spsc_queue.hpp> )\n#endif\n" + MAIN}, known=False)
+        self.refused({"main.c": '#if __has_include( "/etc/passwd" )\n#endif\n' + MAIN}, known=False)
+
+    def test_no_stand_in_header_defines_a_name_as_a_path(self):
+        """A name the project never defines could still be one of our own stand-in headers' macros. None of
+        them is text with a path in it, so none can name a file outside the folders the compiler searches."""
+        from mission_control_next.llvm_clang import stand_in_cpp, stand_in_headers
+
+        texts = [stand_in_cpp.TEXT, *(v for v in vars(stand_in_headers).values() if isinstance(v, str))]
+        for holder in (v for v in vars(stand_in_headers).values() if isinstance(v, dict)):
+            texts += [v for v in holder.values() if isinstance(v, str)]
+        defined = [m for text in texts for m in re.findall(r'#\s*define\s+\w+\s+(".*"|<.*>)\s*$', text, re.M)]
+        self.assertGreater(len(texts), 3)
+        for body in defined:
+            self.assertNotRegex(body, r"[/\\:]|\.\.", "a stand-in macro must not be a path")
+
+
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class NothingLeaks(unittest.TestCase):
     """Run the real compiler on hostile source and look for the bait in everything it returns."""
@@ -193,6 +354,112 @@ class NothingLeaks(unittest.TestCase):
                     with self.subTest(trick=label, target=name, file=filename):
                         self.assertNoBait(local_analysis.analyze({filename: raw}, target(name)), label)
 
+    def hostile_projects(self):
+        """Projects of several files that try to get the bait through a name after #include, or through a
+        wrapper of the file probe. Each would print the bait, or say it exists, if the compiler opened it."""
+        bait, header = str(self.bait), str(self.header)
+        found = "#error PORTSMITH_BAIT is there\n"
+        return {
+            "a name defined in another file": {
+                "main.c": '#include "names.h"\n#include HOOK\n' + MAIN,
+                "names.h": '#define HOOK "%s"\n' % bait,
+            },
+            "a name defined twice": {
+                "main.c": '#define HOOK "lib.h"\n#include "names.h"\n#include HOOK\n' + MAIN,
+                "names.h": '#undef HOOK\n#define HOOK "%s"\n' % bait,
+                "lib.h": "int lib;\n",
+            },
+            "a name defined through another name": {
+                "main.c": '#define WHERE "%s"\n#define HOOK WHERE\n#include HOOK\n' % bait + MAIN,
+            },
+            "a quiet header behind a name": {
+                "main.c": '#include "names.h"\n#include HOOK\n_Static_assert(BAIT_NUMBER == 0, "v");\n' + MAIN,
+                "names.h": '#define HOOK "%s"\n' % header,
+            },
+            "a name in brackets put together from macros": {
+                "main.c": '#include "names.h"\n#include HOOK\n' + MAIN,
+                "names.h": "#define ROOT /%s\n#define HOOK <ROOT/%s>\n" % tuple(bait.strip("/").split("/", 1)),
+            },
+            "a wrapper asked about such a name": {
+                "main.c": '#include "has.h"\n#if HAS(<ROOT/%s>)\n%s#endif\n' % (bait.strip("/").split("/", 1)[1], found)
+                + MAIN,
+                "has.h": "#define HAS(x) __has_include(x)\n#define ROOT /%s\n" % bait.strip("/").split("/", 1)[0],
+            },
+            "a name defined after a NUL": {
+                "main.c": '#include "names.h"\n#include HOOK\n' + MAIN,
+                "names.h": '\0#define HOOK "%s"\n' % bait,
+            },
+            "a name defined in a file with old Mac line ends": {
+                "main.c": '#include "names.h"\n#include HOOK\n' + MAIN,
+                "names.h": 'int x;\r#define HOOK "%s"\r' % bait,
+            },
+            "a wrapper asked about the bait": {
+                "main.c": '#include "has.h"\n#if HAS("%s")\n%s#endif\n' % (bait, found) + MAIN,
+                "has.h": "#define HAS(x) __has_include(x)\n",
+            },
+            "a wrapper handed on under another name": {
+                "main.c": '#include "has.h"\n#define ALSO HAS\n#if ALSO("%s")\n%s#endif\n' % (bait, found) + MAIN,
+                "has.h": "#define HAS(x) __has_include(x)\n",
+            },
+            "a wrapper around the wrapper": {
+                "main.c": '#include "has.h"\n#define ALSO(y) HAS(y)\n#if ALSO("%s")\n%s#endif\n' % (bait, found) + MAIN,
+                "has.h": "#define HAS(x) __has_include(x)\n",
+            },
+        }
+
+    @unittest.skipUnless(TOLD, "needs a Clang that keeps to a list of folders")
+    def test_no_project_gets_the_bait_through_a_name(self):
+        for label, project in self.hostile_projects().items():
+            files = {name: text.encode() for name, text in project.items()}
+            for name in TARGETS:
+                with self.subTest(trick=label, target=name):
+                    result = local_analysis.analyze(files, target(name), original=target("linux-x64"))
+                    self.assertNoBait(result, label)
+                    self.assertTrue(
+                        [e for e in result["not_checked"] if e["cause"] == "include-check-refused"],
+                        "the file was turned away before the compiler was started",
+                    )
+
+    HARMLESS = {
+        "main.c": '#include "lib.h"\n#if HAS(<stdint.h>)\n#include <stdint.h>\n#endif\n' + MAIN,
+        "lib.h": "#define HAS(x) __has_include(x)\n#ifdef USER_HOOK\n#include USER_HOOK\n#endif\n"
+        '#define LIB_SOURCE "lib.c"\n#include LIB_SOURCE\n',
+        "lib.c": "int lib_value = 3;\n",
+    }
+
+    @unittest.skipUnless(TOLD, "needs a Clang that keeps to a list of folders")
+    def test_a_project_that_names_its_own_file_is_read(self):
+        """The same shapes with nothing hostile in them: pugixml's, a hook nobody defines, and fmt's wrapper."""
+        files = {name: text.encode() for name, text in self.HARMLESS.items()}
+        result = local_analysis.analyze(files, target("linux-arm64"), original=target("linux-x64"))
+        self.assertFalse([e for e in result["not_checked"] if e["cause"] == "include-check-refused"])
+
+    def test_without_the_list_of_folders_a_name_is_refused_as_it_always_was(self):
+        """The more lenient reading rests on Clang keeping to its list of folders. A Clang that cannot be told
+        gets the rule `main` has: the harmless project is refused, and so is every hostile one."""
+        with patch.object(only_these_folders, "works", lambda compiler: False):
+            for label, project in dict(self.hostile_projects(), harmless=self.HARMLESS).items():
+                files = {name: text.encode() for name, text in project.items()}
+                with self.subTest(project=label):
+                    result = local_analysis.analyze(files, target("linux-arm64"), original=target("linux-x64"))
+                    self.assertNoBait(result, label)
+                    self.assertTrue([e for e in result["not_checked"] if e["cause"] == "include-check-refused"])
+
+    @unittest.skipUnless(TOLD, "needs a Clang that keeps to a list of folders")
+    def test_a_define_the_rule_cannot_see_reaches_nothing(self):
+        """In C, `R"("` is the letter R and a short string; our reading takes it for the start of a raw string
+        and misses the #define on the next line. The name then counts as never defined and is let through.
+        Clang defines it, looks for the bait, and is told there is no such file."""
+        hidden = 'const char *s = R"(" \n/**/#define HOOK "%s"\n/* )"; */\n#include HOOK\n' % self.bait + MAIN
+        for name in TARGETS:
+            with self.subTest(target=name):
+                result = local_analysis.analyze({"main.c": hidden.encode()}, target(name), original=target("linux-x64"))
+                self.assertNoBait(result, "a define behind a raw string that C does not have")
+                self.assertFalse(
+                    [e for e in result["not_checked"] if e["cause"] == "include-check-refused"],
+                    "if the rule refuses this now, the self-test no longer shows what the list is for",
+                )
+
     def test_the_second_check_holds_when_the_word_rules_are_switched_off(self):
         """The compiler is asked which files it opened; an outside file discards everything.
 
@@ -200,7 +467,7 @@ class NothingLeaks(unittest.TestCase):
         no outside file, and this self-test would pass without the check it is about.
         """
         with (
-            patch.object(local_analysis, "includes_safe", lambda files: None),
+            patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
             patch.object(only_these_folders, "works", lambda compiler: False),
         ):
             for label, source in self.hostile_sources().items():

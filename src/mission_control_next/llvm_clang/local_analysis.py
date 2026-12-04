@@ -18,7 +18,7 @@ from mission_control_next.github.wire import platform_id, TRIPLES
 from mission_control_next.llvm_clang import only_these_folders, platform_differences
 from mission_control_next.llvm_clang.reported_paths import far, reported
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
-from mission_control_next.llvm_clang.translation_tokens import includes_safe
+from mission_control_next.llvm_clang.translation_tokens import includes_safe, project_macros
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
@@ -115,9 +115,17 @@ def _reachable(units, joined):
     return reach
 
 
-def _refusals(joined, reach):
-    """{project file: why the include check refused it} for every file some unit can reach."""
+def _refusals(joined, reach, told=False):
+    """{project file: why the include check refused it} for every file some unit can reach.
+
+    `told` says this computer's Clang keeps to a list of folders (only_these_folders). Only then is a name
+    written after #include let through, when every #define in the project shows it can be nothing but one of
+    the project's own files (translation_tokens.project_macros). That reading of the project's text can miss
+    a #define that Clang sees. With the list, a miss cannot reach a file outside the project; without it,
+    the name is refused as it always was.
+    """
     refused = {}
+    macros = project_macros(joined) if told else None
     for name in sorted(set().union(*reach.values()) if reach else ()):
         # A file whose #include climbs out of its folder ("../x.h") is checked against the files it
         # may name; they are present here as empty stand-ins, which pass the check on their own.
@@ -128,7 +136,7 @@ def _refusals(joined, reach):
             else {}
         )
         try:
-            includes_safe({name: joined[name], **company})
+            includes_safe({name: joined[name], **company}, macros)
         except (ValueError, UnicodeError) as error:
             refused[name] = str(error)
     return refused
@@ -1557,10 +1565,11 @@ def _within_the_limit(units, result):
     return [name for name in units if name in kept]
 
 
-def _admit(units, joined, result):
-    """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked."""
+def _admit(units, joined, result, told=False):
+    """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked.
+    `told`: Clang keeps to a list of folders, so the include check may read a name after #include (_refusals)."""
     reach = _reachable(units, joined)
-    refused = _refusals(joined, reach)
+    refused = _refusals(joined, reach, told)
     admitted = []
     for name in units:
         blocked = sorted(f for f in reach[name] if f in refused)
@@ -1818,7 +1827,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
         joined = _as_the_compiler_reads_them(files)
         units = whole = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
         units = _within_the_limit(whole, result)
-        admitted, reachable = _admit(units, joined, result)
+        admitted, reachable = _admit(units, joined, result, only_these_folders.works(compiler))
         folders = _include_folders(joined)
         fragments = _included_by(joined, folders)
         # `beside` holds the lists of folders Clang is told exist (only_these_folders). It is not on any list.

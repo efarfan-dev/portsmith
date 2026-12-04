@@ -601,7 +601,7 @@ class AHostileProject(unittest.TestCase):
             # Even if the first check let it through, what was read is thrown away. The compiler is not told
             # here that only the project's folders exist, or it would never open the file.
             with (
-                patch.object(local_analysis, "includes_safe", lambda files: None),
+                patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
                 patch.object(only_these_folders, "works", lambda compiler: False),
             ):
                 result = read({"main.c": '#include "%s"\nint a;\n' % secret.as_posix()})
@@ -616,7 +616,7 @@ class AHostileProject(unittest.TestCase):
             secret.write_text("long secret_words(int *p) { return (long)p; }\n", encoding="utf-8")
             files = {"main.c": '#include "%s"\nint a;\n' % secret.as_posix(), "other.c": "int b;\n"}
             with (
-                patch.object(local_analysis, "includes_safe", lambda files: None),
+                patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
                 patch.object(only_these_folders, "works", lambda compiler: False),
                 patch.object(
                     local_analysis,
