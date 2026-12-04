@@ -56,6 +56,24 @@ def sanitizer_report(stages: Any, configured: Any) -> Any:
     return None
 
 
+# A run built with Microsoft's compiler (helper v25) had no sanitizer, whatever the check's plan asks of Clang.
+NO_SANITIZER_WITH_MSVC = "Not available with Microsoft's compiler"
+
+
+def _sanitizers(runner: Any, successful: bool) -> dict:
+    """Which sanitizers a run had, and how they ended. A run made before helper v25 reads as it did."""
+    asked = runner["config"]["sanitizers"]
+    # A request made for one of the first helpers names no toolchain at all.
+    if (runner.get("toolchain") or {}).get("driver") == "cl":
+        return {"configured": [], "state": NO_SANITIZER_WITH_MSVC if asked else "Not enabled"}
+    state = (
+        "Completed without reported diagnostics"
+        if successful and asked
+        else ("Not enabled" if not asked else "Failed or incomplete")
+    )
+    return {"configured": asked, "state": state}
+
+
 def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, Any]:
     """Explain what the baseline run observed against its approved build and check steps."""
     import xml.etree.ElementTree as ET
@@ -147,18 +165,7 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
         "suites": suites,
         "dependencies": report["dependencies"],
         "environment": report["environment"],
-        "sanitizers": {
-            "configured": request["capture_plan"]["runner"]["config"]["sanitizers"],
-            "state": (
-                "Completed without reported diagnostics"
-                if successful and request["capture_plan"]["runner"]["config"]["sanitizers"]
-                else (
-                    "Not enabled"
-                    if not request["capture_plan"]["runner"]["config"]["sanitizers"]
-                    else "Failed or incomplete"
-                )
-            ),
-        },
+        "sanitizers": _sanitizers(request["capture_plan"]["runner"], successful),
         "stages": stages,
         "cleanup_confirmed": report["response"].get("cleanup_confirmed"),
         "expected_stage_count": len(expected),

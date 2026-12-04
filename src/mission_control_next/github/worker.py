@@ -18,18 +18,21 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
-# Earlier releases that still run new checks. v23 runs every check v24 does; it runs each check of the original
-# once, so output that changes by itself is not known. v22 also lets CTest keep 1,024 bytes
+# Earlier releases that still run new checks. v24 runs every check v25 does, but has one compiler on Windows:
+# a project that clang-cl's reading of -Wall stops cannot be built there with Microsoft's own. v23 also runs
+# each check of the original once, so output that changes by itself is not known. v22 also lets CTest keep 1,024 bytes
 # of what a passing test prints, so longer output is not compared. v21 only refuses a project with a required package that only
 # CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
 # too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
 # those too, has smaller limits, and runs up to ten chosen tests.
+V24 = "native-tests-run-twice-v24"
 V23 = "native-whole-test-output-v23"
 V22 = "native-results-that-fit-v22"
 V21 = "native-more-projects-v21"
 V19 = "native-larger-projects-v19"
 V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V24: "worker_tests_run_twice_v24.zip",
     V23: "worker_whole_test_output_v23.zip",
     V22: "worker_results_that_fit_v22.zip",
     V21: "worker_more_projects_v21.zip",

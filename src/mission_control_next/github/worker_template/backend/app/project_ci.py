@@ -48,7 +48,11 @@ _V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2*1048576)
 # v24 runs each check of the original a second time, after all of them. What a test prints differently on the
 # same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
 # between the two machines. The second run decides nothing else: whether a check passed is its first run.
-LIMITS = dict(_V23, original_test_runs=2)
+_V24 = dict(_V23, original_test_runs=2)
+# v25 can build a Windows CMake project with Microsoft's own compiler, when a person chooses that for a check.
+# clang-cl calls itself Clang, so a project that adds -Wall for Clang gets every warning there is: cJSON's
+# -Werror then stopped its build, and argh's build printed more than a log holds.
+LIMITS = dict(_V24, windows_compilers=2)
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -60,7 +64,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-tests-run-twice-v24'
+WORKER_RELEASE = 'native-microsoft-compiler-v25'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -482,7 +486,7 @@ def configuration(files, value, *, earlier=False):
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
     b, d = value['build'], value['dependencies']
-    require(set(b)-{'options'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(set(b)-{'options','compiler'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
     # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
     require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
@@ -505,6 +509,8 @@ def configuration(files, value, *, earlier=False):
         require(metadata['pinned'], 'Conan requirements must preserve explicit version constraints.')
     else:
         require(b['system']=='cmake' and d['manifest']=='vcpkg.json' and 'vcpkg.json' in files and metadata.get('baseline')==d['tool_version'] and metadata['pinned'], 'vcpkg execution requires its exact existing builtin-baseline commit and root CMake.')
+    # Microsoft's own compiler for the Windows build (v25): no sanitizer, no LLVM, and a harness is Clang's, so a plain CMake project only.
+    require('compiler' not in b or (b['compiler']=='msvc' and b['system']=='cmake' and d['manager']=='none' and not value.get('test_harnesses') and not value.get('build_modes')),"Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or vcpkg and has no test harness or build mode of ours.")
     modes=value.get('build_modes',[])
     require(isinstance(modes,list) and len(modes)<=3,'Review at most3 optimization/sanitizer modes.')
     for mode in modes:
@@ -573,8 +579,8 @@ def conan_profile(platform,config,clang_major):
 
 
 def cmake_driver(config, platform):
-    """clang-cl for a Windows CMake project, so CMake sets MSVC; clang for vcpkg, Conan and direct builds."""
-    if platform['os']=='windows' and config['build']['system']=='cmake' and config['dependencies']['manager']=='none':return 'clang-cl'
+    """clang-cl for a Windows CMake project, so CMake sets MSVC, or cl, Microsoft's own compiler, when a person chose it (v25); clang for vcpkg, Conan and direct builds."""
+    if platform['os']=='windows' and config['build']['system']=='cmake' and config['dependencies']['manager']=='none':return 'cl' if config['build'].get('compiler')=='msvc' else 'clang-cl'
     return 'clang'
 
 
@@ -585,6 +591,11 @@ def toolchain(config, platform, earlier=False):
     driver=cmake_driver(config,platform)
     value['policy']='Native preinstalled Clang/LLVM; CMake '+CMAKE_VERSION+' installed by the build helper and checked; reviewed dependency setup only. Binaries built from source, not retained IR.'
     value['commands']+=[['ctest','--version'],*([['clang-cl','--version']] if driver=='clang-cl' else [])]
+    if driver=='cl':
+        # Asked with no argument, cl names itself and its version and compiles nothing.
+        value['policy']="Microsoft's C/C++ compiler from the preinstalled Visual Studio tools, chosen for this check; CMake "+CMAKE_VERSION+' installed by the build helper and checked. No sanitizer and no LLVM output with this compiler. Binaries built from source.'
+        value['commands']+=[['cl']]
+        value['sanitizers']=[]
     value.update(cmake=CMAKE_VERSION,driver=driver)
     return value
 
@@ -595,6 +606,11 @@ def clang_cl_flags(b, key, config):
     if key=='windows-arm64':flags.append('--target='+TRIPLES[key])
     if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
     return flags
+
+
+def cl_flags(b):
+    """What Microsoft's compiler is given beyond the project's own settings: the reviewed definitions and nothing else."""
+    return ['-D'+v for v in b['definitions']]
 
 
 def cacheable_packages(files, config, platform):
@@ -653,6 +669,9 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
                 # _INIT: CMake adds its own Windows defaults (such as /EHsc) to these, as for the project's own users.
                 cl=' '.join(clang_cl_flags(b,key,config))
                 compilers=['-DCMAKE_C_COMPILER=clang-cl','-DCMAKE_CXX_COMPILER=clang-cl'];options=['-DCMAKE_C_FLAGS_INIT='+cl,'-DCMAKE_CXX_FLAGS_INIT='+cl]
+            elif driver=='cl':
+                cl=' '.join(cl_flags(b))
+                compilers=['-DCMAKE_C_COMPILER=cl','-DCMAKE_CXX_COMPILER=cl'];options=['-DCMAKE_C_FLAGS_INIT='+cl,'-DCMAKE_CXX_FLAGS_INIT='+cl] if cl else []
             else:
                 compilers=['-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++'];options=['-DCMAKE_C_FLAGS='+' '.join(flags),'-DCMAKE_CXX_FLAGS='+' '.join(flags)]
             argv=['cmake','-S',src,'-B',build,'-G','Ninja' if windows else 'Unix Makefiles','-DCMAKE_BUILD_TYPE=Release',*compilers,'-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',*options,'-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF','-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF']
@@ -671,7 +690,8 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
         if phase!='target-analysis':
             for h in config.get('test_harnesses',[]):
                 add('harness-build-'+h['name'],['clang','-std='+b['c_standard'],*flags,*sum((['-I',src+('/'+n if n!='.' else '')] for n in h['include_dirs']),[]),*[root+'/harnesses/'+h['name']+'/'+n for n in sorted(h['files']) if PurePosixPath(n).suffix.lower() in SOURCE],*[src+'/'+n for n in h['sources']],'-o',build+'/'+executable_name('harness-'+h['name'],platform)])
-        if phase=='target-analysis' or (windows and phase=='target-check'):
+        # No LLVM is written for a build made with Microsoft's compiler: its compile commands are not Clang's.
+        if driver!='cl' and (phase=='target-analysis' or (windows and phase=='target-check')):
             # LLVM is generated from source on this target. These IR files are
             # diagnostic artifacts, never claimed as the input of target builds.
             for i,name in enumerate(b['sources']):
@@ -792,6 +812,7 @@ def validate(value,*,historical=True):
     # A request reviewed for a helper up to v15 (a retained build verified here) has the earlier toolchain form.
     if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
+    require('compiler' not in r['config']['build'] or 'windows_compilers' in r['limits'],"This request names Microsoft's compiler, which its build helper does not have.")
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')

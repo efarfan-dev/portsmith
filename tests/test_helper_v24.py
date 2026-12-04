@@ -41,24 +41,42 @@ from mission_control_next.workflow.guided import journey
 
 V24 = "native-tests-run-twice-v24"
 V23 = "native-whole-test-output-v23"
+# v24 as it was installed on the build repository on 4 December 2026. It was archived when v25 was written.
+INSTALLED_V24 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "ea0b91b0397c59141e081356074a283298ff9aa85c31f2ab87f0fd62f9e7ca2d",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "c5847f27b5a37d10809f959db1060373b7ead51c9f5eec6ab613168c2a8a1d70",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 NAMES = ["t01", "t02", "t03"]
 ARM64 = dict(os="linux", cpu="arm64")
 
 
 class TheRelease(unittest.TestCase):
-    def test_v24_is_new_and_v23_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V24)
-        self.assertNotIn(V24, worker.ARCHIVES)
+    def test_v24_and_v23_are_archives_and_v24_is_kept_exactly_as_it_was_installed(self):
+        """When this was written v24 was the newest helper. v25 came after it, so v24 is an archive too."""
+        self.assertIn(V24, worker.ARCHIVES)
         self.assertIn(V23, worker.ARCHIVES)
         self.assertEqual(released(V23).WORKER_RELEASE, V23)
+        self.assertEqual(released(V24).WORKER_RELEASE, V24)
+        files = worker.bundle("owner/repo", release=V24)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V24)
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V24)
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V23).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v23 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(original_test_runs=2))
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v24 = released(V23).LIMITS, released(V24).LIMITS
+        self.assertEqual({k: v for k, v in with_v24.items() if k in before}, before, "no limit of v23 changed")
+        self.assertEqual({k: v for k, v in with_v24.items() if k not in before}, dict(original_test_runs=2))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v24}, with_v24, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v23 is still known")
+        self.assertIn(with_v24, wire.EARLIER_LIMITS, "and one made for v24")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
 

@@ -666,6 +666,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks that the page self-tests wait longer for Chrome's start than for any later answer. [`test_browser_start.py`](../tests/test_browser_start.py)
 - Checks project memory isolation and approval binding. [`test_project_memory.py`](../tests/test_project_memory.py)
 - Checks real-project planning and stand-in build evidence. [`test_real_projects.py`](../tests/test_real_projects.py)
+- Checks that a Windows build stopped by Clang's warnings can be made with Microsoft's compiler when a person asks, and nowhere else. [`test_helper_v25.py`](../tests/test_helper_v25.py)
 - Checks remote execution contracts with the GitHub stand-in. [`test_remote_build.py`](../tests/test_remote_build.py)
 - Checks what only the target computer's compiler would say, with three sets of known bugs. [`test_platform_differences.py`](../tests/test_platform_differences.py)
 - Checks when sanitizer flags are accepted and carried into plans. [`test_sanitizer_choice.py`](../tests/test_sanitizer_choice.py)

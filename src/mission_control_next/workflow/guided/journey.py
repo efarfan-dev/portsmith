@@ -291,6 +291,133 @@ def clang_cl_wall(target: Any) -> Optional[str]:
     return None
 
 
+# A Windows build that clang-cl's reading of -Wall stopped can be made again with Microsoft's own compiler
+# (helper v25), as the project's Windows users make it. A person chooses that; it is never done for them:
+# such a build has no undefined-behaviour sanitizer and writes no LLVM.
+MSVC_OR_CHANGE = " Build it with Microsoft's compiler, as the project's own Windows users do, or ask for a change."
+MSVC_OR_CONNECT = (
+    " Build it with Microsoft's compiler, as the project's own Windows users do."
+    " Or connect a provider for a repair proposal, or keep this source."
+)
+MSVC_NOTE = (
+    "The Windows build uses Microsoft's compiler, at your choice. The project passes -Wall to Clang, and the "
+    "Clang used on Windows reads that as every warning there is. A build made with Microsoft's compiler has "
+    "no undefined-behaviour sanitizer and writes no LLVM."
+)
+MSVC_CHOSEN = "Microsoft's compiler chosen for the Windows build. Review the target checks before execution."
+MSVC_RESULT = (
+    "The Windows build was made with Microsoft's compiler, which {actor} chose after Clang's reading of the "
+    "project's -Wall stopped the first build. It had no undefined-behaviour sanitizer."
+)
+MSVC_REFUSED = (
+    "Only a Windows build that Clang's reading of the project's -Wall stopped can be made again with "
+    "Microsoft's compiler, and only where the check offered it."
+)
+
+
+def _microsoft_compiler_can_build(workspace: Path, root: Any, plan: Any, wall: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its Windows build may be made again with Microsoft's
+    compiler: the run that clang-cl's -Wall stopped, and which way it stopped. Nothing for any other run.
+
+    Only for a plain CMake project (`wire.configuration`), not in a check shared with a model comparison, and
+    only while the connected build helper has that compiler.
+    """
+    config = (plan or {}).get("configuration") or {}
+    build = config.get("build") or {}
+    offered = (
+        wall
+        and build.get("system") == "cmake"
+        and "compiler" not in build
+        and (config.get("dependencies") or {}).get("manager") == "none"
+        and not config.get("test_harnesses")
+        and not config.get("build_modes")
+        and wire.PLATFORMS.get(root["document"].get("target"), {}).get("os") == "windows"
+        and not root["document"].get("comparison_parent")
+        and "windows_compilers" in connected_limits(settings.load(workspace).get("github") or {})
+    )
+    return dict(microsoft_compiler=dict(record=wall["record"], kind=wall["kind"])) if offered else {}
+
+
+def _microsoft_compiler_offer(
+    workspace: Path, root: Any, current: Any, executions: Any, candidate: Any, plan: Any
+) -> Any:
+    """The Windows build a person may ask to be made again with Microsoft's compiler now.
+
+    Only where the state that stopped the check recorded the offer, for the latest target run of the source
+    in use, and while it still holds. A check that stopped before this could be done reads as it did.
+    """
+    recorded = current.get("microsoft_compiler")
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "provider_selection"
+        or not isinstance(recorded, dict)
+    ):
+        return None
+    target = next(
+        (
+            r
+            for r in reversed(executions)
+            if r["document"]["label"] == "Target tests" and r["document"].get("source_revision") == candidate
+        ),
+        None,
+    )
+    if (
+        not target
+        or target["id"] != recorded.get("record")
+        or clang_cl_wall(target["document"]) != recorded.get("kind")
+    ):
+        return None
+    return dict(recorded) if _microsoft_compiler_can_build(workspace, root, plan, recorded) else None
+
+
+def _say_which_compiler_built_windows(value: Any, target: Any, records: Any) -> None:
+    """Put into the recorded outcome that its target run was built with Microsoft's compiler, and who chose
+    that. Nothing for any other run, so every other outcome reads as it did."""
+    if not target or (target["document"].get("environment") or {}).get("driver") != "cl":
+        return
+    chosen = next(
+        (
+            r["document"]
+            for r in reversed(records)
+            if r["kind"] == "journey-decision" and r["document"]["decision"] == "build_with_microsoft_compiler"
+        ),
+        None,
+    )
+    if not chosen:
+        return
+    said = MSVC_RESULT.format(actor=chosen["actor"])
+    value["recorded_outcome"]["compiler"] = dict(windows="msvc", chosen_by=chosen["actor"])
+    value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+
+
+def _plan_with_microsoft_compiler(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build and checks, with Microsoft's compiler for the Windows
+    build, and say so. The original was built on another system and is not built again."""
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["build"]["compiler"] = "msvc"
+    plan["notes"] = [*plan.get("notes", []), MSVC_NOTE]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "tests",
+        MSVC_CHOSEN,
+        candidate_revision=value["candidate_revision"],
+        changed=value["candidate_revision"] != root["revision_id"],
+    )
+
+
 def _clang_cl_wall(workspace: Path, root: Any, result: Any) -> Any:
     """For a failed target build that clang-cl's reading of -Wall explains: its record and which way it failed."""
     kind = clang_cl_wall(result)
@@ -841,17 +968,17 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, bundle
 
-        # v23, v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody
-        # has to update for those. (v22 keeps less of what a passing test prints; the result says what was
-        # not compared.)
+        # v24, v23, v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so
+        # nobody has to update for those. (v22 keeps less of what a passing test prints; the result says what
+        # was not compared. Only v25 can build on Windows with Microsoft's compiler, when a person asks.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V23, V22)
+            releases: tuple = (None, V24, V23, V22)
         elif kept_off:
-            releases = (None, V23, V22, V21)
+            releases = (None, V24, V23, V22, V21)
         else:
-            earlier = (V23, V22, V21, V19)
+            earlier = (V24, V23, V22, V21, V19)
             releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
@@ -976,7 +1103,13 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
 def _add_difference_a_person_accepts(
     value: Any, workspace: Path, root: Any, current: Any, executions: Any, records: Any
 ) -> None:
-    """Present only while a difference waits that a person may accept, and once someone accepted one."""
+    """Present only while a difference waits that a person may accept, and once someone accepted one. And,
+    only while it is offered, the Windows build that may be made again with Microsoft's compiler."""
+    microsoft = _microsoft_compiler_offer(
+        workspace, root, current, executions, value["candidate_revision"], value.get("plan")
+    )
+    if microsoft:
+        value["microsoft_compiler"] = microsoft
     offered = _acceptable_difference(workspace, root, current, executions, value["candidate_revision"])
     if offered:
         # `what` is the words for the kind, so the page says the same thing the result will.
@@ -1130,7 +1263,7 @@ def _execution_scope(
                 and github.get("worker")
                 and github["worker"] != bound["worker"]
             )
-    if failed and not failed["document"]["passed"]:
+    if failed and not failed["document"]["passed"] and not _built_another_way(workspace, failed, plans):
         previous_plan = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
         execution_scope["retained_failure"] = True
         execution_scope["updated_worker"] = previous_plan["document"]["request"]["source_revision"] != (
@@ -1182,6 +1315,15 @@ def _execution_scope(
         except (ValueError, KeyError, TypeError):
             execution_scope["commands"] = []
     return pending_upgrade, preview_plan, execution_scope
+
+
+def _built_another_way(workspace: Path, failed: Any, plans: Any) -> bool:
+    """Whether the plan now names another compiler than the failed target run was built with. A person chose
+    that after the run failed (Microsoft's compiler, helper v25), so the next run is not that run again."""
+    previous = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
+    frozen = previous["document"]["request"]["capture_plan"]["runner"]["config"]["build"].get("compiler")
+    plan = plans[-1]["document"]["plan"] if plans else {}
+    return frozen != ((plan.get("configuration") or {}).get("build") or {}).get("compiler")
 
 
 def _baseline_file_state(records: Any, preview_plan: Any, root: Any) -> Any:
@@ -1283,6 +1425,7 @@ def _add_target_decision_and_downloads(
             said = PROGRAM_SUFFIX_RESULT.format(checks=", ".join(suffix))
             value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
         _say_what_was_accepted(value, root, target)
+        _say_which_compiler_built_windows(value, target, records)
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
             value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
@@ -1406,6 +1549,8 @@ def _decide(
             "Only a baseline the sanitizer stopped can be built and tested again without it, "
             "and not in a check shared with a model comparison."
         )
+    if decision == "build_with_microsoft_compiler" and (not value.get("microsoft_compiler") or feedback or options):
+        raise ValueError(MSVC_REFUSED)
     offered = _difference_being_accepted(decision, value, options, feedback)
     imported = None
     if decision == "baseline_import":
@@ -1456,6 +1601,9 @@ def _decide(
         # What the sanitizer said, kept with the person's choice so that it can always be quoted.
         doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
         doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
+    if decision == "build_with_microsoft_compiler":
+        # Which run stopped, and how: kept with the person's choice.
+        doc["microsoft_compiler"] = dict(value["microsoft_compiler"])
     if offered:
         # Which run, which kind and which checks: kept with the person's choice, so it covers that run alone.
         doc["accepted_difference"] = dict(kind=offered["kind"], record=offered["record"], checks=offered["checks"])
@@ -1507,6 +1655,7 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "authorize_provider",
             "keep_after_analysis",
             "accept_difference",
+            "build_with_microsoft_compiler",
         },
     }
     if decision in ("revise", "retry_proposal", "authorize_provider") and not value["attempts_remaining"]:
@@ -1630,6 +1779,8 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             )
         elif decision == "baseline_without_sanitizer":
             _plan_without_sanitizer(workspace, root, value, doc)
+        elif decision == "build_with_microsoft_compiler":
+            _plan_with_microsoft_compiler(workspace, root, value, doc)
         elif decision == "retry_proposal":
             _event(
                 workspace,
@@ -2460,7 +2611,9 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     return stopped or numbers_only_words(result), {}
 
 
-def _waits_for_a_person(workspace: Path, root: Any, result: Any, latest_test: Any) -> Optional[str]:
+def _waits_for_a_person(
+    workspace: Path, root: Any, result: Any, latest_test: Any, microsoft: Any = None
+) -> Optional[str]:
     """After a failed target run: the words that end its message when the check waits for a person here, and
     None when it goes on.
 
@@ -2477,7 +2630,23 @@ def _waits_for_a_person(workspace: Path, root: Any, result: Any, latest_test: An
     )
     if asks_a_model and not root["document"].get("comparison_parent") and harmless_difference(workspace, root, result):
         return ACCEPT_DIFFERENCE
+    # Nor is a build that only clang-cl's reading of -Wall stopped, where Microsoft's compiler can make it.
+    if asks_a_model and microsoft:
+        return MSVC_OR_CHANGE
     return None
+
+
+def _how_a_failed_target_stops(
+    workspace: Path, root: Any, value: Any, result: Any, latest_test: Any
+) -> tuple[Any, dict[str, Any], Optional[str]]:
+    """What a failed target run is called, what its state keeps, and the words that end its message when the
+    check waits for a person (None when it goes on). A state that waits also records what it offers."""
+    stopped, marked = _target_failure_words(workspace, root, result)
+    microsoft = _microsoft_compiler_can_build(workspace, root, value["plan"], marked.get("clang_cl_wall"))
+    waits = _waits_for_a_person(workspace, root, result, latest_test, microsoft)
+    if waits:
+        marked = dict(marked, **_offer(workspace, root, result), **microsoft)
+    return stopped, marked, waits
 
 
 def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
@@ -2509,12 +2678,18 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     if suffix and not stopped:
         stopped = PROGRAM_SUFFIX.format(checks=", ".join(suffix))
     wall = value["state"].get("clang_cl_wall") or {}
+    microsoft: dict[str, Any] = {}
     if wall.get("kind") in (*CLANG_CL_WALL_REST, "analysis") and not stopped:
         stopped = clang_cl_wall_words(wall["kind"])
+        microsoft = _microsoft_compiler_can_build(workspace, root, value.get("plan"), wall)
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target)
     offered = _offer(workspace, root, target)
-    choices = ACCEPT_OR_CONNECT if offered else " Connect a provider for a repair proposal or keep this source."
+    choices = (
+        ACCEPT_OR_CONNECT
+        if offered
+        else MSVC_OR_CONNECT if microsoft else " Connect a provider for a repair proposal or keep this source."
+    )
     _event(
         workspace,
         root,
@@ -2528,6 +2703,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         candidate_revision=value["candidate_revision"],
         **(dict(previous_downloads=failed_run, changed=value["state"].get("changed", False)) if failed_run else {}),
         **offered,
+        **(microsoft if failed_run else {}),
     )
 
 
@@ -2599,8 +2775,7 @@ def advance(
                         ),
                         {},
                     )
-                    stopped, marked = _target_failure_words(workspace, root, result)
-                    waits = _waits_for_a_person(workspace, root, result, latest_test)
+                    stopped, marked, waits = _how_a_failed_target_stops(workspace, root, value, result, latest_test)
                     if waits:
                         _event(
                             workspace,
@@ -2612,7 +2787,6 @@ def advance(
                             changed=value["state"].get("changed", False),
                             previous_downloads=artifacts,
                             **marked,
-                            **_offer(workspace, root, result),
                         )
                     else:
                         _event(

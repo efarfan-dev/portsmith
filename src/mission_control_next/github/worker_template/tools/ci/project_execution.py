@@ -304,7 +304,7 @@ def environment(root,driver='clang'):
     """
     keep=('PATH','LANG','LC_ALL','SYSTEMROOT','TMPDIR','SDKROOT','DEVELOPER_DIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE','WINDIR','INCLUDE','LIB','LIBPATH','WindowsSdkDir','WindowsSDKVersion','VCToolsInstallDir','VCToolsVersion','VSCMD_ARG_TGT_ARCH','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','VSINSTALLDIR','VCINSTALLDIR','UCRTVersion','UniversalCRTSdkDir')
     env={k:os.environ[k] for k in keep if k in os.environ}
-    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC='clang-cl' if driver=='clang-cl' else 'clang',CXX='clang-cl' if driver=='clang-cl' else 'clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
+    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC=driver if driver in ('clang-cl','cl') else 'clang',CXX=driver if driver in ('clang-cl','cl') else 'clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     if os.name == 'nt':
         for key, folder in [('USERPROFILE',root/'home'),('LOCALAPPDATA',root/'home/AppData/Local'),('APPDATA',root/'home/AppData/Roaming')]:
             folder.mkdir(parents=True,exist_ok=True)
@@ -524,7 +524,7 @@ def run(request,retained,original=None):
             dest=root/'harnesses'/h['name']/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(base64.b64decode(raw,validate=True))
     if p.get('dependency_lock'):(root/'frozen-conan.lock').write_bytes(base64.b64decode(p['dependency_lock']['data_base64'],validate=True))
     # Only requests reviewed for this helper run here: they name the pinned CMake and the driver.
-    ci.require(runner['toolchain'].get('cmake')==ci.CMAKE_VERSION and runner['toolchain'].get('driver') in ('clang','clang-cl'),'This request was reviewed for an earlier build helper; review it again.')
+    ci.require(runner['toolchain'].get('cmake')==ci.CMAKE_VERSION and runner['toolchain'].get('driver') in ('clang','clang-cl','cl'),'This request was reviewed for an earlier build helper; review it again.')
     driver=runner['toolchain']['driver']
     env=environment(root,driver)
     if phase=='target-verify':
@@ -542,7 +542,8 @@ def run(request,retained,original=None):
     for argv in runner['toolchain']['commands']:
         observed=invoke(argv,env,seconds=15)
         ci.require(observed['exit_code']==0 and not observed['reason'],'Required Clang/CMake tool is unavailable.')
-        tools[argv[0]]=dict(path=shutil.which(argv[0]),version=observed['stdout'].decode())
+        # Microsoft's compiler, asked with no argument, names itself on its error stream and compiles nothing.
+        tools[argv[0]]=dict(path=shutil.which(argv[0]),version=(observed['stderr'] if argv==['cl'] else observed['stdout']).decode(errors='replace'))
     major=re.search(r'clang version (\d+)',tools['clang']['version'])
     ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual Clang major differs from the reviewed toolchain.')
     for name in ('cmake','ctest'):
@@ -551,6 +552,8 @@ def run(request,retained,original=None):
     if driver=='clang-cl':
         major=re.search(r'clang version (\d+)',tools['clang-cl']['version'])
         ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual clang-cl major differs from the reviewed toolchain.')
+    if driver=='cl':
+        ci.require(re.search(r'Microsoft.*Compiler Version \d+\.\d+',tools['cl']['version']),"Microsoft's compiler did not name itself; no other compiler is used in its place.")
     runtime=clang_runtime_libpath(env,ci.TRIPLES[ci.platform_id(actual)]) if driver=='clang-cl' else []
     if runtime:env['LIB']=';'.join([*runtime,*([env['LIB']] if env.get('LIB') else [])])
     original_files = files(original) if phase in ('target-verify','target-check') and p.get('baseline_reference') else {}
