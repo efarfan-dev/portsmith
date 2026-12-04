@@ -81,8 +81,15 @@ and this branch.
   Windows x64 on GitHub's machines (2 builds, no AI request), with this branch and the accept-a-difference
   branch together. The report led with the answer, quoted the line that differs with its line endings
   written out (`#b58900\n` against `#b58900\r\n`), and listed both GitHub runs. It also showed the two
-  faults above, which we fixed and self-tested. We have not made that report again since the fix: the
-  self-tests cover the two changes with stand-ins.
+  faults above, which we fixed and self-tested.
+- **Two more reports from real runs, read after the fix** (the same night, the same two branches together):
+  - SPSCQueue, Linux x64 to ARM64 (2 builds). Its first paragraph now reads: "Only numbers differ. Linux
+    x86-64 printed “7 ns/iter”; Linux ARM64 printed “9 ns/iter”", then who accepted that and why.
+  - Mustache, Linux x64 to ARM64, with a model's change (3 builds, 3 AI requests). The heading is "One check
+    matched on Linux ARM64". "What went wrong before the change" quotes the three compiler errors that
+    stopped the ARM64 build (`implicit conversion changes signedness: 'const wchar_t' to 'int'`). "What
+    changed" gives the model's explanation and the change line by line. Both runs are listed, and the
+    second is marked as using the change. This is the case mio's saved report told worst.
 - Thirteen faults planted one at a time each made at least one self-test fail. The first eight: every check getting the new
   report, a run that happened said to be skipped, a carriage return not written out, code losing its columns,
   the sanitizer not named, no run marked as using the change, a fixed failure still headed "Why", and the
@@ -93,8 +100,13 @@ and this branch.
 
 ## What is not proven
 
-- **Only one report from a real run**, and its check had one test and no repair. A real CTest log, a real
-  compiler's errors, a model's change and a long list of tests may read worse.
+- **Three reports from real runs**, each of a check with one test. A long list of tests, and a failed test
+  in a real CTest log, have not been read in a real report.
+- In the Mustache report the three requests to the model each read "response received". The first answer
+  was refused for its form and the second was a question; the report does not say so.
+- The limits still take most of a page, and one sentence in them ("No application was linked or executed.
+  Runtime behavior remains untested") is about reading the code before any build. It reads oddly under a
+  list of runs.
 - The page that shows a check's result is unchanged. Only the PDF and `assessment.json` say more.
 - **The older, project-level report is unchanged** (`reports/pdf.py`). It belongs to the older manual page.
   Projects opens the Workbench for a project that has a guided check, so a person does not normally meet
