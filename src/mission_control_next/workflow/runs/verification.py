@@ -17,7 +17,7 @@ def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
     wire.require(names and len(names) == len(set(names)), "Original/target CTest inventory is empty or ambiguous.")
     raw = check["ctest_junit"]
     wire.require(
-        len(raw.encode()) <= 262144 and "<!DOCTYPE" not in raw and "<!ENTITY" not in raw,
+        len(raw.encode()) <= wire.JUNIT_BYTES and "<!DOCTYPE" not in raw and "<!ENTITY" not in raw,
         "Unexpected CTest XML content.",
     )
     try:

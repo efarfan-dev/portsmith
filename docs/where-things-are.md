@@ -427,6 +427,8 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Preserves the worker from the expanded-platform release. [`worker_platforms_v9.zip`](../src/mission_control_next/github/worker_versions/worker_platforms_v9.zip)
 - Preserves the worker that kept runtime evidence, the release before v19. [`worker_runtime_evidence_v18b.zip`](../src/mission_control_next/github/worker_versions/worker_runtime_evidence_v18b.zip)
 - Preserves the worker for larger projects, installed on 1 December. [`worker_larger_projects_v19.zip`](../src/mission_control_next/github/worker_versions/worker_larger_projects_v19.zip)
+- Preserves the worker for more projects, installed on 3 December. [`worker_more_projects_v21.zip`](../src/mission_control_next/github/worker_versions/worker_more_projects_v21.zip)
+- Preserves the worker that keeps results that fit, installed on 3 December. [`worker_results_that_fit_v22.zip`](../src/mission_control_next/github/worker_versions/worker_results_that_fit_v22.zip)
 - Preserves the worker with the SDK build path. [`worker_sdk_v3.zip`](../src/mission_control_next/github/worker_versions/worker_sdk_v3.zip)
 - Preserves the worker with selected checks. [`worker_selected_checks_v10.zip`](../src/mission_control_next/github/worker_versions/worker_selected_checks_v10.zip)
 - Preserves the worker with the static runtime build path. [`worker_staticcrt_v4.zip`](../src/mission_control_next/github/worker_versions/worker_staticcrt_v4.zip)

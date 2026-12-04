@@ -61,7 +61,7 @@ _UP_TO_V17 = dict(
 _V18 = dict(_UP_TO_V17, include_dirs=20)
 # A project of real size: up to 4000 files, 2 MiB a file, 16 MiB in all. A result holds the source
 # twice, in its report and as files, so 16 MiB of source is about 38 MiB before anything is built.
-LIMITS = dict(
+_V19 = dict(
     _V18,
     source_bytes=16 * 1048576,
     artifact_bytes=64 * 1048576,
@@ -70,6 +70,13 @@ LIMITS = dict(
     artifact_files=8192,
     tests=25,
 )
+# v23 keeps what a passing test prints up to 64 KiB, where CTest by itself keeps 1,024 bytes, and its record
+# of one test run up to 2 MiB. What CTest cut off was never compared: on 3 December that was what 16 of fmt's
+# 23 tests printed, and 5 of cJSON's 22.
+LIMITS = dict(_V19, passed_output_bytes=65536, junit_bytes=2 * 1048576)
+# The most a record of one test run may hold, for every reader of one in the app. A record made by a
+# helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
+JUNIT_BYTES = LIMITS["junit_bytes"]
 # The limits a check's page shows. They are the same eight for every release of the helper.
 SHOWN_LIMITS = tuple(_UP_TO_V17)
 SOURCE_FILES = LIMITS["source_files"]
@@ -102,7 +109,9 @@ _UP_TO_V13 = dict(_UP_TO_V11, build_seconds=900, check_seconds=300, source_bytes
 # Up to v17 the commands were different too, not only the limits. v18 and v18b build and test exactly as
 # v19 does, so a request made for them keeps its smaller limits and today's commands.
 _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13, _UP_TO_V17)
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18)
+# v19 to v22 build and test as v23 does, but for one argument: they let CTest keep 1,024 bytes of what a
+# passing test prints. A request made for one of them keeps its limits and that command (`whole_output`).
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -110,7 +119,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-results-that-fit-v22"
+WORKER_RELEASE = "native-whole-test-output-v23"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -951,7 +960,7 @@ def cacheable_packages(files, config, platform):
     )
 
 
-def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=False):
+def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=False, whole_output=False):
     """Deterministic commands; all uploaded build instructions execute remotely."""
     configuration(files, config, earlier=earlier)
     normalize(checks)
@@ -978,7 +987,7 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
         )
         _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform)
         _analysis_steps(phase, windows, b, d, add, src, root)
-    _check_steps(phase, checks, add, build, root, b, config, platform)
+    _check_steps(phase, checks, add, build, root, b, config, platform, whole_output)
     return result
 
 
@@ -1246,7 +1255,7 @@ def _analysis_steps(phase, windows, b, d, add, src, root):
             )
 
 
-def _check_steps(phase, checks, add, build, root, b, config, platform):
+def _check_steps(phase, checks, add, build, root, b, config, platform, whole_output=False):
     """The steps that run the reviewed checks: the project's own tests and any saved input cases."""
     if phase in ("original", "target-verify", "target-check"):
         for c in checks:
@@ -1265,6 +1274,7 @@ def _check_steps(phase, checks, add, build, root, b, config, platform):
                         *match,
                         "--output-on-failure",
                         "--no-tests=error",
+                        *(["--test-output-size-passed", str(LIMITS["passed_output_bytes"])] if whole_output else []),
                         "--output-junit",
                         root + "/" + c["name"] + "-junit.xml",
                     ],
@@ -1287,8 +1297,13 @@ def _check_steps(phase, checks, add, build, root, b, config, platform):
                 )
 
 
-def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=False):
-    """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
+def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=False, whole_output=False):
+    """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang.
+
+    `whole_output` is for a helper from v23 on, which keeps what a passing test prints up to 64 KiB. It is
+    off unless the helper that will run the commands is known to be one, so every plan shown for an
+    earlier helper, and every saved one, reads as it did.
+    """
     configuration(files, config, earlier=earlier)
     normalize(checks)
     if toolchain is None:
@@ -1296,14 +1311,16 @@ def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=Fal
     else:
         driver = toolchain.get("driver", "clang")
     if not config.get("build_modes"):
-        return _steps(files, config, checks, platform, phase, driver, earlier=earlier)
+        return _steps(files, config, checks, platform, phase, driver, earlier=earlier, whole_output=whole_output)
     result = []
     for mode in config["build_modes"]:
         subset = [{k: v for k, v in c.items() if k != "mode"} for c in checks if c.get("mode") == mode["name"]]
         require(subset, "Each frozen build mode needs its original reviewed inputs.")
         selected = {k: v for k, v in config.items() if k != "build_modes"}
         selected = dict(selected, sanitizers=mode["sanitizers"])
-        for command in _steps(files, selected, subset, platform, phase, driver, earlier=earlier):
+        for command in _steps(
+            files, selected, subset, platform, phase, driver, earlier=earlier, whole_output=whole_output
+        ):
             command = dict(command)
             if command["phase"] != "check":
                 command["name"] = mode["name"] + "-" + command["name"]
@@ -1592,6 +1609,7 @@ def approved_steps(request):
         request["phase"],
         toolchain=p["runner"]["toolchain"],
         earlier=p["runner"]["limits"] in _EARLIER_COMMANDS,
+        whole_output="passed_output_bytes" in p["runner"]["limits"],
     )
     if p.get("dependency_lock"):
         for command in commands:

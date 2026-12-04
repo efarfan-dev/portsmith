@@ -651,16 +651,17 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, bundle
 
-        # v21 and v19 run chosen tests exactly as the current helper does, and v18b up to ten of them, so
-        # nobody has to update for those.
+        # v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody
+        # has to update for those. (v22 keeps less of what a passing test prints; the result says what was
+        # not compared.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None,)
+            releases: tuple = (None, V22)
         elif kept_off:
-            releases = (None, V21)
+            releases = (None, V22, V21)
         else:
-            releases = (None, V21, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V21, V19)
+            releases = (None, V22, V21, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V22, V21, V19)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
             for release in releases
@@ -936,8 +937,20 @@ def _execution_scope(
             execution_files.update({n: t.encode() for n, t in preview_plan.get("generated_files", {}).items()})
             if pending_upgrade:
                 preview_plan = guided_checks.prepare(preview_plan, execution_files)
+            # A helper from v23 on keeps what a passing test prints up to 64 KiB. With one connected, the
+            # commands shown are the ones it will run; with an earlier one, or none, they are as they were.
+            whole = bool(github.get("worker")) and "passed_output_bytes" in limits
             if current["stage"] == "baseline":
                 execution_scope["commands"] = preview_plan.get("commands", [])
+                if whole and execution_scope["commands"] and preview_plan.get("original") in wire.PLATFORMS:
+                    execution_scope["commands"] = wire.steps(
+                        execution_files,
+                        preview_plan["configuration"],
+                        preview_plan["checks"],
+                        wire.PLATFORMS[preview_plan["original"]],
+                        "original",
+                        whole_output=True,
+                    )
             else:
                 execution_scope["commands"] = wire.steps(
                     execution_files,
@@ -946,6 +959,7 @@ def _execution_scope(
                     wire.PLATFORMS[root["document"]["target"]],
                     "target-check",
                     earlier="include_dirs" not in limits,
+                    whole_output=whole,
                 )
         except (ValueError, KeyError, TypeError):
             execution_scope["commands"] = []

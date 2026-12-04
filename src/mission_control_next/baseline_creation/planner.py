@@ -732,6 +732,9 @@ def prepare_proposal(workspace: Path, value: Any, files: dict[str, bytes], *, re
     producer = connection["worker"]["commit"]
     repository = connection["repository"]["full_name"]
     value["request"] = wire.request(capture, producer, "original", repository=repository)
+    # The commands this request will run. They are the proposal's own, and since helper v23 the test command
+    # also asks CTest to keep what a passing test prints (`whole_output`).
+    value["commands"] = wire.approved_steps(value["request"])
     value["review_sha256"] = value["request"]["review_sha256"]
     value["authorization"] = {
         "scope": "Execute this exact original-platform source/configuration/input plan once on the unchanged published GitHub worker",

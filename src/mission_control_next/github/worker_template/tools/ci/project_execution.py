@@ -608,7 +608,7 @@ def run(request,retained,original=None):
             if '--output-junit' in argv:
                 receipt = Path(argv[-1])
                 ci.require(not receipt.is_symlink(), 'Unsafe CTest result.')
-                within_storage(not receipt.exists() or receipt.stat().st_size <= 262144, receipt.name)
+                within_storage(not receipt.exists() or receipt.stat().st_size <= ci.LIMITS['junit_bytes'], receipt.name)
                 stage['ctest_junit'] = receipt.read_text() if receipt.exists() else None
             if step['phase']!='check' and (stage['exit_code'] or stage['reason']):break
         if binary_before is not None:
