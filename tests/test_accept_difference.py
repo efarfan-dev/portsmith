@@ -153,6 +153,10 @@ class AcceptingADifference(unittest.TestCase):
             PERSON + " accepted that the target differs from the original only in " + ENDINGS + ", in input_1.",
             done["recorded_outcome"]["detail"],
         )
+        self.assertTrue(
+            done["recorded_outcome"]["detail"].startswith("The ZIP contains the original source."),
+            "an accepted difference does not begin with the start of each machine's output",
+        )
         self.assertEqual(done["accepted_difference"]["actor"], PERSON)
         self.assertEqual(done["accepted_difference"]["record"], target["id"])
         self.assertNotIn("acceptable_difference", done, "nothing is left to accept")
@@ -176,6 +180,18 @@ class AcceptingADifference(unittest.TestCase):
         document, raw = journey_report.read(self.workspace, done["state"]["downloads"]["pdf"])
         self.assertTrue(raw.startswith(b"%PDF"))
         self.assertEqual(document["outcome"], "Only line endings differ on Windows x64 · accepted")
+
+    def test_with_no_model_chosen_the_message_names_the_choice_to_accept(self):
+        """The first real run of this (termcolor) offered the difference while its message named two other choices."""
+        value = self.hello()
+        self.assertTrue(value["acceptable_difference"])
+        self.assertTrue(value["state"]["message"].endswith(journey.ACCEPT_OR_CONNECT), value["state"]["message"])
+        real = self.hello(target="hullo\r\n")
+        self.assertNotIn("acceptable_difference", real)
+        self.assertTrue(
+            real["state"]["message"].endswith(" Connect a provider for a repair proposal or keep this source."),
+            real["state"]["message"],
+        )
 
     def test_a_real_difference_cannot_be_accepted(self):
         value = self.hello(target="hullo\r\n")

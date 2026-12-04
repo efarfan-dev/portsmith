@@ -337,6 +337,11 @@ ACCEPTABLE = {
     "numbers": "numbers it printed",
 }
 ACCEPT_DIFFERENCE = " Accept this difference if it is the one you expect, or ask for a change."
+# With no model chosen. The first real run of this (termcolor, 4 December 2026) offered the difference and
+# its message still named only the two older choices.
+ACCEPT_OR_CONNECT = (
+    " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source."
+)
 ACCEPTED = "{actor} accepted that the target differs from the original only in {what}, in {checks}."
 # The heading is short enough to be read whole in a run panel; who accepted it, and why, is in the detail.
 ACCEPTED_SHORT = {
@@ -462,7 +467,21 @@ def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
     value["recorded_outcome"]["accepted_difference"] = dict(
         kind=accepted["kind"], checks=accepted["checks"], chosen_by=accepted["actor"]
     )
-    value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+    names = (platform_name((value.get("plan") or {}).get("original")), platform_name(root["document"].get("target")))
+    detail = _without_output_starts(value["recorded_outcome"].get("detail", ""), names)
+    value["recorded_outcome"]["detail"] = (detail + " " + said).strip()
+
+
+def _without_output_starts(detail: str, names: tuple) -> str:
+    """An outcome's detail without the start of what each machine printed (at most 140 characters from each).
+
+    For an accepted difference only. The first real one (termcolor, 4 December 2026) began with two starts that
+    read the same: its outputs differ only in line endings, which a start of the text does not show.
+    """
+    start = names[0] + " returned "
+    most = len(start) + len(names[1] + " returned ") + 2 * (140 + 2)
+    at = detail.find("The ZIP contains ")
+    return detail[at:] if detail.startswith(start) and 0 < at <= most else detail
 
 
 _worker_limits = {}
@@ -2446,12 +2465,19 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         stopped = clang_cl_wall_words(wall["kind"])
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target)
+    offered = (
+        target
+        and target.get("authenticated")
+        and not root["document"].get("comparison_parent")
+        and harmless_difference(workspace, root, target)
+    )
+    choices = ACCEPT_OR_CONNECT if offered else " Connect a provider for a repair proposal or keep this source."
     _event(
         workspace,
         root,
         "attention",
         (
-            (stopped or "The target failed.") + " Connect a provider for a repair proposal or keep this source."
+            (stopped or "The target failed.") + choices
             if failed_run
             else "Local inspection finished. Connect a provider for a repair proposal or continue with this source."
         ),

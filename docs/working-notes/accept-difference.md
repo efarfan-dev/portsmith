@@ -65,8 +65,16 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_di
 
 ## What is not proven
 
-- **No real run.** No real check was taken through this: that needs builds on GitHub, which need the
-  owner's yes.
+- **One real run, of line endings only.** On 4 December 2026 we checked termcolor from Linux x64 to Windows
+  x64 on GitHub's machines (2 builds, no AI request). The difference was offered as line endings, we accepted
+  it with a reason, and the check finished as "Only line endings differ on Windows x64 · accepted", with the
+  run still recorded as not matching. That run showed two things, both changed since and self-tested:
+  - With no model chosen, the message named only "connect a provider" and "keep this source". It now names
+    accepting first. One older self-test (`test_line_endings`) expected the earlier words; its expected
+    text changed with them.
+  - The accepted result began with the start of what each machine printed, two dumps that read the same.
+    An accepted result no longer begins with them.
+  The .exe kind and the numbers kind have not been through a real run.
 - The pop-up for numbers, where the button stays off until a reason is typed, was not clicked through in a
   browser. The rule itself is self-tested.
 - The page's button has no self-test of its own; only the decision behind it does.
