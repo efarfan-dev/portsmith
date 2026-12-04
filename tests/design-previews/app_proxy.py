@@ -2,10 +2,10 @@
 
 Every request is relayed to the running Portsmith backend, so the app works
 exactly as usual. HTML pages get one extra stylesheet and two scripts from
-design-previews/upgrade/. With the switch on Original, those files do nothing.
+tests/design-previews/upgrade/. With the switch on Original, those files do nothing.
 Nothing in src/ is changed, and nothing leaves the loopback interface.
 
-    .venv/bin/python design-previews/app_proxy.py --port 57075 --app 56934
+    .venv/bin/python tests/design-previews/app_proxy.py --port 57075 --app 56934
 """
 
 import argparse
@@ -23,7 +23,7 @@ import serve  # noqa: E402  (speech rendering and the loopback checks)
 
 # The look is part of the app now. The relay reads the same files, for the "not running" page
 # and to tell an open page when one of them has changed.
-UPGRADE = Path(__file__).resolve().parents[1] / "src" / "mission_control_next" / "frontend" / "look"
+UPGRADE = Path(__file__).resolve().parents[2] / "src" / "mission_control_next" / "frontend" / "look"
 # The overlay script blocks the first paint (blocking="render"), so a page is first shown
 # already dressed; that keeps page-to-page crossfades clean instead of popping pieces in late.
 INJECT = (

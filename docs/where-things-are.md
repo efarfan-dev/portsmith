@@ -34,12 +34,12 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Change the run controls or stage selection in [`journey-page.js`](../src/mission_control_next/frontend/workbench/journey-page.js).
 - Change shared navigation or its chrome in [`app-shell.js`](../src/mission_control_next/frontend/shared/app-shell.js).
 
-### `design-previews`
+### `tests/design-previews`
 
-- Records how to use the optional local preview tooling. [`README.md`](../design-previews/README.md)
-- Draws the desktop and browser tab icons. [`app_icon.py`](../design-previews/app_icon.py)
-- Relays the running app to the local design preview. [`app_proxy.py`](../design-previews/app_proxy.py)
-- Serves local preview assets and optional narration. [`serve.py`](../design-previews/serve.py)
+- Records how to use the optional local preview tooling. [`README.md`](../tests/design-previews/README.md)
+- Draws the desktop and browser tab icons. [`app_icon.py`](../tests/design-previews/app_icon.py)
+- Relays the running app to the local design preview. [`app_proxy.py`](../tests/design-previews/app_proxy.py)
+- Serves local preview assets and optional narration. [`serve.py`](../tests/design-previews/serve.py)
 
 ### `src/mission_control_next/frontend`
 
@@ -557,7 +557,6 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ### `.`
 
-- Bootstraps the checkout environment and starts development or installed Portsmith. [`mission_control.py`](../mission_control.py)
 - Defines packaging, dependencies, shipped data, and static check configuration. [`pyproject.toml`](../pyproject.toml)
 
 ### `.github/workflows`
@@ -568,11 +567,16 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 - Starts setup from PowerShell on Windows. [`install.ps1`](../install/install.ps1)
 - Starts setup from a POSIX shell on macOS or Linux. [`install.sh`](../install/install.sh)
+- Bootstraps the checkout environment and starts development or installed Portsmith. [`mission_control.py`](../install/mission_control.py)
 - Manages installation, shortcuts, verification, and uninstallation. [`portsmith_setup.py`](../install/portsmith_setup.py)
 - Exercises a disposable installation from start through uninstall. [`try_install.py`](../install/try_install.py)
 - Starts uninstall from PowerShell. [`uninstall.ps1`](../install/uninstall.ps1)
 - Starts uninstall from a POSIX shell. [`uninstall.sh`](../install/uninstall.sh)
 - Checks the deployed files and loopback web routes. [`verify_install.py`](../install/verify_install.py)
+
+### `install/start-here`
+
+- The one file a person opens in a download, for each system. The download builder puts it at the top of the ZIP. [`Install Portsmith.command`](../install/start-here/Install%20Portsmith.command), [`Install Portsmith.cmd`](../install/start-here/Install%20Portsmith.cmd), [`install.sh`](../install/start-here/install.sh)
 
 ### `src/mission_control_next`
 

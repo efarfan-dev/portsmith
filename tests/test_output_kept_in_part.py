@@ -115,7 +115,7 @@ def chatty_tests(linux, windows):
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 @unittest.skipUnless(
     importlib.util.find_spec("reportlab"),
-    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 install/mission_control.py test`",
 )
 class AChattyTestInARun(unittest.TestCase):
     def setUp(self):
