@@ -78,6 +78,7 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-whole-test-output-v23",
             "native-results-that-fit-v22",
             "native-more-projects-v21",
             "native-larger-projects-v19",
@@ -433,7 +434,12 @@ def _verify_and_record(
         )
     output_proof = None
     if comparison:
-        from mission_control_next.reports.outcomes import OUTPUT_RULES, case_outputs, compare_outputs
+        from mission_control_next.reports.outcomes import (
+            OUTPUT_RULES,
+            case_outputs,
+            compare_outputs,
+            second_outputs,
+        )
 
         partly: set = set()
 
@@ -448,7 +454,9 @@ def _verify_and_record(
         right = case_outputs(summary["stages"], OUTPUT_RULES, partly)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES)
+        # What the original printed differently on its own second run (helper v24) is set aside, and listed.
+        again = None if doc.get("imported_baseline") else second_outputs(original["document"]["stages"], OUTPUT_RULES)
+        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES, again=again)
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

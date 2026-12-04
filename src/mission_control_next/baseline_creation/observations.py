@@ -68,9 +68,11 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
     )
     # CLI outputs/exit codes are observations, including deliberate invalid inputs.
     # Existing suites and harnesses are tests whose nonzero status remains failure.
+    # A check's second run (helper v24) decides nothing; only that its process was cleaned up counts.
+    counted = [s for s in stages if s["phase"] != "repeat" or not s["child_reaped"]]
     failed = [
         s
-        for s in stages
+        for s in counted
         if s.get("reason")
         or not s["child_reaped"]
         or s["exit_code"] < 0

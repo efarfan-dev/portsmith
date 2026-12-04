@@ -816,7 +816,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-whole-test-output-v23")
+        self.assertEqual(environment["worker_release"], "native-tests-run-twice-v24")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -875,7 +875,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-whole-test-output-v23")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-tests-run-twice-v24")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):

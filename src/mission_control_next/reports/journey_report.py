@@ -44,6 +44,13 @@ def outcome(value: dict) -> str:
             "Recorded baseline and target checks matched · what %s printed was kept only in part and not compared"
             % ("1 test" if len(partly) == 1 else "%d tests" % len(partly))
         )
+    by_itself = ((tested or {}).get("output_comparison") or {}).get("changes_by_itself") or {}
+    if tested and tested.get("matched") and by_itself:
+        # Part of what these printed changes from one run to the next on the original itself (helper v24).
+        return (
+            "Recorded baseline and target checks matched · part of what %s printed changes by itself and was not compared"
+            % ("1 check" if len(by_itself) == 1 else "%d checks" % len(by_itself))
+        )
     return (
         "Recorded baseline and target checks matched"
         if tested and tested.get("matched")
