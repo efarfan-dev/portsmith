@@ -662,7 +662,9 @@ class EarlierServerOnThePort(unittest.TestCase):
         """Run the launcher against stand-in servers keyed by port; report what it did."""
         from mission_control_next.startup import launcher
 
-        home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        home = Path(folder.name).resolve()
         workspace = home / "projects"
         for port in servers:
             (home / f"server-{port}.json").touch()
