@@ -1,0 +1,88 @@
+# A report that says the answer first
+
+Branch `claude/clearer-report`, from `main` on 3 December 2026.
+
+## Why
+
+We read three saved reports the way a user would: mio, Mustache and termcolor. Each was one or two pages,
+named the GitHub runs, and did not claim more than was shown. But each hid the answer.
+
+- termcolor's said only **"Tests failed"**. Its one test had passed on both machines, and only the line
+  endings differed. A reader would conclude the library fails on Windows.
+- mio's, our best result, **never said what the bug was**. It did not quote the failure or show the one
+  line that changed; it said "The ZIP contains Codex's changes". It listed "Target tests: failed" and then
+  "Target tests: passed" with nothing to say a fix came between them.
+- About two thirds of a page was limits, in words such as "check identities" and "JUnit record".
+
+## What a report says now
+
+For a check started from now on, in this order:
+
+1. **The answer**, as the heading: "input_1 differed on Windows x64", "Build failed on Linux ARM64",
+   "6/6 target checks passed on Linux ARM64". A run whose target just failed gets the same kind of heading,
+   where it used to get "Tests failed".
+2. **Why.** For every run that did not pass: what stopped it and the lines that say so. A sanitizer report is
+   quoted. A build that stopped quotes its error lines. A failed test is named. Where outputs differ, the
+   first line that differs is shown from both machines, with what cannot be seen written out
+   (`hello\n` against `hello\r\n`). When a later change fixed it, the heading is "What went wrong before the
+   change".
+3. **What changed.** The model's explanation and the change itself, line by line, up to 80 lines. Or
+   "Nothing. The source is as it was uploaded."
+4. **What ran**, in order, each with its machine, how it ended, how many checks, and its GitHub run. A run
+   that used the accepted change says so.
+5. **Each check** by name: how it ended on each machine, and whether what it printed was the same, was
+   different, or could not be compared.
+6. **What reading the code found** before any build, up to ten findings with their file and line.
+7. **What this does not show.** The same sentences about limits as before, as one section at the end.
+
+Two sentences are left out where they would mislead. A check whose target did run is no longer told "Final
+target build/tests were deliberately skipped", which the older report said after "Download so far". And the
+page's own prompt ("Connect a provider for a repair proposal ...") is not printed as a limit.
+
+**For a tool:** `mission-control/assessment.json` in the ZIP gets a `report` part with every run, the cause of
+each that did not pass, each check by name, and the differing lines.
+
+## Saved checks
+
+**A check started before this keeps the report it had, word for word.** The format is kept with a check from
+its start (`report` in its root record, set by `journey.start`), and only a check that has it is written the
+new way (`reports/answer_first.py`, `applies`). A check that reviews a translation keeps its report too.
+
+The format is added to a check's record after the search for an identical check, so starting the same check
+again still opens the one already there.
+
+## How to check it
+
+```sh
+PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_answer_first_report
+```
+
+To see that saved checks read as they did, follow [Compare saved runs](../saved-runs-compare.md) with `main`
+and this branch.
+
+## What is proven
+
+- **Saved checks read the same.** We ran `tests/saved_runs_compare.py` on a copy of a real workspace (95
+  checks) under `main` and under this branch: all 573 entries are identical, among them 51 saved reports
+  compared paragraph by paragraph. The tool exits 1 on a copy we changed by hand, so it would have noticed.
+- 22 new self-tests, with stand-ins for GitHub's machines and for the model. Among them: a check started
+  before keeps its report and its version string.
+- Eight faults planted one at a time each made at least one self-test fail: every check getting the new
+  report, a run that happened said to be skipped, a carriage return not written out, code losing its columns,
+  the sanitizer not named, no run marked as using the change, a fixed failure still headed "Why", and the
+  format making an identical check look new.
+- We made five reports from stand-in checks (a match, line endings, a real difference, a failed build, a
+  repaired check) and read each one. Seven things we fixed after reading them, such as backslashes written
+  twice and a change that had lost its indentation.
+
+## What is not proven
+
+- **No report from a real run.** Every report we read was made from stand-in runs. A real CTest log, a real
+  compiler's errors and a long list of tests may read worse than these.
+- The page that shows a check's result is unchanged. Only the PDF and `assessment.json` say more.
+- **The older, project-level report is unchanged** (`reports/pdf.py`). It belongs to the older manual page.
+  Projects opens the Workbench for a project that has a guided check, so a person does not normally meet
+  it there; reached directly, it says "Not run" for every step of a guided check, because it reads only
+  the older page's records.
+- The whole-check self-tests were not run on Python 3.9 on our Mac, which has no packages for it. The code
+  parses as 3.9.

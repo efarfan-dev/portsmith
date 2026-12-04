@@ -554,6 +554,11 @@ def start(
             existing["document"].get(k) == doc.get(k) for k in ("comparison_parent", "model", "reasoning_effort")
         ) and all(existing["document"].get(k) == v for k, v in doc.items()):
             return status(workspace, existing["id"])
+    # The report this check gets, kept with it from its start (reports/answer_first.py). It is set after the
+    # search above, so starting the same check again still opens the one already there.
+    from mission_control_next.reports.answer_first import FORMAT
+
+    doc["report"] = FORMAT
     signature = identity(doc)
     from mission_control_next.storage.memory import retrieve
 
