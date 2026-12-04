@@ -818,8 +818,8 @@ the sanitizer off; it cannot ask a model to repair a fault found on the original
 
 1. The first answer was thrown away: "assumptions must be a bounded list of nonempty text". The model had
    listed no assumptions. Our instructions said "Explain every assumption", the form allowed an empty
-   list, and the app refuses one. The form now says at least one is required
-   ([the note](working-notes/form-says-what-is-required.md), in a pull request of its own).
+   list, and the app refuses one. The form now says at least one is required, in a pull request of its
+   own ("The repair form says what the app requires").
 2. Asked again with that change and a note, the model did not guess. It asked whether whitespace for wide
    characters should follow `std::iswspace` or keep `std::isspace`'s range and treat anything outside it
    as not whitespace. We answered: keep the range.
@@ -831,12 +831,13 @@ This is the second time a model's change to Mustache was proven on ARM64, with a
 
 **What the reports said.** We read all three reports that were made. Mustache's leads with "One check
 matched on Linux ARM64", quotes the three compiler errors under "What went wrong before the change", and
-shows the change line by line. termcolor's showed two faults in the new report, both fixed since
-([the note](working-notes/answer-first-report.md) is in pull request 6).
+shows the change line by line. termcolor's showed two faults in the new report, both fixed since in
+pull request 6.
 
 **What the before-build check saw.** For SPSCQueue it read none of the four files to the end: each stopped
 at a system header we have no stand-in for (`atomic`, `cassert`, `iostream`). We then measured all 29
-trial libraries; see [reading more files](working-notes/read-more-files.md), in a pull request of its own.
+trial libraries: 295 of their 672 source files are turned away before anything reads them. A pull request
+of its own ("The before-build check reads more files") has the numbers and a first change.
 
 ### What we did not do
 
