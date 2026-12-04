@@ -2,8 +2,9 @@
 
 Branch `claude/helper-v23`, from `main` on 4 December 2026.
 
-**v23 is written and self-tested. It is not installed, and no real build has run with it.** Installing it
-on the build repository needs the owner's yes.
+**v23 was never installed by itself.** v24 holds everything v23 does, and v24 was installed on the build
+repository on 4 December 2026 with the owner's yes. See [Build helper v24](helper-v24.md) for its one real
+run. No real run has yet had a passing test print more than the earlier 1,024 bytes.
 
 ## Why
 

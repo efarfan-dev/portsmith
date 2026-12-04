@@ -79,9 +79,18 @@ _NUMBERS_SHOWN_RULES = "numbers-only-differences-shown-v4"
 # (`changes_by_itself`). On 3 and 4 December SPSCQueue printed "5 ns/iter", then "7 ns/iter" on Linux x64 and
 # "9 ns/iter" on ARM64, and each check could only fail. A result with no second run reads exactly as under v4.
 _SELF_RULES = "what-changes-by-itself-is-set-aside-v5"
-_NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, _SELF_RULES)
+# The same comparison as v5, with one thing more. Google Test prints how long each test took, and that
+# differs from run to run and from machine to machine. On 4 December 2026 fmt was checked from Linux x64 to
+# ARM64 with everything its 23 tests printed compared for the first time (helper v24). 12 tests differed,
+# and every line shown was one of Google Test's, such as "[       OK ] chrono_test.format_tm (65 ms)"
+# against "(35 ms)". The original had printed the same time on both of its runs, so its second run proved
+# nothing. Under v6 the number in such a line is not compared, for a test that CTest ran. The rest of the
+# line is compared, and so is every other line. The checks concerned are listed (`test_times`).
+_TEST_TIMES_RULES = "google-test-times-are-not-compared-v6"
+_SECOND_RUN = (_SELF_RULES, _TEST_TIMES_RULES)
+_NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, *_SECOND_RUN)
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
-OUTPUT_RULES = _SELF_RULES
+OUTPUT_RULES = _TEST_TIMES_RULES
 # The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
 # Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
 # by an earlier helper is never larger than that, and is read as it was.
@@ -90,13 +99,22 @@ JUNIT_BYTES = 2 * 1048576
 # Capture the whole prefix and only discard the numeric field. Splitting preserves the
 # exact prefix, spacing, units and line endings, and cannot collide with a printed placeholder.
 _CMAKE_ELAPSED = re.compile(r"(?m)^((?:-- )?(?:Configuring|Generating) done \()[0-9]+(?:\.[0-9]+)?(?=s\)(?:\r?\n|\Z))")
+# One whole line of Google Test's that ends with how long something took: a test ("[       OK ] a.b (12 ms)"),
+# a suite ("[----------] 7 tests from a (12 ms total)") or the whole program ("[==========] 7 tests from 1
+# test suite ran. (12 ms total)"). The two groups are everything but the number.
+_GTEST_TIME = re.compile(
+    r"(\[(?: {7}OK |  FAILED  |  SKIPPED )\] .* \()[0-9]+( ms\))\Z" r"|(\[(?:-{10}|={10})\] .* \()[0-9]+( ms total\))\Z"
+)
 
 
-def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[set] = None) -> dict:
+def case_outputs(
+    stages: list, rules: Optional[str] = None, not_kept: Optional[set] = None, by_ctest: Optional[set] = None
+) -> dict:
     """An observed empty output is comparable. Missing or truncated output is unknown.
 
     With `rules` and `not_kept`, the names of tests whose output CTest kept only in part are added
     to `not_kept`: their output cannot be compared, which is not the same as it being absent.
+    With `by_ctest`, the names of the tests CTest ran are added to it.
     """
     markers = _PART_KEPT if rules in (_PARTIAL_OUTPUT_RULES, *_TIMING_IGNORED) else _PART_KEPT_BEFORE
     values = {}
@@ -128,6 +146,8 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
                 case.find(name) is None for name in ("failure", "error", "skipped")
             )
             values[case.get("name")] = (output, error, 0 if passed else 1)
+            if by_ctest is not None:
+                by_ctest.add(case.get("name"))
     return values
 
 
@@ -175,6 +195,34 @@ def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
     )
 
 
+def _only_its_time_differs(left: str, right: str) -> bool:
+    """Two lines of Google Test's that are the same but for how long something took."""
+    a, b = left.rstrip("\r\n"), right.rstrip("\r\n")
+    if left[len(a) :] != right[len(b) :]:
+        return False
+    x, y = _GTEST_TIME.match(a), _GTEST_TIME.match(b)
+    return x is not None and y is not None and x.groups() == y.groups()
+
+
+def _times_as(reference: Any, text: Any) -> Any:
+    """`text`, with each of Google Test's times written as `reference` has it.
+
+    Only where the two have the same number of lines, and only in a line that is the same in both but for
+    that time. Every other line is left as it was printed, so any other difference is still there.
+    """
+    if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
+        return text
+    theirs, ours = reference.splitlines(keepends=True), text.splitlines(keepends=True)
+    if len(theirs) != len(ours):
+        return text
+    return "".join(a if a != b and _only_its_time_differs(a, b) else b for a, b in zip(theirs, ours))
+
+
+def _with_times_of(reference: tuple, output: tuple) -> tuple:
+    """What a check printed (`output`), with Google Test's times as `reference` printed them."""
+    return (*(_times_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
+
+
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 NUMBER_LINES = 3
 
@@ -213,6 +261,7 @@ def compare_outputs(
     *,
     rules: Optional[str] = None,
     again: Optional[dict] = None,
+    by_ctest: Optional[set] = None,
 ) -> dict:
     """Which checks printed something different, and which could not be compared.
 
@@ -222,14 +271,27 @@ def compare_outputs(
 
     `again` is what each check printed on the original's second run (`second_outputs`). Under v5 a check that
     differs only where the original differs from itself is listed under `changes_by_itself`, not as different.
+
+    `by_ctest` names the tests CTest ran on the target (`case_outputs`). Under v6 the times Google Test
+    prints for such a test are not compared, and a test in which they differed is listed under `test_times`.
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
+    timed = []
+    if rules == _TEST_TIMES_RULES and by_ctest:
+        right = dict(right)
+        for name in names:
+            if name not in by_ctest or name not in left or name not in right:
+                continue
+            target = _with_times_of(left[name], right[name])
+            if target != right[name]:
+                timed.append(name)
+                right[name] = target
     different = [
         name for name in names if name in left and name in right and not _same_output(left[name], right[name], rules)
     ]
     by_itself = {}
-    if rules == _SELF_RULES and again:
+    if rules in _SECOND_RUN and again:
         for name in different:
             lines = changes_by_itself(left[name], again.get(name), right[name])
             if lines:
@@ -240,6 +302,8 @@ def compare_outputs(
         result["not_kept"] = partly
     if by_itself:
         result["changes_by_itself"] = by_itself
+    if timed:
+        result["test_times"] = timed
     if rules in _NUMBERS_SHOWN:
         shown = {name: numbers_only(left[name], right[name]) for name in different}
         if any(shown.values()):
@@ -261,6 +325,18 @@ def _said_of_itself(proof: dict, original_name: str, target_name: str) -> str:
     return (
         f"Part of what {name}{more} printed changes from one run to the next on {original_name} itself "
         f"(“{first}”, then “{again}”; {target_name} printed “{there}”). That part was not compared. "
+    )
+
+
+def _said_of_times(proof: dict) -> str:
+    """One sentence, with a space after it, for a result that left Google Test's own times out ("" for any
+    other result, so every other detail reads as it did)."""
+    timed = proof.get("test_times") or []
+    if not timed:
+        return ""
+    more = f" and {len(timed) - 1} more" if len(timed) > 1 else ""
+    return (
+        f"Google Test prints how long each test took. Those times differed in {timed[0]}{more} and were not compared. "
     )
 
 
@@ -348,9 +424,10 @@ def describe(
                         if "stdout" in c
                     }
                 )
-            right = case_outputs(target.get("stages", []), rules, partly)
-            again = second_outputs(original.get("stages", []), rules) if original and rules == _SELF_RULES else None
-            proof = compare_outputs(left, right, names, partly, rules=rules, again=again)
+            by_ctest: set = set()
+            right = case_outputs(target.get("stages", []), rules, partly, by_ctest)
+            again = second_outputs(original.get("stages", []), rules) if original and rules in _SECOND_RUN else None
+            proof = compare_outputs(left, right, names, partly, rules=rules, again=again, by_ctest=by_ctest)
             comparison = target.get("comparison") or {}
             if (
                 checks_passed
@@ -384,7 +461,7 @@ def describe(
                 heading = f"{passed}/{len(actual)} target checks passed on {target_name}"
             else:
                 heading = f"{passed}/{len(actual)} checks passed on {target_name}"
-            detail = _said_of_itself(proof, original_name, target_name) + detail
+            detail = _said_of_itself(proof, original_name, target_name) + _said_of_times(proof) + detail
     return dict(
         heading=heading,
         detail=detail,

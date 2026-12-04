@@ -442,6 +442,7 @@ def _verify_and_record(
         )
 
         partly: set = set()
+        by_ctest: set = set()
 
         if doc.get("imported_baseline"):
             left = {
@@ -451,12 +452,13 @@ def _verify_and_record(
             }
         else:
             left = case_outputs(original["document"]["stages"], OUTPUT_RULES, partly)
-        right = case_outputs(summary["stages"], OUTPUT_RULES, partly)
+        right = case_outputs(summary["stages"], OUTPUT_RULES, partly, by_ctest)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
         # What the original printed differently on its own second run (helper v24) is set aside, and listed.
+        # So are the times Google Test prints for a test that CTest ran.
         again = None if doc.get("imported_baseline") else second_outputs(original["document"]["stages"], OUTPUT_RULES)
-        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES, again=again)
+        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES, again=again, by_ctest=by_ctest)
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

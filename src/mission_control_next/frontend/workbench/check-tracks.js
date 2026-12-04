@@ -76,16 +76,21 @@ export function checkPairs(value, readCases=namedChecks) {
   const endings=new Set(value.line_endings?.[targetRecord?.id] || []);
   // Checks whose output differs only where the original's own second run does (helper v24): [[first, second, target]].
   const byItself=outputProof?.changes_by_itself || {};
+  // Checks in which the times Google Test prints for each test differed, and were not compared.
+  const testTimes=new Set(outputProof?.test_times || []);
   return [...names].map(name=>({name,original:original.get(name)||null,target:actual.get(name)||null,
     status:decisions.get(name)||'open',
     ...(endings.has(name) && decisions.get(name)==='different' ? {lineEndings:true} : {}),
-    ...(byItself[name]?.length && decisions.get(name)!=='different' ? {byItself:byItself[name]} : {}),...(a.has(name) || b.has(name) ? {
+    ...(byItself[name]?.length && decisions.get(name)!=='different' ? {byItself:byItself[name]} : {}),
+    ...(testTimes.has(name) && decisions.get(name)!=='different' ? {testTimes:true} : {}),...(a.has(name) || b.has(name) ? {
       input:b.get(name)?.input || a.get(name)?.input || '',
       originalInput:a.get(name)?.input || '',targetInput:b.get(name)?.input || '',
       originalOutput:a.get(name)?.text || '',targetOutput:b.get(name)?.text || ''}: {})}));
 }
 export const LINE_ENDINGS_LABEL = "Line endings differ";
 export const BY_ITSELF_LABEL = "Matched · part not compared";
+export const TEST_TIMES_LABEL = "Matched · times not compared";
+export const TEST_TIMES_NOTE = "Google Test prints how long each test took, such as “(12 ms)”. Those times differ from run to run, so they were not compared. Everything else this check printed was compared, and is the same.";
 export function byItselfNote(row) {
   const [first, second, target] = row.byItself[0];
   return "Part of what this check prints changes from one run to the next on the original machine itself: “" + first.trim() + "”, then “" + second.trim() + "”. The target printed “" + target.trim() + "”. That part was not compared; everything else is the same.";
@@ -205,7 +210,7 @@ export function createCheckDisplay() {
         return;
       }
       const head = el("div", null, "shelf-check-heading");
-      head.append(el("h4", row.name), el("span", row.lineEndings ? LINE_ENDINGS_LABEL : row.byItself ? BY_ITSELF_LABEL : {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
+      head.append(el("h4", row.name), el("span", row.lineEndings ? LINE_ENDINGS_LABEL : row.byItself ? BY_ITSELF_LABEL : row.testTimes ? TEST_TIMES_LABEL : {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
       head.dataset.state = row.status;
       const values = el("dl", null, "shelf-observations");
       for (const [side, label, skipped] of [["original", "Original", originalSkipped], ["target", "Target", targetSkipped]]) {
@@ -221,6 +226,7 @@ export function createCheckDisplay() {
       reader.replaceChildren(head, totals, values);
       if (row.lineEndings) values.after(el("p", LINE_ENDINGS_NOTE));
       if (row.byItself) values.after(el("p", byItselfNote(row)));
+      if (row.testTimes) values.after(el("p", TEST_TIMES_NOTE));
       reader.scrollTop = 0;
     }
     pick(selected);
