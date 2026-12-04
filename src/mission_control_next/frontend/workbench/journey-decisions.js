@@ -143,7 +143,7 @@ export function createJourneyDecisions(journeyContext) {
           el("h3",sharedBaselineStatus(journeyContext.compareRuns()?.[0] || snapshot)+" · "+journeyContext.envName(snapshot.plan.original)),checkList(snapshot));
         if (choice==="baseline_capture") {
           modal.body.append(el("p","A compatible original run is reused when available. If a new run is needed, GitHub receives the source in "+(snapshot.execution_scope.repository || "the selected repository")+"."),
-            reviewCommands(snapshot.plan.commands || [],"Review exact commands"));
+            reviewCommands((snapshot.execution_scope.commands?.length ? snapshot.execution_scope.commands : snapshot.plan.commands) || [],"Review exact commands"));
         }
         const footer=el("footer",null,"model-picker-actions");
         footer.append(button("Approve sharing and start run",async()=>{

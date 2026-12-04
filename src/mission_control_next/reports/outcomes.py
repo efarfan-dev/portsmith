@@ -75,6 +75,10 @@ _CMAKE_TIMING_RULES = "cmake-elapsed-times-v3"
 _NUMBERS_SHOWN_RULES = "numbers-only-differences-shown-v4"
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, _NUMBERS_SHOWN_RULES)
 OUTPUT_RULES = _NUMBERS_SHOWN_RULES
+# The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
+# Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
+# by an earlier helper is never larger than that, and is read as it was.
+JUNIT_BYTES = 2 * 1048576
 
 # Capture the whole prefix and only discard the numeric field. Splitting preserves the
 # exact prefix, spacing, units and line endings, and cannot collide with a printed placeholder.
@@ -97,7 +101,7 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
             if "stdout" in stage and "stderr" in stage:
                 values[stage["name"]] = (stage["stdout"], stage["stderr"], stage.get("exit_code"))
             continue
-        if len(xml.encode()) > 262144 or "<!" in xml:
+        if len(xml.encode()) > JUNIT_BYTES or "<!" in xml:
             continue
         try:
             cases = ElementTree.fromstring(xml).findall("testcase")
