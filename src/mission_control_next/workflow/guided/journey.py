@@ -342,6 +342,14 @@ ACCEPT_DIFFERENCE = " Accept this difference if it is the one you expect, or ask
 ACCEPT_OR_CONNECT = (
     " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source."
 )
+# A check that stopped before a difference could be accepted reads as it did: the offer is made only where the
+# state that stopped the check says it was made. The state records it (`difference_offered`). The first checks
+# that offered one, on 4 December 2026, said so only in their message, with one of these two endings. The
+# endings are kept here as they were saved, whatever the two messages above come to say.
+OFFERED_IN_WORDS = (
+    " Accept this difference if it is the one you expect, or ask for a change.",
+    " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source.",
+)
 ACCEPTED = "{actor} accepted that the target differs from the original only in {what}, in {checks}."
 # The heading is short enough to be read whole in a run panel; who accepted it, and why, is in the detail.
 ACCEPTED_SHORT = {
@@ -377,17 +385,36 @@ def harmless_difference(workspace: Path, root: Any, result: Any) -> Any:
     return dict(record=record, checks=checks, kind="numbers") if record and checks else None
 
 
+def _offer(workspace: Path, root: Any, target: Any) -> dict[str, bool]:
+    """What the state that stops a check records when a person may accept the difference in this target run."""
+    offered = (
+        target
+        and target.get("authenticated")
+        and not root["document"].get("comparison_parent")
+        and harmless_difference(workspace, root, target)
+    )
+    return dict(difference_offered=True) if offered else {}
+
+
+def _offered_when_it_stopped(current: Any) -> bool:
+    """Whether the state that stopped this check offered a difference to accept. A check saved before that
+    could be done has no such state, and is offered nothing now."""
+    return current.get("difference_offered") is True or str(current.get("message", "")).endswith(OFFERED_IN_WORDS)
+
+
 def _acceptable_difference(workspace: Path, root: Any, current: Any, executions: Any, candidate: Any) -> Any:
     """The difference a person may accept now: the latest target run of the source in use stopped the check, and
     every difference in it is one harmless kind.
 
     A run shared with a model comparison is left out, as it is for the sanitizer choice: both runs are judged
-    the same way, and accepting a difference in one alone would make them read differently.
+    the same way, and accepting a difference in one alone would make them read differently. So is a check
+    that stopped before a difference could be accepted: it reads as it did.
     """
     if (
         current["stage"] != "attention"
         or current.get("resume_stage") != "provider_selection"
         or root["document"].get("comparison_parent")
+        or not _offered_when_it_stopped(current)
     ):
         return None
     target = next(
@@ -2486,12 +2513,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         stopped = clang_cl_wall_words(wall["kind"])
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target)
-    offered = (
-        target
-        and target.get("authenticated")
-        and not root["document"].get("comparison_parent")
-        and harmless_difference(workspace, root, target)
-    )
+    offered = _offer(workspace, root, target)
     choices = ACCEPT_OR_CONNECT if offered else " Connect a provider for a repair proposal or keep this source."
     _event(
         workspace,
@@ -2505,6 +2527,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         resume_stage="provider_selection",
         candidate_revision=value["candidate_revision"],
         **(dict(previous_downloads=failed_run, changed=value["state"].get("changed", False)) if failed_run else {}),
+        **offered,
     )
 
 
@@ -2589,6 +2612,7 @@ def advance(
                             changed=value["state"].get("changed", False),
                             previous_downloads=artifacts,
                             **marked,
+                            **_offer(workspace, root, result),
                         )
                     else:
                         _event(
