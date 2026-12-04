@@ -814,17 +814,18 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, bundle
 
-        # v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody
+        # v23, v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody
         # has to update for those. (v22 keeps less of what a passing test prints; the result says what was
         # not compared.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V22)
+            releases: tuple = (None, V23, V22)
         elif kept_off:
-            releases = (None, V22, V21)
+            releases = (None, V23, V22, V21)
         else:
-            releases = (None, V22, V21, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V22, V21, V19)
+            earlier = (V23, V22, V21, V19)
+            releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
             for release in releases
@@ -1139,6 +1140,7 @@ def _execution_scope(
                         wire.PLATFORMS[preview_plan["original"]],
                         "original",
                         whole_output=True,
+                        twice="original_test_runs" in limits,
                     )
             else:
                 execution_scope["commands"] = wire.steps(

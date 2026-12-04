@@ -73,8 +73,15 @@ _CMAKE_TIMING_RULES = "cmake-elapsed-times-v3"
 # "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64, and frozen printed a different random seed; the run
 # said only that the output differed. The verdict stays exact: a wrong answer can be a number too.
 _NUMBERS_SHOWN_RULES = "numbers-only-differences-shown-v4"
-_TIMING_IGNORED = (_CMAKE_TIMING_RULES, _NUMBERS_SHOWN_RULES)
-OUTPUT_RULES = _NUMBERS_SHOWN_RULES
+# The same comparison as v4, with one thing more. Helper v24 runs each check of the original a second time.
+# Where a check's output differs from the target's only in what the original itself printed differently on
+# that second run, the check is not counted as different: it is listed with the lines that show it
+# (`changes_by_itself`). On 3 and 4 December SPSCQueue printed "5 ns/iter", then "7 ns/iter" on Linux x64 and
+# "9 ns/iter" on ARM64, and each check could only fail. A result with no second run reads exactly as under v4.
+_SELF_RULES = "what-changes-by-itself-is-set-aside-v5"
+_NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, _SELF_RULES)
+_TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
+OUTPUT_RULES = _SELF_RULES
 # The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
 # Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
 # by an earlier helper is never larger than that, and is read as it was.
@@ -124,6 +131,38 @@ def case_outputs(stages: list, rules: Optional[str] = None, not_kept: Optional[s
     return values
 
 
+def second_outputs(stages: list, rules: Optional[str] = None) -> dict:
+    """What each check printed on its second run of the original (helper v24), read as its first run is.
+
+    A second run whose output was kept only in part is left out: it proves nothing.
+    """
+    again = [
+        dict(stage, phase="check", name=stage["name"][: -len("-again")])
+        for stage in stages
+        if stage.get("phase") == "repeat" and stage["name"].endswith("-again")
+    ]
+    return case_outputs(again, rules)
+
+
+def changes_by_itself(first: tuple, again: Optional[tuple], target: tuple) -> list:
+    """The first lines that show a target's output differs from the original's only where the original's own
+    second run does, each as [first run, second run, target] ([] when anything else differs, or nothing does).
+
+    The three ended the same way, and every stream that differs does so only in such places (`wire.set_aside`).
+    """
+    from mission_control_next.github import wire  # the rule is the build helper's too
+
+    if again is None or first == target or not first[2] == again[2] == target[2]:
+        return []
+    shown: list = []
+    for a, b, t in zip(first[:2], again[:2], target[:2]):
+        lines = wire.set_aside(a, b, t)
+        if lines is None:
+            return []
+        shown.extend(lines)
+    return shown[: wire.SET_ASIDE_LINES]
+
+
 def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
     """Compare the observed streams and exit status under the run's recorded rules."""
     if left == right:
@@ -167,29 +206,62 @@ def numbers_only(left: tuple, right: tuple) -> list:
 
 
 def compare_outputs(
-    left: dict, right: dict, names: list, not_kept: Optional[set] = None, *, rules: Optional[str] = None
+    left: dict,
+    right: dict,
+    names: list,
+    not_kept: Optional[set] = None,
+    *,
+    rules: Optional[str] = None,
+    again: Optional[dict] = None,
 ) -> dict:
     """Which checks printed something different, and which could not be compared.
 
     `not_kept` names tests whose output was kept only in part on either machine. They are listed
     as such: whether each passed is still compared, what it printed is not, and they do not count
     as missing. The key appears only when there are any.
+
+    `again` is what each check printed on the original's second run (`second_outputs`). Under v5 a check that
+    differs only where the original differs from itself is listed under `changes_by_itself`, not as different.
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
     different = [
         name for name in names if name in left and name in right and not _same_output(left[name], right[name], rules)
     ]
+    by_itself = {}
+    if rules == _SELF_RULES and again:
+        for name in different:
+            lines = changes_by_itself(left[name], again.get(name), right[name])
+            if lines:
+                by_itself[name] = lines
+        different = [name for name in different if name not in by_itself]
     result = dict(complete=bool(names) and not missing, different=different, missing=missing)
     if partly:
         result["not_kept"] = partly
-    if rules == _NUMBERS_SHOWN_RULES:
+    if by_itself:
+        result["changes_by_itself"] = by_itself
+    if rules in _NUMBERS_SHOWN:
         shown = {name: numbers_only(left[name], right[name]) for name in different}
         if any(shown.values()):
             result["numbers_only"] = {name: lines for name, lines in shown.items() if lines}
     if rules:
         result["rules"] = rules
     return result
+
+
+def _said_of_itself(proof: dict, original_name: str, target_name: str) -> str:
+    """One sentence, with a space after it, for a result that set aside what the original prints differently by
+    itself ("" for any other result, so every other detail reads as it did)."""
+    by_itself = proof.get("changes_by_itself") or {}
+    if not by_itself:
+        return ""
+    name, lines = next(iter(by_itself.items()))
+    first, again, there = (text.strip() for text in lines[0])
+    more = f" and {len(by_itself) - 1} more" if len(by_itself) > 1 else ""
+    return (
+        f"Part of what {name}{more} printed changes from one run to the next on {original_name} itself "
+        f"(“{first}”, then “{again}”; {target_name} printed “{there}”). That part was not compared. "
+    )
 
 
 def describe(
@@ -277,7 +349,8 @@ def describe(
                     }
                 )
             right = case_outputs(target.get("stages", []), rules, partly)
-            proof = compare_outputs(left, right, names, partly, rules=rules)
+            again = second_outputs(original.get("stages", []), rules) if original and rules == _SELF_RULES else None
+            proof = compare_outputs(left, right, names, partly, rules=rules, again=again)
             comparison = target.get("comparison") or {}
             if (
                 checks_passed
@@ -311,6 +384,7 @@ def describe(
                 heading = f"{passed}/{len(actual)} target checks passed on {target_name}"
             else:
                 heading = f"{passed}/{len(actual)} checks passed on {target_name}"
+            detail = _said_of_itself(proof, original_name, target_name) + detail
     return dict(
         heading=heading,
         detail=detail,

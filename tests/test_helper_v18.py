@@ -78,7 +78,11 @@ find_package([=[ZLIB]=]
         report = wire.decode(returned["comparison.json"])
         wire.verify_response(request, report, returned)
         recorded = report["response"]["stages"]
-        self.assertEqual([step["name"] for step in recorded], [step["name"] for step in plan["commands"]])
+        # Since helper v24 each check is run a second time, after all of them. The plan's own commands come
+        # first, as they always did.
+        first = [step["name"] for step in recorded if step["phase"] != "repeat"]
+        self.assertEqual(first, [step["name"] for step in plan["commands"]])
+        self.assertEqual([step["name"] for step in recorded[len(first) :]], ["existing_ctest_suite-again"])
         configure = by_name(recorded)["configure"]
         self.assertEqual([item for item in configure if "DISABLE_FIND_PACKAGE" in item], wanted)
         self.assertNotIn("dependency", {step["phase"] for step in recorded})

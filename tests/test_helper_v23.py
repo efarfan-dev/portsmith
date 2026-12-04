@@ -40,6 +40,16 @@ V22 = "native-results-that-fit-v22"
 KEPT = ["--test-output-size-passed", "65536"]
 # v22's files as installed in the build repository on 3 December (commit b2fd2c4f), before the repository's
 # name was written into the first one. On 4 December we read all seven from the repository and compared.
+# v23 as it is in pull request 7 (efarfan-dev/portsmith). It was archived when v24 was written.
+WRITTEN_V23 = {
+    "backend/app/project_ci.py": "0be7d54bebca034b7f1648f64b697202e2efae12a4afc642da95f37a8901d51e",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "9f1397961c570b31ea2342206b28a29631cb1e7b9484581c44268b8372e7e50d",
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 INSTALLED_V22 = {
     "backend/app/project_ci.py": "492ff72611b9adab98a22bd2bfeee7f2a731523646aec77a807adf947ad67c19",
     "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
@@ -85,25 +95,27 @@ def check_step(report, name="project-tests"):
 
 
 class TheRelease(unittest.TestCase):
-    def test_v23_is_new_and_v22_is_kept_exactly_as_it_was_installed(self):
-        self.assertEqual(wire.WORKER_RELEASE, V23)
-        self.assertNotIn(V23, worker.ARCHIVES)
-        files = worker.bundle("owner/repo", release=V22)
-        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
-            b"owner/repo", b"__EXECUTION_REPOSITORY__"
-        )
-        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V22)
-        self.assertEqual(released(V22).WORKER_RELEASE, V22)
+    def test_v23_and_v22_are_kept_exactly_as_they_were(self):
+        """When this was written v23 was the newest helper. v24 came after it, so v23 is an archive too."""
+        for release, kept in ((V23, WRITTEN_V23), (V22, INSTALLED_V22)):
+            with self.subTest(release):
+                files = worker.bundle("owner/repo", release=release)
+                files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+                    b"owner/repo", b"__EXECUTION_REPOSITORY__"
+                )
+                self.assertEqual({name: sha256(raw) for name, raw in files.items()}, kept)
+                self.assertEqual(released(release).WORKER_RELEASE, release)
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V23)
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
 
     def test_two_limits_are_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V22).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v22 changed")
+        before, with_v23 = released(V22).LIMITS, released(V23).LIMITS
+        self.assertEqual({k: v for k, v in with_v23.items() if k in before}, before, "no limit of v22 changed")
         self.assertEqual(
-            {k: v for k, v in wire.LIMITS.items() if k not in before},
+            {k: v for k, v in with_v23.items() if k not in before},
             dict(passed_output_bytes=65536, junit_bytes=2 * 1048576),
         )
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v23}, with_v23, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v19 to v22 is still known")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
@@ -208,7 +220,7 @@ class WhatAPassingTestPrints(unittest.TestCase):
         record = check_step(report)["ctest_junit"]
         self.assertGreater(len(record.encode()), 1000000)
         self.assertLessEqual(len(record.encode()), wire.JUNIT_BYTES)
-        self.assertEqual(report["environment"]["worker_release"], V23)
+        self.assertEqual(report["environment"]["worker_release"], wire.WORKER_RELEASE)
 
     def test_v22_stopped_at_the_same_run(self):
         request = a_request(released(V22), self.files, self.config, self.checks, PLATFORM)
@@ -325,7 +337,7 @@ class AWholeCheckWithLongOutput(unittest.TestCase):
         self.assertTrue(original["passed"])
         for result in (original, target):
             self.assertGreater(len(self.records(result)[0].encode()), 262144, "more than v22 kept")
-            self.assertEqual(result["environment"]["worker_release"], V23)
+            self.assertEqual(result["environment"]["worker_release"], wire.WORKER_RELEASE)
         self.assertTrue(target["passed"], "the helper and the app both read a record v22 could not keep")
         self.assertTrue(target["matched"])
         proof = target["output_comparison"]

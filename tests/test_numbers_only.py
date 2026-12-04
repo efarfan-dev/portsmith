@@ -22,6 +22,7 @@ from mission_control_next.workflow.guided import journey, journey_execution
 
 V3 = "cmake-elapsed-times-v3"
 V4 = "numbers-only-differences-shown-v4"
+V5 = "what-changes-by-itself-is-set-aside-v5"
 QUEUE = ("SPSCQueue test\n5 ns/iter\nok\n", "SPSCQueue test\n9 ns/iter\nok\n")
 SEED = ("Randomness seeded to: 2295212100\nall passed\n", "Randomness seeded to: 993165613\nall passed\n")
 
@@ -104,8 +105,12 @@ class TheComparison(unittest.TestCase):
         )
         self.assertEqual(comparison({"cmake": (before, after)})["different"], [])
 
-    def test_new_results_are_made_under_v4(self):
-        self.assertEqual(outcomes.OUTPUT_RULES, V4)
+    def test_new_results_are_made_under_rules_that_name_the_lines_as_v4_does(self):
+        """Up to helper v23 this said new results are made under v4. v5 came with helper v24: it also sets aside
+        what the original prints differently on its own second run. With no second run it is v4 word for word."""
+        self.assertEqual(outcomes.OUTPUT_RULES, V5)
+        for pairs in ({"queue": QUEUE, "frozen": SEED}, {"queue": QUEUE, "other": ("ok\n", "fail\n")}):
+            self.assertEqual(comparison(pairs, rules=V5), comparison(pairs) | {"rules": V5})
 
 
 def failed(proof, unmatched=()):
@@ -230,7 +235,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(status["state"]["stage"], "attention")
         target = next(r["document"] for r in status["executions"] if r["document"]["label"] == "Target tests")
         self.assertFalse(target["passed"])
-        self.assertEqual(target["output_comparison"]["rules"], V4)
+        self.assertEqual(target["output_comparison"]["rules"], V5)
         self.assertEqual(set(target["output_comparison"]["numbers_only"]), set(TEST_NAMES))
         message = status["state"]["message"]
         self.assertIn("only in numbers it printed", message)

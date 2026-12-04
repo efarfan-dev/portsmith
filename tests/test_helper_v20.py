@@ -27,7 +27,7 @@ from mission_control_next.workflow.guided import journey, journey_execution
 V19 = "native-larger-projects-v19"
 # The rules first written for a v20 that was never installed shipped in v21, with more of its own, and every
 # helper since has them too. This is the newest helper's name (v23).
-V20 = "native-whole-test-output-v23"
+V20 = "native-tests-run-twice-v24"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
 # Each file as it was installed, with the repository's name taken out of the first one.
@@ -93,14 +93,18 @@ class TheInstalledV19(unittest.TestCase):
         limits are an earlier set the app still knows, and its commands are the newest's without that argument."""
         self.assertIn(self.older.LIMITS, wire.EARLIER_LIMITS)
         self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in self.older.LIMITS}, self.older.LIMITS)
-        self.assertEqual(set(wire.LIMITS) - set(self.older.LIMITS), {"passed_output_bytes", "junit_bytes"})
+        self.assertEqual(
+            set(wire.LIMITS) - set(self.older.LIMITS), {"passed_output_bytes", "junit_bytes", "original_test_runs"}
+        )
         self.assertEqual(wire.validate(self.request), self.files)
         self.assertEqual(wire.approved_steps(self.request), self.older.approved_steps(self.request))
         newer = a_request(wire, self.files, built(self.files), suite(TWENTY_FIVE), PLATFORM)
         with self.assertRaises(ValueError):
             self.older.validate(newer)  # made for the newest helper: v19 is never sent it
         kept = ["--test-output-size-passed", str(wire.LIMITS["passed_output_bytes"])]
-        without = [dict(step, argv=[a for a in step["argv"] if a not in kept]) for step in wire.approved_steps(newer)]
+        # v24 also runs each check of the original a second time, after all of them.
+        once = [step for step in wire.approved_steps(newer) if step["phase"] != "repeat"]
+        without = [dict(step, argv=[a for a in step["argv"] if a not in kept]) for step in once]
         self.assertEqual(without, wire.approved_steps(self.request))
         self.assertNotEqual(wire.approved_steps(newer), wire.approved_steps(self.request))
 

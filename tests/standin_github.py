@@ -147,8 +147,14 @@ def produce(request, run_id, script, artifacts):
                 return folder / text
             return real_path(text)
 
+        asked = {}
+
         def invoke(argv, env, stdin="", seconds=180, keep_going=False):
-            step = next((s for s in module.ci.approved_steps(request) if s["argv"] == argv), None)
+            # Since helper v24 a program's check is run twice with the same command: the second time it is
+            # asked for, it is the second step that has it.
+            same = [s for s in module.ci.approved_steps(request) if s["argv"] == argv]
+            times = asked[tuple(argv)] = asked.get(tuple(argv), 0) + 1
+            step = same[min(times, len(same)) - 1] if same else None
             if step is not None:
                 step = dict(step, keep_going=keep_going)  # so a script can see how the helper asked for it
             outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)

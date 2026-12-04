@@ -73,7 +73,11 @@ _V19 = dict(
 # v23 keeps what a passing test prints up to 64 KiB, where CTest by itself keeps 1,024 bytes, and its record
 # of one test run up to 2 MiB. What CTest cut off was never compared: on 3 December that was what 16 of fmt's
 # 23 tests printed, and 5 of cJSON's 22.
-LIMITS = dict(_V19, passed_output_bytes=65536, junit_bytes=2 * 1048576)
+_V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2 * 1048576)
+# v24 runs each check of the original a second time, after all of them. What a test prints differently on the
+# same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
+# between the two machines. The second run decides nothing else: whether a check passed is its first run.
+LIMITS = dict(_V23, original_test_runs=2)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -111,7 +115,8 @@ _UP_TO_V13 = dict(_UP_TO_V11, build_seconds=900, check_seconds=300, source_bytes
 _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13, _UP_TO_V17)
 # v19 to v22 build and test as v23 does, but for one argument: they let CTest keep 1,024 bytes of what a
 # passing test prints. A request made for one of them keeps its limits and that command (`whole_output`).
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19)
+# v23 ran each check of the original once: a request made for it keeps its limits and has no second runs.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -119,7 +124,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-whole-test-output-v23"
+WORKER_RELEASE = "native-tests-run-twice-v24"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -1297,12 +1302,87 @@ def _check_steps(phase, checks, add, build, root, b, config, platform, whole_out
                 )
 
 
-def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=False, whole_output=False):
+# ---- What a check prints differently on the same machine (v24) ----
+# A field is a run of letters, digits and . _ : + -, so a number, a time of day or an address is one field.
+_FIELD = re.compile(r"([0-9A-Za-z_.:+\-]+)")
+SET_ASIDE_LINES = 3
+
+
+def _line_set_aside(first, again, target):
+    if target == first:
+        return True
+    if first == again:
+        return False
+    a, b, t = _FIELD.split(first), _FIELD.split(again), _FIELD.split(target)
+    # The same shape twice: the target may differ only in the fields that differed by themselves.
+    if len(a) == len(b):
+        return len(t) == len(a) and all(x == z or x != y for x, y, z in zip(a, b, t))
+    # Another shape the second time: the target must keep what both runs begin and end with.
+    most = min(len(first), len(again))
+    head = 0
+    while head < most and first[head] == again[head]:
+        head += 1
+    tail = 0
+    while tail < most - head and first[-1 - tail] == again[-1 - tail]:
+        tail += 1
+    return (
+        len(target) >= head + tail and target[:head] == first[:head] and (not tail or target[-tail:] == first[-tail:])
+    )
+
+
+def set_aside(first, again, target):
+    """Whether `target` differs from `first` only where `again`, a second run on the first's machine, does too.
+
+    None when anything else differs. Otherwise the first lines that show it, each as [first, again, target]
+    and cut to 160 characters; [] when the two are the same. Line by line, so a line more or less is a
+    difference, and so is a line ending.
+    """
+    if first == target:
+        return []
+    if not all(isinstance(v, str) for v in (first, again, target)):
+        return None
+    a, b, t = (v.splitlines(keepends=True) for v in (first, again, target))
+    if not len(a) == len(b) == len(t):
+        return None
+    shown = []
+    for x, y, z in zip(a, b, t):
+        if x == z:
+            continue
+        if not _line_set_aside(x, y, z):
+            return None
+        if len(shown) < SET_ASIDE_LINES:
+            shown.append([v.rstrip("\r\n")[:160] for v in (x, y, z)])
+    return shown
+
+
+def second_runs(report):
+    """What each check gave on its second run of the original, keyed by the check's own name."""
+    stages = (report.get("response") or {}).get("stages", report.get("stages", []))
+    return {s["name"][: -len("-again")]: s for s in stages if s["phase"] == "repeat" and s["name"].endswith("-again")}
+
+
+def _again(commands):
+    """Each check a second time, after all of them. Only the name, the phase and CTest's record file differ."""
+    again = []
+    for c in commands:
+        if c["phase"] != "check":
+            continue
+        argv = list(c["argv"])
+        if argv[0] == "ctest" and "--output-junit" in argv:
+            argv[-1] = argv[-1][: -len("-junit.xml")] + "-again-junit.xml"
+        again.append(dict(c, name=c["name"] + "-again", phase="repeat", argv=argv))
+    names = [c["name"] for c in commands + again]
+    require(len(names) == len(set(names)), "A check is named like the second run of another check; rename one of them.")
+    return commands + again
+
+
+def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=False, whole_output=False, twice=False):
     """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang.
 
     `whole_output` is for a helper from v23 on, which keeps what a passing test prints up to 64 KiB. It is
     off unless the helper that will run the commands is known to be one, so every plan shown for an
-    earlier helper, and every saved one, reads as it did.
+    earlier helper, and every saved one, reads as it did. `twice` is the same for a helper from v24 on,
+    which runs each check of the original a second time.
     """
     configuration(files, config, earlier=earlier)
     normalize(checks)
@@ -1311,7 +1391,8 @@ def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=Fal
     else:
         driver = toolchain.get("driver", "clang")
     if not config.get("build_modes"):
-        return _steps(files, config, checks, platform, phase, driver, earlier=earlier, whole_output=whole_output)
+        result = _steps(files, config, checks, platform, phase, driver, earlier=earlier, whole_output=whole_output)
+        return _again(result) if twice and phase == "original" else result
     result = []
     for mode in config["build_modes"]:
         subset = [{k: v for k, v in c.items() if k != "mode"} for c in checks if c.get("mode") == mode["name"]]
@@ -1363,7 +1444,8 @@ def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=Fal
             if command["name"].endswith("llvm-evidence"):
                 command["argv"] += ["--mode", mode["name"]]
             result.append(command)
-    return [s for s in result if s["phase"] != "check"] + [s for s in result if s["phase"] == "check"]
+    result = [s for s in result if s["phase"] != "check"] + [s for s in result if s["phase"] == "check"]
+    return _again(result) if twice and phase == "original" else result
 
 
 def describe(files, checks, platform, nonce, config, *, earlier=False):
@@ -1610,6 +1692,7 @@ def approved_steps(request):
         toolchain=p["runner"]["toolchain"],
         earlier=p["runner"]["limits"] in _EARLIER_COMMANDS,
         whole_output="passed_output_bytes" in p["runner"]["limits"],
+        twice="original_test_runs" in p["runner"]["limits"],
     )
     if p.get("dependency_lock"):
         for command in commands:
