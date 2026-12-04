@@ -8,6 +8,11 @@ given. They also hold the result to what happened: the run did not match, and th
 
 The remote runs are played by the stand-in GitHub (standin_github.py) and the model by a stand-in object;
 nothing is built and nobody is asked.
+
+A check that stopped before a difference could be accepted must read as it did. After this was merged, six
+saved checks of ours showed the offer, and their saved messages had never mentioned it. The last group of
+self-tests here makes a check the way it was saved before, and the way the first checks of 4 December 2026
+were saved, and holds each to what its own saved state says.
 """
 
 import importlib.util
@@ -30,6 +35,16 @@ from mission_control_next.reports import journey_report
 from mission_control_next.workflow.guided import journey, journey_execution
 
 ENDINGS = "its line endings (\\r\\n against \\n)"
+CONNECT_OR_KEEP = " Connect a provider for a repair proposal or keep this source."
+REVIEW = " Review the recorded failure before requesting another proposal."
+REFUSED = "every difference is one of these"
+
+
+class InWordsOnly(dict):
+    """What the first checks of 4 December 2026 saved: the offer was in the message, and nowhere else."""
+
+    def __bool__(self):
+        return True
 
 
 PASSING = github.tests(TEST_NAMES)
@@ -76,8 +91,9 @@ class AcceptingADifference(unittest.TestCase):
             self.addCleanup(one.stop)
         self.model = None
 
-    def start(self, target, script, *, input_check=False, model=None):
-        """A check up to its target run: `script` plays the build machines, `model` the AI when one is used."""
+    def start(self, target, script, *, input_check=False, model=None, review=False):
+        """A check up to its target run: `script` plays the build machines, `model` the AI when one is used.
+        With `review`, the person asked to look at a failed run before anything else is done."""
         self.model = model
         self.client = github.StandInGitHub(self.workspace, self.binding, script)
         project = application.import_submission(
@@ -96,7 +112,7 @@ class AcceptingADifference(unittest.TestCase):
             self.assertEqual(value["state"]["stage"], "tests", "the model proposed no change")
         else:
             self.decide("keep_after_analysis")
-        self.decide("test")
+        self.decide("test", **({"review_failure": True} if review else {}))
         return self.advance()
 
     def status(self):
@@ -257,6 +273,76 @@ class AcceptingADifference(unittest.TestCase):
         self.assertEqual(len(model.requests), 2, "the failed target run was sent for a repair, as before")
         self.assertNotIn("acceptable_difference", value)
 
+    # ---- a check that stopped before a difference could be accepted ----
+
+    def refuses(self, value):
+        """Nothing is offered, and asking for it anyway is refused and changes nothing."""
+        self.assertNotIn("acceptable_difference", value)
+        self.assertNotIn("acceptable_difference", self.status())
+        with self.assertRaisesRegex(ValueError, REFUSED):
+            self.decide("accept_difference", kind="line_endings", record=self.target(value)["id"])
+        after = self.status()
+        self.assertEqual(after["state"], value["state"])
+        self.assertNotIn("accepted_difference", after)
+
+    def test_a_check_saved_before_this_reads_as_it_did(self):
+        """Before, such a check said that only line endings differed and named two choices. It still does."""
+        with patch.object(journey, "_offer", return_value={}):
+            older = self.hello()
+        self.assertEqual(
+            older["state"]["message"],
+            "The target's output differed from the original only in line endings (\\r\\n against \\n), in input_1."
+            + CONNECT_OR_KEEP,
+        )
+        self.assertNotIn("difference_offered", older["state"])
+        self.refuses(older)
+        # The same check made now is offered its difference, so this self-test can fail.
+        self.assertTrue(self.hello()["acceptable_difference"])
+
+    def test_a_reviewed_failure_saved_before_this_reads_as_it_did(self):
+        with patch.object(journey, "_offer", return_value={}):
+            older = self.hello(review=True)
+        self.assertTrue(older["state"]["message"].endswith(REVIEW), older["state"]["message"])
+        self.assertEqual(older["state"]["resume_stage"], "provider_selection")
+        self.refuses(older)
+
+    def test_a_reviewed_failure_made_now_is_offered_though_its_message_does_not_say_so(self):
+        """Here only the state's own record says the offer was made. The words are about the review."""
+        value = self.hello(review=True)
+        self.assertTrue(value["state"]["message"].endswith(REVIEW), value["state"]["message"])
+        self.assertIs(value["state"]["difference_offered"], True)
+        self.assertEqual(value["acceptable_difference"]["kind"], "line_endings")
+        self.assertEqual(self.accept(value)["state"]["stage"], "complete")
+
+    def test_the_state_that_stops_a_check_records_the_offer(self):
+        self.assertIs(self.hello()["state"]["difference_offered"], True)
+        self.assertIs(self.hello(model=StandInModel(no_change))["state"]["difference_offered"], True)
+        for real in (self.hello(target="hullo\r\n"), self.hello(target="hullo\r\n", review=True)):
+            self.assertEqual(real["state"]["stage"], "attention")
+            self.assertNotIn("difference_offered", real["state"])
+            self.assertNotIn("acceptable_difference", real)
+
+    def test_a_record_of_the_offer_does_not_make_a_real_difference_acceptable(self):
+        """The record says an offer was made. What may be accepted is still worked out from the run itself."""
+        with patch.object(journey, "_offer", return_value=dict(difference_offered=True)):
+            value = self.hello(target="hullo\r\n")
+        self.assertIs(value["state"]["difference_offered"], True)
+        self.refuses(value)
+
+    def test_the_first_checks_that_offered_in_their_message_alone_keep_the_offer(self):
+        """Checks made on 4 December 2026, before the state recorded the offer."""
+        with patch.object(journey, "_offer", return_value=InWordsOnly()):
+            no_model = self.hello()
+        self.assertTrue(no_model["state"]["message"].endswith(journey.OFFERED_IN_WORDS[1]))
+        self.assertNotIn("difference_offered", no_model["state"])
+        self.assertEqual(self.accept(no_model)["state"]["stage"], "complete")
+
+        with patch.object(journey, "_offer", return_value={}):
+            with_model = self.hello(model=StandInModel(no_change))
+        self.assertTrue(with_model["state"]["message"].endswith(journey.OFFERED_IN_WORDS[0]))
+        self.assertNotIn("difference_offered", with_model["state"])
+        self.assertEqual(self.accept(with_model)["state"]["stage"], "complete")
+
     # ---- numbers ----
 
     def test_numbers_need_a_reason_because_a_wrong_answer_can_be_a_number_too(self):
@@ -300,6 +386,31 @@ class WhichDifferencesAreHarmless(unittest.TestCase):
         """A run with the .exe in one suite and a different output in another is not only either."""
         mixed = dict(run(suite(LINUX, WINDOWS), different=["other"]), passed=False)
         self.assertIsNone(self.found(mixed))
+
+    def test_the_words_that_offered_are_kept_as_they_were_saved(self):
+        """Saved checks end with exactly these. Changing them here would take the offer from those checks."""
+        self.assertEqual(
+            journey.OFFERED_IN_WORDS,
+            (
+                " Accept this difference if it is the one you expect, or ask for a change.",
+                " Accept this difference if it is the one you expect."
+                " Connect a provider for a repair proposal or keep this source.",
+            ),
+        )
+
+    def test_only_a_state_that_offered_counts(self):
+        offered = journey._offered_when_it_stopped
+        self.assertTrue(offered(dict(message="x", difference_offered=True)))
+        for words in journey.OFFERED_IN_WORDS:
+            self.assertTrue(offered(dict(message="The target differed." + words)))
+            self.assertFalse(offered(dict(message=words + " More.")), "the offer ends the message")
+        for state in (
+            dict(message="The target failed. Connect a provider for a repair proposal or keep this source."),
+            dict(message="Only line endings differed.", difference_offered="yes"),
+            dict(message="Only line endings differed.", difference_offered=False),
+            dict(),
+        ):
+            self.assertFalse(offered(state), state)
 
     def test_every_kind_has_words(self):
         self.assertEqual(set(journey.ACCEPTABLE), {"line_endings", "program_suffix", "numbers"})

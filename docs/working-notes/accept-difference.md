@@ -40,9 +40,27 @@ On the page, the card's heading names the difference where it used to say "Targe
 
 ## Saved checks
 
-A saved check reads exactly as it did. Nothing here is worked out again for a finished check: the new
-words appear only where a person made the new choice, which no saved check has. The report's version
-string is unchanged, so no earlier report is made again.
+A saved check reads exactly as it did. The report's version string is unchanged, so no earlier report is
+made again.
+
+**This was not true when the change was first merged, and we had written here that it was.** The offer
+was worked out from a check's saved run each time the check was opened. So a check that had stopped on line
+endings or on `.exe` weeks before showed the offer too, though its saved message never mentioned it. On a
+copy of one real workspace that was 6 of 573 saved entries: six checks, four with line endings and two with
+`.exe`. Nothing else in them changed. We had not run the comparison of saved checks on the last commit of the
+change. We found it the same day, 4 December 2026, by running that comparison after the merge.
+
+Now the offer is made only where the state that stopped the check says it was made:
+
+- When a check stops with a difference a person may accept, its saved state records that
+  (`difference_offered`).
+- A check saved before has no such record, and is offered nothing. Asking to accept its difference anyway is
+  refused.
+- The first checks that offered a difference, on 4 December, said so only in their message. Those two
+  endings are kept in the code as they were saved (`OFFERED_IN_WORDS`), and a check whose saved message ends
+  with one keeps its offer.
+
+What may be accepted is still worked out from the run itself. The record only says that an offer was made.
 
 ## How to check it
 
@@ -60,6 +78,14 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_di
   asking the model, accepting when nothing is offered, offering it in a shared comparison, and the `.exe`
   counting beside another difference.
 - The 40 self-tests that were already there for these three kinds pass unchanged.
+- For older checks, 8 more self-tests. They make a check the way it was saved before this change, and the
+  way the first checks of 4 December were saved, and hold each to what its own saved state says. 13 faults
+  planted one at a time each made at least one of them fail: the offer made to any older check, the saved
+  message or the saved record not counting, the older message counting as an offer, a saved ending reworded,
+  the record not made, the record made for every stopped check, a real difference accepted because a record
+  says an offer was made.
+- `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks): all 573 entries are identical
+  under this code and under the code before accepting was added. Under the first merged version, 6 differed.
 - In a browser, on a throwaway check with stand-in machines: the card names the difference, the pop-up
   opens, and accepting finishes the check with the new heading.
 
@@ -79,6 +105,11 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_di
   as numbers. We accepted it in the page: the pop-up's button stayed off until a reason was typed, and the
   check finished as "Only printed numbers differ on Linux ARM64 · accepted".
 - The .exe kind has not been through a real run.
+- A check of 4 December that stopped because a person asked to review a failed run was offered its
+  difference without its message saying so. Such a check is not offered it now. We know of none outside our
+  own trial workspaces of that night.
+- The comparison of saved checks ran on one workspace of ours. Another person's saved checks may hold a
+  state we have not seen.
 - The pop-up does not show the lines that differ; the message behind it does.
 - The page's button has no self-test of its own; only the decision behind it does.
 - A run with two harmless kinds at once (line endings in one check, a time in another) cannot be accepted.
