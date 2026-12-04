@@ -158,7 +158,8 @@ class LineEndingsInARun(unittest.TestCase):
         self.assertEqual(
             value["state"]["message"],
             "The target's output differed from the original only in line endings (\\r\\n against \\n), "
-            "in input_1. Connect a provider for a repair proposal or keep this source.",
+            "in input_1. Accept this difference if it is the one you expect. Connect a provider for a repair "
+            "proposal or keep this source.",
         )
 
     def test_a_real_difference_is_not_called_a_line_ending(self):
