@@ -305,8 +305,19 @@ class WhatIsSetAside(unittest.TestCase):
         second = outcomes.second_outputs(stages, rules)
         return outcomes.compare_outputs(left, right, sorted(first), rules=rules, again=second)
 
-    def test_new_results_are_made_under_v5(self):
-        self.assertEqual(outcomes.OUTPUT_RULES, self.V5)
+    def test_new_results_are_made_under_rules_that_set_aside_what_v5_does(self):
+        """This said new results are made under v5. They are made under v6 now, which leaves out one thing more
+        (the times Google Test prints). Every self-test here runs under v5 by name and under v6, and must read
+        the same: none of their outputs has such a line."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "google-test-times-are-not-compared-v6")
+        cases = (
+            ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}),
+            ({"queue": self.FIRST}, {"queue": self.FIRST}, {"queue": self.THERE}),
+            ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": "took 9 ns/iter\nsum 20\n"}),
+        )
+        for first, again, there in cases:
+            now = self.compared(first, again, there, rules=outcomes.OUTPUT_RULES)
+            self.assertEqual(now, self.compared(first, again, there) | {"rules": outcomes.OUTPUT_RULES})
 
     def test_a_second_run_is_read_as_the_first_is_and_is_not_one_of_the_checks(self):
         stages = self.original({"queue": self.FIRST}, {"queue": self.AGAIN})

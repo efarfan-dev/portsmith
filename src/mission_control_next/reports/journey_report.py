@@ -60,6 +60,12 @@ def outcome(value: dict) -> str:
             "Recorded baseline and target checks matched · part of what %s printed changes by itself and was not compared"
             % ("1 check" if len(by_itself) == 1 else "%d checks" % len(by_itself))
         )
+    timed = ((tested or {}).get("output_comparison") or {}).get("test_times") or []
+    if tested and tested.get("matched") and timed:
+        # Google Test prints how long each test took. Those times were left out (comparison rules v6).
+        return "Recorded baseline and target checks matched · the times Google Test prints were not compared in %s" % (
+            "1 check" if len(timed) == 1 else "%d checks" % len(timed)
+        )
     return (
         "Recorded baseline and target checks matched"
         if tested and tested.get("matched")

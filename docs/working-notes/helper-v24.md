@@ -2,8 +2,9 @@
 
 Branch `claude/helper-v24`, on top of `claude/helper-v23` (pull request 7), 4 December 2026.
 
-**v24 is written and self-tested. It is not installed, and no real build has run with it.** Installing it
-on the build repository needs the owner's yes. v24 holds everything v23 does, so one install is enough.
+**v24 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
+v23 does, so one install was enough. Two real checks have run with it that day, SPSCQueue and fmt: see
+"What the real runs showed".
 
 ## Why
 
@@ -99,10 +100,41 @@ was asked anything.
   command as its first, so the stand-in now gives the second step the second time. Every other self-test
   uses it as before.
 
+## What the real runs showed
+
+Both ran on 4 December 2026 on GitHub's machines, from Linux x64 to Linux ARM64, with no AI request.
+
+**SPSCQueue (2 builds): nothing set aside.** The second run of its one test ran and passed; each run of the
+test took 0.013 seconds. The original printed "7 ns/iter" on both of its runs, and the target printed
+"11 ns/iter". A value the original prints the same twice is compared exactly, so the check stopped on the
+time as it did before v24, and offered it to a person as numbers.
+
+**fmt (2 builds): one line set aside, and twelve tests that stopped.**
+
+- Everything its 23 tests printed was kept and compared, for the first time. 16 of them print more than
+  the earlier 1,024 bytes; the longest printed 15,602. With helper v22 those 16 were not compared.
+- The second run set one line aside: os-test printed "(4 ms total)", then "(5 ms total)" on the original, and
+  "(3 ms total)" on the target.
+- 12 other tests differed, and the check stopped. Every line shown was one of Google Test's own times, such
+  as "[       OK ] chrono_test.format_tm (65 ms)" against "(35 ms)". The original had printed each of those
+  the same on both runs.
+- So fmt, which matched with v22 while most of its output went uncompared, stopped with v24. That is the
+  more honest result, and a worse one to meet. The app now leaves Google Test's times out by name: see
+  [Google Test's times](google-test-times.md).
+
+**What this says about the second run.** It shows the values that happened to change between two runs made
+one after the other on one machine. A time rounded to whole milliseconds or nanoseconds often does not.
+Across separate checks the same machine kind printed 5, 7, 7, 8 and 7 ns/iter; inside one check it printed
+7 and 7. The second run costs little and is right when it fires, but it is not enough for printed times.
+
+**A mistake of ours that cost 2 more builds.** A first try of SPSCQueue ran on helper v22. A workspace keeps
+the helper commit it last checked. We had installed v24 from another workspace, and this one went on asking
+for the earlier commit without saying so. Checking the helper again in that workspace moved it to v24.
+
 ## What is not proven
 
-- **No real run.** We have not seen a real test print a different time on its second run, though three
-  real checks of SPSCQueue make it likely. The first real run with v24 should be SPSCQueue.
+- **Two real runs, and one line set aside.** See "What the real runs showed". We have not seen a real check
+  that matched only because of its second run.
 - **A test that changes what it leaves behind.** A test that writes a file on its first run may behave
   differently on its second. Then the second run proves nothing, or sets aside a line that did not need
   it. We have not looked for such tests in the trial libraries.

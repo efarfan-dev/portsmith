@@ -841,7 +841,8 @@ of its own ("The before-build check reads more files") has the numbers and a fir
 
 ### What we did not do
 
-- No run used a new build helper. v23 and v24 are written and not installed.
+- No run that night used a new build helper: v23 and v24 were written and not installed. v24 was installed
+  later the same day, and its one real run is in its working note (`helper-v24.md`).
 - mio was not taken to Windows, and no model was asked about it.
 - None of these results was repeated.
 
