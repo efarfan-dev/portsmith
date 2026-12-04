@@ -32,6 +32,11 @@ def outcome(value: dict) -> str:
     """Describe the final result supported by the guided check's saved evidence."""
     if value["state"].get("stage") == "complete" and value["state"].get("outcome"):
         return value["state"]["outcome"]
+    # A person accepted the one harmless kind of difference in the target run (journey.ACCEPTABLE). The run
+    # did not match and is not said to: the words name the difference and who accepted it.
+    display = value.get("recorded_outcome") or {}
+    if display.get("accepted_difference"):
+        return display["heading"]
     tested = value["state"].get("test_result")
     if value["state"].get("proposal_unavailable"):
         return "Original unchanged · proposal unavailable · not tested"

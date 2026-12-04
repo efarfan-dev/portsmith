@@ -9,5 +9,6 @@ the current package layout and entry points, see the [code map](../where-things-
 | Backend and tests | [Python organization](organize-python.md), [Code review](code-review.md), [Type hints](type-hints.md), [Second type hints](type-hints-2.md), [Additional self-tests](more-tests.md) |
 | Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [v19](helper-v19.md), [v20](helper-v20.md) and [v21](helper-v21.md), [CMake output timings](output-timings.md), [Reading as both computers](both-computers.md) and its [known bugs](../known-bugs.md) |
 | Project memory | [Memory bench](memory-bench.md) |
+| Results | [Accepting a harmless difference](accept-difference.md) |
 | Onboarding | [Documentation, screenshots, and desktop icons](ready-for-users.md), [mio as an example](mio-example.md) |
 | Downloads | [Installers](desktop-app.md), [Ready-to-run apps](app-bundle.md) |
