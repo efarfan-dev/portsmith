@@ -150,6 +150,12 @@ _DIRECTIVE = re.compile(r'^[ \t\f\v]*#[ \t\f\v]*include[ \t\f\v]*([<"])([^>"\r\n
 def _include_folders(joined):
     names = set(joined)
     found = set()
+    # {the end of a project file's path: the folders it is in}. Looking through every name for every
+    # include took over a minute for 4000 files and 16 MiB.
+    folders_with = {}
+    for n in names:
+        for slash in re.finditer("/", n):
+            folders_with.setdefault(n[slash.end() :], set()).add(n[: slash.start()])
     for name, raw in joined.items():
         for m in _DIRECTIVE.finditer(raw.decode("utf-8", "replace")):
             wanted = posixpath.normpath(m[2].strip())
@@ -159,7 +165,7 @@ def _include_folders(joined):
                 continue
             if _is_system_header(wanted):
                 continue
-            homes = {n[: -len(wanted) - 1] for n in names if n.endswith("/" + wanted)}
+            homes = folders_with.get(wanted, set())
             if len(homes) == 1:
                 found.update(homes)
     shadowing = {
