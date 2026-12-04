@@ -32,6 +32,18 @@ LIMITS_HEADING = "What this does not show"
 # The older report's sentence for a check finished with no final test result. Under this format the runs are
 # listed one by one, and a check whose target did run is not said to have skipped it.
 _SKIPPED = "Final target build/tests were deliberately skipped. This source is not runtime verified."
+# The older report says this whenever the target did not match. It is misleading where the two were compared:
+# the first real report made this way (termcolor, 4 December 2026) quoted the line that differs and then said
+# there was no "original comparison".
+_NOT_ESTABLISHED = (
+    "No original-to-target behavioral equivalence is established. "
+    "Passing target tests alone does not provide an original comparison."
+)
+COMPARED = (
+    "The target was compared with the original and is not the same. "
+    "What differs is given above; nothing here shows the two behave the same."
+)
+_ZIP = "The ZIP contains "
 _ERROR = re.compile(r"\berror\b|\bFAILED\b|\*\*\*Failed|runtime error:|Assertion|undefined reference")
 _SPACE = "\u00a0"  # a paragraph folds ordinary spaces together; code keeps its columns with this one
 
@@ -211,6 +223,19 @@ def display(value: Any, root: Any) -> dict[str, Any]:
     )
 
 
+def lead(detail: str, names: tuple) -> str:
+    """The outcome's detail without the start of what each machine printed.
+
+    The older report begins a difference with up to 140 characters from each machine. In the first real report
+    made this way the two starts read the same, were cut in the middle of a word and filled half a page; the
+    line that differs is quoted under "Why". The rest of the detail is kept word for word.
+    """
+    start = names[0] + " returned "
+    most = len(start) + len(names[1] + " returned ") + 2 * (140 + 2)
+    at = detail.find(_ZIP)
+    return detail[at:] if detail.startswith(start) and 0 < at <= most else detail
+
+
 def summary(value: Any, root: Any) -> dict[str, Any]:
     """What a tool can read: every run, the cause of each that did not pass, and each check by name."""
     original = _latest(value, "Original baseline")
@@ -236,8 +261,12 @@ def limits(p: Any, heading: Any, value: Any) -> Any:
     Two sentences are left out where they would mislead. A check whose target did run is not said to have
     skipped its final tests: the runs are listed above, each with how it ended. And the page's own prompt
     ("Connect a provider ...") is not a limit, where the cause of the failure is already given above.
+    One is said differently: a target that was compared with the original and did not match is not said to
+    have no "original comparison" (`COMPARED`).
     """
-    ran = _latest(value, "Target tests", value["candidate_revision"]) is not None
+    target = _latest(value, "Target tests", value["candidate_revision"])
+    ran = target is not None
+    compared = bool(target and (target.get("output_comparison") or target.get("comparison")))
     told = any(not r["document"]["passed"] for r in value.get("executions", []))
     prompt = value["state"].get("failure_message")
     early: list[tuple] = []
@@ -252,6 +281,8 @@ def limits(p: Any, heading: Any, value: Any) -> Any:
                 p(*held)
         elif (ran and text == _SKIPPED) or (told and prompt and text == prompt):
             return
+        elif compared and text == _NOT_ESTABLISHED:
+            p(COMPARED, *style)
         elif begun:
             p(text, *style)
         else:
@@ -383,7 +414,7 @@ def write(
     p(title, styles["heading"])
     p("From " + names[0] + " to " + names[1] + ".")
     if shown.get("detail"):
-        p(shown["detail"])
+        p(lead(shown["detail"], names))
     _write_why(p, styles, value, listed, original, target, names)
     _write_change(p, styles, value, explanation)
     _write_runs(p, styles, value, listed, names)

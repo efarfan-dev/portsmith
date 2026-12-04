@@ -138,6 +138,34 @@ class WhatDiffersAndEachCheck(unittest.TestCase):
         self.assertEqual(answer_first.check_rows(left, None)[0]["target"], "not run")
 
 
+class TheFirstParagraph(unittest.TestCase):
+    """The first real report (termcolor, 4 December 2026) began with the start of what each machine printed:
+    two dumps that read the same, cut in the middle of a word, half a page long."""
+
+    NAMES = ("Linux x86-64", "Windows x64")
+    REST = "The ZIP contains the original source. Only the line endings differ."
+
+    def test_it_does_not_begin_with_what_each_machine_printed(self):
+        dump = "Linux x86-64 returned #b58900\n#d33682\n\nNo. 123. Windows x64 returned #b58900\n#d33682\n\nNo. 12. "
+        self.assertEqual(answer_first.lead(dump + self.REST, self.NAMES), self.REST)
+        longest = "Linux x86-64 returned %s. Windows x64 returned %s. " % ("a" * 140, "b" * 140)
+        self.assertEqual(answer_first.lead(longest + self.REST, self.NAMES), self.REST)
+
+    def test_every_other_first_paragraph_is_kept_word_for_word(self):
+        for kept in (
+            self.REST,
+            "Only numbers differ. Linux x86-64 printed “5 ns/iter”; Windows x64 printed “9 ns/iter”. " + self.REST,
+            "Linux x86-64 returned 19. Windows x64 returned 275.",
+            "",
+        ):
+            self.assertEqual(answer_first.lead(kept, self.NAMES), kept)
+
+    def test_words_far_into_the_paragraph_are_not_taken_for_its_start(self):
+        """Only the two starts are left out: at most 140 characters from each machine."""
+        reason = "Linux x86-64 returned x. Windows x64 returned y. " + "Their reason: " + "z" * 400 + " " + self.REST
+        self.assertEqual(answer_first.lead(reason, self.NAMES), reason)
+
+
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 @unittest.skipUnless(
     importlib.util.find_spec("reportlab"),
@@ -222,6 +250,8 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertIn(("Linux x86-64  hello\\n").replace(" ", NBSP), text)
         self.assertIn(("Windows x64   hello\\r\\n").replace(" ", NBSP), text)
         self.assertIn("Nothing. The source is as it was uploaded.", text)
+        self.assertTrue(text[3].startswith("The ZIP contains the original source."), text[3])
+        self.assertFalse([line for line in text if " returned hello" in line], "no start of each machine's output")
 
     def test_the_runs_are_listed_in_order_and_a_run_that_happened_is_not_said_to_be_skipped(self):
         steps = ("keep_after_analysis", "test", "download_available")
@@ -235,6 +265,20 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertIn(answer_first.LIMITS_HEADING, text)
         self.assertNotIn("Material limitations", text)
         self.assertGreater(text.index(answer_first.LIMITS_HEADING), text.index("Each check"), "limits come last")
+
+    def test_a_target_that_was_compared_is_not_said_to_have_no_comparison(self):
+        steps = ("keep_after_analysis", "test", "download_available")
+        value = self.check("windows-x64", hello_program("total 19\n", "total 275\n"), steps, input_check=True)
+        text = self.paragraphs(value)
+        self.assertIn(answer_first.COMPARED, text)
+        self.assertNotIn(answer_first._NOT_ESTABLISHED, text)
+        self.assertGreater(text.index(answer_first.COMPARED), text.index(answer_first.LIMITS_HEADING))
+
+    def test_a_target_that_never_ran_keeps_the_sentence_it_had(self):
+        value = self.check("windows-x64", PASSING, ("keep_after_analysis", "skip_tests"), name="Not run")
+        text = self.paragraphs(value)
+        self.assertIn(answer_first._NOT_ESTABLISHED, text)
+        self.assertNotIn(answer_first.COMPARED, text)
 
     def test_each_check_is_named_with_how_it_ended_on_both_machines(self):
         steps = ("keep_after_analysis", "test", "download_available")

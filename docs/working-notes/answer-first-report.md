@@ -39,6 +39,16 @@ Two sentences are left out where they would mislead. A check whose target did ru
 target build/tests were deliberately skipped", which the older report said after "Download so far". And the
 page's own prompt ("Connect a provider for a repair proposal ...") is not printed as a limit.
 
+Two more changes came from reading the first real report (below):
+
+- **The first paragraph no longer begins with what each machine printed.** The older report starts a
+  difference with up to 140 characters from each machine. In the real report the two starts read the same,
+  were cut in the middle of a word, and filled half a page. The line that differs is quoted under "Why".
+- **A target that was compared is not said to have no comparison.** The older sentence ends "Passing target
+  tests alone does not provide an original comparison", right under the line that was compared. It now
+  reads: "The target was compared with the original and is not the same. What differs is given above;
+  nothing here shows the two behave the same." A check whose target never ran keeps the older sentence.
+
 **For a tool:** `mission-control/assessment.json` in the ZIP gets a `report` part with every run, the cause of
 each that did not pass, each check by name, and the differing lines.
 
@@ -65,9 +75,15 @@ and this branch.
 - **Saved checks read the same.** We ran `tests/saved_runs_compare.py` on a copy of a real workspace (95
   checks) under `main` and under this branch: all 573 entries are identical, among them 51 saved reports
   compared paragraph by paragraph. The tool exits 1 on a copy we changed by hand, so it would have noticed.
-- 22 new self-tests, with stand-ins for GitHub's machines and for the model. Among them: a check started
+- 27 new self-tests, with stand-ins for GitHub's machines and for the model. Among them: a check started
   before keeps its report and its version string.
-- Eight faults planted one at a time each made at least one self-test fail: every check getting the new
+- **One report from a real run, read by us.** On 4 December 2026 we checked termcolor from Linux x64 to
+  Windows x64 on GitHub's machines (2 builds, no AI request), with this branch and the accept-a-difference
+  branch together. The report led with the answer, quoted the line that differs with its line endings
+  written out (`#b58900\n` against `#b58900\r\n`), and listed both GitHub runs. It also showed the two
+  faults above, which we fixed and self-tested. We have not made that report again since the fix: the
+  self-tests cover the two changes with stand-ins.
+- Thirteen faults planted one at a time each made at least one self-test fail. The first eight: every check getting the new
   report, a run that happened said to be skipped, a carriage return not written out, code losing its columns,
   the sanitizer not named, no run marked as using the change, a fixed failure still headed "Why", and the
   format making an identical check look new.
@@ -77,8 +93,8 @@ and this branch.
 
 ## What is not proven
 
-- **No report from a real run.** Every report we read was made from stand-in runs. A real CTest log, a real
-  compiler's errors and a long list of tests may read worse than these.
+- **Only one report from a real run**, and its check had one test and no repair. A real CTest log, a real
+  compiler's errors, a model's change and a long list of tests may read worse.
 - The page that shows a check's result is unchanged. Only the PDF and `assessment.json` say more.
 - **The older, project-level report is unchanged** (`reports/pdf.py`). It belongs to the older manual page.
   Projects opens the Workbench for a project that has a guided check, so a person does not normally meet
