@@ -509,12 +509,14 @@ def compare(
     names: Iterable[str],
     search: Iterable[str] = (),
     reachable: Optional[dict[str, Any]] = None,
+    only: Optional[Callable[..., list[str]]] = None,
 ) -> dict[str, Any]:
     """What the target's compiler would say about these files that the original's would not.
 
     `run`, `opened`, `is_system` and `many` are local_analysis's own: they start Clang with its time and
     output limits, throw a reading away when it opened a file it may not, tell a system's header from a
-    project's, and read several files at a time.
+    project's, and read several files at a time. `only` gives the switches that tell Clang no folder exists
+    but the ones it is given (only_these_folders).
     """
     here, there = platform_id(original), platform_id(target)
     report: dict[str, Any] = dict(
@@ -564,6 +566,7 @@ def compare(
                 *([] if is_c else ["-nostdinc++"]), "-H", "-fno-crash-diagnostics", "-fno-modules",
                 "-fno-implicit-modules", "-ferror-limit=0", "-fno-color-diagnostics", "-fno-caret-diagnostics",
                 *_SWITCHES, *more, "-x", "c" if is_c else "c++", "-std=c17" if is_c else "-std=c++17",
+                *(only(root, folder, own) if only else []),
                 "-I", str(root), *search, "-isystem", str(folder), "-isystem", str(own), str(root / name),
             ]  # fmt: skip
             _, out, err = run(argv, seconds=SECONDS, limit=OUTPUT, cwd=root)

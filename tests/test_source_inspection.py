@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mission_control_next.github import wire
-from mission_control_next.llvm_clang import local_analysis
+from mission_control_next.llvm_clang import local_analysis, only_these_folders
 from mission_control_next.llvm_clang.translation_tokens import TRIGRAPH, includes_safe, tokens
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
@@ -194,8 +194,15 @@ class NothingLeaks(unittest.TestCase):
                         self.assertNoBait(local_analysis.analyze({filename: raw}, target(name)), label)
 
     def test_the_second_check_holds_when_the_word_rules_are_switched_off(self):
-        """The compiler is asked which files it opened; an outside file discards everything."""
-        with patch.object(local_analysis, "includes_safe", lambda files: None):
+        """The compiler is asked which files it opened; an outside file discards everything.
+
+        It is not told here that only the project's folders exist (only_these_folders): told that, it opens
+        no outside file, and this self-test would pass without the check it is about.
+        """
+        with (
+            patch.object(local_analysis, "includes_safe", lambda files: None),
+            patch.object(only_these_folders, "works", lambda compiler: False),
+        ):
             for label, source in self.hostile_sources().items():
                 raw = source if isinstance(source, bytes) else source.encode()
                 for name in TARGETS:

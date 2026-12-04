@@ -138,6 +138,7 @@ files = [
     "src/mission_control_next/baseline_creation/cmake_reading.py",
     "src/mission_control_next/llvm_clang/machine_facts.py",
     "src/mission_control_next/llvm_clang/platform_differences.py",
+    "src/mission_control_next/llvm_clang/only_these_folders.py",
     "src/mission_control_next/llvm_clang/reported_paths.py",
     "src/mission_control_next/llvm_clang/stand_in_headers.py",
     "src/mission_control_next/llvm_clang/stand_in_cpp.py",
