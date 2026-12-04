@@ -793,6 +793,57 @@ Last night both runs stopped because their results were too big to keep, even th
 This time every result was made by v22 (`native-results-that-fit-v22`), and the app checked each one. Each
 result is one run; we haven't repeated them.
 
+## 4 December 2026: four libraries again, with changes that are not merged yet
+
+We ran four of the same libraries again, to try changes that were still in pull requests: a person can
+accept a harmless difference (pull request 5), and a report that says the answer first (pull request 6).
+The two were put together on one of our computers, with a workspace of their own. The build helper was
+v22, as installed. **9 builds on GitHub and 3 AI requests. Each result is one run.**
+
+| Library | From, to | What happened | Builds |
+| --- | --- | --- | --- |
+| termcolor | Linux x64 to Windows x64 | Its test passed on both. The output differed only in line endings, the check offered that as a difference a person may accept, and we accepted it with a reason. It finished as "Only line endings differ on Windows x64 · accepted", with the run still recorded as not matching | 2 |
+| SPSCQueue | Linux x64 to Linux ARM64 | Its test passed on both. It printed "7 ns/iter" on one and "9 ns/iter" on the other. The check offered that as numbers; we accepted it in the page, where the button stays off until a reason is typed | 2 |
+| mio | Linux x64 to Windows x64, twice | **The original stopped on Linux both times.** The sanitizer reported the same line as on 2 December, `mmap.ipp:273:31`, "load of value 255" and then "load of value 141, which is not a valid value for type 'bool'". The Windows run was never reached | 2 |
+| Mustache | Linux x64 to Linux ARM64 | The test passed on x64 and the ARM64 build stopped on three errors (`wchar_t` to `int`, as before). A model's change to one header was accepted, and **the test then built and matched on ARM64** | 3 |
+
+**mio's fault now shows on Linux too.** On 2 December the same test passed on Linux and stopped on
+Windows. The field it reads was never given a value, so what it holds is whatever was left in memory: 0 or
+1 on Linux that day, 72 on Windows, and 255 and 141 on Linux today. Nothing in mio or in Portsmith changed
+in between. It is one more reason to say this fault is real, and a reminder that a test with such a
+fault can pass or fail by chance. With the original stopped, the check offers only to build again with
+the sanitizer off; it cannot ask a model to repair a fault found on the original machine.
+
+**Mustache took three requests to the model, and the first was our fault.**
+
+1. The first answer was thrown away: "assumptions must be a bounded list of nonempty text". The model had
+   listed no assumptions. Our instructions said "Explain every assumption", the form allowed an empty
+   list, and the app refuses one. The form now says at least one is required
+   ([the note](working-notes/form-says-what-is-required.md), in a pull request of its own).
+2. Asked again with that change and a note, the model did not guess. It asked whether whitespace for wide
+   characters should follow `std::iswspace` or keep `std::isspace`'s range and treat anything outside it
+   as not whitespace. We answered: keep the range.
+3. Its third answer changed `mustache.hpp` only: one small helper, used in the three places the compiler
+   had named. We read it and accepted it.
+
+This is the second time a model's change to Mustache was proven on ARM64, with a different change than on
+2 December.
+
+**What the reports said.** We read all three reports that were made. Mustache's leads with "One check
+matched on Linux ARM64", quotes the three compiler errors under "What went wrong before the change", and
+shows the change line by line. termcolor's showed two faults in the new report, both fixed since
+([the note](working-notes/answer-first-report.md) is in pull request 6).
+
+**What the before-build check saw.** For SPSCQueue it read none of the four files to the end: each stopped
+at a system header we have no stand-in for (`atomic`, `cassert`, `iostream`). We then measured all 29
+trial libraries; see [reading more files](working-notes/read-more-files.md), in a pull request of its own.
+
+### What we did not do
+
+- No run used a new build helper. v23 and v24 are written and not installed.
+- mio was not taken to Windows, and no model was asked about it.
+- None of these results was repeated.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
