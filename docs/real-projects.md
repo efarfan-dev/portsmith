@@ -841,8 +841,9 @@ of its own ("The before-build check reads more files") has the numbers and a fir
 
 ### What we did not do
 
-- No run that night used a new build helper: v23 and v24 were written and not installed. v24 was installed
-  later the same day, and its one real run is in its working note (`helper-v24.md`).
+- No run that night used a new build helper: v23 and v24 were written and not installed. v24 and v25 were
+  installed later the same day. Their real runs (SPSCQueue and fmt; cJSON, cwalk and argh to Windows) are
+  in their working notes (`helper-v24.md`, `helper-v25.md`).
 - mio was not taken to Windows, and no model was asked about it.
 - None of these results was repeated.
 

@@ -2,8 +2,8 @@
 
 Branch `claude/helper-v25`, from `main` on 4 December 2026.
 
-**v25 is written and self-tested. It is not installed, and no real build has run with it.** Installing it on
-the build repository needs the owner's yes. v25 holds everything v24 does.
+**v25 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds
+everything v24 does. Three real checks ran with it that day: see "What the real runs showed".
 
 ## Why
 
@@ -118,17 +118,48 @@ these self-tests, nothing was built on GitHub, and no AI was asked.
 - Seven older self-tests named v24 as the newest helper, or its limits as the newest limits. They name v25
   now, the way they were moved for v24, and the v24 ones hold v24 to what was installed.
 
+## What the real runs showed
+
+All three ran on 4 December 2026 on GitHub's machines, from Linux x64 to Windows x64, with no AI request:
+7 builds in all.
+
+**cJSON (3 builds): Microsoft's compiler built what Clang's warnings had stopped.**
+
+- The clang-cl build stopped in under a second, as on 2 December, and the check said why and offered
+  Microsoft's compiler.
+- We chose it. The commands shown were a build with `cl`, and we approved that one run.
+- `cl` named itself as written here: "Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35230 for x64".
+- cJSON configured and built, in 15 seconds. The run's record says "Not available with Microsoft's
+  compiler" for the sanitizer.
+- **19 of its 22 tests passed. The other 3 could not start**: json_patch_tests, old_utils_tests and
+  misc_utils_tests ended with exit code 0xC0000135, which is Windows saying a DLL was not found. Those three
+  use cJSON's second library, built as a DLL in another folder; the other 19 compile cJSON in.
+- So the check still stopped, and said only "The target failed". That is a gap: see below.
+
+**cwalk (2 builds): matched, with no choice needed.** All 25 tests matched with the usual clang-cl build.
+cwalk's three failures in the saved checks were with earlier helpers.
+
+**argh (2 builds): no choice needed either.** With the helpers since v22 its clang-cl build and the LLVM
+step both go through. Its one check then differs only in line endings, which a person may accept.
+
+**What this says.**
+
+- The choice works on a real machine, end to end, and `cl` answers as we wrote.
+- Of the six saved runs this was aimed at, only cJSON's two still needed it. cwalk's three and argh's one
+  had already been dealt with by earlier helpers.
+- cJSON does not pass yet. What stops it now is not the code and not the compiler: three test programs
+  cannot find a DLL of the project's own. On Linux the build writes into each program where its libraries
+  are; on Windows nothing does.
+
 ## What is not proven
 
-- **No real run.** We have not seen Microsoft's compiler build any of these projects through the helper.
-  The first real runs should be cJSON and cwalk, from Linux x64 to Windows x64. Each is at least 3 builds:
-  the original, the clang-cl build that stops, and the build with Microsoft's compiler.
-- **How `cl` answers on GitHub's Windows machines.** We wrote down what it prints from its documentation:
-  its name and version on the error stream, and exit code 0. If the real one answers differently, the run
-  stops and says so. That would need another helper release.
-- **Whether these projects then build and pass.** cwalk's own Windows build with Microsoft's compiler
-  passes for its authors. Ours adds a static runtime and the Ninja generator. A project can still meet
-  something new.
+- **A real check that passed because of this choice.** cJSON got from "does not build" to 19 of 22 tests.
+  We have not seen one go all the way.
+- **Two things the cJSON run showed are not done:**
+  - A test that cannot start for a missing DLL (0xC0000135) is called only "The target failed". It should
+    say so in words.
+  - The helper could put the build's own DLL folders on the path of a Windows check, as the build does for
+    a Linux program. That is a helper release, and a decision: it changes what a Windows check can find.
 - **Microsoft's compiler has its own warnings.** A project that turns its own warnings into errors can
   stop there too. Then the build fails for a reason its Windows users would also meet.
 - The compiler a build starts for a project of its own (`CC` and `CXX` in the build's environment) is set
