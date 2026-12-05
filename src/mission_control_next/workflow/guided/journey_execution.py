@@ -364,8 +364,12 @@ def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Pa
             collection_finished=True,
         )
         return None
+    from mission_control_next.workflow.guided import why_stopped
+
     raise ValueError(
-        "GitHub finished without a final worker receipt. Inspect the retained run logs or review an updated worker."
+        "GitHub finished without a final worker receipt."
+        + why_stopped.helper_error(raw)
+        + " Inspect the retained run logs or review an updated worker."
     )
 
 

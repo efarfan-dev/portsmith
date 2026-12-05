@@ -2890,20 +2890,29 @@ def finish_proposal(workspace: Path, request: Any, response: Any) -> Any:
     )[0]
 
 
-def _baseline_failure_words(result: Any) -> Any:
-    """Why a failed original run stopped the check: the sanitizer, named as such, or the words it always had."""
+BASELINE_FAILED = "Original baseline did not pass. {why}Review the recorded evidence before continuing."
+
+
+def _baseline_failure_words(result: Any, plan: Any = None) -> Any:
+    """Why a failed original run stopped the check: the sanitizer, named as such; what its own records say
+    (see why_stopped); or the words it always had."""
+    from mission_control_next.workflow.guided import why_stopped
+
     stopped = sanitizer_stopped(result, "original")
-    return (
+    named = (
         (result.get("evidence_failure") or {}).get("message")
         or result.get("membership_error")
         or (stopped + SANITIZER_CHOICE if stopped else None)
-        or "Original baseline did not pass. Review the recorded evidence before continuing."
     )
+    if named:
+        return named
+    why = why_stopped.of_the_original(result, (plan or {}).get("checks"))
+    return BASELINE_FAILED.format(why=why + " " if why else "")
 
 
-def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any, dict[str, Any]]:
-    """What a failed target run is called when the sanitizer stopped it or its line endings are all that
-    differ (None otherwise), and the values kept with the state in the second case only, so other runs
+def _target_failure_words(workspace: Path, root: Any, result: Any, plan: Any = None) -> tuple[Any, dict[str, Any]]:
+    """What a failed target run is called when the sanitizer stopped it, its line endings are all that
+    differ, or its own records say why (None otherwise), and the values kept with the state, so other runs
     read as before."""
     evidence_failure = result.get("evidence_failure")
     if evidence_failure:
@@ -2921,7 +2930,14 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     missing = None if stopped else _could_not_start(workspace, root, result)
     if missing:
         return missing_library_words(missing), dict(missing_library=missing)
-    return stopped or numbers_only_words(result), {}
+    known = stopped or numbers_only_words(result)
+    if known:
+        return known, {}
+    from mission_control_next.workflow.guided import why_stopped
+
+    # Kept with the state, as the other reasons are: the message a check gets a step later reads it there.
+    why = why_stopped.of_the_target(result, (plan or {}).get("checks"))
+    return why, (dict(stopped_because=why) if why else {})
 
 
 def _waits_for_a_person(
@@ -2957,7 +2973,7 @@ def _how_a_failed_target_stops(
 ) -> tuple[Any, dict[str, Any], Optional[str]]:
     """What a failed target run is called, what its state keeps, and the words that end its message when the
     check waits for a person (None when it goes on). A state that waits also records what it offers."""
-    stopped, marked = _target_failure_words(workspace, root, result)
+    stopped, marked = _target_failure_words(workspace, root, result, value["plan"])
     microsoft = _microsoft_compiler_can_build(workspace, root, value["plan"], marked.get("clang_cl_wall"))
     libraries = _build_libraries_can_help(workspace, root, value["plan"], marked.get("missing_library"))
     waits = _waits_for_a_person(workspace, root, result, latest_test, microsoft, libraries)
@@ -3005,7 +3021,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         stopped = missing_library_words(missing)
         libraries = _build_libraries_can_help(workspace, root, value.get("plan"), missing)
     if target and not target["passed"] and not stopped:
-        stopped = numbers_only_words(target)
+        stopped = numbers_only_words(target) or value["state"].get("stopped_because")
     offered = _offer(workspace, root, target)
     choices = (
         ACCEPT_OR_CONNECT
@@ -3068,7 +3084,7 @@ def advance(
                 )
             elif stage == "baseline_running":
                 if not result["passed"]:
-                    raise ValueError(_baseline_failure_words(result))
+                    raise ValueError(_baseline_failure_words(result, value["plan"]))
                 _event(
                     workspace,
                     root,

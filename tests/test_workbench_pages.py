@@ -237,8 +237,10 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
 
     def test_right_after_a_failed_target_run(self):
         self.check_stage("right after a failed target run")
+        # Until 5 December 2026 this began "The target failed." It now names the tests (why_stopped.py).
         self.assertIn(
-            "The target failed. Review the recorded failure before requesting another proposal.",
+            "2 of 6 tests failed on the target: steady, warming. "
+            "Review the recorded failure before requesting another proposal.",
             self.text("#codex-shell .journey-decision"),
         )
         self.assertNoErrors()
