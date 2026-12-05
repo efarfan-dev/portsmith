@@ -109,8 +109,10 @@ class TheComparison(unittest.TestCase):
         """Up to helper v23 this said new results are made under v4. v5 came with helper v24: it also sets aside
         what the original prints differently on its own second run. With no second run it is v4 word for word.
         v6 came after the first real run of fmt with v24: it also leaves out the times Google Test prints, for a
-        test CTest ran. None of these outputs has such a line, so they read under v6 as under v5, as held below."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "google-test-times-are-not-compared-v6")
+        test CTest ran. v7 came after the first real run of cJSON with helper v26: it also reads past the name of
+        the build helper's folder. None of these outputs has such a line or names that folder, so they read under
+        the newest rules as under v5, as held below."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
         for pairs in ({"queue": QUEUE, "frozen": SEED}, {"queue": QUEUE, "other": ("ok\n", "fail\n")}):
             self.assertEqual(comparison(pairs, rules=V5), comparison(pairs) | {"rules": V5})
             now = comparison(pairs, rules=outcomes.OUTPUT_RULES)

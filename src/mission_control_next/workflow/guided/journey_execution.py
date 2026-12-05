@@ -369,6 +369,25 @@ def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Pa
     )
 
 
+def _helper_folder(report: Any) -> Any:
+    """The folder the build helper worked in for a run, as that run's request names it (None when a request
+    made for one of the first helpers does not say)."""
+    plan = (report.get("request") or {}).get("capture_plan") if isinstance(report, dict) else None
+    folder = ((plan or {}).get("runner") or {}).get("workspace")
+    return folder if isinstance(folder, str) else None
+
+
+def _helper_folders(doc: dict, original_report: Any, report: Any) -> Any:
+    """The folder the build helper worked in for the original and for the target of this run.
+
+    None for an original that came from a capture kit: it ran in a folder of its owner's that we do not
+    know, so what it printed is compared as it is.
+    """
+    if doc.get("imported_baseline"):
+        return None
+    return (_helper_folder(original_report), _helper_folder(report))
+
+
 def _verify_and_record(
     evidence: dict,
     protocol: Any,
@@ -413,6 +432,7 @@ def _verify_and_record(
             raise ValueError("Successful execution lacks its retained native executable; no pass was recorded.")
     executable_sha256 = sha256(files[executable]) if summary["frozen"] else None
     comparison = None
+    original_report = None
     if request["capture_plan"].get("baseline_reference"):
         reference = request["capture_plan"]["baseline_reference"]
         original = journal.get(workspace, reference["record"], "journey-execution-result")
@@ -458,9 +478,13 @@ def _verify_and_record(
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
         # What the original printed differently on its own second run (helper v24) is set aside, and listed.
-        # So are the times Google Test prints for a test that CTest ran.
+        # So are the times Google Test prints for a test that CTest ran, and the name of the folder the build
+        # helper worked in on each machine.
         again = None if doc.get("imported_baseline") else second_outputs(original["document"]["stages"], OUTPUT_RULES)
-        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES, again=again, by_ctest=by_ctest)
+        folders = _helper_folders(doc, original_report, report)
+        output_proof = compare_outputs(
+            left, right, names, partly, rules=OUTPUT_RULES, again=again, by_ctest=by_ctest, folders=folders
+        )
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

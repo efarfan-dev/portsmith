@@ -140,10 +140,21 @@ _SELF_RULES = "what-changes-by-itself-is-set-aside-v5"
 # nothing. Under v6 the number in such a line is not compared, for a test that CTest ran. The rest of the
 # line is compared, and so is every other line. The checks concerned are listed (`test_times`).
 _TEST_TIMES_RULES = "google-test-times-are-not-compared-v6"
-_SECOND_RUN = (_SELF_RULES, _TEST_TIMES_RULES)
+# The same comparison as v6, with one thing more. The build helper works in a folder of its own, and that
+# folder has a different name on each system: /tmp/mission-control-project on Linux and
+# C:\mission-control-project on Windows. On 4 December 2026 cJSON was checked from Linux x64 to Windows x64
+# and all 22 of its tests ran and passed there for the first time (helper v26). 21 of them still counted as
+# different: each prints the full name of its own source file with every result, and nothing else in what
+# they printed differed. That folder is ours, not the project's. Under v7, for a test that CTest ran, how
+# that folder is named in a line, and "\" for "/" in the file name that follows it on Windows, is not
+# compared. Everything else in the line is, and so is every other line. The checks concerned are listed
+# (`source_folder`) with the two folders (`folders`), so the result can be read again as it was made.
+_FOLDER_RULES = "our-build-folder-is-one-place-v7"
+_TIMES_LEFT_OUT = (_TEST_TIMES_RULES, _FOLDER_RULES)
+_SECOND_RUN = (_SELF_RULES, *_TIMES_LEFT_OUT)
 _NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, *_SECOND_RUN)
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
-OUTPUT_RULES = _TEST_TIMES_RULES
+OUTPUT_RULES = _FOLDER_RULES
 # The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
 # Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
 # by an earlier helper is never larger than that, and is read as it was.
@@ -276,6 +287,74 @@ def _with_times_of(reference: tuple, output: tuple) -> tuple:
     return (*(_times_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
 
 
+# What may follow the folder in one printed file name: anything but white space and the characters a
+# Windows file name cannot hold. A name with a space in it ends early, and the rest is compared as it is.
+_NAME_AFTER_FOLDER = r'([^\s:*?"<>|]*)'
+
+
+def _folder_pattern(folder: Any) -> Any:
+    """What finds the build helper's folder in something a program printed, with the name that follows it.
+
+    `folder` is as a run's request names it, with "/" between its parts ("C:/mission-control-project").
+    On Windows a program may print it with either slash and the drive letter in either case. On other
+    systems it is found only as it is written. "…-project2" is another folder and is not found.
+    """
+    if not isinstance(folder, str) or not folder.strip("/"):
+        return None
+    if re.match(r"[A-Za-z]:/", folder):
+        found = "[%s%s]:" % (folder[0].lower(), folder[0].upper())
+        found += "".join(r"[\\/]" if c == "/" else re.escape(c) for c in folder[2:])
+        return re.compile(found + r"(?![\w.\-])" + _NAME_AFTER_FOLDER), True
+    return re.compile(re.escape(folder) + r"(?![\w.\-])" + _NAME_AFTER_FOLDER), False
+
+
+def _apart_from_folder(line: str, found: Any) -> tuple:
+    """A printed line as the text around each place it names the folder, each such place as it was written,
+    and the file name after the folder in each, with "/" between its parts.
+
+    Nothing is written in the folder's place, so no word a program prints can be taken for it.
+    """
+    pattern, windows = found
+    around, written, names, at = [], [], [], 0
+    for place in pattern.finditer(line):
+        around.append(line[at : place.start()])
+        written.append(place.group(0))
+        names.append(place.group(1).replace("\\", "/") if windows else place.group(1))
+        at = place.end()
+    around.append(line[at:])
+    return around, written, names
+
+
+def _folder_as(reference: Any, text: Any, found: tuple) -> Any:
+    """`text`, with the build helper's folder written as `reference` has it.
+
+    Only where the two have the same number of lines, and only in a line that names the folder as often as
+    the reference's line does, with the same file name after it each time. Everything around those places is
+    left as it was printed, and so is every other line, so any other difference is still there.
+    """
+    if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
+        return text
+    theirs, ours = reference.splitlines(keepends=True), text.splitlines(keepends=True)
+    if len(theirs) != len(ours):
+        return text
+
+    def as_there(a: str, b: str) -> str:
+        if a == b:
+            return b
+        around, _, here = _apart_from_folder(b, found[1])
+        _, written, there = _apart_from_folder(a, found[0])
+        if not here or here != there:
+            return b
+        return "".join(text + place for text, place in zip(around, [*written, ""]))
+
+    return "".join(as_there(a, b) for a, b in zip(theirs, ours))
+
+
+def _with_folder_of(reference: tuple, output: tuple, folders: tuple) -> tuple:
+    """What a check printed (`output`), with the build helper's folder as `reference` printed it."""
+    return (*(_folder_as(a, b, folders) for a, b in zip(reference[:2], output[:2])), *output[2:])
+
+
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 NUMBER_LINES = 3
 
@@ -315,6 +394,7 @@ def compare_outputs(
     rules: Optional[str] = None,
     again: Optional[dict] = None,
     by_ctest: Optional[set] = None,
+    folders: Any = None,
 ) -> dict:
     """Which checks printed something different, and which could not be compared.
 
@@ -327,15 +407,29 @@ def compare_outputs(
 
     `by_ctest` names the tests CTest ran on the target (`case_outputs`). Under v6 the times Google Test
     prints for such a test are not compared, and a test in which they differed is listed under `test_times`.
+
+    `folders` names the folder the build helper worked in on the original and on the target, as each run's
+    request has it. Under v7 how that folder is named in a line of such a test is not compared, and a test
+    in which it differed is listed under `source_folder`, with `folders`.
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
     timed = []
-    if rules == _TEST_TIMES_RULES and by_ctest:
+    foldered = []
+    found = None
+    if rules == _FOLDER_RULES and isinstance(folders, (list, tuple)) and len(folders) == 2:
+        found = tuple(_folder_pattern(folder) for folder in folders)
+        found = found if all(found) else None
+    if rules in _TIMES_LEFT_OUT and by_ctest:
         right = dict(right)
         for name in names:
             if name not in by_ctest or name not in left or name not in right:
                 continue
+            if found:
+                target = _with_folder_of(left[name], right[name], found)
+                if target != right[name]:
+                    foldered.append(name)
+                    right[name] = target
             target = _with_times_of(left[name], right[name])
             if target != right[name]:
                 timed.append(name)
@@ -357,6 +451,9 @@ def compare_outputs(
         result["changes_by_itself"] = by_itself
     if timed:
         result["test_times"] = timed
+    if foldered:
+        result["source_folder"] = foldered
+        result["folders"] = list(folders)
     if rules in _NUMBERS_SHOWN:
         shown = {name: numbers_only(left[name], right[name]) for name in different}
         if any(shown.values()):
@@ -390,6 +487,19 @@ def _said_of_times(proof: dict) -> str:
     more = f" and {len(timed) - 1} more" if len(timed) > 1 else ""
     return (
         f"Google Test prints how long each test took. Those times differed in {timed[0]}{more} and were not compared. "
+    )
+
+
+def _said_of_folder(proof: dict) -> str:
+    """One sentence, with a space after it, for a result that read the build helper's folder as one place
+    ("" for any other result, so every other detail reads as it did)."""
+    named = proof.get("source_folder") or []
+    if not named:
+        return ""
+    more = f" and {len(named) - 1} more" if len(named) > 1 else ""
+    return (
+        f"{named[0]}{more} printed the name of the folder the build ran in, which is a different folder on each "
+        "machine. That name was not compared. "
     )
 
 
@@ -480,7 +590,11 @@ def describe(
             by_ctest: set = set()
             right = case_outputs(target.get("stages", []), rules, partly, by_ctest)
             again = second_outputs(original.get("stages", []), rules) if original and rules in _SECOND_RUN else None
-            proof = compare_outputs(left, right, names, partly, rules=rules, again=again, by_ctest=by_ctest)
+            # The two folders are kept with a result that needed them, so it reads as it was made.
+            folders = (target.get("output_comparison") or {}).get("folders")
+            proof = compare_outputs(
+                left, right, names, partly, rules=rules, again=again, by_ctest=by_ctest, folders=folders
+            )
             comparison = target.get("comparison") or {}
             if (
                 checks_passed
@@ -514,7 +628,12 @@ def describe(
                 heading = f"{passed}/{len(actual)} target checks passed on {target_name}"
             else:
                 heading = f"{passed}/{len(actual)} checks passed on {target_name}"
-            detail = _said_of_itself(proof, original_name, target_name) + _said_of_times(proof) + detail
+            detail = (
+                _said_of_itself(proof, original_name, target_name)
+                + _said_of_times(proof)
+                + _said_of_folder(proof)
+                + detail
+            )
     return dict(
         heading=heading,
         detail=detail,
