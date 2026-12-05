@@ -2,8 +2,8 @@
 
 Branch `claude/helper-v26`, 4 December 2026, on top of [a test that cannot find its library](missing-library.md).
 
-**v26 is written and self-tested. It is not installed, and no real build has run with it.** Installing it on
-the build repository needs the owner's yes. v26 holds everything v25 does.
+**v26 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
+v25 does. One real check ran with it that night: see "What the real run showed".
 
 ## Why
 
@@ -81,8 +81,8 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 
 ## What is proven
 
-Everything here ran on one computer with stand-ins. No project code ran, nothing was built on GitHub, and
-no AI was asked.
+Everything in this section ran on one computer with stand-ins. No project code ran, nothing was built on
+GitHub, and no AI was asked. The real run is in the next section.
 
 - **23 new self-tests** (`tests/test_helper_v26.py`). The stand-in for GitHub's machines runs the helper's
   own code, and leaves libraries in the build folder as a real build would.
@@ -108,11 +108,45 @@ no AI was asked.
   connected it offers the choice, and they hold the earlier behaviour for a helper before v26.
 - The stand-in now shows a script the path the helper gave each step.
 
+## What the real run showed
+
+One check, cJSON from Linux x64 to Windows x64, on GitHub's machines on 4 December 2026, with no AI request:
+4 builds.
+
+- **The original** built and passed its 22 tests on Linux.
+- **The clang-cl build stopped** on the project's `-Wall`, as before. The check offered Microsoft's compiler
+  and we chose it.
+- **The build with Microsoft's compiler** passed 19 tests, and 3 could not start. The check said so in words
+  and named them: json_patch_tests, old_utils_tests and misc_utils_tests, exit code 0xC0000135. It offered
+  the build's own library folders, and we chose that.
+- **The run with the build's libraries on the path: all 22 tests ran and all 22 passed.** The run's record
+  names the one folder that was added, `build`, where cJSON's build leaves its libraries. The plan shown
+  before the run named both choices, and we approved that one run.
+
+So on a real machine the three tests that could not start do start, and pass.
+
+**The check still did not match, and still says only "The target failed".** Nothing in the code or the tests
+is the reason. Two things are:
+
+- **The folder we put the source in.** cJSON's tests print the full name of their own source file with each
+  result. On Linux that begins `/tmp/mission-control-project/source/`, and on Windows
+  `C:\mission-control-project\source\`. Those folders are ours, not the project's. In 21 of the 22 tests
+  that is the only difference in what was printed, in 163 places on each side. With that folder read as one
+  place, and `\` as `/` in the name that follows it, every test printed exactly the same on both machines.
+  Not even the line endings differ.
+- **The `.exe` on the test programs** in the list of tests. A person may already accept that difference, but
+  only when it is the only kind in the run, and here it is not.
+
+Neither is offered to a person today, because the run has two kinds of difference at once. That is the next
+change, in the comparison and not in the helper.
+
 ## What is not proven
 
-- **No real run.** The first should be cJSON from Linux x64 to Windows x64: the original, the clang-cl build
-  that stops, the build with Microsoft's compiler, and the run with the build's libraries. That is 4 builds.
-- **Whether the three tests then pass.** They should be able to start. What they do after that is theirs.
+- **A real check that finished because of this choice.** cJSON went from 19 of 22 tests to 22 of 22, and
+  the check still stopped for the two reasons above. The sentence a finished check says about the library
+  folders has been seen only with stand-ins.
+- **Only one real project.** cJSON leaves its DLLs in the top of the build folder. A build that spreads them
+  over several folders was tried only with stand-ins.
 - **A library the build did not make.** A program that needs a DLL from somewhere else still cannot start,
   and the run says so as before.
 - **A program that picks up the wrong library.** If two folders of the build hold a DLL of the same name,
