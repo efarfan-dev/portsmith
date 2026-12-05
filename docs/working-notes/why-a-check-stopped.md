@@ -92,10 +92,18 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_why_a_che
 
 ## What is proven
 
-- **The six real checks of 5 December, read again.** We read their saved records through this branch,
+- **Two real checks stopped with the new words.** On 5 December 2026 we ran optional-lite and xml.c again
+  from Linux x64 through this branch, with helper v26 (1 build each, no AI request). Each stopped at its
+  original run, as before, and said why:
+  - optional-lite: "Original baseline did not pass. The plan names test-cpplatest, and CTest on the original
+    has no test of that name. The 4 it has all passed. Review the recorded evidence before continuing."
+  - xml.c: "Original baseline did not pass. 2 of 6 tests did not run on the original: xml-test-c-valgrind,
+    xml-test-cpp-valgrind. CTest could not find the program “valgrind”. Review the recorded evidence before
+    continuing."
+- **The six real checks of that afternoon, read again.** We read their saved records through this branch,
   without building anything. Each gets the sentence quoted above for it: optional-lite, span-lite, xml.c,
-  magic_enum, cxxopts, and tinyxml2 from its run's log on GitHub. The checks themselves keep the messages
-  they were saved with.
+  magic_enum, cxxopts, and tinyxml2 from its run's log on GitHub. Opened through this branch, the fifteen
+  checks of that afternoon that are in the workspace say what they said when they were saved.
 
 The rest ran on one computer with stand-ins.
 
@@ -118,8 +126,9 @@ The rest ran on one computer with stand-ins.
 
 ## What is not proven
 
-- **A real check that stops with these words.** The six were read again, not run again: the approved builds
-  were nearly used up.
+- **A real target run that stops with these words.** The two real runs above stopped at the original.
+  magic_enum and cxxopts, which stop at the target, were read again, not run again: 2 builds each.
+- **The helper's own error in a real message.** tinyxml2's was read from its run's log, not run again.
 - **Other shapes of the same troubles.** A step of ours other than the LLVM step is named by its step name
   only. A list of tests that differs in its properties is said to, and no more.
 - **Whether the words are clear to someone who was not there.** We wrote them for the cases we had dug out.
