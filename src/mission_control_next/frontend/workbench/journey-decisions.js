@@ -13,6 +13,7 @@ import { sourceDownload } from "../shared/english-source.js";
 import { executionLabel, foundSentence, localDiagnostic, sharedBaselineStatus, targetRuns } from "./workbench-view.js";
 import { targetTestScope } from "./journey-copy.js";
 import { baselineDecision, checkList, reviewCommands, targetCheckGroups } from "./baseline-controls.js";
+import { AHEAD_HEADING, AHEAD_NOTE, aheadKinds, targetRunOptions } from "./accept-ahead.js";
 
 export function createJourneyDecisions(journeyContext) {
   function addReviewDiff(box) {
@@ -261,11 +262,24 @@ export function createJourneyDecisions(journeyContext) {
           const pause = el("input"), choice = el("label",null,"review-failure-choice");
           pause.type="checkbox";
           choice.append(pause,el("span","Review a failed run before sending it to the provider."));
+          // What may be accepted now, before the run: nothing is ticked unless the person ticks it.
+          const ahead = aheadKinds(journeyContext.value, journeyContext.profiles).map(([kind, words]) => {
+            const tick = el("input"), row = el("label", null, "review-failure-choice");
+            tick.type = "checkbox";
+            row.append(tick, el("span", words));
+            return {kind, tick, row};
+          });
+          if (ahead.length) {
+            const group = el("fieldset", null, "accept-ahead");
+            group.append(el("legend", AHEAD_HEADING), el("p", AHEAD_NOTE), ...ahead.map(one => one.row));
+            modal.body.append(group);
+          }
           const footer = el("footer", null, "baseline-footer target-footer");
           modal.dialog.append(footer);
           footer.append(choice, button("Approve target build",async()=>{
             if (journeyContext.value.decision_hash!==reviewed) throw Error("The review changed. Reopen the target build review.");
-            if (await journeyContext.decide("test", "", pause.checked ? {review_failure:true} : undefined, reviewed)) modal.dialog.close();
+            const options = targetRunOptions(pause.checked, ahead.filter(one => one.tick.checked).map(one => one.kind));
+            if (await journeyContext.decide("test", "", options, reviewed)) modal.dialog.close();
           },"primary"));
         } else if (scope.repository) {
           modal.body.append(el("p","No runner is configured for "+journeyContext.envName(platform)+"."));
