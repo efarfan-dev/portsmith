@@ -406,6 +406,20 @@ def ir_command(argv,output):
     return [argv[0],*args,'-S','-emit-llvm','-O0','-g','-o',str(output)]
 
 
+def object_file(item,argv):
+    """The object file a compile command from CMake's database writes (None when the command names none).
+
+    CMake gives it as `output`. An older CMake does not, and the command itself then names it: after -o,
+    or joined to /Fo for clang-cl. It is relative to the folder the command runs in.
+    """
+    name=item.get('output')
+    if not name:
+        for i,arg in enumerate(argv):
+            if arg=='-o' and i+1<len(argv):name=argv[i+1]
+            elif arg[:3] in ('/Fo','-Fo') and len(arg)>3:name=arg[3:]
+    return Path(item['directory'])/name if name else None
+
+
 def emit_ir(root,mode=None,allowed=None):
     """Replay actual CMake compile database with Clang -S -emit-llvm.
 
@@ -430,9 +444,17 @@ def emit_ir(root,mode=None,allowed=None):
         # warning Clang has, and argh's Windows analysis stopped on 3 December for what it printed.
         result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'],keep_going=True)
         record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(),stderr=result['stderr'].decode(),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
+        # A file the project's own build did not compile is not part of what was built (v27). magic_enum has
+        # tests that must fail to compile; its build leaves them out, and on 5 December 2026 this step stopped
+        # at one on Windows, so the tests never ran. Such a file is recorded, marked, and the step goes on.
+        # A file the build did compile must still compile here, and a compile stopped for time or for what
+        # it printed still stops the step.
+        made=object_file(item,argv)
+        not_built=bool(record['exit_code']) and not record['reason'] and made is not None and not made.exists()
+        if not_built:record['not_built']=True
         records.append(record)
         print(ci.encode(record).decode(),end='')
-        if record['exit_code'] or record['reason']:
+        if (record['exit_code'] or record['reason']) and not not_built:
             return 1
     ci.require(records,'No production source Clang compile commands were found.')
     (ir/'commands.json').write_bytes(ci.encode(records))
@@ -630,7 +652,11 @@ def run(request,retained,original=None):
                 receipt = Path(argv[-1])
                 ci.require(not receipt.is_symlink(), 'Unsafe CTest result.')
                 within_storage(not receipt.exists() or receipt.stat().st_size <= ci.LIMITS['junit_bytes'], receipt.name)
-                stage['ctest_junit'] = receipt.read_text() if receipt.exists() else None
+                # CTest writes its results in UTF-8. Read with no encoding named, they were read in the machine's
+                # own: on Windows that is another one, and on 5 December 2026 tinyxml2's results stopped the helper
+                # there with no result at all (v27). A byte that is not UTF-8 is kept as its number (\x81), so two
+                # different bytes still read differently.
+                stage['ctest_junit'] = receipt.read_text(encoding='utf-8',errors='backslashreplace') if receipt.exists() else None
             # A check's second run (v24) decides nothing, so it stops nothing either.
             if step['phase'] not in ('check','repeat') and (stage['exit_code'] or stage['reason']):break
         if binary_before is not None:

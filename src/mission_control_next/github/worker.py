@@ -18,7 +18,9 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
-# Earlier releases that still run new checks. v25 runs every check v26 does, but cannot put the build's own
+# Earlier releases that still run new checks. v26 runs every check v27 does, but on Windows it stops with no
+# result when CTest's results hold text that is not in the machine's own encoding, and its LLVM step stops at
+# a file the project's own build does not compile. v25 also cannot put the build's own
 # library folders on the path of a Windows check. v24 also has one compiler on Windows:
 # a project that clang-cl's reading of -Wall stops cannot be built there with Microsoft's own. v23 also runs
 # each check of the original once, so output that changes by itself is not known. v22 also lets CTest keep 1,024 bytes
@@ -26,6 +28,7 @@ import mission_control_next.github.wire as wire
 # CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
 # too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
 # those too, has smaller limits, and runs up to ten chosen tests.
+V26 = "native-windows-library-path-v26"
 V25 = "native-microsoft-compiler-v25"
 V24 = "native-tests-run-twice-v24"
 V23 = "native-whole-test-output-v23"
@@ -34,6 +37,7 @@ V21 = "native-more-projects-v21"
 V19 = "native-larger-projects-v19"
 V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V26: "worker_windows_library_path_v26.zip",
     V25: "worker_microsoft_compiler_v25.zip",
     V24: "worker_tests_run_twice_v24.zip",
     V23: "worker_whole_test_output_v23.zip",
