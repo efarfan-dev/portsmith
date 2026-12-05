@@ -5,7 +5,7 @@ import { environmentName } from "../shared/environments.js";
 import { get, action } from "../shared/api-client.js";
 import { el, link, notice, button, dialog } from "../shared/ui.js";
 import { mountShell } from "../shared/app-shell.js";
-import { projectRow, historyRow, outcomeTracks } from "./library-rows.js";
+import { projectRow, historyRow, outcomeTracks, resultHeading } from "./library-rows.js";
 mountShell();
 const content=document.querySelector("#library-content");
 const tools=document.querySelector("#library-tools");
@@ -240,10 +240,9 @@ async function historyEntry(id){
   title.classList.remove("collection-title");
   title.textContent=row.name;
   const back=link("All run history","/projects.html#history");
-  const provider={codex:"Codex",claude:"Claude"}[row.provider] || row.provider || "Provider unspecified";
   document.title=row.name+" · Run history · Portsmith";
   const summary=el("section",null,"result-summary");
-  summary.append(el("h2",(row.recorded_outcome?.heading || row.outcome)),el("p",provider+" · "+new Date(row.date).toLocaleString()));
+  summary.append(...resultHeading(row));
   if(row.source_available) {
     const workbench=link("Open source, checks and downloads","/journey.html?"+new URLSearchParams({project:row.project,journey:row.id}));
     workbench.className="result-workbench-link";
