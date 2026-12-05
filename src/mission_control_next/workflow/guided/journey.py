@@ -657,6 +657,84 @@ ACCEPTED_SHORT = {
     "numbers": "Only printed numbers differ",
 }
 ACCEPTED_HEADING = "{short} on {target} · accepted"
+# A person who approves a target run may say then that one of these, alone, is accepted for that run. On
+# 5 December 2026 the first real check to finish on Windows after two choices (cJSON) took a third: the .exe
+# on its test programs, which every Windows run of it will have. Windows writes line endings and program
+# names its own way, and a person who knows that should not be stopped for it each time. The comparison is
+# as exact as before: the run did not match, the result says which difference it had, and who accepted it
+# and when. Numbers are not among these: they need a reason, and a wrong answer can be a number too.
+ACCEPTED_AHEAD = ("line_endings", "program_suffix")
+AHEAD_REFUSED = (
+    "Before a run, only these can be accepted: line endings, and the .exe on the project's own test programs. "
+    "Not numbers, and not in a check shared with a model comparison."
+)
+ACCEPTED_BEFORE = (
+    "{actor} said before the run that a difference only in {what} is accepted. "
+    "The target differs from the original only in that, in {checks}."
+)
+ACCEPTED_BEFORE_MESSAGE = "The only difference is one accepted before the run. Preparing downloads."
+
+
+def _kinds_accepted_ahead(decision: str, root: Any, options: Any) -> list[str]:
+    """The kinds of difference a person accepts with this approval of a target run, before it runs ([] when
+    none is named). Raises unless each is a kind that may be accepted ahead, named once, in an approval of a
+    target run that is not shared with a model comparison."""
+    if not isinstance(options, dict) or "accept_if_only" not in options:
+        return []
+    named = options["accept_if_only"]
+    if (
+        decision != "test"
+        or root["document"].get("comparison_parent")
+        or not isinstance(named, list)
+        or not named
+        or any(not isinstance(kind, str) or kind not in ACCEPTED_AHEAD for kind in named)
+        or len(set(named)) != len(named)
+    ):
+        raise ValueError(AHEAD_REFUSED)
+    return [kind for kind in ACCEPTED_AHEAD if kind in named]
+
+
+def _finished_as_accepted_before(workspace: Path, root: Any, value: Any, result: Any) -> bool:
+    """Take a target run that did not match to its downloads when its one difference was accepted by the person
+    who approved it, before it ran. Nothing waits and no model is asked. False for any other run."""
+    approval = next(
+        (
+            r
+            for r in reversed(_saved(workspace, root, "journey-decision"))
+            if r["document"]["decision"] == "test" and r["document"]["source_revision"] == value["candidate_revision"]
+        ),
+        None,
+    )
+    before = _accepted_before_the_run(workspace, root, result, approval)
+    if not before:
+        return False
+    # A run that stops a check records which of its checks differ only this way, and the Checks view reads
+    # that to say why a check counts as different. This run does not stop, so the same record is kept here.
+    recorded = {k: v for k, v in _target_failure_words(workspace, root, result)[1].items() if k == before["kind"]}
+    _event(
+        workspace,
+        root,
+        "packaging",
+        ACCEPTED_BEFORE_MESSAGE,
+        candidate_revision=value["candidate_revision"],
+        changed=value["state"].get("changed", False),
+        test_result=result,
+        accepted_difference=before,
+        **recorded,
+    )
+    return True
+
+
+def _accepted_before_the_run(workspace: Path, root: Any, result: Any, approval: Any) -> Any:
+    """For a target run whose every difference is one kind its approval accepted ahead: that kind, the run's
+    record, the checks concerned and the approval's record. None for any other run."""
+    kinds = ((approval or {}).get("document") or {}).get("accept_if_only") or []
+    if not kinds or root["document"].get("comparison_parent") or not result or not result.get("authenticated"):
+        return None
+    found = harmless_difference(workspace, root, result)
+    if not found or found["kind"] not in kinds or found["kind"] not in ACCEPTED_AHEAD:
+        return None
+    return dict(kind=found["kind"], record=found["record"], checks=found["checks"], said_before=approval["id"])
 
 
 def harmless_difference(workspace: Path, root: Any, result: Any) -> Any:
@@ -782,7 +860,7 @@ def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
         return
     from mission_control_next.reports.outcomes import platform_name
 
-    said = ACCEPTED.format(
+    said = (ACCEPTED_BEFORE if accepted.get("before_the_run") else ACCEPTED).format(
         actor=accepted["actor"], what=ACCEPTABLE[accepted["kind"]], checks=", ".join(accepted["checks"])
     )
     if accepted["reason"]:
@@ -793,6 +871,8 @@ def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
     value["recorded_outcome"]["accepted_difference"] = dict(
         kind=accepted["kind"], checks=accepted["checks"], chosen_by=accepted["actor"]
     )
+    if accepted.get("before_the_run"):
+        value["recorded_outcome"]["accepted_difference"]["before_the_run"] = True
     names = (platform_name((value.get("plan") or {}).get("original")), platform_name(root["document"].get("target")))
     detail = _without_output_starts(value["recorded_outcome"].get("detail", ""), names)
     value["recorded_outcome"]["detail"] = (detail + " " + said).strip()
@@ -1291,15 +1371,32 @@ def _add_difference_a_person_accepts(
     if offered:
         # `what` is the words for the kind, so the page says the same thing the result will.
         value["acceptable_difference"] = dict(offered, what=ACCEPTABLE[offered["kind"]])
+    # The latest acceptance: one made after a run stopped the check, or one said when a run was approved.
     taken = next(
         (
             r
             for r in reversed(records)
-            if r["kind"] == "journey-decision" and r["document"]["decision"] == "accept_difference"
+            if (r["kind"] == "journey-decision" and r["document"]["decision"] == "accept_difference")
+            or (r["kind"] == "journey-state" and (r["document"].get("accepted_difference") or {}).get("said_before"))
         ),
         None,
     )
-    if taken:
+    if taken and taken["kind"] == "journey-state":
+        ahead = taken["document"]["accepted_difference"]
+        approval = next(
+            (r for r in records if r["id"] == ahead["said_before"] and r["kind"] == "journey-decision"), None
+        )
+        if approval and ahead["kind"] in (approval["document"].get("accept_if_only") or []):
+            value["accepted_difference"] = dict(
+                kind=ahead["kind"],
+                record=ahead["record"],
+                checks=ahead["checks"],
+                decision=approval["id"],
+                actor=approval["document"]["actor"],
+                reason="",
+                before_the_run=True,
+            )
+    elif taken:
         value["accepted_difference"] = dict(
             taken["document"]["accepted_difference"],
             decision=taken["id"],
@@ -1734,6 +1831,7 @@ def _decide(
     if decision == "run_with_build_libraries" and (not value.get("build_libraries") or feedback or options):
         raise ValueError(LIBRARIES_REFUSED)
     offered = _difference_being_accepted(decision, value, options, feedback)
+    ahead = _kinds_accepted_ahead(decision, root, options)
     imported = None
     if decision == "baseline_import":
         from mission_control_next.workflow.guided.portable_baseline import selected
@@ -1775,6 +1873,9 @@ def _decide(
     )
     if decision == "test" and options and options.get("review_failure") is True:
         doc["review_failure"] = True
+    if ahead:
+        # Said when this run was approved: one of these alone is accepted for it.
+        doc["accept_if_only"] = ahead
     if stage == "baseline" and connection is None:
         doc["local_analysis_only"] = True
     if imported:
@@ -2965,6 +3066,8 @@ def advance(
                         changed=value["state"].get("changed", False),
                         test_result=result,
                     )
+                elif _finished_as_accepted_before(workspace, root, value, result):
+                    pass
                 else:
                     from mission_control_next.reports import journey_report
 

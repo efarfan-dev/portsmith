@@ -56,6 +56,10 @@ button.delete-confirm {border-color:#926860;color:#ffb9ac;background:#271d1b;}
 .dialog-body .review-failure-choice input[type=checkbox] {appearance:auto;display:block;width:18px;height:18px;min-height:0;padding:0;margin:2px 0 0;accent-color:var(--signal);cursor:pointer;}
 .review-failure-choice input:focus-visible {outline:2px solid var(--signal);outline-offset:3px;}
 @media(forced-colors:active) {.review-failure-choice input:focus-visible {outline-color:Highlight;}}
+/* What a person may accept as they approve a target run: set apart from the commands above it. */
+.dialog-body .accept-ahead {min-width:0;margin:24px 0 0;padding:0;border:0;}
+.dialog-body .accept-ahead legend {padding:0;font-weight:600;}
+.dialog-body .accept-ahead p {margin:8px 0 6px;color:var(--muted);}
 @media(min-width:720px) {.guided-app .project-header {display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;}}
 @media(max-width:900px) {.intake-grid {grid-template-columns:minmax(0,1fr);gap:44px;}.guided-setup .intake-grid #recent-work {max-width:620px;}}
 @media (max-width:820px) {.saved-list .delete-project {grid-column:2;grid-row:1 / span 2;align-self:start;}.guided-app #journey-layout .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) > .working-area {height:max(360px,63dvh);}}
