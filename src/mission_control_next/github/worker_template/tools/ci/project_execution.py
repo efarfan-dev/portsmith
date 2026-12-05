@@ -351,6 +351,18 @@ def clang_runtime_libpath(env,triple):
 CLANG_NAMES=('clang','clang++','clang-17','clang++-17','clang-18','clang++-18','clang-20','clang++-20','clang.exe','clang++.exe')
 
 
+def build_library_folders(root):
+    """The folders of the build that hold libraries (.dll) the build itself made, for the path of a Windows check (v26).
+
+    On Linux a build writes into each program where its libraries are. On Windows nothing does, and a
+    program whose library is in another folder of the build cannot start (exit code 0xC0000135). Only
+    folders inside the build folder are given, in a fixed order, and at most the reviewed number.
+    """
+    build=(root/'build').resolve()
+    found=sorted({str(p.parent.resolve()) for p in build.rglob('*') if p.suffix.lower()=='.dll' and p.is_file() and p.resolve().is_relative_to(build)})
+    return found[:ci.LIMITS['windows_library_folders']]
+
+
 def clang_driver(program):
     """Which Clang driver a compile command runs: 'clang', 'clang++' or 'clang-cl'; None for anything else.
 
@@ -576,9 +588,14 @@ def run(request,retained,original=None):
     stages, binary_before, failure = [], None, None
     names = binary_names(runner['config'], actual, analysis=phase == 'target-analysis')
     retained_files, omissions, added = {}, [], {}
+    # A person chose, for this check, that a Windows check also finds the libraries the build itself made (v26).
+    wants_libraries=actual['os']=='windows' and runner['config']['build'].get('library_path')=='build'
+    library_folders=None
     try:
         for step in ci.approved_steps(request):
             checked_source(root, source)
+            if wants_libraries and library_folders is None and step['phase'] in ('inventory', 'check', 'repeat'):
+                library_folders=build_library_folders(root)
             if step['phase'] in ('inventory', 'check', 'repeat'):
                 observed = binary_digests(root, names)
                 if binary_before is None:
@@ -587,7 +604,8 @@ def run(request,retained,original=None):
             seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase'] in ('check','repeat') else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
             argv=step['argv']
-            result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
+            step_env=dict(env,PATH=os.pathsep.join([*library_folders,env.get('PATH','')])) if library_folders and step['phase'] in ('inventory','check','repeat') else env
+            result=invoke(argv,step_env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
             stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
             stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
             for stream in ('stdout','stderr'):
@@ -644,7 +662,7 @@ def run(request,retained,original=None):
         dependency_result=dict(previous['dependencies'],state='Retained build; no dependency reinstall',setup_run=request['build']['run_id'],configuration_sha256=runner['config_sha256'])
     if cache is not None:dependency_result['package_cache']=cache
     report=dict(profile=ci.PROFILE,request=request,build_input='retained-binary' if phase=='target-verify' else 'source',dependencies=dependency_result,
-        response=dict(source_sha256=p['source_sha256'],source_manifest_after=p['manifest'],plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime))
+        response=dict(source_sha256=p['source_sha256'],source_manifest_after=p['manifest'],plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime,build_library_path=[Path(f).relative_to(root.resolve()).as_posix() for f in library_folders or []] if wants_libraries else None))
     if added:
         report['response']['source_added'] = ci.manifest(added)
     if omissions:

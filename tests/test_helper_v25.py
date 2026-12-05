@@ -33,10 +33,21 @@ from test_whole_check import StandInModel
 
 from mission_control_next.baseline_creation import observations
 from mission_control_next.github import wire, worker
+from mission_control_next.storage.identities import sha256
 from mission_control_next.workflow.guided import journey
 
 V25 = "native-microsoft-compiler-v25"
 V24 = "native-tests-run-twice-v24"
+# v25 as it was installed on the build repository on 4 December 2026. It was archived when v26 was written.
+INSTALLED_V25 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "9880d8537d07e57011f1834cc17a388ff91e14510716663c2c3ae4daf3b72b47",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "5d572b7ca536f3489f8ccdf61cf657011d002be7e5df09b5c475c14e85fac168",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 WINDOWS, WINDOWS_ARM, LINUX = (wire.PLATFORMS[key] for key in ("windows-x64", "windows-arm64", "linux-x64"))
 
 
@@ -53,18 +64,26 @@ def plain():
 
 
 class TheRelease(unittest.TestCase):
-    def test_v25_is_new_and_v24_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V25)
-        self.assertNotIn(V25, worker.ARCHIVES)
+    def test_v25_and_v24_are_archives_and_v25_is_kept_exactly_as_it_was_installed(self):
+        """When this was written v25 was the newest helper. v26 came after it, so v25 is an archive too."""
+        self.assertIn(V25, worker.ARCHIVES)
         self.assertIn(V24, worker.ARCHIVES)
+        self.assertEqual(released(V25).WORKER_RELEASE, V25)
+        files = worker.bundle("owner/repo", release=V25)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V25)
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V25)
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V24).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v24 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(windows_compilers=2))
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v25 = released(V24).LIMITS, released(V25).LIMITS
+        self.assertEqual({k: v for k, v in with_v25.items() if k in before}, before, "no limit of v24 changed")
+        self.assertEqual({k: v for k, v in with_v25.items() if k not in before}, dict(windows_compilers=2))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v25}, with_v25, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v24 is still known")
+        self.assertIn(with_v25, wire.EARLIER_LIMITS, "and one made for v25")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
 
@@ -211,7 +230,7 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
         _, config = plain()
         request, report = self.run_windows(with_msvc(config))
         environment = report["environment"]
-        self.assertEqual((environment["worker_release"], environment["driver"]), (V25, "cl"))
+        self.assertEqual((environment["worker_release"], environment["driver"]), (wire.WORKER_RELEASE, "cl"))
         self.assertIn("-DCMAKE_C_COMPILER=cl", by_name(report["response"]["stages"])["configure"])
         self.assertTrue(environment["tools"]["cl"]["version"].startswith("Microsoft (R) C/C++ Optimizing Compiler"))
         self.assertEqual(environment["clang_runtime_libpath"], [], "Clang's runtime is not put on the linker's path")

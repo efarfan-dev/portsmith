@@ -52,7 +52,11 @@ _V24 = dict(_V23, original_test_runs=2)
 # v25 can build a Windows CMake project with Microsoft's own compiler, when a person chooses that for a check.
 # clang-cl calls itself Clang, so a project that adds -Wall for Clang gets every warning there is: cJSON's
 # -Werror then stopped its build, and argh's build printed more than a log holds.
-LIMITS = dict(_V24, windows_compilers=2)
+_V25 = dict(_V24, windows_compilers=2)
+# v26 can run a Windows check with the build's own library folders on its path, when a person chooses that.
+# On Linux a build writes into each program where its libraries are; on Windows nothing does, and three of
+# cJSON's 22 tests could not start there (exit code 0xC0000135). At most this many folders are added.
+LIMITS = dict(_V25, windows_library_folders=32)
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -64,7 +68,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-microsoft-compiler-v25'
+WORKER_RELEASE = 'native-windows-library-path-v26'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -486,7 +490,7 @@ def configuration(files, value, *, earlier=False):
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
     b, d = value['build'], value['dependencies']
-    require(set(b)-{'options','compiler'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(set(b)-{'options','compiler','library_path'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
     # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
     require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
@@ -511,6 +515,8 @@ def configuration(files, value, *, earlier=False):
         require(b['system']=='cmake' and d['manifest']=='vcpkg.json' and 'vcpkg.json' in files and metadata.get('baseline')==d['tool_version'] and metadata['pinned'], 'vcpkg execution requires its exact existing builtin-baseline commit and root CMake.')
     # Microsoft's own compiler for the Windows build (v25): no sanitizer, no LLVM, and a harness is Clang's, so a plain CMake project only.
     require('compiler' not in b or (b['compiler']=='msvc' and b['system']=='cmake' and d['manager']=='none' and not value.get('test_harnesses') and not value.get('build_modes')),"Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or vcpkg and has no test harness or build mode of ours.")
+    # A Windows check with the build's own library folders on its path (v26): only the build's, and only for a CMake project.
+    require('library_path' not in b or (b['library_path']=='build' and b['system']=='cmake'),"Only the build's own library folders can be put on the path of a Windows check, for a CMake project.")
     modes=value.get('build_modes',[])
     require(isinstance(modes,list) and len(modes)<=3,'Review at most3 optimization/sanitizer modes.')
     for mode in modes:
@@ -813,6 +819,7 @@ def validate(value,*,historical=True):
     if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
     require('compiler' not in r['config']['build'] or 'windows_compilers' in r['limits'],"This request names Microsoft's compiler, which its build helper does not have.")
+    require('library_path' not in r['config']['build'] or 'windows_library_folders' in r['limits'],"This request asks for the build's library folders on a check's path, which its build helper cannot do.")
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')

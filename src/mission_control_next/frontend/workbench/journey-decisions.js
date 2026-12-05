@@ -375,6 +375,11 @@ export function createJourneyDecisions(journeyContext) {
       if (journeyContext.value.microsoft_compiler)
         controls.append(journeyContext.tip(journeyContext.action("Build with Microsoft's compiler", "build_with_microsoft_compiler", true),
           "Build on Windows again with Microsoft's compiler, as the project's own Windows users do. That build has no sanitizer, and the result will say so."));
+      // Windows checks that could not start for a library of the build's own can be run again with the
+      // build's library folders on their path (build helper v26). A person asks for it.
+      if (journeyContext.value.build_libraries)
+        controls.append(journeyContext.tip(journeyContext.action("Run with the build's libraries", "run_with_build_libraries", true),
+          "Run the Windows checks again with the build's own library folders on their path, as a Linux build does for its programs. The result will say so."));
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());
         controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue && !harmless));
