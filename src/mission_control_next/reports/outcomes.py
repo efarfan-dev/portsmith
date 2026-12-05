@@ -60,6 +60,59 @@ def check_statuses(doc: dict) -> list:
     return checks
 
 
+# Windows ends a program with this exit code when it cannot find a library (.dll) the program needs
+# (STATUS_DLL_NOT_FOUND), and CTest writes it as the test's failure. On 4 December 2026 three of cJSON's 22
+# tests ended this way on Windows x64: they use a library of cJSON's own that the build had put in another
+# folder. The run said only "The target failed".
+_DLL_NOT_FOUND = (0xC0000135, 0xC0000135 - (1 << 32))
+_CTEST_DLL_NOT_FOUND = re.compile(r"\AExit code 0xc0000135\s*\Z", re.IGNORECASE)
+
+
+def could_not_start(target: Any) -> dict:
+    """For a run that built, and in which every check that failed could not start because Windows did not find
+    a library: the names of those checks, and how many other checks ran. {} for any other run.
+
+    A check that failed any other way makes it {}: then the run failed for more than this.
+    """
+    stages = (target or {}).get("stages", [])
+    missing: list = []
+    others = 0
+    for stage in stages:
+        if stage.get("phase") != "check":
+            if stage.get("exit_code") not in (None, 0) or stage.get("reason"):
+                return {}
+            continue
+        xml = stage.get("ctest_junit")
+        if not xml:
+            if stage.get("exit_code") in _DLL_NOT_FOUND:
+                missing.append(stage.get("name"))
+            elif stage.get("exit_code") not in (None, 0) or stage.get("reason"):
+                return {}
+            else:
+                others += 1
+            continue
+        if len(xml.encode()) > JUNIT_BYTES or "<!" in xml:
+            return {}
+        try:
+            cases = list(ElementTree.fromstring(xml).iter("testcase"))
+        except ElementTree.ParseError:
+            return {}
+        for case in cases:
+            failures = case.findall("failure")
+            failed = bool(failures) or case.find("error") is not None or case.get("status") == "fail"
+            if not failed:
+                others += 1
+            elif (
+                failures
+                and case.find("error") is None
+                and all(_CTEST_DLL_NOT_FOUND.match(f.get("message") or "") for f in failures)
+            ):
+                missing.append(case.get("name"))
+            else:
+                return {}
+    return dict(checks=missing, others=others) if missing else {}
+
+
 # What CTest writes where it kept only part of a test's output. The last one is what the CMake that
 # Portsmith pins really writes; a real check of tinyxml2 from Linux to Windows showed that it was not
 # recognised, so two outputs cut off at 1,024 bytes were compared and called different.
