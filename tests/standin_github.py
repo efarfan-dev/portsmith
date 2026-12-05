@@ -156,7 +156,8 @@ def produce(request, run_id, script, artifacts):
             times = asked[tuple(argv)] = asked.get(tuple(argv), 0) + 1
             step = same[min(times, len(same)) - 1] if same else None
             if step is not None:
-                step = dict(step, keep_going=keep_going)  # so a script can see how the helper asked for it
+                # So a script can see how the helper asked for it, and the path it gave the step (helper v26).
+                step = dict(step, keep_going=keep_going, path=env.get("PATH", ""))
             outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)
             return dict(
                 exit_code=outcome.exit_code,

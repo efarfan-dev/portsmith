@@ -26,6 +26,7 @@ from test_whole_check import StandInModel
 from mission_control_next.reports import outcomes
 from mission_control_next.workflow.guided import journey
 
+V25 = "native-microsoft-compiler-v25"
 # What CTest wrote for one of the three, in the real run.
 NOT_FOUND = "Exit code 0xc0000135\n"
 
@@ -244,7 +245,8 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(state["stage"], "attention")
         self.assertTrue(state["message"].startswith(self.SAID), state["message"])
         self.assertIn("The other %d ran." % (len(TEST_NAMES) - 2), state["message"])
-        self.assertTrue(state["message"].endswith(accept.CONNECT_OR_KEEP), state["message"])
+        # Since helper v26 the check also offers to run them with the build's library folders on their path.
+        self.assertTrue(state["message"].endswith(journey.LIBRARIES_OR_CONNECT), state["message"])
         self.assertFalse(self.target(value)["document"]["passed"], "the verdict is the same")
         self.assertNotIn("acceptable_difference", value, "there is nothing here for a person to accept")
 
@@ -254,11 +256,26 @@ class AWholeCheck(unittest.TestCase):
         self.assertTrue(value["state"]["message"].endswith(accept.REVIEW))
         self.assertEqual(value["state"]["missing_library"]["checks"], LOST)
 
-    def test_with_a_model_chosen_the_model_is_still_asked(self):
-        """Where the build puts a library is something a change to the project can put right."""
+    def test_with_a_model_chosen_and_a_helper_before_v26_the_model_is_still_asked(self):
+        """Where the build puts a library is something a change to the project can put right. This said the
+        model is always asked. With helper v26 the check waits for the person first, who can ask for the checks
+        to be run with the build's own libraries on their path; that is held in test_helper_v26."""
+        from test_remote_build import released
+
         model = StandInModel(accept.no_change)
-        self.start("windows-x64", two_tests_cannot_start_on_windows, model=model)
+        with patch.object(journey, "connected_limits", return_value=dict(released(V25).LIMITS)):
+            value = self.start("windows-x64", two_tests_cannot_start_on_windows, model=model)
         self.assertEqual(len(model.requests), 2, "asked before the target run, and again after it failed")
+        self.assertNotIn("build_libraries", value["state"])
+
+    def test_with_a_helper_before_v26_the_check_stops_as_it_did(self):
+        from test_remote_build import released
+
+        with patch.object(journey, "connected_limits", return_value=dict(released(V25).LIMITS)):
+            value = self.start("windows-x64", two_tests_cannot_start_on_windows)
+        self.assertTrue(value["state"]["message"].startswith(self.SAID), value["state"]["message"])
+        self.assertTrue(value["state"]["message"].endswith(accept.CONNECT_OR_KEEP), value["state"]["message"])
+        self.assertNotIn("build_libraries", value)
 
     def test_a_real_failure_beside_them_is_called_what_it_always_was(self):
         value = self.start("windows-x64", a_real_failure_too)

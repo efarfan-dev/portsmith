@@ -82,7 +82,12 @@ _V24 = dict(_V23, original_test_runs=2)
 # The Clang used on Windows, clang-cl, calls itself Clang, so a project that adds -Wall for Clang gets every
 # warning there is: cJSON's -Werror then stopped its build, and argh's build printed more than a log holds.
 # The people who build those projects on Windows use Microsoft's compiler and never meet this.
-LIMITS = dict(_V24, windows_compilers=2)
+_V25 = dict(_V24, windows_compilers=2)
+# v26 can run a Windows check with the build's own library folders on its path, when a person chooses that
+# for a check. On Linux a build writes into each program where its libraries are; on Windows nothing does. On
+# 4 December 2026 three of cJSON's 22 tests could not start on Windows (exit code 0xC0000135): they use a DLL
+# of cJSON's own that the build had put in another folder. At most this many folders are added.
+LIMITS = dict(_V25, windows_library_folders=32)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -122,7 +127,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # passing test prints. A request made for one of them keeps its limits and that command (`whole_output`).
 # v23 ran each check of the original once: a request made for it keeps its limits and has no second runs.
 # v24 builds and tests as v25 does, and knows one compiler on Windows: a request made for it names no other.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24)
+# v25 builds and tests as v26 does, and leaves the path of a Windows check as it finds it.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -130,7 +136,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-microsoft-compiler-v25"
+WORKER_RELEASE = "native-windows-library-path-v26"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -685,7 +691,7 @@ def configuration(files, value, *, earlier=False):
     )
     b, d = value["build"], value["dependencies"]
     require(
-        set(b) - {"options", "compiler"}
+        set(b) - {"options", "compiler", "library_path"}
         == {"system", "target", "executable", "sources", "include_dirs", "c_standard", "cxx_standard", "definitions"},
         "Unknown build configuration fields.",
     )
@@ -789,6 +795,12 @@ def configuration(files, value, *, earlier=False):
         ),
         "Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or "
         "vcpkg and has no test harness or build mode of ours.",
+    )
+    # A Windows check with the build's own library folders on its path (helper v26). Only the build's: the one
+    # value there is names the build folder, and a CMake build is the only kind that makes such libraries here.
+    require(
+        "library_path" not in b or (b["library_path"] == "build" and b["system"] == "cmake"),
+        "Only the build's own library folders can be put on the path of a Windows check, for a CMake project.",
     )
     modes = value.get("build_modes", [])
     require(isinstance(modes, list) and len(modes) <= 3, "Review at most3 optimization/sanitizer modes.")
@@ -1629,6 +1641,11 @@ def validate(value, *, historical=True):
     require(
         "compiler" not in r["config"]["build"] or "windows_compilers" in r["limits"],
         "This request names Microsoft's compiler, which its build helper does not have.",
+    )
+    # Nor may a request made for a helper before v26 ask for the build's library folders on a check's path.
+    require(
+        "library_path" not in r["config"]["build"] or "windows_library_folders" in r["limits"],
+        "This request asks for the build's library folders on a check's path, which its build helper cannot do.",
     )
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):
