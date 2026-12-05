@@ -61,6 +61,18 @@ def outcome(value: dict) -> str:
             % ("1 check" if len(by_itself) == 1 else "%d checks" % len(by_itself))
         )
     timed = ((tested or {}).get("output_comparison") or {}).get("test_times") or []
+    foldered = ((tested or {}).get("output_comparison") or {}).get("source_folder") or []
+    if tested and tested.get("matched") and foldered:
+        # The build helper's own folder has a different name on each machine (comparison rules v7).
+        both = sorted(set(timed) | set(foldered))
+        return "Recorded baseline and target checks matched · %s not compared in %s" % (
+            (
+                "the times Google Test prints and the name of the build folder were"
+                if timed
+                else "the name of the build folder was"
+            ),
+            "1 check" if len(both) == 1 else "%d checks" % len(both),
+        )
     if tested and tested.get("matched") and timed:
         # Google Test prints how long each test took. Those times were left out (comparison rules v6).
         return "Recorded baseline and target checks matched · the times Google Test prints were not compared in %s" % (

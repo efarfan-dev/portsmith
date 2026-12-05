@@ -27,6 +27,14 @@ export function checkPairs(value, readCases=namedChecks) {
   const actual=readCases(target), decisions=new Map(), suites=new Map();
   for(const run of [base?.document,target]) for(const [name,suite] of Object.entries(run?.suites || {}))
     suites.set(name,suite.names);
+  // Suites of this run whose only difference is the .exe on a test's own program (recorded by the run itself,
+  // so a check saved before that was said reads as it did), and the tests in them that it is true of.
+  const suffixSuites=new Set(value.program_suffix?.[targetRecord?.id] || []), onlySuffix=new Set();
+  const withoutExe=entry=>{
+    const program=entry?.command?.[0];
+    return typeof program==='string' && program.endsWith('.exe')
+      ? {...entry,command:[program.slice(0,-4),...entry.command.slice(1)]} : entry;
+  };
   if(bound)for(const check of proof.checks || []){
     if(!check.expected?.names){
       if(check.output_available!==false || !check.inventory_matched)
@@ -40,6 +48,9 @@ export function checkPairs(value, readCases=namedChecks) {
       const left=original.get(name),right=actual.get(name),targetIndex=positions.get(name);
       const sameCase=targetIndex===index && (check.fields?.inventory===true ||
         JSON.stringify(expected.inventory[index])===JSON.stringify(observed.inventory[targetIndex]));
+      if(!sameCase && targetIndex===index && suffixSuites.has(check.name) && left==='Passed' && right==='Passed' &&
+        JSON.stringify(withoutExe(expected.inventory[index]))===JSON.stringify(withoutExe(observed.inventory[targetIndex])))
+        onlySuffix.add(name);
       if(!sameCase || (left && right && left!==right))decisions.set(name,'different');
       else if(left==='Passed' && right==='Passed')decisions.set(name,'matched');
     }
@@ -78,11 +89,16 @@ export function checkPairs(value, readCases=namedChecks) {
   const byItself=outputProof?.changes_by_itself || {};
   // Checks in which the times Google Test prints for each test differed, and were not compared.
   const testTimes=new Set(outputProof?.test_times || []);
+  // Checks that printed the name of the folder the build ran in, which differs by machine and was not compared.
+  const sourceFolder=new Set(outputProof?.source_folder || []);
   return [...names].map(name=>({name,original:original.get(name)||null,target:actual.get(name)||null,
     status:decisions.get(name)||'open',
     ...(endings.has(name) && decisions.get(name)==='different' ? {lineEndings:true} : {}),
     ...(byItself[name]?.length && decisions.get(name)!=='different' ? {byItself:byItself[name]} : {}),
-    ...(testTimes.has(name) && decisions.get(name)!=='different' ? {testTimes:true} : {}),...(a.has(name) || b.has(name) ? {
+    ...(testTimes.has(name) && decisions.get(name)!=='different' ? {testTimes:true} : {}),
+    ...(sourceFolder.has(name) ? {sourceFolder:true} : {}),
+    ...(onlySuffix.has(name) && decisions.get(name)==='different' && !(outputProof?.different || []).includes(name) &&
+      !(outputProof?.not_kept || []).includes(name) ? {programSuffix:true} : {}),...(a.has(name) || b.has(name) ? {
       input:b.get(name)?.input || a.get(name)?.input || '',
       originalInput:a.get(name)?.input || '',targetInput:b.get(name)?.input || '',
       originalOutput:a.get(name)?.text || '',targetOutput:b.get(name)?.text || ''}: {})}));
@@ -90,6 +106,25 @@ export function checkPairs(value, readCases=namedChecks) {
 export const LINE_ENDINGS_LABEL = "Line endings differ";
 export const BY_ITSELF_LABEL = "Matched · part not compared";
 export const TEST_TIMES_LABEL = "Matched · times not compared";
+export const SOURCE_FOLDER_LABEL = "Matched · folder name not compared";
+const SOURCE_FOLDER = "This check printed the name of the folder the build ran in. That folder is Portsmith's and has a different name on each machine, such as “/tmp/mission-control-project” and “C:\\mission-control-project”, so its name was not compared.";
+export const SOURCE_FOLDER_NOTE = SOURCE_FOLDER + " Everything else this check printed was compared, and is the same.";
+// For a check that counts as different for another reason: the folder's name is not that reason.
+export const SOURCE_FOLDER_ASIDE = SOURCE_FOLDER + " It is not why this check counts as different.";
+export function sourceFolderNote(row) {
+  return row.status === "different" ? SOURCE_FOLDER_ASIDE : SOURCE_FOLDER_NOTE;
+}
+export const PROGRAM_SUFFIX_LABEL = "Only the .exe differs";
+export const PROGRAM_SUFFIX_NOTE = "Windows adds .exe to the name of this test's own program, so the list of tests is not the same on the two machines. Nothing else about this check differs: it passed on both. The comparison is exact, so it still counts as different.";
+// The words beside a check's name. A check that counts as different says why where the run recorded why.
+export function comparisonWords(row) {
+  if (row?.lineEndings) return LINE_ENDINGS_LABEL;
+  if (row?.programSuffix) return PROGRAM_SUFFIX_LABEL;
+  if (row?.byItself) return BY_ITSELF_LABEL;
+  if (row?.testTimes) return TEST_TIMES_LABEL;
+  if (row?.sourceFolder && row.status === "matched") return SOURCE_FOLDER_LABEL;
+  return null;
+}
 export const TEST_TIMES_NOTE = "Google Test prints how long each test took, such as “(12 ms)”. Those times differ from run to run, so they were not compared. Everything else this check printed was compared, and is the same.";
 export function byItselfNote(row) {
   const [first, second, target] = row.byItself[0];
@@ -210,7 +245,7 @@ export function createCheckDisplay() {
         return;
       }
       const head = el("div", null, "shelf-check-heading");
-      head.append(el("h4", row.name), el("span", row.lineEndings ? LINE_ENDINGS_LABEL : row.byItself ? BY_ITSELF_LABEL : row.testTimes ? TEST_TIMES_LABEL : {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
+      head.append(el("h4", row.name), el("span", comparisonWords(row) || {matched:"Matched", different:"Different", open:"Awaiting comparison"}[row.status]));
       head.dataset.state = row.status;
       const values = el("dl", null, "shelf-observations");
       for (const [side, label, skipped] of [["original", "Original", originalSkipped], ["target", "Target", targetSkipped]]) {
@@ -227,6 +262,8 @@ export function createCheckDisplay() {
       if (row.lineEndings) values.after(el("p", LINE_ENDINGS_NOTE));
       if (row.byItself) values.after(el("p", byItselfNote(row)));
       if (row.testTimes) values.after(el("p", TEST_TIMES_NOTE));
+      if (row.sourceFolder) values.after(el("p", sourceFolderNote(row)));
+      if (row.programSuffix) values.after(el("p", PROGRAM_SUFFIX_NOTE));
       reader.scrollTop = 0;
     }
     pick(selected);

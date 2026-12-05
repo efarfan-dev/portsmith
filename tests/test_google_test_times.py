@@ -194,8 +194,13 @@ class WithTheOriginalsSecondRun(unittest.TestCase):
 
 
 class EarlierResultsReadAsTheyDid(unittest.TestCase):
-    def test_new_results_are_made_under_v6(self):
-        self.assertEqual(outcomes.OUTPUT_RULES, V6)
+    def test_new_results_are_made_under_rules_that_leave_the_times_out_as_v6_does(self):
+        """v7 is v6 with one thing more (test_build_folder). For these lines it says what v6 says."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
+        for pairs in ({"chrono-test": (X64, ARM64)}, {"t": ("sum 19\n" + X64, "sum 20\n" + ARM64)}, {"t": (X64, X64)}):
+            with self.subTest(list(pairs)):
+                now = compared(pairs, rules=outcomes.OUTPUT_RULES)
+                self.assertEqual(now, compared(pairs) | {"rules": outcomes.OUTPUT_RULES})
 
     def test_a_result_made_under_an_earlier_rule_still_calls_the_times_a_difference(self):
         for rules in (None, "output-kept-in-part-is-not-compared-v2", "cmake-elapsed-times-v3",
@@ -284,7 +289,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertTrue(target["passed"])
         self.assertTrue(target["matched"])
         proof = target["output_comparison"]
-        self.assertEqual(proof["rules"], V6)
+        self.assertEqual(proof["rules"], outcomes.OUTPUT_RULES)
         self.assertEqual(proof["different"], [])
         self.assertEqual(sorted(proof["test_times"]), sorted(TEST_NAMES))
         self.assertNotIn("acceptable_difference", value, "nothing is left for a person to accept")

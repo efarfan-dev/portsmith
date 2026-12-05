@@ -325,9 +325,10 @@ class WhatIsSetAside(unittest.TestCase):
 
     def test_new_results_are_made_under_rules_that_set_aside_what_v5_does(self):
         """This said new results are made under v5. They are made under v6 now, which leaves out one thing more
-        (the times Google Test prints). Every self-test here runs under v5 by name and under v6, and must read
-        the same: none of their outputs has such a line."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "google-test-times-are-not-compared-v6")
+        (the times Google Test prints), and under v7 after that (the name of the build helper's folder). Every
+        self-test here runs under v5 by name and under the newest rules, and must read the same: none of their
+        outputs has such a line or names that folder."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
         cases = (
             ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}),
             ({"queue": self.FIRST}, {"queue": self.FIRST}, {"queue": self.THERE}),
