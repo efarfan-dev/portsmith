@@ -860,11 +860,7 @@ def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
         return
     from mission_control_next.reports.outcomes import platform_name
 
-    said = (ACCEPTED_BEFORE if accepted.get("before_the_run") else ACCEPTED).format(
-        actor=accepted["actor"], what=ACCEPTABLE[accepted["kind"]], checks=", ".join(accepted["checks"])
-    )
-    if accepted["reason"]:
-        said += " Their reason: " + accepted["reason"]
+    said = _who_accepted_what(accepted)
     value["recorded_outcome"]["heading"] = ACCEPTED_HEADING.format(
         short=ACCEPTED_SHORT[accepted["kind"]], target=platform_name(root["document"].get("target"))
     )
@@ -876,6 +872,31 @@ def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
     names = (platform_name((value.get("plan") or {}).get("original")), platform_name(root["document"].get("target")))
     detail = _without_output_starts(value["recorded_outcome"].get("detail", ""), names)
     value["recorded_outcome"]["detail"] = (detail + " " + said).strip()
+
+
+def _who_accepted_what(accepted: Any) -> str:
+    """The sentence a result has for a difference a person accepted: who, what, in which checks, and when."""
+    said = (ACCEPTED_BEFORE if accepted.get("before_the_run") else ACCEPTED).format(
+        actor=accepted["actor"], what=ACCEPTABLE[accepted["kind"]], checks=", ".join(accepted["checks"])
+    )
+    if accepted["reason"]:
+        said += " Their reason: " + accepted["reason"]
+    return said
+
+
+def _kept_for_run_history(value: Any) -> dict:
+    """What a finished check's last state keeps for the run history when a person accepted its difference:
+    the record the result shows, the short words for the difference, and the result's own sentence. Nothing
+    for any other check, so its last state is what it always was.
+
+    The run history is written once, when a check finishes, from the runs alone. Until 5 December 2026 it
+    headed such a check "22/22 target checks passed on Windows x64" (cJSON), with no word that the run
+    differed and a person accepted that."""
+    shown = (value.get("recorded_outcome") or {}).get("accepted_difference")
+    if not shown:
+        return {}
+    kept = dict(shown, short=ACCEPTED_SHORT[shown["kind"]], said=_who_accepted_what(value["accepted_difference"]))
+    return dict(difference_accepted=kept)
 
 
 def _without_output_starts(detail: str, names: tuple) -> str:
@@ -3190,7 +3211,6 @@ def advance(
             if token.is_set():
                 return status(workspace, identifier)
             tested = value["state"].get("test_result")
-            outcome = journey_report.outcome(value)
             _event(
                 workspace,
                 root,
@@ -3198,7 +3218,8 @@ def advance(
                 "Your download is ready.",
                 candidate_revision=value["candidate_revision"],
                 changed=value["state"].get("changed", False),
-                outcome=outcome,
+                outcome=journey_report.outcome(value),
+                **_kept_for_run_history(value),
                 verified=value.get("verified_repair", bool(tested and tested.get("matched"))),
                 test_result=tested,
                 downloads=artifacts,

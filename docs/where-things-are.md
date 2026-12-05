@@ -642,6 +642,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks setup and uninstallation behavior with temporary locations. [`test_install.py`](../tests/test_install.py)
 - Checks that the times Google Test prints for each test are left out of a comparison, and nothing else with them. [`test_google_test_times.py`](../tests/test_google_test_times.py)
 - Checks that line endings or the .exe on test programs can be accepted when a target run is approved, and nothing wider. [`test_accepted_before_the_run.py`](../tests/test_accepted_before_the_run.py)
+- Checks that the run history says when a finished check's difference was accepted, and by whom, and that a check finished before this reads as it did. [`test_accepted_in_run_history.py`](../tests/test_accepted_in_run_history.py)
 - Checks that the name of the folder the build helper works in is left out of a comparison, and nothing else with it, and what the Checks view then says of each check. [`test_build_folder.py`](../tests/test_build_folder.py)
 - Checks line-ending normalization at supported comparison boundaries. [`test_line_endings.py`](../tests/test_line_endings.py)
 - Checks that a Windows run whose tests could not start for a missing library says so, and that no other run does. [`test_missing_library.py`](../tests/test_missing_library.py)
