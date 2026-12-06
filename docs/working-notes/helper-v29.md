@@ -94,7 +94,8 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 - **Real checks read the same.** The 37 real checks of the trial workspace, the stopped check to a Mac among
   them, say, offer and show the same through `main` and through this branch.
-- **Full self-tests:** FULL
+- **Full self-tests:** 1494, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
+  self-tests also load on Python 3.9.
 
 ## What is not proven
 
