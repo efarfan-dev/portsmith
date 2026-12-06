@@ -248,7 +248,10 @@ function reviewChecks(opener, value, controls, run) {
       return;
     }
     modal.body.append(baselineScope(value, envName(value.plan.original)));
-    if (value.plan.commands?.length) modal.body.append(reviewCommands(value.plan.commands, "Execution commands",{preview:true}));
+    // The commands the connected build helper will run: the plan's own, and with a helper from v23 on the
+    // same ones with what a passing test prints kept up to 64 KiB.
+    const commands = scope.commands?.length ? scope.commands : value.plan.commands;
+    if (commands?.length) modal.body.append(reviewCommands(commands, "Execution commands",{preview:true}));
     modal.body.append(checklist);
     if (!scope.needs_check_worker && scope.repository && scope.runner && value.plan.commands?.length && !value.plan.missing_configuration.length) {
       const approve = button("Approve and run "+count+(count === 1 ? " check" : " checks"), async () => {

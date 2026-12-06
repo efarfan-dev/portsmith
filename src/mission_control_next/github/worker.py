@@ -18,14 +18,40 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
-# Earlier releases that still run new checks. v21 only refuses a project with a required package that only
+# Earlier releases that still run new checks. v29 runs every check v30 does, but cannot put valgrind on a
+# Linux build machine. v28 also knows its own folder on a Mac by one name only, so a library with CTest
+# tests cannot finish a check to a Mac. v27 also compares the CMake it
+# installs by its full name on each machine, so a test that a project starts with CMake counts as a
+# difference, and it stops with no result when a step prints bytes that are not UTF-8. v26 also stops on Windows with no
+# result when CTest's results hold text that is not in the machine's own encoding, and its LLVM step stops at
+# a file the project's own build does not compile. v25 also cannot put the build's own
+# library folders on the path of a Windows check. v24 also has one compiler on Windows:
+# a project that clang-cl's reading of -Wall stops cannot be built there with Microsoft's own. v23 also runs
+# each check of the original once, so output that changes by itself is not known. v22 also lets CTest keep 1,024 bytes
+# of what a passing test prints, so longer output is not compared. v21 only refuses a project with a required package that only
 # CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
 # too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
 # those too, has smaller limits, and runs up to ten chosen tests.
+V29 = "native-mac-folder-one-place-v29"
+V28 = "native-cmake-one-place-v28"
+V27 = "native-results-as-written-v27"
+V26 = "native-windows-library-path-v26"
+V25 = "native-microsoft-compiler-v25"
+V24 = "native-tests-run-twice-v24"
+V23 = "native-whole-test-output-v23"
+V22 = "native-results-that-fit-v22"
 V21 = "native-more-projects-v21"
 V19 = "native-larger-projects-v19"
 V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V29: "worker_mac_folder_one_place_v29.zip",
+    V28: "worker_cmake_one_place_v28.zip",
+    V27: "worker_results_as_written_v27.zip",
+    V26: "worker_windows_library_path_v26.zip",
+    V25: "worker_microsoft_compiler_v25.zip",
+    V24: "worker_tests_run_twice_v24.zip",
+    V23: "worker_whole_test_output_v23.zip",
+    V22: "worker_results_that_fit_v22.zip",
     V21: "worker_more_projects_v21.zip",
     V19: "worker_larger_projects_v19.zip",
     V18B: "worker_runtime_evidence_v18b.zip",

@@ -23,7 +23,7 @@ from mission_control_next.llvm_clang import machine_facts
 
 try:
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = None
 
 CLANG = shutil.which("clang")

@@ -52,6 +52,20 @@ export function projectRow(row, section, rows, profiles) {
   return card;
 }
 
+export const ACCEPTED_MARK = " · accepted";
+/* Who accepted the difference a finished check had, in the result's own words ("" when nobody did, and for
+   a result saved before the run history kept them). */
+export function acceptedNote(row) {
+  return row.recorded_outcome?.accepted_difference?.said || "";
+}
+/* The top of a finished check's page in Run history: what it came to, who ran it and when, and, where a
+   person accepted a difference, who accepted what. */
+export function resultHeading(row) {
+  const provider = {codex:"Codex",claude:"Claude"}[row.provider] || row.provider || "Provider unspecified";
+  const lines = [el("h2",(row.recorded_outcome?.heading || row.outcome)),el("p",provider+" · "+new Date(row.date).toLocaleString())];
+  if (acceptedNote(row)) lines.push(el("p",acceptedNote(row),"accepted-note"));
+  return lines;
+}
 export function outcomeLines(row) {
   const result = row.recorded_outcome || {};
   const count = result.original_count ?? row.original_count;
@@ -60,6 +74,8 @@ export function outcomeLines(row) {
   const status = result.target_status || (row.target_count ? row.target_status : null);
   let target = status || "No result recorded";
   if (result.matched) target = row.target_count ? row.target_count + " matched" : "Matched";
+  // The run differed and a person accepted that. Only a result saved with the words for it says so here.
+  else if (result.accepted_difference?.short) target = result.accepted_difference.short + ACCEPTED_MARK;
   else if (result.output_comparison?.different?.length) target = "Output differed · " + result.output_comparison.different.join(", ");
   if (status === "Skipped" && row.outcome === "Changes applied · not tested") target = "Skipped · changes accepted, tests not run";
   return {original,target};

@@ -88,7 +88,7 @@ class SanitizerReport(unittest.TestCase):
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 @unittest.skipUnless(
     importlib.util.find_spec("reportlab"),
-    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 install/mission_control.py test`",
 )
 class SanitizerChoice(unittest.TestCase):
     def setUp(self):
@@ -175,8 +175,11 @@ class SanitizerChoice(unittest.TestCase):
 
     def test_an_ordinary_test_failure_is_not_offered_the_choice(self):
         value = self.settle(github.tests(TEST_NAMES, failing=TEST_NAMES[:1]))
+        # Since 5 December 2026 an ordinary failure names the tests that failed (why_stopped.py).
         self.assertEqual(
-            value["state"]["message"], "Original baseline did not pass. Review the recorded evidence before continuing."
+            value["state"]["message"],
+            "Original baseline did not pass. 1 of 6 tests failed on the original: %s. "
+            "Review the recorded evidence before continuing." % TEST_NAMES[0],
         )
         self.assertFalse(NEW_STATUS_KEYS & set(value), "nothing about the sanitizer is added to an ordinary failure")
         self.assertNotIn("report", value["executions"][-1]["document"]["sanitizers"])
@@ -282,7 +285,13 @@ class SanitizerChoice(unittest.TestCase):
 
     def test_a_run_saved_before_this_change_opens_and_reads_as_it_did(self):
         """A baseline the sanitizer stopped, saved by the earlier version: no report in its result."""
-        with patch.object(observations, "sanitizer_report", lambda stages, configured: None):
+        from mission_control_next.workflow.guided import why_stopped
+
+        # As the earlier version saved it: no report in the result, and no word of which tests failed.
+        with (
+            patch.object(observations, "sanitizer_report", lambda stages, configured: None),
+            patch.object(why_stopped, "of_the_original", return_value=None),
+        ):
             before = self.settle(stopped_by_the_sanitizer(TEST_NAMES))
         self.assertNotIn("report", before["executions"][-1]["document"]["sanitizers"])
         value = self.status()

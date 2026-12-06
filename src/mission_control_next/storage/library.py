@@ -158,6 +158,12 @@ def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, re
 
     summary["run_metrics"] = snapshot(con, journey_id)
     _present(con, summary, True)
+    accepted = state.get("difference_accepted")
+    if accepted and summary.get("recorded_outcome"):
+        # The run differed and a person accepted that. The runs alone do not say so, and the summary is
+        # written once: it takes the heading the result has, and who accepted what. `matched` stays false.
+        summary["recorded_outcome"]["heading"] = state["outcome"]
+        summary["recorded_outcome"]["accepted_difference"] = accepted
     con.execute(
         "INSERT INTO run_history VALUES (?,?,?,?) ON CONFLICT(journey_id) DO UPDATE SET summary_json=excluded.summary_json",
         (journey_id, project, row[2], json.dumps(summary, ensure_ascii=False)),

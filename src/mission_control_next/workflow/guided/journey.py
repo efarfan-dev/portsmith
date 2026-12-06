@@ -79,6 +79,81 @@ SANITIZER_STOPPED = (
     "behaviour, not an ordinary test failure."
 )
 SANITIZER_CHOICE = " You can build and test again with the sanitizer off; the run will say so."
+# optional-lite and span-lite build one more test where the compiler is Microsoft's or reads as it does:
+# test-cpplatest. Their plans named it, as a plan for a Windows target should. The original, on Linux, has no
+# such test, so on 5 December 2026 each check stopped at its original run and could go no further, although
+# the four tests Linux does have all passed. A person may now go on without a test the original lacks. The
+# plan then names the tests both machines can have, the original is run again, and the result says which
+# tests were left out and who chose that.
+TESTS_NOT_THERE_CHOICE = " You can go on without {them}; the result will say so."
+TESTS_NOT_THERE_REFUSED = (
+    "Only tests the plan names and the original does not have can be left out this way, when every test it "
+    "does have passed, and not in a check shared with a model comparison."
+)
+# xml.c runs two of its six tests under valgrind, which our build machines do not have. CTest could not start
+# them, the other four passed, and the check stopped at its original run (5 December 2026). The same choice
+# is offered: go on without the tests that need a program the original does not have.
+TESTS_WITHOUT_PROGRAM_NOTE = (
+    "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. {pronoun} "
+    "the program {program}, which the original ({original}) does not have, so {they} could not run there, and "
+    "{was} not run on the target either."
+)
+# Where the program is valgrind and both machines are Linux, there is a second choice (build helper v30):
+# have valgrind installed on the build machines for this check, so that those tests run.
+VALGRIND_CHOICE = " Or have valgrind installed on the build machines for this check; the result will say so too."
+VALGRIND_REFUSED = (
+    "valgrind can be installed only for a check whose original could not start tests for want of it, where both "
+    "machines are Linux, the project is built with CMake and the connected build helper can install it."
+)
+VALGRIND_NOTE = (
+    "valgrind is installed on the build machines for this check, at the person's choice, from Ubuntu's own "
+    "packages, so that {count} of the project's tests can run: {tests}."
+)
+TESTS_LEFT_OUT_NOTE = (
+    "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. The original "
+    "({original}) has no test of that name, so there was nothing to compare, and {pronoun} not run on the target "
+    "either."
+)
+
+
+class _Stopped(ValueError):
+    """A step that stopped a check, with what the state that stops it keeps beside its message.
+
+    An offer is made only where the state that stopped a check recorded it, so a check that stopped before
+    the offer existed reads as it did.
+    """
+
+    def __init__(self, message: str, **kept: Any) -> None:
+        super().__init__(message)
+        self.kept = kept
+
+
+def tests_left_out_words(tests: list, original: Any, program: Any = None) -> str:
+    """What a plan, and a result, say of tests a person left out because the original does not have them,
+    or does not have the `program` they are started with."""
+    from mission_control_next.reports.outcomes import platform_name
+
+    one = len(tests) == 1
+    if program:
+        return TESTS_WITHOUT_PROGRAM_NOTE.format(
+            count=len(tests),
+            verb="is" if one else "are",
+            tests=", ".join(tests),
+            pronoun="It needs" if one else "They need",
+            program=program,
+            original=platform_name(original),
+            they="it" if one else "they",
+            was="it was" if one else "they were",
+        )
+    return TESTS_LEFT_OUT_NOTE.format(
+        count=len(tests),
+        verb="is" if one else "are",
+        tests=", ".join(tests),
+        original=platform_name(original),
+        pronoun="it was" if one else "they were",
+    )
+
+
 SANITIZER_OFF_NOTE = (
     "Built and tested without the sanitizer, on the original and the target alike, at the person's choice. "
     "With it, the original tests had stopped at: {message}"
@@ -176,20 +251,41 @@ PROGRAM_SUFFIX_RESULT = (
 )
 
 
+# cxxopts starts two of its six tests with CMake and hands each the program to try:
+# `cmake -DPROGRAM={workspace}/build/test/options_test_noexceptions -P check_no_exceptions.cmake`. On Windows
+# that program is options_test_noexceptions.exe. It is one of the project's own test programs, named in an
+# argument where libyaml's is named first. Only a program in the build folder is read this way: the project
+# built it, and Windows adds the suffix. An `.exe` at the end of any other argument is still a difference.
+_BUILT_HERE = "{workspace}/build/"
+
+
+def _built_program_without_exe(word: Any) -> Any:
+    """An argument that names a program in the build folder, without the '.exe' Windows adds to it: the whole
+    argument, or what follows its first '='. Every other argument as it is."""
+    if not isinstance(word, str) or not word.endswith(".exe"):
+        return word
+    named = word if word.startswith(_BUILT_HERE) else word.partition("=")[2]
+    return word[: -len(".exe")] if named.startswith(_BUILT_HERE) and len(named) > len(_BUILT_HERE + ".exe") else word
+
+
 def program_suffix_checks(target: Any) -> list[str]:
     """The CTest suites whose only difference from the original is a '.exe' at the end of a test's program.
 
     Both sides passed, the same tests ran in the same order, nothing printed differs, and the inventories
     are the same once a program path that ends in ".exe" is read without it, while not the same as they are.
+    The program is the first word of a test's command, or a program in the build folder that a later word
+    names.
     """
 
     def plain(inventory: Any) -> Any:
         rows = []
         for row in inventory if isinstance(inventory, list) else []:
             if isinstance(row, dict) and isinstance(row.get("command"), list) and row["command"]:
-                program = row["command"][0]
+                program, rest = row["command"][0], [_built_program_without_exe(w) for w in row["command"][1:]]
                 if isinstance(program, str) and program.endswith(".exe"):
-                    row = dict(row, command=[program[: -len(".exe")]] + row["command"][1:])
+                    program = program[: -len(".exe")]
+                if [program, *rest] != row["command"]:
+                    row = dict(row, command=[program, *rest])
             rows.append(row)
         return rows
 
@@ -291,6 +387,305 @@ def clang_cl_wall(target: Any) -> Optional[str]:
     return None
 
 
+# A Windows build that clang-cl's reading of -Wall stopped can be made again with Microsoft's own compiler
+# (helper v25), as the project's Windows users make it. A person chooses that; it is never done for them:
+# such a build has no undefined-behaviour sanitizer and writes no LLVM.
+MSVC_OR_CHANGE = " Build it with Microsoft's compiler, as the project's own Windows users do, or ask for a change."
+MSVC_OR_CONNECT = (
+    " Build it with Microsoft's compiler, as the project's own Windows users do."
+    " Or connect a provider for a repair proposal, or keep this source."
+)
+MSVC_NOTE = (
+    "The Windows build uses Microsoft's compiler, at your choice. The project passes -Wall to Clang, and the "
+    "Clang used on Windows reads that as every warning there is. A build made with Microsoft's compiler has "
+    "no undefined-behaviour sanitizer and writes no LLVM."
+)
+MSVC_CHOSEN = "Microsoft's compiler chosen for the Windows build. Review the target checks before execution."
+MSVC_RESULT = (
+    "The Windows build was made with Microsoft's compiler, which {actor} chose after Clang's reading of the "
+    "project's -Wall stopped the first build. It had no undefined-behaviour sanitizer."
+)
+MSVC_REFUSED = (
+    "Only a Windows build that Clang's reading of the project's -Wall stopped can be made again with "
+    "Microsoft's compiler, and only where the check offered it."
+)
+
+
+def _microsoft_compiler_can_build(workspace: Path, root: Any, plan: Any, wall: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its Windows build may be made again with Microsoft's
+    compiler: the run that clang-cl's -Wall stopped, and which way it stopped. Nothing for any other run.
+
+    Only for a plain CMake project (`wire.configuration`), not in a check shared with a model comparison, and
+    only while the connected build helper has that compiler.
+    """
+    config = (plan or {}).get("configuration") or {}
+    build = config.get("build") or {}
+    offered = (
+        wall
+        and build.get("system") == "cmake"
+        and "compiler" not in build
+        and (config.get("dependencies") or {}).get("manager") == "none"
+        and not config.get("test_harnesses")
+        and not config.get("build_modes")
+        and wire.PLATFORMS.get(root["document"].get("target"), {}).get("os") == "windows"
+        and not root["document"].get("comparison_parent")
+        and "windows_compilers" in connected_limits(settings.load(workspace).get("github") or {})
+    )
+    return dict(microsoft_compiler=dict(record=wall["record"], kind=wall["kind"])) if offered else {}
+
+
+def _microsoft_compiler_offer(
+    workspace: Path, root: Any, current: Any, executions: Any, candidate: Any, plan: Any
+) -> Any:
+    """The Windows build a person may ask to be made again with Microsoft's compiler now.
+
+    Only where the state that stopped the check recorded the offer, for the latest target run of the source
+    in use, and while it still holds. A check that stopped before this could be done reads as it did.
+    """
+    recorded = current.get("microsoft_compiler")
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "provider_selection"
+        or not isinstance(recorded, dict)
+    ):
+        return None
+    target = next(
+        (
+            r
+            for r in reversed(executions)
+            if r["document"]["label"] == "Target tests" and r["document"].get("source_revision") == candidate
+        ),
+        None,
+    )
+    if (
+        not target
+        or target["id"] != recorded.get("record")
+        or clang_cl_wall(target["document"]) != recorded.get("kind")
+    ):
+        return None
+    return dict(recorded) if _microsoft_compiler_can_build(workspace, root, plan, recorded) else None
+
+
+def _say_which_compiler_built_windows(value: Any, target: Any, records: Any) -> None:
+    """Put into the recorded outcome that its target run was built with Microsoft's compiler, and who chose
+    that. Nothing for any other run, so every other outcome reads as it did."""
+    if not target or (target["document"].get("environment") or {}).get("driver") != "cl":
+        return
+    chosen = next(
+        (
+            r["document"]
+            for r in reversed(records)
+            if r["kind"] == "journey-decision" and r["document"]["decision"] == "build_with_microsoft_compiler"
+        ),
+        None,
+    )
+    if not chosen:
+        return
+    said = MSVC_RESULT.format(actor=chosen["actor"])
+    value["recorded_outcome"]["compiler"] = dict(windows="msvc", chosen_by=chosen["actor"])
+    value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+
+
+def _plan_with_microsoft_compiler(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build and checks, with Microsoft's compiler for the Windows
+    build, and say so. The original was built on another system and is not built again."""
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["build"]["compiler"] = "msvc"
+    plan["notes"] = [*plan.get("notes", []), MSVC_NOTE]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "tests",
+        MSVC_CHOSEN,
+        candidate_revision=value["candidate_revision"],
+        changed=value["candidate_revision"] != root["revision_id"],
+    )
+
+
+# cJSON to Windows on 4 December 2026, built with Microsoft's compiler: 19 of 22 tests passed and three could not
+# start, because Windows did not find a library of cJSON's own that the build had put in another folder. The
+# run said only "The target failed".
+MISSING_LIBRARY = (
+    "{count} could not start on the target: {checks}. Windows did not find a library (.dll) that {need} "
+    "(exit code 0xC0000135).{others} This is about where the build puts the project's own libraries, not about "
+    "what the code does."
+)
+
+
+def missing_library_words(found: Any) -> str:
+    """What a Windows run is called whose failed checks could not start for a library Windows did not find."""
+    checks = found["checks"]
+    named = ", ".join(checks[:3]) + (" and %d more" % (len(checks) - 3) if len(checks) > 3 else "")
+    one = len(checks) == 1
+    return MISSING_LIBRARY.format(
+        count="1 check" if one else "%d checks" % len(checks),
+        checks=named,
+        need="it needs" if one else "they need",
+        others=" The other %d ran." % found["others"] if found.get("others") else "",
+    )
+
+
+def _could_not_start(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed Windows target run whose failed checks could not start for a missing library: its record,
+    those checks, and how many others ran."""
+    from mission_control_next.reports.outcomes import could_not_start
+
+    found = could_not_start(result)
+    if not found or wire.PLATFORMS.get(root["document"].get("target"), {}).get("os") != "windows":
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(found, record=record) if record else None
+
+
+# A Windows run whose checks could not start for a library of the project's own can be run again with the
+# build's library folders on the path of its checks (helper v26). On Linux the build tells each program where
+# its libraries are; on Windows nothing does. A person chooses it; it is never done for them, because the
+# project's own Windows users may meet the same thing.
+LIBRARIES_OR_CHANGE = " Run them again with the build's own library folders on their path, or ask for a change."
+LIBRARIES_OR_CONNECT = (
+    " Run them again with the build's own library folders on their path."
+    " Or connect a provider for a repair proposal, or keep this source."
+)
+LIBRARIES_NOTE = (
+    "On Windows the checks run with the build's own library folders on their path, at your choice. Without "
+    "that, some checks could not start: Windows did not find a library the build had put in another folder."
+)
+LIBRARIES_CHOSEN = (
+    "The build's own library folders will be on the path of the Windows checks. "
+    "Review the target checks before execution."
+)
+LIBRARIES_RESULT = (
+    "The Windows checks ran with the build's own library folders on their path ({folders}), which {actor} "
+    "chose after {count} could not start for a library Windows did not find."
+)
+LIBRARIES_REFUSED = (
+    "Only a Windows run whose checks could not start for a library Windows did not find can be run again "
+    "with the build's library folders on their path, and only where the check offered it."
+)
+
+
+def _build_libraries_can_help(workspace: Path, root: Any, plan: Any, missing: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its Windows checks may be run again with the build's
+    library folders on their path: the run, and the checks that could not start. Nothing for any other run.
+
+    Only for a CMake project, not in a check shared with a model comparison, and only while the connected
+    build helper can do it.
+    """
+    build = ((plan or {}).get("configuration") or {}).get("build") or {}
+    offered = (
+        isinstance(missing, dict)
+        and build.get("system") == "cmake"
+        and "library_path" not in build
+        and wire.PLATFORMS.get(root["document"].get("target"), {}).get("os") == "windows"
+        and not root["document"].get("comparison_parent")
+        and "windows_library_folders" in connected_limits(settings.load(workspace).get("github") or {})
+    )
+    return dict(build_libraries=dict(record=missing["record"], checks=list(missing["checks"]))) if offered else {}
+
+
+def _build_libraries_offer(workspace: Path, root: Any, current: Any, executions: Any, candidate: Any, plan: Any) -> Any:
+    """The Windows run a person may ask to be made again with the build's library folders on its checks' path.
+
+    Only where the state that stopped the check recorded the offer, for the latest target run of the source
+    in use, and while it still holds. A check that stopped before this could be done reads as it did.
+    """
+    from mission_control_next.reports.outcomes import could_not_start
+
+    recorded = current.get("build_libraries")
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "provider_selection"
+        or not isinstance(recorded, dict)
+    ):
+        return None
+    target = next(
+        (
+            r
+            for r in reversed(executions)
+            if r["document"]["label"] == "Target tests" and r["document"].get("source_revision") == candidate
+        ),
+        None,
+    )
+    if (
+        not target
+        or target["id"] != recorded.get("record")
+        or could_not_start(target["document"]).get("checks") != recorded.get("checks")
+    ):
+        return None
+    return dict(recorded) if _build_libraries_can_help(workspace, root, plan, recorded) else None
+
+
+def _plan_with_build_libraries(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build and checks, with the build's own library folders on the
+    path of the Windows checks, and say so. The original ran on another system and is not run again."""
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["build"]["library_path"] = "build"
+    plan["notes"] = [*plan.get("notes", []), LIBRARIES_NOTE]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "tests",
+        LIBRARIES_CHOSEN,
+        candidate_revision=value["candidate_revision"],
+        changed=value["candidate_revision"] != root["revision_id"],
+    )
+
+
+def _say_where_windows_found_libraries(value: Any, target: Any, records: Any) -> None:
+    """Put into the recorded outcome that its target checks ran with the build's library folders on their
+    path, which folders, and who chose that. Nothing for any other run."""
+    folders = (target["document"].get("environment") or {}).get("build_library_path") if target else None
+    chosen = next(
+        (
+            r["document"]
+            for r in reversed(records)
+            if r["kind"] == "journey-decision" and r["document"]["decision"] == "run_with_build_libraries"
+        ),
+        None,
+    )
+    if not isinstance(folders, list) or not chosen:
+        return
+    lost = len(chosen["build_libraries"]["checks"])
+    said = LIBRARIES_RESULT.format(
+        folders=", ".join(folders) or "none found",
+        actor=chosen["actor"],
+        count="1 check" if lost == 1 else "%d checks" % lost,
+    )
+    value["recorded_outcome"]["library_path"] = dict(folders=folders, chosen_by=chosen["actor"])
+    value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+
+
 def _clang_cl_wall(workspace: Path, root: Any, result: Any) -> Any:
     """For a failed target build that clang-cl's reading of -Wall explains: its record and which way it failed."""
     kind = clang_cl_wall(result)
@@ -324,6 +719,292 @@ def _only_line_endings(workspace: Path, root: Any, result: Any) -> Any:
         None,
     )
     return dict(record=record, checks=names) if record else None
+
+
+# Of the 21 real-library target runs that did not pass by 2 December, 10 differed from the original only in
+# a way that is not about behaviour: line endings, the .exe on a test program, a printed time. Each run said
+# so and still could only fail. A person may now accept such a difference, and nothing wider: it must be the
+# only kind of difference in the run, and one of the kinds named here. The exact comparison stays recorded as
+# it was made (the run did not match); the result says who accepted what, and why.
+ACCEPTABLE = {
+    "line_endings": "its line endings (\\r\\n against \\n)",
+    "program_suffix": "the .exe on the project's own test programs",
+    "numbers": "numbers it printed",
+}
+ACCEPT_DIFFERENCE = " Accept this difference if it is the one you expect, or ask for a change."
+# With no model chosen. The first real run of this (termcolor, 4 December 2026) offered the difference and
+# its message still named only the two older choices.
+ACCEPT_OR_CONNECT = (
+    " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source."
+)
+# A check that stopped before a difference could be accepted reads as it did: the offer is made only where the
+# state that stopped the check says it was made. The state records it (`difference_offered`). The first checks
+# that offered one, on 4 December 2026, said so only in their message, with one of these two endings. The
+# endings are kept here as they were saved, whatever the two messages above come to say.
+OFFERED_IN_WORDS = (
+    " Accept this difference if it is the one you expect, or ask for a change.",
+    " Accept this difference if it is the one you expect. Connect a provider for a repair proposal or keep this source.",
+)
+ACCEPTED = "{actor} accepted that the target differs from the original only in {what}, in {checks}."
+# The heading is short enough to be read whole in a run panel; who accepted it, and why, is in the detail.
+ACCEPTED_SHORT = {
+    "line_endings": "Only line endings differ",
+    "program_suffix": "Only the .exe on test programs differs",
+    "numbers": "Only printed numbers differ",
+}
+ACCEPTED_HEADING = "{short} on {target} · accepted"
+# A person who approves a target run may say then that one of these, alone, is accepted for that run. On
+# 5 December 2026 the first real check to finish on Windows after two choices (cJSON) took a third: the .exe
+# on its test programs, which every Windows run of it will have. Windows writes line endings and program
+# names its own way, and a person who knows that should not be stopped for it each time. The comparison is
+# as exact as before: the run did not match, the result says which difference it had, and who accepted it
+# and when. Numbers are not among these: they need a reason, and a wrong answer can be a number too.
+ACCEPTED_AHEAD = ("line_endings", "program_suffix")
+AHEAD_REFUSED = (
+    "Before a run, only these can be accepted: line endings, and the .exe on the project's own test programs. "
+    "Not numbers, and not in a check shared with a model comparison."
+)
+ACCEPTED_BEFORE = (
+    "{actor} said before the run that a difference only in {what} is accepted. "
+    "The target differs from the original only in that, in {checks}."
+)
+ACCEPTED_BEFORE_MESSAGE = "The only difference is one accepted before the run. Preparing downloads."
+
+
+def _kinds_accepted_ahead(decision: str, root: Any, options: Any) -> list[str]:
+    """The kinds of difference a person accepts with this approval of a target run, before it runs ([] when
+    none is named). Raises unless each is a kind that may be accepted ahead, named once, in an approval of a
+    target run that is not shared with a model comparison."""
+    if not isinstance(options, dict) or "accept_if_only" not in options:
+        return []
+    named = options["accept_if_only"]
+    if (
+        decision != "test"
+        or root["document"].get("comparison_parent")
+        or not isinstance(named, list)
+        or not named
+        or any(not isinstance(kind, str) or kind not in ACCEPTED_AHEAD for kind in named)
+        or len(set(named)) != len(named)
+    ):
+        raise ValueError(AHEAD_REFUSED)
+    return [kind for kind in ACCEPTED_AHEAD if kind in named]
+
+
+def _finished_as_accepted_before(workspace: Path, root: Any, value: Any, result: Any) -> bool:
+    """Take a target run that did not match to its downloads when its one difference was accepted by the person
+    who approved it, before it ran. Nothing waits and no model is asked. False for any other run."""
+    approval = next(
+        (
+            r
+            for r in reversed(_saved(workspace, root, "journey-decision"))
+            if r["document"]["decision"] == "test" and r["document"]["source_revision"] == value["candidate_revision"]
+        ),
+        None,
+    )
+    before = _accepted_before_the_run(workspace, root, result, approval)
+    if not before:
+        return False
+    # A run that stops a check records which of its checks differ only this way, and the Checks view reads
+    # that to say why a check counts as different. This run does not stop, so the same record is kept here.
+    recorded = {k: v for k, v in _target_failure_words(workspace, root, result)[1].items() if k == before["kind"]}
+    _event(
+        workspace,
+        root,
+        "packaging",
+        ACCEPTED_BEFORE_MESSAGE,
+        candidate_revision=value["candidate_revision"],
+        changed=value["state"].get("changed", False),
+        test_result=result,
+        accepted_difference=before,
+        **recorded,
+    )
+    return True
+
+
+def _accepted_before_the_run(workspace: Path, root: Any, result: Any, approval: Any) -> Any:
+    """For a target run whose every difference is one kind its approval accepted ahead: that kind, the run's
+    record, the checks concerned and the approval's record. None for any other run."""
+    kinds = ((approval or {}).get("document") or {}).get("accept_if_only") or []
+    if not kinds or root["document"].get("comparison_parent") or not result or not result.get("authenticated"):
+        return None
+    found = harmless_difference(workspace, root, result)
+    if not found or found["kind"] not in kinds or found["kind"] not in ACCEPTED_AHEAD:
+        return None
+    return dict(kind=found["kind"], record=found["record"], checks=found["checks"], said_before=approval["id"])
+
+
+def harmless_difference(workspace: Path, root: Any, result: Any) -> Any:
+    """For a failed target run whose every difference is one kind a person may accept: that kind, the run's
+    record and the checks concerned. None for any other run, and for one that did not run to its end."""
+    if not result or result.get("passed") or result.get("evidence_failure") or sanitizer_stopped(result, "target"):
+        return None
+    endings = _only_line_endings(workspace, root, result)
+    if endings:
+        return dict(endings, kind="line_endings")
+    suffix = _only_program_suffix(workspace, root, result)
+    if suffix:
+        return dict(suffix, kind="program_suffix")
+    if not numbers_only_words(result):
+        return None
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    checks = list((result.get("output_comparison") or {}).get("different", []))
+    return dict(record=record, checks=checks, kind="numbers") if record and checks else None
+
+
+def _offer(workspace: Path, root: Any, target: Any) -> dict[str, bool]:
+    """What the state that stops a check records when a person may accept the difference in this target run."""
+    offered = (
+        target
+        and target.get("authenticated")
+        and not root["document"].get("comparison_parent")
+        and harmless_difference(workspace, root, target)
+    )
+    return dict(difference_offered=True) if offered else {}
+
+
+def _offered_when_it_stopped(current: Any) -> bool:
+    """Whether the state that stopped this check offered a difference to accept. A check saved before that
+    could be done has no such state, and is offered nothing now."""
+    return current.get("difference_offered") is True or str(current.get("message", "")).endswith(OFFERED_IN_WORDS)
+
+
+def _acceptable_difference(workspace: Path, root: Any, current: Any, executions: Any, candidate: Any) -> Any:
+    """The difference a person may accept now: the latest target run of the source in use stopped the check, and
+    every difference in it is one harmless kind.
+
+    A run shared with a model comparison is left out, as it is for the sanitizer choice: both runs are judged
+    the same way, and accepting a difference in one alone would make them read differently. So is a check
+    that stopped before a difference could be accepted: it reads as it did.
+    """
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "provider_selection"
+        or root["document"].get("comparison_parent")
+        or not _offered_when_it_stopped(current)
+    ):
+        return None
+    target = next(
+        (
+            r
+            for r in reversed(executions)
+            if r["document"]["label"] == "Target tests" and r["document"].get("source_revision") == candidate
+        ),
+        None,
+    )
+    if not target or not target["document"].get("authenticated"):
+        return None
+    found = harmless_difference(workspace, root, target["document"])
+    return found if found and found["record"] == target["id"] else None
+
+
+def _difference_being_accepted(decision: str, value: Any, options: Any, feedback: str) -> Any:
+    """The offered difference a person is accepting with this decision (None for any other decision). Raises
+    unless it is the one offered now, named as the kind it is and for the run it is in."""
+    if decision != "accept_difference":
+        return None
+    offered = value.get("acceptable_difference")
+    if (
+        not offered
+        or value["active"]
+        or not isinstance(options, dict)
+        or set(options) != {"kind", "record"}
+        or options["kind"] != offered["kind"]
+        or options["record"] != offered["record"]
+    ):
+        raise ValueError(
+            "Only a target run whose every difference is one of these can be accepted, and only as what it is: "
+            "line endings, the .exe on a test program, or numbers it printed. Not in a check shared with a "
+            "model comparison."
+        )
+    if offered["kind"] == "numbers" and not feedback.strip():
+        raise ValueError(
+            "Say why these numbers may differ, such as a measured time or a random seed. "
+            "A wrong answer can be a number too."
+        )
+    return offered
+
+
+def _finish_with_the_difference_accepted(workspace: Path, root: Any, value: Any, accepted: Any) -> None:
+    """Take the check to its downloads with the run whose difference a person accepted as its test result."""
+    target = next(r["document"] for r in value["executions"] if r["id"] == accepted["record"])
+    _event(
+        workspace,
+        root,
+        "packaging",
+        "Difference accepted. Preparing downloads.",
+        candidate_revision=value["candidate_revision"],
+        changed=value["state"].get("changed", False),
+        test_result=target,
+        accepted_difference=accepted,
+    )
+
+
+def _say_what_was_accepted(value: Any, root: Any, target: Any) -> None:
+    """Put a person's accepted difference into the recorded outcome of the run it was accepted for.
+
+    The run still did not match, and `matched` says so. The heading and one sentence say what was decided.
+    """
+    accepted = value.get("accepted_difference")
+    if not accepted or not target or accepted["record"] != target["id"] or target["document"]["passed"]:
+        return
+    from mission_control_next.reports.outcomes import platform_name
+
+    said = _who_accepted_what(accepted)
+    value["recorded_outcome"]["heading"] = ACCEPTED_HEADING.format(
+        short=ACCEPTED_SHORT[accepted["kind"]], target=platform_name(root["document"].get("target"))
+    )
+    value["recorded_outcome"]["accepted_difference"] = dict(
+        kind=accepted["kind"], checks=accepted["checks"], chosen_by=accepted["actor"]
+    )
+    if accepted.get("before_the_run"):
+        value["recorded_outcome"]["accepted_difference"]["before_the_run"] = True
+    names = (platform_name((value.get("plan") or {}).get("original")), platform_name(root["document"].get("target")))
+    detail = _without_output_starts(value["recorded_outcome"].get("detail", ""), names)
+    value["recorded_outcome"]["detail"] = (detail + " " + said).strip()
+
+
+def _who_accepted_what(accepted: Any) -> str:
+    """The sentence a result has for a difference a person accepted: who, what, in which checks, and when."""
+    said = (ACCEPTED_BEFORE if accepted.get("before_the_run") else ACCEPTED).format(
+        actor=accepted["actor"], what=ACCEPTABLE[accepted["kind"]], checks=", ".join(accepted["checks"])
+    )
+    if accepted["reason"]:
+        said += " Their reason: " + accepted["reason"]
+    return said
+
+
+def _kept_for_run_history(value: Any) -> dict:
+    """What a finished check's last state keeps for the run history when a person accepted its difference:
+    the record the result shows, the short words for the difference, and the result's own sentence. Nothing
+    for any other check, so its last state is what it always was.
+
+    The run history is written once, when a check finishes, from the runs alone. Until 5 December 2026 it
+    headed such a check "22/22 target checks passed on Windows x64" (cJSON), with no word that the run
+    differed and a person accepted that."""
+    shown = (value.get("recorded_outcome") or {}).get("accepted_difference")
+    if not shown:
+        return {}
+    kept = dict(shown, short=ACCEPTED_SHORT[shown["kind"]], said=_who_accepted_what(value["accepted_difference"]))
+    return dict(difference_accepted=kept)
+
+
+def _without_output_starts(detail: str, names: tuple) -> str:
+    """An outcome's detail without the start of what each machine printed (at most 140 characters from each).
+
+    For an accepted difference only. The first real one (termcolor, 4 December 2026) began with two starts that
+    read the same: its outputs differ only in line endings, which a start of the text does not show.
+    """
+    start = names[0] + " returned "
+    most = len(start) + len(names[1] + " returned ") + 2 * (140 + 2)
+    at = detail.find("The ZIP contains ")
+    return detail[at:] if detail.startswith(start) and 0 < at <= most else detail
 
 
 _worker_limits = {}
@@ -554,6 +1235,11 @@ def start(
             existing["document"].get(k) == doc.get(k) for k in ("comparison_parent", "model", "reasoning_effort")
         ) and all(existing["document"].get(k) == v for k, v in doc.items()):
             return status(workspace, existing["id"])
+    # The report this check gets, kept with it from its start (reports/answer_first.py). It is set after the
+    # search above, so starting the same check again still opens the one already there.
+    from mission_control_next.reports.answer_first import FORMAT
+
+    doc["report"] = FORMAT
     signature = identity(doc)
     from mission_control_next.storage.memory import retrieve
 
@@ -651,16 +1337,18 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, V27, V28, V29, bundle
 
-        # v21 and v19 run chosen tests exactly as the current helper does, and v18b up to ten of them, so
-        # nobody has to update for those.
+        # v29 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
+        # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
+        # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None,)
+            releases: tuple = (None, V29, V28, V27, V26, V25, V24, V23, V22)
         elif kept_off:
-            releases = (None, V21)
+            releases = (None, V29, V28, V27, V26, V25, V24, V23, V22, V21)
         else:
-            releases = (None, V21, V19, V18B) if named <= guided_checks.MAXIMUM else (None, V21, V19)
+            earlier = (V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
+            releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
             for release in releases
@@ -760,6 +1448,7 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
         value["sanitizer_off"] = dict(
             record=chosen["id"], actor=chosen["document"]["actor"], report=chosen["document"]["sanitizer_report"]
         )
+    _say_tests_not_there(value, root, current, executions, preview_plan, records, workspace)
     # Present only for runs whose target output differed from the original only in line endings.
     endings = {
         e["document"]["line_endings"]["record"]: e["document"]["line_endings"]["checks"]
@@ -776,8 +1465,199 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     }
     if suffixes:
         value["program_suffix"] = suffixes
+    _add_difference_a_person_accepts(value, workspace, root, current, executions, records)
     _add_target_decision_and_downloads(value, records, proposal, root, current, workspace, executions, reference)
     return value
+
+
+def _add_difference_a_person_accepts(
+    value: Any, workspace: Path, root: Any, current: Any, executions: Any, records: Any
+) -> None:
+    """Present only while a difference waits that a person may accept, and once someone accepted one. And,
+    only while it is offered, the Windows build that may be made again with Microsoft's compiler."""
+    microsoft = _microsoft_compiler_offer(
+        workspace, root, current, executions, value["candidate_revision"], value.get("plan")
+    )
+    if microsoft:
+        value["microsoft_compiler"] = microsoft
+    libraries = _build_libraries_offer(
+        workspace, root, current, executions, value["candidate_revision"], value.get("plan")
+    )
+    if libraries:
+        value["build_libraries"] = libraries
+    offered = _acceptable_difference(workspace, root, current, executions, value["candidate_revision"])
+    if offered:
+        # `what` is the words for the kind, so the page says the same thing the result will.
+        value["acceptable_difference"] = dict(offered, what=ACCEPTABLE[offered["kind"]])
+    # The latest acceptance: one made after a run stopped the check, or one said when a run was approved.
+    taken = next(
+        (
+            r
+            for r in reversed(records)
+            if (r["kind"] == "journey-decision" and r["document"]["decision"] == "accept_difference")
+            or (r["kind"] == "journey-state" and (r["document"].get("accepted_difference") or {}).get("said_before"))
+        ),
+        None,
+    )
+    if taken and taken["kind"] == "journey-state":
+        ahead = taken["document"]["accepted_difference"]
+        approval = next(
+            (r for r in records if r["id"] == ahead["said_before"] and r["kind"] == "journey-decision"), None
+        )
+        if approval and ahead["kind"] in (approval["document"].get("accept_if_only") or []):
+            value["accepted_difference"] = dict(
+                kind=ahead["kind"],
+                record=ahead["record"],
+                checks=ahead["checks"],
+                decision=approval["id"],
+                actor=approval["document"]["actor"],
+                reason="",
+                before_the_run=True,
+            )
+    elif taken:
+        value["accepted_difference"] = dict(
+            taken["document"]["accepted_difference"],
+            decision=taken["id"],
+            actor=taken["document"]["actor"],
+            reason=taken["document"].get("feedback", ""),
+        )
+
+
+def _planned_tests(plan: Any) -> list:
+    """The project's tests a plan names, in its order ([] for a plan that names none)."""
+    for check in (plan or {}).get("checks", []):
+        if check["command"][0] == "{ctest}":
+            return list(check["command"][1:])
+    return []
+
+
+def valgrind_note(tests: list) -> str:
+    """What a plan, and a result, say of valgrind installed for a check."""
+    return VALGRIND_NOTE.format(count=len(tests), tests=", ".join(tests))
+
+
+def _valgrind_can_be_installed(workspace: Path, root: Any, plan: Any, lacking: Any) -> bool:
+    """True when the tests a check may go on without need valgrind, and it can be installed instead: both
+    machines are Linux, the project is built with CMake, the plan does not ask for it yet, and the build
+    helper connected now can install it (v30)."""
+    build = ((plan or {}).get("configuration") or {}).get("build") or {}
+    keys = (str((plan or {}).get("original")), str(root["document"].get("target")))
+    machines = [wire.PLATFORMS.get(key) for key in keys]
+    return bool(
+        isinstance(lacking, dict)
+        and lacking.get("program") == "valgrind"
+        and all(machine and machine["os"] == "linux" for machine in machines)
+        and build.get("system") == "cmake"
+        and "tools" not in build
+        and "linux_tools" in connected_limits(settings.load(workspace).get("github") or {})
+    )
+
+
+def _declared_tests(plan: Any) -> list:
+    """Every test the project declares, for a plan that runs them all without naming them."""
+    return list(guided_checks.declarations(plan or {}))
+
+
+def _built_program(plan: Any) -> Any:
+    return (((plan or {}).get("configuration") or {}).get("build") or {}).get("executable")
+
+
+def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its original run failed only because the plan names
+    tests the original does not have: that run's record and those tests. {} for any other failed run.
+
+    Not in a check shared with a model comparison: both runs use one plan.
+    """
+    if (
+        result.get("passed")
+        or result.get("evidence_failure")
+        or result.get("membership_error")
+        or sanitizer_stopped(result, "original")
+        or root["document"].get("comparison_parent")
+        or not (plan or {}).get("own_tests_only")
+    ):
+        return {}
+    from mission_control_next.workflow.guided import why_stopped
+
+    missing, program = why_stopped.tests_the_machine_lacks(result, plan.get("checks")), None
+    if not missing:
+        # Or it has every test, and could not start some for want of a program the project does not build.
+        own = [*(plan.get("test_programs") or []), plan.get("test_program"), _built_program(plan)]
+        missing, program = why_stopped.tests_whose_program_is_missing(result, plan.get("checks"), own)
+    # A test always stays: the original ran at least one, and every test it lists is one the plan names.
+    if not missing:
+        return {}
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    if not record:
+        return {}
+    return dict(tests_not_there=dict(dict(record=record, tests=missing), **(dict(program=program) if program else {})))
+
+
+def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) -> Any:
+    """The tests a person may go on without now: recorded by the state that stopped the check at its
+    original run, and only while that run is still the latest and the plan still names them."""
+    recorded = current.get("tests_not_there")
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "baseline_running"
+        or root["document"].get("comparison_parent")
+        or not isinstance(recorded, dict)
+    ):
+        return None
+    original = next((r for r in reversed(executions) if r["document"]["label"] == "Original baseline"), None)
+    if not original or original["document"]["passed"] or original["id"] != recorded.get("record"):
+        return None
+    named, tests = _planned_tests(plan) or _declared_tests(plan), recorded.get("tests")
+    if not isinstance(tests, list) or not tests or any(test not in named for test in tests) or len(tests) >= len(named):
+        return None
+    program = recorded.get("program")
+    return dict(dict(record=recorded["record"], tests=list(tests)), **(dict(program=program) if program else {}))
+
+
+def _say_tests_not_there(
+    value: Any, root: Any, current: Any, executions: Any, plan: Any, records: Any, workspace: Any = None
+) -> None:
+    """Put into a check's status the tests a person may go on without (only while it waits at an original
+    run that lacks tests its plan names), and the tests a person already left out that way. Also whether
+    valgrind can be installed instead, and for which tests a person already had it installed."""
+    lacking = _tests_not_there_offer(root, current, executions, plan)
+    if lacking:
+        if workspace is not None and _valgrind_can_be_installed(workspace, root, plan, lacking):
+            lacking["install"] = "valgrind"
+        value["tests_not_there"] = lacking
+    installed = [
+        r for r in records if r["kind"] == "journey-decision" and r["document"]["decision"] == "baseline_with_valgrind"
+    ]
+    if installed:
+        value["tools_installed"] = dict(
+            record=installed[-1]["id"],
+            actor=installed[-1]["document"]["actor"],
+            tools=["valgrind"],
+            tests=list(installed[-1]["document"]["tests_not_there"]["tests"]),
+        )
+    without = [
+        r
+        for r in records
+        if r["kind"] == "journey-decision" and r["document"]["decision"] == "baseline_without_missing_tests"
+    ]
+    if without:
+        value["tests_left_out"] = dict(
+            record=without[-1]["id"],
+            actor=without[-1]["document"]["actor"],
+            tests=[test for r in without for test in r["document"]["tests_not_there"]["tests"]],
+            # Each choice by itself, with the program its tests needed when that was the reason.
+            choices=[
+                {k: v for k, v in r["document"]["tests_not_there"].items() if k in ("tests", "program")}
+                for r in without
+            ],
+        )
 
 
 def _sanitizer_stop(root: Any, current: Any, executions: Any, plan: Any) -> Any:
@@ -912,7 +1792,7 @@ def _execution_scope(
                 and github.get("worker")
                 and github["worker"] != bound["worker"]
             )
-    if failed and not failed["document"]["passed"]:
+    if failed and not failed["document"]["passed"] and not _built_another_way(workspace, failed, plans):
         previous_plan = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
         execution_scope["retained_failure"] = True
         execution_scope["updated_worker"] = previous_plan["document"]["request"]["source_revision"] != (
@@ -936,8 +1816,21 @@ def _execution_scope(
             execution_files.update({n: t.encode() for n, t in preview_plan.get("generated_files", {}).items()})
             if pending_upgrade:
                 preview_plan = guided_checks.prepare(preview_plan, execution_files)
+            # A helper from v23 on keeps what a passing test prints up to 64 KiB. With one connected, the
+            # commands shown are the ones it will run; with an earlier one, or none, they are as they were.
+            whole = bool(github.get("worker")) and "passed_output_bytes" in limits
             if current["stage"] == "baseline":
                 execution_scope["commands"] = preview_plan.get("commands", [])
+                if whole and execution_scope["commands"] and preview_plan.get("original") in wire.PLATFORMS:
+                    execution_scope["commands"] = wire.steps(
+                        execution_files,
+                        preview_plan["configuration"],
+                        preview_plan["checks"],
+                        wire.PLATFORMS[preview_plan["original"]],
+                        "original",
+                        whole_output=True,
+                        twice="original_test_runs" in limits,
+                    )
             else:
                 execution_scope["commands"] = wire.steps(
                     execution_files,
@@ -946,10 +1839,22 @@ def _execution_scope(
                     wire.PLATFORMS[root["document"]["target"]],
                     "target-check",
                     earlier="include_dirs" not in limits,
+                    whole_output=whole,
                 )
         except (ValueError, KeyError, TypeError):
             execution_scope["commands"] = []
     return pending_upgrade, preview_plan, execution_scope
+
+
+def _built_another_way(workspace: Path, failed: Any, plans: Any) -> bool:
+    """Whether the plan now names another compiler than the failed target run was built with. A person chose
+    that after the run failed (Microsoft's compiler, helper v25), so the next run is not that run again."""
+    previous = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
+    frozen = previous["document"]["request"]["capture_plan"]["runner"]["config"]["build"]
+    plan = plans[-1]["document"]["plan"] if plans else {}
+    now = (plan.get("configuration") or {}).get("build") or {}
+    # Microsoft's compiler (v25), or the build's library folders on a Windows check's path (v26).
+    return any(frozen.get(key) != now.get(key) for key in ("compiler", "library_path"))
 
 
 def _baseline_file_state(records: Any, preview_plan: Any, root: Any) -> Any:
@@ -1050,6 +1955,26 @@ def _add_target_decision_and_downloads(
         if suffix:
             said = PROGRAM_SUFFIX_RESULT.format(checks=", ".join(suffix))
             value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + said).strip()
+        _say_what_was_accepted(value, root, target)
+        _say_which_compiler_built_windows(value, target, records)
+        _say_where_windows_found_libraries(value, target, records)
+        if value.get("tools_installed"):
+            value["recorded_outcome"]["tools_installed"] = dict(
+                tools=value["tools_installed"]["tools"], chosen_by=value["tools_installed"]["actor"]
+            )
+            value["recorded_outcome"]["detail"] = (
+                value["recorded_outcome"].get("detail", "") + " " + valgrind_note(value["tools_installed"]["tests"])
+            ).strip()
+        if value.get("tests_left_out"):
+            original = (value.get("plan") or {}).get("original")
+            left_out = " ".join(
+                tests_left_out_words(choice["tests"], original, choice.get("program"))
+                for choice in value["tests_left_out"]["choices"]
+            )
+            value["recorded_outcome"]["tests_left_out"] = dict(
+                tests=value["tests_left_out"]["tests"], chosen_by=value["tests_left_out"]["actor"]
+            )
+            value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + left_out).strip()
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
             value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
@@ -1173,6 +2098,18 @@ def _decide(
             "Only a baseline the sanitizer stopped can be built and tested again without it, "
             "and not in a check shared with a model comparison."
         )
+    if decision == "baseline_without_missing_tests" and (not value.get("tests_not_there") or feedback or options):
+        raise ValueError(TESTS_NOT_THERE_REFUSED)
+    if decision == "baseline_with_valgrind" and (
+        (value.get("tests_not_there") or {}).get("install") != "valgrind" or feedback or options
+    ):
+        raise ValueError(VALGRIND_REFUSED)
+    if decision == "build_with_microsoft_compiler" and (not value.get("microsoft_compiler") or feedback or options):
+        raise ValueError(MSVC_REFUSED)
+    if decision == "run_with_build_libraries" and (not value.get("build_libraries") or feedback or options):
+        raise ValueError(LIBRARIES_REFUSED)
+    offered = _difference_being_accepted(decision, value, options, feedback)
+    ahead = _kinds_accepted_ahead(decision, root, options)
     imported = None
     if decision == "baseline_import":
         from mission_control_next.workflow.guided.portable_baseline import selected
@@ -1214,6 +2151,9 @@ def _decide(
     )
     if decision == "test" and options and options.get("review_failure") is True:
         doc["review_failure"] = True
+    if ahead:
+        # Said when this run was approved: one of these alone is accepted for it.
+        doc["accept_if_only"] = ahead
     if stage == "baseline" and connection is None:
         doc["local_analysis_only"] = True
     if imported:
@@ -1222,6 +2162,18 @@ def _decide(
         # What the sanitizer said, kept with the person's choice so that it can always be quoted.
         doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
         doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
+    if decision in ("baseline_without_missing_tests", "baseline_with_valgrind"):
+        # Which run lacked them, and which tests: kept with the person's choice.
+        doc["tests_not_there"] = dict(value["tests_not_there"])
+    if decision == "build_with_microsoft_compiler":
+        # Which run stopped, and how: kept with the person's choice.
+        doc["microsoft_compiler"] = dict(value["microsoft_compiler"])
+    if decision == "run_with_build_libraries":
+        # Which run, and which checks could not start: kept with the person's choice.
+        doc["build_libraries"] = dict(value["build_libraries"])
+    if offered:
+        # Which run, which kind and which checks: kept with the person's choice, so it covers that run alone.
+        doc["accepted_difference"] = dict(kind=offered["kind"], record=offered["record"], checks=offered["checks"])
     journal.append(
         workspace,
         root["revision_id"],
@@ -1231,7 +2183,7 @@ def _decide(
         key="journey-decision:" + identifier + ":" + decision_hash,
     )
     _transition(workspace, root, value, doc)
-    if decision == "baseline_without_sanitizer":
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests", "baseline_with_valgrind"):
         _capture_again(workspace, identifier, root, actor)
     if not defer:
         schedule(workspace, identifier)
@@ -1267,8 +2219,13 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "retry_proposal",
             "review_updated_baseline",
             "baseline_without_sanitizer",
+            "baseline_without_missing_tests",
+            "baseline_with_valgrind",
             "authorize_provider",
             "keep_after_analysis",
+            "accept_difference",
+            "build_with_microsoft_compiler",
+            "run_with_build_libraries",
         },
     }
     if decision in ("revise", "retry_proposal", "authorize_provider") and not value["attempts_remaining"]:
@@ -1323,8 +2280,9 @@ def _execution_binding_for(
     decision: str, value: Any, root: Any, workspace: Path, identifier: str, decision_hash: str
 ) -> Any:
     execution_binding = None
-    # Building again without the sanitizer is a new original run: it is checked as one.
-    if decision == "baseline_without_sanitizer":
+    # Building again without the sanitizer, or without tests the original lacks, is a new original run: it
+    # is checked as one.
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests", "baseline_with_valgrind"):
         decision = "baseline_capture"
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
         raise ValueError("Your build helper is too old for this check. Update it in Settings first.")
@@ -1371,7 +2329,9 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             round=len(_saved(workspace, root, "repair-request")),
         )
     elif stage == "attention":
-        if decision == "keep_after_analysis":
+        if decision == "accept_difference":
+            _finish_with_the_difference_accepted(workspace, root, value, doc["accepted_difference"])
+        elif decision == "keep_after_analysis":
             _event(
                 workspace,
                 root,
@@ -1390,6 +2350,14 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             )
         elif decision == "baseline_without_sanitizer":
             _plan_without_sanitizer(workspace, root, value, doc)
+        elif decision == "baseline_without_missing_tests":
+            _plan_without_missing_tests(workspace, root, value, doc)
+        elif decision == "baseline_with_valgrind":
+            _plan_with_valgrind(workspace, root, value, doc)
+        elif decision == "build_with_microsoft_compiler":
+            _plan_with_microsoft_compiler(workspace, root, value, doc)
+        elif decision == "run_with_build_libraries":
+            _plan_with_build_libraries(workspace, root, value, doc)
         elif decision == "retry_proposal":
             _event(
                 workspace,
@@ -1549,6 +2517,63 @@ def _plan_without_sanitizer(workspace: Path, root: Any, value: Any, doc: Any) ->
         root,
         "baseline",
         "Sanitizer off for this check, at your choice. Building and testing the original again.",
+        candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
+    )
+
+
+def _plan_without_missing_tests(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build, and the project's tests without those the original
+    does not have, and say so. The plan is the run's one list of tests for both machines."""
+    plan = deepcopy(value["plan"])
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    tests = doc["tests_not_there"]["tests"]
+    for test in tests:
+        plan = guided_checks.prepare(plan, files, "baseline_delete", "ctest:" + test)
+    said = tests_left_out_words(tests, plan.get("original"), doc["tests_not_there"].get("program"))
+    plan["notes"] = [*plan.get("notes", []), said]
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "baseline",
+        "%s left out of the checks, at your choice. Building and testing the original again." % ", ".join(tests),
+        candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
+    )
+
+
+def _plan_with_valgrind(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build and tests, with valgrind installed on the build
+    machines first, and say so. The plan is the run's one build setting for both machines."""
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["build"]["tools"] = ["valgrind"]
+    plan["notes"] = [*plan.get("notes", []), valgrind_note(doc["tests_not_there"]["tests"])]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "baseline",
+        "valgrind will be installed on the build machines for this check, at your choice. Building and testing "
+        "the original again.",
         candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
     )
 
@@ -2189,20 +3214,42 @@ def finish_proposal(workspace: Path, request: Any, response: Any) -> Any:
     )[0]
 
 
-def _baseline_failure_words(result: Any) -> Any:
-    """Why a failed original run stopped the check: the sanitizer, named as such, or the words it always had."""
+BASELINE_FAILED = "Original baseline did not pass. {why}Review the recorded evidence before continuing."
+
+
+def _baseline_failure_words(result: Any, plan: Any = None) -> Any:
+    """Why a failed original run stopped the check: the sanitizer, named as such; what its own records say
+    (see why_stopped); or the words it always had."""
+    from mission_control_next.workflow.guided import why_stopped
+
     stopped = sanitizer_stopped(result, "original")
-    return (
+    named = (
         (result.get("evidence_failure") or {}).get("message")
         or result.get("membership_error")
         or (stopped + SANITIZER_CHOICE if stopped else None)
-        or "Original baseline did not pass. Review the recorded evidence before continuing."
     )
+    if named:
+        return named
+    why = why_stopped.of_the_original(result, (plan or {}).get("checks"))
+    return BASELINE_FAILED.format(why=why + " " if why else "")
 
 
-def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any, dict[str, Any]]:
-    """What a failed target run is called when the sanitizer stopped it or its line endings are all that
-    differ (None otherwise), and the values kept with the state in the second case only, so other runs
+def _original_failed(workspace: Path, root: Any, result: Any, plan: Any) -> _Stopped:
+    """What stops a check whose original run did not pass: its words, and the offer the stopped state keeps
+    when the plan only names tests the original does not have."""
+    words = _baseline_failure_words(result, plan)
+    lacking = _tests_the_original_lacks(workspace, root, result, plan)
+    if lacking:
+        one = len(lacking["tests_not_there"]["tests"]) == 1
+        words += TESTS_NOT_THERE_CHOICE.format(them="it" if one else "them")
+        if _valgrind_can_be_installed(workspace, root, plan, lacking["tests_not_there"]):
+            words += VALGRIND_CHOICE
+    return _Stopped(words, **lacking)
+
+
+def _target_failure_words(workspace: Path, root: Any, result: Any, plan: Any = None) -> tuple[Any, dict[str, Any]]:
+    """What a failed target run is called when the sanitizer stopped it, its line endings are all that
+    differ, or its own records say why (None otherwise), and the values kept with the state, so other runs
     read as before."""
     evidence_failure = result.get("evidence_failure")
     if evidence_failure:
@@ -2217,7 +3264,59 @@ def _target_failure_words(workspace: Path, root: Any, result: Any) -> tuple[Any,
     wall = None if stopped else _clang_cl_wall(workspace, root, result)
     if wall:
         return clang_cl_wall_words(wall["kind"]), dict(clang_cl_wall=wall)
-    return stopped or numbers_only_words(result), {}
+    missing = None if stopped else _could_not_start(workspace, root, result)
+    if missing:
+        return missing_library_words(missing), dict(missing_library=missing)
+    known = stopped or numbers_only_words(result)
+    if known:
+        return known, {}
+    from mission_control_next.workflow.guided import why_stopped
+
+    # Kept with the state, as the other reasons are: the message a check gets a step later reads it there.
+    why = why_stopped.of_the_target(result, (plan or {}).get("checks"))
+    return why, (dict(stopped_because=why) if why else {})
+
+
+def _waits_for_a_person(
+    workspace: Path, root: Any, result: Any, latest_test: Any, microsoft: Any = None, libraries: Any = None
+) -> Optional[str]:
+    """After a failed target run: the words that end its message when the check waits for a person here, and
+    None when it goes on.
+
+    It waits when the person asked to review a failed run. It also waits when a model would be asked next and
+    every difference is one a person may accept: such a difference is not sent to a model to be repaired. A
+    check with no model chosen waits a step later, as it always has, and one shared with a model comparison
+    goes on as before.
+    """
+    if latest_test.get("review_failure"):
+        return " Review the recorded failure before requesting another proposal."
+    choices = _saved(workspace, root, "journey-decision")
+    asks_a_model = not any(r["document"].get("local_analysis_only") for r in choices) or any(
+        r["document"]["decision"] == "authorize_provider" for r in choices
+    )
+    if asks_a_model and not root["document"].get("comparison_parent") and harmless_difference(workspace, root, result):
+        return ACCEPT_DIFFERENCE
+    # Nor is a build that only clang-cl's reading of -Wall stopped, where Microsoft's compiler can make it.
+    if asks_a_model and microsoft:
+        return MSVC_OR_CHANGE
+    # Nor are checks that could not start for a library of the build's own, where the helper can put it on their path.
+    if asks_a_model and libraries:
+        return LIBRARIES_OR_CHANGE
+    return None
+
+
+def _how_a_failed_target_stops(
+    workspace: Path, root: Any, value: Any, result: Any, latest_test: Any
+) -> tuple[Any, dict[str, Any], Optional[str]]:
+    """What a failed target run is called, what its state keeps, and the words that end its message when the
+    check waits for a person (None when it goes on). A state that waits also records what it offers."""
+    stopped, marked = _target_failure_words(workspace, root, result, value["plan"])
+    microsoft = _microsoft_compiler_can_build(workspace, root, value["plan"], marked.get("clang_cl_wall"))
+    libraries = _build_libraries_can_help(workspace, root, value["plan"], marked.get("missing_library"))
+    waits = _waits_for_a_person(workspace, root, result, latest_test, microsoft, libraries)
+    if waits:
+        marked = dict(marked, **_offer(workspace, root, result), **microsoft, **libraries)
+    return stopped, marked, waits
 
 
 def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
@@ -2249,22 +3348,42 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     if suffix and not stopped:
         stopped = PROGRAM_SUFFIX.format(checks=", ".join(suffix))
     wall = value["state"].get("clang_cl_wall") or {}
+    microsoft: dict[str, Any] = {}
     if wall.get("kind") in (*CLANG_CL_WALL_REST, "analysis") and not stopped:
         stopped = clang_cl_wall_words(wall["kind"])
+        microsoft = _microsoft_compiler_can_build(workspace, root, value.get("plan"), wall)
+    missing = value["state"].get("missing_library")
+    libraries: dict[str, Any] = {}
+    if isinstance(missing, dict) and not stopped:
+        stopped = missing_library_words(missing)
+        libraries = _build_libraries_can_help(workspace, root, value.get("plan"), missing)
     if target and not target["passed"] and not stopped:
-        stopped = numbers_only_words(target)
+        stopped = numbers_only_words(target) or value["state"].get("stopped_because")
+    offered = _offer(workspace, root, target)
+    choices = (
+        ACCEPT_OR_CONNECT
+        if offered
+        else (
+            MSVC_OR_CONNECT
+            if microsoft
+            else LIBRARIES_OR_CONNECT if libraries else " Connect a provider for a repair proposal or keep this source."
+        )
+    )
     _event(
         workspace,
         root,
         "attention",
         (
-            (stopped or "The target failed.") + " Connect a provider for a repair proposal or keep this source."
+            (stopped or "The target failed.") + choices
             if failed_run
             else "Local inspection finished. Connect a provider for a repair proposal or continue with this source."
         ),
         resume_stage="provider_selection",
         candidate_revision=value["candidate_revision"],
         **(dict(previous_downloads=failed_run, changed=value["state"].get("changed", False)) if failed_run else {}),
+        **offered,
+        **(microsoft if failed_run else {}),
+        **(libraries if failed_run else {}),
     )
 
 
@@ -2302,7 +3421,7 @@ def advance(
                 )
             elif stage == "baseline_running":
                 if not result["passed"]:
-                    raise ValueError(_baseline_failure_words(result))
+                    raise _original_failed(workspace, root, result, value["plan"])
                 _event(
                     workspace,
                     root,
@@ -2321,6 +3440,8 @@ def advance(
                         changed=value["state"].get("changed", False),
                         test_result=result,
                     )
+                elif _finished_as_accepted_before(workspace, root, value, result):
+                    pass
                 else:
                     from mission_control_next.reports import journey_report
 
@@ -2336,14 +3457,13 @@ def advance(
                         ),
                         {},
                     )
-                    stopped, marked = _target_failure_words(workspace, root, result)
-                    if latest_test.get("review_failure"):
+                    stopped, marked, waits = _how_a_failed_target_stops(workspace, root, value, result, latest_test)
+                    if waits:
                         _event(
                             workspace,
                             root,
                             "attention",
-                            (stopped or "The target failed.")
-                            + " Review the recorded failure before requesting another proposal.",
+                            (stopped or "The target failed.") + waits,
                             resume_stage="provider_selection",
                             candidate_revision=value["candidate_revision"],
                             changed=value["state"].get("changed", False),
@@ -2444,7 +3564,6 @@ def advance(
             if token.is_set():
                 return status(workspace, identifier)
             tested = value["state"].get("test_result")
-            outcome = journey_report.outcome(value)
             _event(
                 workspace,
                 root,
@@ -2452,7 +3571,8 @@ def advance(
                 "Your download is ready.",
                 candidate_revision=value["candidate_revision"],
                 changed=value["state"].get("changed", False),
-                outcome=outcome,
+                outcome=journey_report.outcome(value),
+                **_kept_for_run_history(value),
                 verified=value.get("verified_repair", bool(tested and tested.get("matched"))),
                 test_result=tested,
                 downloads=artifacts,
@@ -2701,6 +3821,8 @@ def schedule(workspace: Path, identifier: str) -> dict[str, Any]:
                     candidate_revision=saved["candidate_revision"],
                     resume_stage=saved["state"]["stage"],
                     changed=saved["state"].get("changed", False),
+                    # What the step that stopped asks the state to keep (an offer it may make).
+                    **getattr(error, "kept", {}),
                 )
         finally:
             with _lock:

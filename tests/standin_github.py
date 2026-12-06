@@ -111,6 +111,16 @@ class Outcome(SimpleNamespace):
         super().__init__(exit_code=exit_code, stdout=stdout, stderr=stderr, reason=reason)
 
 
+class _Found:
+    """The helper's `shutil`, with `which` answered by the script."""
+
+    def __init__(self, real, which):
+        self._real, self.which = real, which
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
 @contextlib.contextmanager
 def _worker(repository):
     """The worker exactly as it would be checked out on a runner, imported from a scratch folder."""
@@ -147,10 +157,17 @@ def produce(request, run_id, script, artifacts):
                 return folder / text
             return real_path(text)
 
+        asked = {}
+
         def invoke(argv, env, stdin="", seconds=180, keep_going=False):
-            step = next((s for s in module.ci.approved_steps(request) if s["argv"] == argv), None)
+            # Since helper v24 a program's check is run twice with the same command: the second time it is
+            # asked for, it is the second step that has it.
+            same = [s for s in module.ci.approved_steps(request) if s["argv"] == argv]
+            times = asked[tuple(argv)] = asked.get(tuple(argv), 0) + 1
+            step = same[min(times, len(same)) - 1] if same else None
             if step is not None:
-                step = dict(step, keep_going=keep_going)  # so a script can see how the helper asked for it
+                # So a script can see how the helper asked for it, and the path it gave the step (helper v26).
+                step = dict(step, keep_going=keep_going, path=env.get("PATH", ""))
             outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)
             return dict(
                 exit_code=outcome.exit_code,
@@ -172,6 +189,11 @@ def produce(request, run_id, script, artifacts):
 
         module.Path = mapped
         module.invoke = invoke
+        found = getattr(script, "found", None)
+        if found:
+            # Where this runner's own tools are. The helper asks `shutil.which`; a script that has `found`
+            # answers for the runner it plays (helper v28 knows the CMake it installed by where it is).
+            module.shutil = _Found(module.shutil, lambda name: found(name, plan))
         module.platform = SimpleNamespace(
             system=lambda: SYSTEMS[target["os"]],
             machine=lambda: MACHINES[target["cpu"]],
@@ -215,6 +237,12 @@ def produce(request, run_id, script, artifacts):
         return buffer.getvalue(), printed.getvalue()
 
 
+CL_BANNER = (
+    b"Microsoft (R) C/C++ Optimizing Compiler Version 19.44.35207 for x64\r\n"
+    b"Copyright (C) Microsoft Corporation.  All rights reserved.\r\n\r\n"
+)
+
+
 def _tool_answer(argv, plan):
     """What the runner's own tools print when asked for their version (or, for Clang, its folder).
 
@@ -225,6 +253,9 @@ def _tool_answer(argv, plan):
     cmake = toolchain.get("cmake", "3.31.0")
     if argv[1:] == ["-print-resource-dir"]:
         return Outcome(stdout=b"C:/Program Files/LLVM/lib/clang/%d\n" % major)
+    if argv == ["cl"]:
+        # Microsoft's compiler, asked with no argument: its name and version go to the error stream.
+        return Outcome(stdout=b"usage: cl [ option... ] filename... [ /link linkoption... ]\n", stderr=CL_BANNER)
     names = {
         "clang": "clang version %d.1.0" % major,
         "clang++": "clang version %d.1.0" % major,
@@ -295,8 +326,15 @@ class StandInGitHub(GitHub):
             files=self.binding["worker"]["files"],
         )
 
+    # For checks of what Portsmith does when GitHub does not answer: a function given this stand-in and
+    # what is asked (route, data, method), which returns the failure to raise, or None to answer as usual.
+    trouble = None
+
     def api(self, route, *, data=None, raw=False, limit=8 * 1048576, method=None):
         """Serve the recorded GitHub behavior expected by the build operation under test."""
+        failure = self.trouble(route, data, method) if self.trouble else None
+        if failure:
+            raise failure
         workflow = Path(wire.WORKFLOW).name
         if route == "git/blobs":
             raw_file = base64.b64decode(data["content"])

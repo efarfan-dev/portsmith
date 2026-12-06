@@ -33,7 +33,7 @@ from mission_control_next.llvm_clang import reported_paths
 try:
     from mission_control_next.web_api import reads
     from mission_control_next.web_api.server import Server
-except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
     Server = reads = None
 
 HOST = "evil.invalid"
@@ -260,7 +260,7 @@ NOT_ASKED = {
 }
 
 
-@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 mission_control.py test`")
+@unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class EveryWebAddress(unittest.TestCase):
     """The whole app, asked as a website can ask it: with a picture's request, so without an Origin."""
 

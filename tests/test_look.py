@@ -217,7 +217,9 @@ class NoStyleWaitsForANameNothingUses(unittest.TestCase):
         app = ROOT.parent
         texts = [p for p in ROOT.rglob("*") if p.suffix in (".js", ".html", ".svg", ".json", ".webmanifest")]
         texts += list(app.rglob("*.py"))
-        texts += [p for p in (app.parents[1] / "design-previews").rglob("*") if p.suffix in (".py", ".js", ".html")]
+        texts += [
+            p for p in (app.parents[1] / "tests" / "design-previews").rglob("*") if p.suffix in (".py", ".js", ".html")
+        ]
         written = "\n".join(p.read_text(errors="replace") for p in texts if p.is_file())
         cls.words = set(re.findall(r"[A-Za-z0-9_-]+", written))
         # pieces of names that scripts glue together:  "stage-" + x   `stage-${x}`   x + "-open"

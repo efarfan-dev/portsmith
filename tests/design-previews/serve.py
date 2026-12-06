@@ -5,7 +5,7 @@ backend (so the chat can use its real explanation connection), and renders
 speech on this Mac through /tts. Nothing here is reachable off the loopback
 interface, and no text is sent anywhere except the local Portsmith backend.
 
-    PYTHONPATH=src .venv/bin/python design-previews/serve.py --port 57074 --app 56934
+    PYTHONPATH=src .venv/bin/python tests/design-previews/serve.py --port 57074 --app 56934
 """
 
 import argparse

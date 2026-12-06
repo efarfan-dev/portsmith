@@ -13,6 +13,7 @@ import { sourceDownload } from "../shared/english-source.js";
 import { executionLabel, foundSentence, localDiagnostic, sharedBaselineStatus, targetRuns } from "./workbench-view.js";
 import { targetTestScope } from "./journey-copy.js";
 import { baselineDecision, checkList, reviewCommands, targetCheckGroups } from "./baseline-controls.js";
+import { AHEAD_HEADING, AHEAD_NOTE, aheadKinds, targetRunOptions } from "./accept-ahead.js";
 
 export function createJourneyDecisions(journeyContext) {
   function addReviewDiff(box) {
@@ -143,7 +144,7 @@ export function createJourneyDecisions(journeyContext) {
           el("h3",sharedBaselineStatus(journeyContext.compareRuns()?.[0] || snapshot)+" · "+journeyContext.envName(snapshot.plan.original)),checkList(snapshot));
         if (choice==="baseline_capture") {
           modal.body.append(el("p","A compatible original run is reused when available. If a new run is needed, GitHub receives the source in "+(snapshot.execution_scope.repository || "the selected repository")+"."),
-            reviewCommands(snapshot.plan.commands || [],"Review exact commands"));
+            reviewCommands((snapshot.execution_scope.commands?.length ? snapshot.execution_scope.commands : snapshot.plan.commands) || [],"Review exact commands"));
         }
         const footer=el("footer",null,"model-picker-actions");
         footer.append(button("Approve sharing and start run",async()=>{
@@ -261,11 +262,24 @@ export function createJourneyDecisions(journeyContext) {
           const pause = el("input"), choice = el("label",null,"review-failure-choice");
           pause.type="checkbox";
           choice.append(pause,el("span","Review a failed run before sending it to the provider."));
+          // What may be accepted now, before the run: nothing is ticked unless the person ticks it.
+          const ahead = aheadKinds(journeyContext.value, journeyContext.profiles).map(([kind, words]) => {
+            const tick = el("input"), row = el("label", null, "review-failure-choice");
+            tick.type = "checkbox";
+            row.append(tick, el("span", words));
+            return {kind, tick, row};
+          });
+          if (ahead.length) {
+            const group = el("fieldset", null, "accept-ahead");
+            group.append(el("legend", AHEAD_HEADING), el("p", AHEAD_NOTE), ...ahead.map(one => one.row));
+            modal.body.append(group);
+          }
           const footer = el("footer", null, "baseline-footer target-footer");
           modal.dialog.append(footer);
           footer.append(choice, button("Approve target build",async()=>{
             if (journeyContext.value.decision_hash!==reviewed) throw Error("The review changed. Reopen the target build review.");
-            if (await journeyContext.decide("test", "", pause.checked ? {review_failure:true} : undefined, reviewed)) modal.dialog.close();
+            const options = targetRunOptions(pause.checked, ahead.filter(one => one.tick.checked).map(one => one.kind));
+            if (await journeyContext.decide("test", "", options, reviewed)) modal.dialog.close();
           },"primary"));
         } else if (scope.repository) {
           modal.body.append(el("p","No runner is configured for "+journeyContext.envName(platform)+"."));
@@ -331,11 +345,15 @@ export function createJourneyDecisions(journeyContext) {
     } else if (state === "attention" && journeyContext.value.state.resume_stage === "provider_selection") {
       const issue = localDiagnostic(journeyContext.value);
       const controls = el("div",null,"decision-actions");
+      // Every difference in the failed target run is one harmless kind: the heading says which, where
+      // "checks failed" would read as the code behaving differently.
+      const harmless = journeyContext.value.acceptable_difference;
+      const onlyThis = {line_endings:"Only line endings differ on ", program_suffix:"Only the .exe on test programs differs on ", numbers:"Only printed numbers differ on "};
       if (journeyContext.value.execution_scope?.retained_failure) {
         // A failed target run with "review a failed run" ticked stops here too: say what happened, not what step this is.
         // It comes first: what the target machine found is the news, also when this computer's own
         // inspection stopped at a header it does not have (mio on Windows: <windows.h>).
-        box.append(el("h2","Target checks failed on " + journeyContext.envName(journeyContext.value.root.document.target)), el("p",journeyContext.value.state.message));
+        box.append(el("h2",(harmless ? onlyThis[harmless.kind] : "Target checks failed on ") + journeyContext.envName(journeyContext.value.root.document.target)), el("p",journeyContext.value.state.message));
         if (issue) controls.append(button("View diagnostic",() => journeyContext.openDiagnostic(issue),"primary"));
       } else if (issue) {
         box.append(el("h2","Local inspection incomplete"),
@@ -358,11 +376,29 @@ export function createJourneyDecisions(journeyContext) {
         box.append(el("h2","Local inspection complete"),
           el("p",found ? found + " " + message.replace(/^Local inspection finished\. /,"") : message));
       }
+      // Accepting it comes first, and is the one main button, since asking for a repair of line
+      // endings is seldom what is wanted.
+      if (harmless) {
+        const reviewed = journeyContext.value.decision_hash;
+        const accept = button("Accept difference", opener => journeyContext.acceptDifference(opener, reviewed), "primary");
+        accept.dataset.decision = "accept_difference";
+        controls.append(journeyContext.tip(accept, "Accept that the target differs only in " + harmless.what + ". The result will say so."));
+      }
+      // A Windows build that Clang's reading of the project's -Wall stopped can be made again with
+      // Microsoft's own compiler (build helper v25). A person asks for it; it is the one main button here.
+      if (journeyContext.value.microsoft_compiler)
+        controls.append(journeyContext.tip(journeyContext.action("Build with Microsoft's compiler", "build_with_microsoft_compiler", true),
+          "Build on Windows again with Microsoft's compiler, as the project's own Windows users do. That build has no sanitizer, and the result will say so."));
+      // Windows checks that could not start for a library of the build's own can be run again with the
+      // build's library folders on their path (build helper v26). A person asks for it.
+      if (journeyContext.value.build_libraries)
+        controls.append(journeyContext.tip(journeyContext.action("Run with the build's libraries", "run_with_build_libraries", true),
+          "Run the Windows checks again with the build's own library folders on their path, as a Linux build does for its programs. The result will say so."));
       if (journeyContext.value.provider_selected) {
         box.append(journeyContext.scope());
-        controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue));
+        controls.append(journeyContext.action("Share source for repair","authorize_provider",!issue && !harmless));
       }
-      controls.append(journeyContext.action("Review target build","keep_after_analysis",!issue && !journeyContext.value.provider_selected));
+      controls.append(journeyContext.action("Review target build","keep_after_analysis",!issue && !journeyContext.value.provider_selected && !harmless));
       box.append(controls);
     } else if (state === "attention") {
       // The sanitizer stopped the original tests: said as such, with a way forward in place of
@@ -382,9 +418,20 @@ export function createJourneyDecisions(journeyContext) {
         const reviewed = journeyContext.value.decision_hash;
         recovery.prepend(journeyContext.tip(journeyContext.attemptsLeft(button("New proposal", opener => journeyContext.requestProposal(opener, reviewed), "primary")), "Request a new repair proposal"));
       }
+      // The plan names tests the original does not have, and every test it has passed: a person may go on
+      // without them. Offered only where the state that stopped the check recorded it.
+      const lacking = journeyContext.value.tests_not_there;
       if (sanitizer)
         box.append(journeyContext.tip(journeyContext.action("Skip sanitizer", "baseline_without_sanitizer", true),
           "Build and test again with the sanitizer off. The run will say so."));
+      else if (lacking)
+        box.append(journeyContext.tip(
+          journeyContext.action(lacking.tests.length === 1 ? "Go on without it" : "Go on without them", "baseline_without_missing_tests", true),
+          "Leave " + lacking.tests.join(", ") + " out of the checks and test the original again. The result will say so."),
+          // Both machines are Linux and the tests need valgrind: it can be installed for this check instead.
+          ...(lacking.install === "valgrind" ? [journeyContext.tip(
+            journeyContext.action("Install valgrind", "baseline_with_valgrind", false),
+            "Install valgrind on the build machines for this check, from Ubuntu's own packages, and test the original again. The result will say so.")] : []));
       else if (["baseline_running", "testing"].includes(journeyContext.value.state.resume_stage))
         box.append(
           journeyContext.tip(button(

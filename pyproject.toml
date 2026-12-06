@@ -178,6 +178,7 @@ files = [
     "src/mission_control_next/ai/shared/usage.py",
     "src/mission_control_next/web_api/public_data.py",
     "src/mission_control_next/reports/__init__.py",
+    "src/mission_control_next/reports/answer_first.py",
     "src/mission_control_next/reports/journey_report.py",
     "src/mission_control_next/reports/outcomes.py",
     "src/mission_control_next/reports/pdf.py",
@@ -228,4 +229,5 @@ files = [
     "src/mission_control_next/baseline_creation/planner.py",
     "src/mission_control_next/workflow/repairs/repair.py",
     "src/mission_control_next/workflow/guided/journey.py",
+    "src/mission_control_next/workflow/guided/why_stopped.py",
 ]

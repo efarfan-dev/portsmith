@@ -758,9 +758,9 @@ class EarlierServerOnThePort(unittest.TestCase):
 def release_tree():
     """Supply a committed-tree stand-in with real installer files and some private paths."""
     names = (
-        "Install Portsmith.command",
-        "Install Portsmith.cmd",
-        "install.sh",
+        "install/start-here/Install Portsmith.command",
+        "install/start-here/Install Portsmith.cmd",
+        "install/start-here/install.sh",
         "LICENSE",
         "pyproject.toml",
         "install/portsmith_setup.py",

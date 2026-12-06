@@ -78,6 +78,14 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-mac-folder-one-place-v29",
+            "native-cmake-one-place-v28",
+            "native-results-as-written-v27",
+            "native-windows-library-path-v26",
+            "native-microsoft-compiler-v25",
+            "native-tests-run-twice-v24",
+            "native-whole-test-output-v23",
+            "native-results-that-fit-v22",
             "native-more-projects-v21",
             "native-larger-projects-v19",
             "native-runtime-evidence-v18b",
@@ -360,9 +368,32 @@ def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Pa
             collection_finished=True,
         )
         return None
+    from mission_control_next.workflow.guided import why_stopped
+
     raise ValueError(
-        "GitHub finished without a final worker receipt. Inspect the retained run logs or review an updated worker."
+        "GitHub finished without a final worker receipt."
+        + why_stopped.helper_error(raw)
+        + " Inspect the retained run logs or review an updated worker."
     )
+
+
+def _helper_folder(report: Any) -> Any:
+    """The folder the build helper worked in for a run, as that run's request names it (None when a request
+    made for one of the first helpers does not say)."""
+    plan = (report.get("request") or {}).get("capture_plan") if isinstance(report, dict) else None
+    folder = ((plan or {}).get("runner") or {}).get("workspace")
+    return folder if isinstance(folder, str) else None
+
+
+def _helper_folders(doc: dict, original_report: Any, report: Any) -> Any:
+    """The folder the build helper worked in for the original and for the target of this run.
+
+    None for an original that came from a capture kit: it ran in a folder of its owner's that we do not
+    know, so what it printed is compared as it is.
+    """
+    if doc.get("imported_baseline"):
+        return None
+    return (_helper_folder(original_report), _helper_folder(report))
 
 
 def _verify_and_record(
@@ -409,6 +440,7 @@ def _verify_and_record(
             raise ValueError("Successful execution lacks its retained native executable; no pass was recorded.")
     executable_sha256 = sha256(files[executable]) if summary["frozen"] else None
     comparison = None
+    original_report = None
     if request["capture_plan"].get("baseline_reference"):
         reference = request["capture_plan"]["baseline_reference"]
         original = journal.get(workspace, reference["record"], "journey-execution-result")
@@ -432,9 +464,15 @@ def _verify_and_record(
         )
     output_proof = None
     if comparison:
-        from mission_control_next.reports.outcomes import OUTPUT_RULES, case_outputs, compare_outputs
+        from mission_control_next.reports.outcomes import (
+            OUTPUT_RULES,
+            case_outputs,
+            compare_outputs,
+            second_outputs,
+        )
 
         partly: set = set()
+        by_ctest: set = set()
 
         if doc.get("imported_baseline"):
             left = {
@@ -444,10 +482,17 @@ def _verify_and_record(
             }
         else:
             left = case_outputs(original["document"]["stages"], OUTPUT_RULES, partly)
-        right = case_outputs(summary["stages"], OUTPUT_RULES, partly)
+        right = case_outputs(summary["stages"], OUTPUT_RULES, partly, by_ctest)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-        output_proof = compare_outputs(left, right, names, partly, rules=OUTPUT_RULES)
+        # What the original printed differently on its own second run (helper v24) is set aside, and listed.
+        # So are the times Google Test prints for a test that CTest ran, and the name of the folder the build
+        # helper worked in on each machine.
+        again = None if doc.get("imported_baseline") else second_outputs(original["document"]["stages"], OUTPUT_RULES)
+        folders = _helper_folders(doc, original_report, report)
+        output_proof = compare_outputs(
+            left, right, names, partly, rules=OUTPUT_RULES, again=again, by_ctest=by_ctest, folders=folders
+        )
     # A capture made by an older kit may have check status but no original program output.
     # Record target success in that case, with its original comparison unconfirmed.
     unavailable = bool(

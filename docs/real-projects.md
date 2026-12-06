@@ -793,6 +793,173 @@ Last night both runs stopped because their results were too big to keep, even th
 This time every result was made by v22 (`native-results-that-fit-v22`), and the app checked each one. Each
 result is one run; we haven't repeated them.
 
+## 4 December 2026: four libraries again, with changes that are not merged yet
+
+We ran four of the same libraries again, to try changes that were still in pull requests: a person can
+accept a harmless difference (pull request 5), and a report that says the answer first (pull request 6).
+The two were put together on one of our computers, with a workspace of their own. The build helper was
+v22, as installed. **9 builds on GitHub and 3 AI requests. Each result is one run.**
+
+| Library | From, to | What happened | Builds |
+| --- | --- | --- | --- |
+| termcolor | Linux x64 to Windows x64 | Its test passed on both. The output differed only in line endings, the check offered that as a difference a person may accept, and we accepted it with a reason. It finished as "Only line endings differ on Windows x64 · accepted", with the run still recorded as not matching | 2 |
+| SPSCQueue | Linux x64 to Linux ARM64 | Its test passed on both. It printed "7 ns/iter" on one and "9 ns/iter" on the other. The check offered that as numbers; we accepted it in the page, where the button stays off until a reason is typed | 2 |
+| mio | Linux x64 to Windows x64, twice | **The original stopped on Linux both times.** The sanitizer reported the same line as on 2 December, `mmap.ipp:273:31`, "load of value 255" and then "load of value 141, which is not a valid value for type 'bool'". The Windows run was never reached | 2 |
+| Mustache | Linux x64 to Linux ARM64 | The test passed on x64 and the ARM64 build stopped on three errors (`wchar_t` to `int`, as before). A model's change to one header was accepted, and **the test then built and matched on ARM64** | 3 |
+
+**mio's fault now shows on Linux too.** On 2 December the same test passed on Linux and stopped on
+Windows. The field it reads was never given a value, so what it holds is whatever was left in memory: 0 or
+1 on Linux that day, 72 on Windows, and 255 and 141 on Linux today. Nothing in mio or in Portsmith changed
+in between. It is one more reason to say this fault is real, and a reminder that a test with such a
+fault can pass or fail by chance. With the original stopped, the check offers only to build again with
+the sanitizer off; it cannot ask a model to repair a fault found on the original machine.
+
+**Mustache took three requests to the model, and the first was our fault.**
+
+1. The first answer was thrown away: "assumptions must be a bounded list of nonempty text". The model had
+   listed no assumptions. Our instructions said "Explain every assumption", the form allowed an empty
+   list, and the app refuses one. The form now says at least one is required, in a pull request of its
+   own ("The repair form says what the app requires").
+2. Asked again with that change and a note, the model did not guess. It asked whether whitespace for wide
+   characters should follow `std::iswspace` or keep `std::isspace`'s range and treat anything outside it
+   as not whitespace. We answered: keep the range.
+3. Its third answer changed `mustache.hpp` only: one small helper, used in the three places the compiler
+   had named. We read it and accepted it.
+
+This is the second time a model's change to Mustache was proven on ARM64, with a different change than on
+2 December.
+
+**What the reports said.** We read all three reports that were made. Mustache's leads with "One check
+matched on Linux ARM64", quotes the three compiler errors under "What went wrong before the change", and
+shows the change line by line. termcolor's showed two faults in the new report, both fixed since in
+pull request 6.
+
+**What the before-build check saw.** For SPSCQueue it read none of the four files to the end: each stopped
+at a system header we have no stand-in for (`atomic`, `cassert`, `iostream`). We then measured all 29
+trial libraries: 295 of their 672 source files are turned away before anything reads them. A pull request
+of its own ("The before-build check reads more files") has the numbers and a first change.
+
+### What we did not do
+
+- No run that night used a new build helper: v23 and v24 were written and not installed. v24, v25 and v26
+  were installed later the same day. Their real runs (SPSCQueue and fmt; cJSON, cwalk and argh to Windows;
+  cJSON to Windows again, where all 22 of its tests then passed and the check still did not match) are in
+  their working notes (`helper-v24.md`, `helper-v25.md`, `helper-v26.md`). On 5 December the cJSON check to
+  Windows finished, once the name of the build helper's folder was no longer compared
+  (`working-notes/build-folder.md`).
+- mio was not taken to Windows, and no model was asked about it.
+- None of these results was repeated.
+
+## 5 December 2026: sixteen libraries from Linux x64 to Windows x64
+
+We checked 16 of the trial libraries from Linux x64 to Windows x64, one check each, through the merged code
+with build helper v26. **31 builds on GitHub, no AI request. Each result is one run.**
+
+Each Windows run was approved with both of "Windows' own way of writing" ticked: its line endings, and the
+`.exe` on the project's own test programs. Where Portsmith offered Microsoft's compiler or the build's own
+library folders, we chose them. Nothing was accepted after a run: a check that stopped is written down as
+stopped.
+
+| Library | What happened | Builds |
+| --- | --- | --- |
+| libhydrogen | **Same behaviour.** Its test passed on both and the results match | 2 |
+| cJSON | Finished: "Only the .exe on test programs differs on Windows x64 · accepted". Microsoft's compiler and the build's libraries were chosen on the way; all 22 tests passed and printed the same | 4 |
+| libyaml, jansson, argtable3 | Finished the same way: every test passed and printed the same, and the `.exe` was accepted before the run | 2 each |
+| termcolor, argparse, Mustache | Finished: "Only line endings differ on Windows x64 · accepted", accepted before the run | 2 each |
+| cargs | **Stopped on a sanitizer's report in the library**: `cargs.c:482`, a call through a pointer of another function type. 3 of its 23 tests stopped there on Windows. It passes on Linux | 2 |
+| fmt | **Stopped on a sanitizer's report in a header of Windows itself** (`ucrt\wchar.h:459`, a misaligned load). 5 of its 23 tests stopped there. Not in fmt's code | 2 |
+| magic_enum | **Stopped by a fault of ours.** The project built. Our step after the build, which compiles each file again to keep its LLVM, stopped at `test_configuration_compile_fail.cpp`, a test that must fail to compile. The tests never ran. The check said only "The target failed" | 2 |
+| tinyxml2 | **Stopped by a fault of ours.** On Windows the build helper read CTest's results in the machine's own encoding, met a byte it could not read, and stopped with no result | 2 |
+| cxxopts | **Stopped by a fault of ours.** All 6 tests passed on Windows and printed the same. One test is started by the CMake our helper installs, in a folder that differs between the machines, so the two lists of tests did not match. The check said only "The target failed" | 2 |
+| optional-lite, span-lite | **Stopped at the original.** The plan named `test-cpplatest`, which these projects add only on Windows. CTest on Linux had the other 4, and all 4 passed. The check said only "Original baseline did not pass" | 1 each |
+| xml.c | **Stopped at the original.** 2 of its 6 tests need valgrind, and our Linux machine has none. The check said only "Original baseline did not pass" | 1 |
+
+**Eight finished and eight stopped.** Of the eight that stopped, one is a report in the library's own code
+and one is in Windows' headers. The other six are ours: two faults in the build helper, one in how lists of
+tests are compared, two in planning for a system-only test, and a tool our machines lack.
+
+**All seven libraries whose only difference is how Windows writes finished without stopping.** On
+2 December ten of 21 target runs that had not passed were differences of this kind, and each could only
+fail.
+
+**GitHub did not always answer.** Three checks stopped while Portsmith was only asking how a run was going
+(HTTP 502), and were resumed five times in all; each time the run was where it had been. One more check, an
+earlier try at cJSON the same day, stopped for good when the request that starts its third build never
+arrived: Portsmith does not send a request twice. Its two builds are not in the count above.
+
+What we changed because of these runs is in `working-notes/why-a-check-stopped.md` (a check that stops says
+why) and `working-notes/github-asked-again.md` (a question GitHub does not answer is asked again). The
+faults themselves are listed in the first of those, and are not fixed yet.
+
+### What we did not do
+
+- 13 of the 29 trial libraries were not run: the approved builds ran out.
+- No result was repeated.
+- No model was asked.
+- Nothing was run to or from a Mac, or to Linux ARM64.
+
+## 5 December 2026, evening: the three libraries our own faults had stopped
+
+Build helpers v27 and v28 were installed in our build repository, and the three libraries that a fault of
+ours had stopped that afternoon were checked again from Linux x64 to Windows x64. Both of Windows' ways of
+writing were accepted as each run was approved, nothing was accepted after a run, and no model was asked.
+
+| Library | Helper | What happened | Builds |
+| --- | --- | --- | --- |
+| tinyxml2 | v27 | **Finished and matched**, for the first time. CTest's results are read as UTF-8 on Windows too. One line that changes by itself (a measured time) was set aside | 2 |
+| magic_enum | v27 | **All 25 tests ran on Windows**, for the first time: our step after the build went on past 53 files the project's build never compiles. 5 of the 25 stopped on a sanitizer's report in magic_enum's own header, and the check stopped and said so | 2 |
+| cxxopts | v28 | **Finished without stopping.** The CMake we install is read as one place, and only the `.exe` on test programs differs, which was accepted before the run | 2 |
+
+Of the six stops that were ours that afternoon, these three are gone. The other three are not fixed: a plan
+that names a test only Windows has (optional-lite, span-lite), and tests that need valgrind (xml.c).
+
+The page showed two of cxxopts' tests as "Different" with no reason. That was a fault of the page, found by
+opening the finished check, and is corrected.
+
+## 5 December 2026, night: eight libraries a second time, and the first check to a Mac
+
+**The eight libraries that had finished that afternoon were checked a second time**, from Linux x64 to
+Windows x64 with helper v28, approved the same way, with no model asked (18 builds).
+
+| Library | The second time | The first time |
+| --- | --- | --- |
+| libhydrogen | Matched | The same |
+| cJSON | Finished: only the `.exe` on test programs differs, accepted before the run. Built with Microsoft's compiler and run with the build's libraries, each chosen when offered (4 builds) | The same |
+| libyaml | Finished: only the `.exe` differs, accepted before the run | The same |
+| jansson | Finished: only the `.exe` differs, accepted before the run | The same |
+| argtable3 | Finished: only the `.exe` differs, accepted before the run | The same |
+| termcolor | Finished: only line endings differ, accepted before the run | The same |
+| argparse | Finished: only line endings differ, accepted before the run | The same |
+| Mustache | Finished: only line endings differ, accepted before the run | The same |
+
+**All eight gave the same result twice.** One of them, libyaml, stopped once on the way: seconds after its
+Windows run ended, GitHub answered "not found" (404) to a question about that run. Resumed, the check went on
+from where it was, and nothing was sent again. A 404 is not one of the answers we ask again.
+
+**The first library checked to a Mac stopped for a fault of ours.** libhydrogen, from Linux x64 to macOS ARM64
+with helper v28 (2 builds), built on the Mac, and its one test passed and printed the same. The check
+stopped because the Mac's list of tests named our build folder by its other name: `/tmp/...`, where the
+helper knows it as `/private/tmp/...`. No library with CTest tests could finish a check to a Mac. The check
+said so in words. The fix is build helper v29 (`working-notes/helper-v29.md`).
+
+## 5 December 2026, midnight: four libraries from Linux x64 to a Mac
+
+With build helper v29 installed, four libraries were checked from Linux x64 to macOS ARM64 (8 builds, no model
+asked). These are the first library checks to a Mac that finished.
+
+| Library | Tests | What happened |
+| --- | --- | --- |
+| libhydrogen | 1 | **Matched.** An hour before, with v28, the same check had stopped for our fault |
+| cxxopts | 6 | **Matched.** Two of its tests are started by the CMake we install, which is one place on a Mac too |
+| cJSON | 22 | **Matched** |
+| tinyxml2 | 1 | **Matched.** One line that changes by itself (a measured time) was set aside |
+
+**Four of four matched outright.** Between Linux and a Mac there is no `.exe` and no other line ending, so
+nothing had to be accepted.
+
+Not done: more than four libraries, a second run of each, a Mac with an Intel processor, and a Mac as the
+original machine.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of

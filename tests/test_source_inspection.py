@@ -9,6 +9,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -144,6 +145,57 @@ class WordRules(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+class LargeFiles(unittest.TestCase):
+    """The check reads every word of a file before the compiler may. It has to manage the largest file we accept."""
+
+    def test_twice_the_text_takes_about_twice_as_long(self):
+        """Each of these took 35 to 100 seconds, seven at a time on one Mac. Ordinary code took 87."""
+        most = wire.LIMITS["source_file_bytes"]
+        for text in (
+            "int some_ordinary_name = another_name + 12; /* a comment */\n",
+            "/**/",
+            "// a comment\n",
+            '"a"',
+            "a_long_name_" * 5000 + "\n",
+            "0x1'000 ",
+        ):
+            raw = (text * (min(most, 900000 * len(text)) // len(text))).encode()
+            started = time.monotonic()
+            includes_safe({"main.c": raw})
+            with self.subTest(text[:20], size=len(raw)):
+                self.assertLess(time.monotonic() - started, 15)
+
+    def test_every_include_of_the_largest_project_is_looked_up(self):
+        """Each was compared with every file's name. That took 109 seconds for 16 MiB like this."""
+        most, size = wire.LIMITS["source_files"], wire.LIMITS["source_file_bytes"]
+        files = {"src/d%d/f%d.h" % (n, n): b"" for n in range(most - 8)}
+        line = b'#include "f%d.h"\n'
+        rows = b"".join(line % (n % (most - 8)) for n in range(size // 22))
+        files.update({"big%d.c" % n: rows for n in range(8)})
+        started = time.monotonic()
+        self.assertEqual(len(local_analysis._include_folders(files)), local_analysis.LOCAL_FOLDERS)
+        self.assertLess(time.monotonic() - started, 30)
+
+    def test_a_letter_can_be_written_as_a_code(self):
+        raw = b"int a = b_\\u00e9c + \\U0001F600d * e\\u12;"
+        self.assertEqual(
+            [token["text"] for token in tokens(raw)],
+            ["int", "a", "=", "b_\\u00e9c", "+", "\\U0001F600d", "*", "e", "\\", "u12", ";"],
+        )
+
+    def test_a_comment_is_found_wherever_it_is(self):
+        """Places are counted in bytes and in characters. Letters that take several bytes must not shift them."""
+        outside = "#include </etc/passwd>"
+        for before in ("", "/* plain */", "/* \u4e2d\u6587 */ ", "// \u00e9\u00e9\u00e9\n", "/* \U0001f600\n */\n" * 3):
+            for between in ("", "int \u4e2d;\n", 'char s[] = "\u00e9";\n'):
+                for hidden in ("/* \n%s\n */\n" % outside, "// \u00e9 %s\n" % outside):
+                    with self.subTest(before=before, between=between, hidden=hidden):
+                        includes_safe({"main.c": (before + between + hidden + "int x;\n").encode()})
+                        for after in (before, hidden):
+                            with self.assertRaisesRegex(ValueError, "absolute or escaping"):
+                                includes_safe({"main.c": (hidden + between + after + "\n" + outside + "\n").encode()})
+
+
 class NothingLeaks(unittest.TestCase):
     """Run the real compiler on hostile source and look for the bait in everything it returns."""
 
