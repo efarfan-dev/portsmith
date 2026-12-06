@@ -18,7 +18,7 @@ def _texts(stage: Any) -> list[str]:
     """Everything a stage printed: its own output, and the test output CTest kept in its JUnit record."""
     texts = [stage.get("stderr") or "", stage.get("stdout") or ""]
     junit = stage.get("ctest_junit") or ""
-    if junit and "<!" not in junit and len(junit.encode()) <= 262144:
+    if junit and "<!" not in junit and len(junit.encode()) <= wire.JUNIT_BYTES:
         import xml.etree.ElementTree as ET
 
         try:
@@ -56,6 +56,24 @@ def sanitizer_report(stages: Any, configured: Any) -> Any:
     return None
 
 
+# A run built with Microsoft's compiler (helper v25) had no sanitizer, whatever the check's plan asks of Clang.
+NO_SANITIZER_WITH_MSVC = "Not available with Microsoft's compiler"
+
+
+def _sanitizers(runner: Any, successful: bool) -> dict:
+    """Which sanitizers a run had, and how they ended. A run made before helper v25 reads as it did."""
+    asked = runner["config"]["sanitizers"]
+    # A request made for one of the first helpers names no toolchain at all.
+    if (runner.get("toolchain") or {}).get("driver") == "cl":
+        return {"configured": [], "state": NO_SANITIZER_WITH_MSVC if asked else "Not enabled"}
+    state = (
+        "Completed without reported diagnostics"
+        if successful and asked
+        else ("Not enabled" if not asked else "Failed or incomplete")
+    )
+    return {"configured": asked, "state": state}
+
+
 def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, Any]:
     """Explain what the baseline run observed against its approved build and check steps."""
     import xml.etree.ElementTree as ET
@@ -68,9 +86,11 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
     )
     # CLI outputs/exit codes are observations, including deliberate invalid inputs.
     # Existing suites and harnesses are tests whose nonzero status remains failure.
+    # A check's second run (helper v24) decides nothing; only that its process was cleaned up counts.
+    counted = [s for s in stages if s["phase"] != "repeat" or not s["child_reaped"]]
     failed = [
         s
-        for s in stages
+        for s in counted
         if s.get("reason")
         or not s["child_reaped"]
         or s["exit_code"] < 0
@@ -97,7 +117,7 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
             if (
                 "<!DOCTYPE" in observed["ctest_junit"]
                 or "<!ENTITY" in observed["ctest_junit"]
-                or len(observed["ctest_junit"].encode()) > 262144
+                or len(observed["ctest_junit"].encode()) > wire.JUNIT_BYTES
             ):
                 raise ValueError("Unexpected CTest XML content.")
             junit = ET.fromstring(observed["ctest_junit"])
@@ -145,18 +165,7 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
         "suites": suites,
         "dependencies": report["dependencies"],
         "environment": report["environment"],
-        "sanitizers": {
-            "configured": request["capture_plan"]["runner"]["config"]["sanitizers"],
-            "state": (
-                "Completed without reported diagnostics"
-                if successful and request["capture_plan"]["runner"]["config"]["sanitizers"]
-                else (
-                    "Not enabled"
-                    if not request["capture_plan"]["runner"]["config"]["sanitizers"]
-                    else "Failed or incomplete"
-                )
-            ),
-        },
+        "sanitizers": _sanitizers(request["capture_plan"]["runner"], successful),
         "stages": stages,
         "cleanup_confirmed": report["response"].get("cleanup_confirmed"),
         "expected_stage_count": len(expected),

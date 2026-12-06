@@ -14,7 +14,7 @@ This folder holds an optional relay that sits in front of a running app and adds
 With the app running (see the README in the folder above), in a second terminal from the folder above:
 
 ```sh
-python3 design-previews/app_proxy.py --port 8767 --app 8766
+python3 tests/design-previews/app_proxy.py --port 8767 --app 8766
 ```
 
 Open **http://127.0.0.1:8767/**. `--app` is the port the app is running on; `--port` is the port for this view.

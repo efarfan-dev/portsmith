@@ -304,7 +304,7 @@ def environment(root,driver='clang'):
     """
     keep=('PATH','LANG','LC_ALL','SYSTEMROOT','TMPDIR','SDKROOT','DEVELOPER_DIR','TEMP','TMP','COMSPEC','SYSTEMDRIVE','WINDIR','INCLUDE','LIB','LIBPATH','WindowsSdkDir','WindowsSDKVersion','VCToolsInstallDir','VCToolsVersion','VSCMD_ARG_TGT_ARCH','ProgramFiles','ProgramFiles(x86)','ProgramW6432','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','PATHEXT','VSINSTALLDIR','VCINSTALLDIR','UCRTVersion','UniversalCRTSdkDir')
     env={k:os.environ[k] for k in keep if k in os.environ}
-    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC='clang-cl' if driver=='clang-cl' else 'clang',CXX='clang-cl' if driver=='clang-cl' else 'clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
+    env.update(GITHUB_ACTIONS='true',GITHUB_REPOSITORY=ci.REPOSITORY,GITHUB_RUN_ATTEMPT='1',HOME=str(root/'home'),CONAN_HOME=str(root/'conan-home'),VCPKG_DISABLE_METRICS='1',CC=driver if driver in ('clang-cl','cl') else 'clang',CXX=driver if driver in ('clang-cl','cl') else 'clang++',UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     if os.name == 'nt':
         for key, folder in [('USERPROFILE',root/'home'),('LOCALAPPDATA',root/'home/AppData/Local'),('APPDATA',root/'home/AppData/Roaming')]:
             folder.mkdir(parents=True,exist_ok=True)
@@ -351,6 +351,18 @@ def clang_runtime_libpath(env,triple):
 CLANG_NAMES=('clang','clang++','clang-17','clang++-17','clang-18','clang++-18','clang-20','clang++-20','clang.exe','clang++.exe')
 
 
+def build_library_folders(root):
+    """The folders of the build that hold libraries (.dll) the build itself made, for the path of a Windows check (v26).
+
+    On Linux a build writes into each program where its libraries are. On Windows nothing does, and a
+    program whose library is in another folder of the build cannot start (exit code 0xC0000135). Only
+    folders inside the build folder are given, in a fixed order, and at most the reviewed number.
+    """
+    build=(root/'build').resolve()
+    found=sorted({str(p.parent.resolve()) for p in build.rglob('*') if p.suffix.lower()=='.dll' and p.is_file() and p.resolve().is_relative_to(build)})
+    return found[:ci.LIMITS['windows_library_folders']]
+
+
 def clang_driver(program):
     """Which Clang driver a compile command runs: 'clang', 'clang++' or 'clang-cl'; None for anything else.
 
@@ -394,6 +406,20 @@ def ir_command(argv,output):
     return [argv[0],*args,'-S','-emit-llvm','-O0','-g','-o',str(output)]
 
 
+def object_file(item,argv):
+    """The object file a compile command from CMake's database writes (None when the command names none).
+
+    CMake gives it as `output`. An older CMake does not, and the command itself then names it: after -o,
+    or joined to /Fo for clang-cl. It is relative to the folder the command runs in.
+    """
+    name=item.get('output')
+    if not name:
+        for i,arg in enumerate(argv):
+            if arg=='-o' and i+1<len(argv):name=argv[i+1]
+            elif arg[:3] in ('/Fo','-Fo') and len(arg)>3:name=arg[3:]
+    return Path(item['directory'])/name if name else None
+
+
 def emit_ir(root,mode=None,allowed=None):
     """Replay actual CMake compile database with Clang -S -emit-llvm.
 
@@ -417,10 +443,18 @@ def emit_ir(root,mode=None,allowed=None):
         # A compile that prints more than a log may hold runs to its end (v22). Under clang-cl, -Wall is every
         # warning Clang has, and argh's Windows analysis stopped on 3 December for what it printed.
         result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'],keep_going=True)
-        record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(),stderr=result['stderr'].decode(),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
+        record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(errors='backslashreplace'),stderr=result['stderr'].decode(errors='backslashreplace'),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
+        # A file the project's own build did not compile is not part of what was built (v27). magic_enum has
+        # tests that must fail to compile; its build leaves them out, and on 5 December 2026 this step stopped
+        # at one on Windows, so the tests never ran. Such a file is recorded, marked, and the step goes on.
+        # A file the build did compile must still compile here, and a compile stopped for time or for what
+        # it printed still stops the step.
+        made=object_file(item,argv)
+        not_built=bool(record['exit_code']) and not record['reason'] and made is not None and not made.exists()
+        if not_built:record['not_built']=True
         records.append(record)
         print(ci.encode(record).decode(),end='')
-        if record['exit_code'] or record['reason']:
+        if (record['exit_code'] or record['reason']) and not not_built:
             return 1
     ci.require(records,'No production source Clang compile commands were found.')
     (ir/'commands.json').write_bytes(ci.encode(records))
@@ -524,7 +558,7 @@ def run(request,retained,original=None):
             dest=root/'harnesses'/h['name']/name;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(base64.b64decode(raw,validate=True))
     if p.get('dependency_lock'):(root/'frozen-conan.lock').write_bytes(base64.b64decode(p['dependency_lock']['data_base64'],validate=True))
     # Only requests reviewed for this helper run here: they name the pinned CMake and the driver.
-    ci.require(runner['toolchain'].get('cmake')==ci.CMAKE_VERSION and runner['toolchain'].get('driver') in ('clang','clang-cl'),'This request was reviewed for an earlier build helper; review it again.')
+    ci.require(runner['toolchain'].get('cmake')==ci.CMAKE_VERSION and runner['toolchain'].get('driver') in ('clang','clang-cl','cl'),'This request was reviewed for an earlier build helper; review it again.')
     driver=runner['toolchain']['driver']
     env=environment(root,driver)
     if phase=='target-verify':
@@ -542,7 +576,8 @@ def run(request,retained,original=None):
     for argv in runner['toolchain']['commands']:
         observed=invoke(argv,env,seconds=15)
         ci.require(observed['exit_code']==0 and not observed['reason'],'Required Clang/CMake tool is unavailable.')
-        tools[argv[0]]=dict(path=shutil.which(argv[0]),version=observed['stdout'].decode())
+        # Microsoft's compiler, asked with no argument, names itself on its error stream and compiles nothing.
+        tools[argv[0]]=dict(path=shutil.which(argv[0]),version=(observed['stderr'] if argv==['cl'] else observed['stdout']).decode(errors='replace'))
     major=re.search(r'clang version (\d+)',tools['clang']['version'])
     ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual Clang major differs from the reviewed toolchain.')
     for name in ('cmake','ctest'):
@@ -551,6 +586,8 @@ def run(request,retained,original=None):
     if driver=='clang-cl':
         major=re.search(r'clang version (\d+)',tools['clang-cl']['version'])
         ci.require(major and int(major[1])==runner['toolchain']['clang_major'],'Actual clang-cl major differs from the reviewed toolchain.')
+    if driver=='cl':
+        ci.require(re.search(r'Microsoft.*Compiler Version \d+\.\d+',tools['cl']['version']),"Microsoft's compiler did not name itself; no other compiler is used in its place.")
     runtime=clang_runtime_libpath(env,ci.TRIPLES[ci.platform_id(actual)]) if driver=='clang-cl' else []
     if runtime:env['LIB']=';'.join([*runtime,*([env['LIB']] if env.get('LIB') else [])])
     original_files = files(original) if phase in ('target-verify','target-check') and p.get('baseline_reference') else {}
@@ -573,22 +610,28 @@ def run(request,retained,original=None):
     stages, binary_before, failure = [], None, None
     names = binary_names(runner['config'], actual, analysis=phase == 'target-analysis')
     retained_files, omissions, added = {}, [], {}
+    # A person chose, for this check, that a Windows check also finds the libraries the build itself made (v26).
+    wants_libraries=actual['os']=='windows' and runner['config']['build'].get('library_path')=='build'
+    library_folders=None
     try:
         for step in ci.approved_steps(request):
             checked_source(root, source)
-            if step['phase'] in ('inventory', 'check'):
+            if wants_libraries and library_folders is None and step['phase'] in ('inventory', 'check', 'repeat'):
+                library_folders=build_library_folders(root)
+            if step['phase'] in ('inventory', 'check', 'repeat'):
                 observed = binary_digests(root, names)
                 if binary_before is None:
                     binary_before = observed
                 ci.require(observed == binary_before, 'A retained executable changed before check execution.')
-            seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase']=='check' else ci.LIMITS['build_seconds']
+            seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase'] in ('check','repeat') else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
             argv=step['argv']
-            result=invoke(argv,env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
+            step_env=dict(env,PATH=os.pathsep.join([*library_folders,env.get('PATH','')])) if library_folders and step['phase'] in ('inventory','check','repeat') else env
+            result=invoke(argv,step_env,step['stdin'],seconds,step['phase'] in ('build','dependency','analysis'))
             stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
             stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
             for stream in ('stdout','stderr'):
-                raw=result[stream];stage[stream]=raw.decode();stage[stream+'_sha256']=ci.sha(raw)
+                raw=result[stream];stage[stream]=raw.decode(errors='backslashreplace');stage[stream+'_sha256']=ci.sha(raw)
                 dest=out/'streams'/(str(len(stages))+'-'+stream);dest.parent.mkdir(exist_ok=True);dest.write_bytes(raw)
             stages.append(stage)
             if step['phase'] == 'inventory' and stage['state'] == 'passed':
@@ -608,9 +651,14 @@ def run(request,retained,original=None):
             if '--output-junit' in argv:
                 receipt = Path(argv[-1])
                 ci.require(not receipt.is_symlink(), 'Unsafe CTest result.')
-                within_storage(not receipt.exists() or receipt.stat().st_size <= 262144, receipt.name)
-                stage['ctest_junit'] = receipt.read_text() if receipt.exists() else None
-            if step['phase']!='check' and (stage['exit_code'] or stage['reason']):break
+                within_storage(not receipt.exists() or receipt.stat().st_size <= ci.LIMITS['junit_bytes'], receipt.name)
+                # CTest writes its results in UTF-8. Read with no encoding named, they were read in the machine's
+                # own: on Windows that is another one, and on 5 December 2026 tinyxml2's results stopped the helper
+                # there with no result at all (v27). A byte that is not UTF-8 is kept as its number (\x81), so two
+                # different bytes still read differently.
+                stage['ctest_junit'] = receipt.read_text(encoding='utf-8',errors='backslashreplace') if receipt.exists() else None
+            # A check's second run (v24) decides nothing, so it stops nothing either.
+            if step['phase'] not in ('check','repeat') and (stage['exit_code'] or stage['reason']):break
         if binary_before is not None:
             ci.require(binary_digests(root, names) == binary_before, 'An executable changed during checks.')
         elif any(s['name'] == 'build' and s['state'] == 'passed' for s in stages) and all(
@@ -640,7 +688,7 @@ def run(request,retained,original=None):
         dependency_result=dict(previous['dependencies'],state='Retained build; no dependency reinstall',setup_run=request['build']['run_id'],configuration_sha256=runner['config_sha256'])
     if cache is not None:dependency_result['package_cache']=cache
     report=dict(profile=ci.PROFILE,request=request,build_input='retained-binary' if phase=='target-verify' else 'source',dependencies=dependency_result,
-        response=dict(source_sha256=p['source_sha256'],source_manifest_after=p['manifest'],plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime))
+        response=dict(source_sha256=p['source_sha256'],source_manifest_after=p['manifest'],plan_sha256=ci.identity(p),platform=actual,stages=stages,simulated=False,workspace_cleanup_confirmed=True,cleanup_confirmed=all(s['child_reaped'] for s in stages)),retained_files=ci.manifest(retained_files),ci=dict(repository=os.environ['GITHUB_REPOSITORY'],run_id=os.environ['GITHUB_RUN_ID'],run_attempt=os.environ['GITHUB_RUN_ATTEMPT'],commit=os.environ['GITHUB_SHA']),environment=dict(tools=tools,runner=os.environ.get('RUNNER_NAME'),image=os.environ.get('ImageVersion'),os=platform.platform(),windows_sdk=os.environ.get('WindowsSDKVersion'),vc_tools=os.environ.get('VCToolsVersion'),worker_release=ci.WORKER_RELEASE,cmake_pin=ci.CMAKE_VERSION,driver=driver,clang_runtime_libpath=runtime,build_library_path=[Path(f).relative_to(root.resolve()).as_posix() for f in library_folders or []] if wants_libraries else None))
     if added:
         report['response']['source_added'] = ci.manifest(added)
     if omissions:

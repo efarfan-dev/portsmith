@@ -43,7 +43,7 @@ def results(value):
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 @unittest.skipUnless(
     importlib.util.find_spec("reportlab"),
-    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 install/mission_control.py test`",
 )
 class RemoteBuild(unittest.TestCase):
     @classmethod
@@ -367,7 +367,11 @@ class RemoteBuildWithNoModel(unittest.TestCase):
             results(value), [("Original baseline", True, len(TEST_NAMES)), ("Target tests", False, len(TEST_NAMES))]
         )
         self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
-        self.assertIn("The target failed", value["state"]["message"])
+        # Until 5 December 2026 this said "The target failed". It now names the test (why_stopped.py).
+        self.assertTrue(
+            value["state"]["message"].startswith("1 of 6 tests failed on the target: minus_one. "),
+            value["state"]["message"],
+        )
         self.assertTrue(value["state"]["previous_downloads"], "the failed run's report stays available")
 
 
@@ -816,7 +820,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-results-that-fit-v22")
+        self.assertEqual(environment["worker_release"], "native-linux-tools-v30")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -875,7 +879,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-results-that-fit-v22")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-linux-tools-v30")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):

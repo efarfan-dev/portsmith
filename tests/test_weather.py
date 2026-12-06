@@ -139,7 +139,7 @@ class Weather(unittest.TestCase):
 
         try:
             from mission_control_next.web_api.server import Server
-        except ImportError:  # FastAPI and Uvicorn come with `mission_control.py install`
+        except ImportError:  # FastAPI and Uvicorn come with `install/mission_control.py install`
             self.skipTest("needs the app's installed packages")
         server = Server(("127.0.0.1", 0), self.workspace, initialize=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)

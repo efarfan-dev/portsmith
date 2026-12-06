@@ -34,12 +34,12 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Change the run controls or stage selection in [`journey-page.js`](../src/mission_control_next/frontend/workbench/journey-page.js).
 - Change shared navigation or its chrome in [`app-shell.js`](../src/mission_control_next/frontend/shared/app-shell.js).
 
-### `design-previews`
+### `tests/design-previews`
 
-- Records how to use the optional local preview tooling. [`README.md`](../design-previews/README.md)
-- Draws the desktop and browser tab icons. [`app_icon.py`](../design-previews/app_icon.py)
-- Relays the running app to the local design preview. [`app_proxy.py`](../design-previews/app_proxy.py)
-- Serves local preview assets and optional narration. [`serve.py`](../design-previews/serve.py)
+- Records how to use the optional local preview tooling. [`README.md`](../tests/design-previews/README.md)
+- Draws the desktop and browser tab icons. [`app_icon.py`](../tests/design-previews/app_icon.py)
+- Relays the running app to the local design preview. [`app_proxy.py`](../tests/design-previews/app_proxy.py)
+- Serves local preview assets and optional narration. [`serve.py`](../tests/design-previews/serve.py)
 
 ### `src/mission_control_next/frontend`
 
@@ -218,6 +218,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Reads observed case outputs shown by Workbench comparisons and reports. [`check-observations.js`](../src/mission_control_next/frontend/workbench/check-observations.js)
 - Opens Workbench's check report with recorded cases and evidence links. [`check-report.js`](../src/mission_control_next/frontend/workbench/check-report.js)
 - Pairs original and target checks for Workbench outcome displays. [`check-tracks.js`](../src/mission_control_next/frontend/workbench/check-tracks.js)
+- Says what a person may accept as they approve a target run, and what is sent with the approval. [`accept-ahead.js`](../src/mission_control_next/frontend/workbench/accept-ahead.js)
 - Renders Workbench's provider comparison and per-run evidence. [`comparison-overview.js`](../src/mission_control_next/frontend/workbench/comparison-overview.js)
 - Opens a shared evidence panel for Workbench and explanation views. [`evidence-dialog.js`](../src/mission_control_next/frontend/workbench/evidence-dialog.js)
 - Builds Workbench's lists and links for saved run evidence. [`evidence-shelf.js`](../src/mission_control_next/frontend/workbench/evidence-shelf.js)
@@ -428,6 +429,9 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Preserves the worker from the expanded-platform release. [`worker_platforms_v9.zip`](../src/mission_control_next/github/worker_versions/worker_platforms_v9.zip)
 - Preserves the worker that kept runtime evidence, the release before v19. [`worker_runtime_evidence_v18b.zip`](../src/mission_control_next/github/worker_versions/worker_runtime_evidence_v18b.zip)
 - Preserves the worker for larger projects, installed on 1 December. [`worker_larger_projects_v19.zip`](../src/mission_control_next/github/worker_versions/worker_larger_projects_v19.zip)
+- Preserves the worker for more projects, installed on 3 December. [`worker_more_projects_v21.zip`](../src/mission_control_next/github/worker_versions/worker_more_projects_v21.zip)
+- Preserves the worker that keeps results that fit, installed on 3 December. [`worker_results_that_fit_v22.zip`](../src/mission_control_next/github/worker_versions/worker_results_that_fit_v22.zip)
+- Preserves the worker that keeps what a passing test prints, written on 4 December and never installed by itself. [`worker_whole_test_output_v23.zip`](../src/mission_control_next/github/worker_versions/worker_whole_test_output_v23.zip)
 - Preserves the worker with the SDK build path. [`worker_sdk_v3.zip`](../src/mission_control_next/github/worker_versions/worker_sdk_v3.zip)
 - Preserves the worker with selected checks. [`worker_selected_checks_v10.zip`](../src/mission_control_next/github/worker_versions/worker_selected_checks_v10.zip)
 - Preserves the worker with the static runtime build path. [`worker_staticcrt_v4.zip`](../src/mission_control_next/github/worker_versions/worker_staticcrt_v4.zip)
@@ -472,12 +476,14 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 **Start here**
 
 - Change the current Workbench downloads or evidence bundle in [`journey_report.py`](../src/mission_control_next/reports/journey_report.py).
+- Change what a new check's report says, and in what order, in [`answer_first.py`](../src/mission_control_next/reports/answer_first.py).
 - Change the older Workspace PDF in [`pdf.py`](../src/mission_control_next/reports/pdf.py).
 - Change the result language or comparison status in [`outcomes.py`](../src/mission_control_next/reports/outcomes.py).
 
 ### `src/mission_control_next/reports`
 
 - Defines the package that produces reports from saved evidence. [`__init__.py`](../src/mission_control_next/reports/__init__.py)
+- Says a new check's answer first: why, what changed, what ran and each check by name. [`answer_first.py`](../src/mission_control_next/reports/answer_first.py)
 - Generates guided-check PDFs, evidence archives, and logs. [`journey_report.py`](../src/mission_control_next/reports/journey_report.py)
 - Describes confirmed outcomes and their limitations. [`outcomes.py`](../src/mission_control_next/reports/outcomes.py)
 - Snapshots and renders the older Workspace PDF report. [`pdf.py`](../src/mission_control_next/reports/pdf.py)
@@ -520,6 +526,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Groups the guided check and portable baseline workflows. [`__init__.py`](../src/mission_control_next/workflow/guided/__init__.py)
 - Records owner decisions and advances the guided check through its stages. [`journey.py`](../src/mission_control_next/workflow/guided/journey.py)
 - Builds execution requests and verifies evidence from guided worker runs. [`journey_execution.py`](../src/mission_control_next/workflow/guided/journey_execution.py)
+- Says why a run that did not pass stopped a check, from the run's own records. [`why_stopped.py`](../src/mission_control_next/workflow/guided/why_stopped.py)
 - Selects the saved run evidence available to answer questions. [`journey_explanation.py`](../src/mission_control_next/workflow/guided/journey_explanation.py)
 - Plans an original-platform check of the accepted candidate. [`original_recheck.py`](../src/mission_control_next/workflow/guided/original_recheck.py)
 - Exports, imports, and compares portable original-platform evidence. [`portable_baseline.py`](../src/mission_control_next/workflow/guided/portable_baseline.py)
@@ -558,7 +565,6 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ### `.`
 
-- Bootstraps the checkout environment and starts development or installed Portsmith. [`mission_control.py`](../mission_control.py)
 - Defines packaging, dependencies, shipped data, and static check configuration. [`pyproject.toml`](../pyproject.toml)
 
 ### `.github/workflows`
@@ -569,11 +575,16 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 - Starts setup from PowerShell on Windows. [`install.ps1`](../install/install.ps1)
 - Starts setup from a POSIX shell on macOS or Linux. [`install.sh`](../install/install.sh)
+- Bootstraps the checkout environment and starts development or installed Portsmith. [`mission_control.py`](../install/mission_control.py)
 - Manages installation, shortcuts, verification, and uninstallation. [`portsmith_setup.py`](../install/portsmith_setup.py)
 - Exercises a disposable installation from start through uninstall. [`try_install.py`](../install/try_install.py)
 - Starts uninstall from PowerShell. [`uninstall.ps1`](../install/uninstall.ps1)
 - Starts uninstall from a POSIX shell. [`uninstall.sh`](../install/uninstall.sh)
 - Checks the deployed files and loopback web routes. [`verify_install.py`](../install/verify_install.py)
+
+### `install/start-here`
+
+- The one file a person opens in a download, for each system. The download builder puts it at the top of the ZIP. [`Install Portsmith.command`](../install/start-here/Install%20Portsmith.command), [`Install Portsmith.cmd`](../install/start-here/Install%20Portsmith.cmd), [`install.sh`](../install/start-here/install.sh)
 
 ### `src/mission_control_next`
 
@@ -631,7 +642,14 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks that names from web addresses and from Clang never reach another computer. [`test_far_away_names.py`](../tests/test_far_away_names.py)
 - Checks startup and workspace selection behavior. [`test_first_launch.py`](../tests/test_first_launch.py)
 - Checks setup and uninstallation behavior with temporary locations. [`test_install.py`](../tests/test_install.py)
+- Checks that the times Google Test prints for each test are left out of a comparison, and nothing else with them. [`test_google_test_times.py`](../tests/test_google_test_times.py)
+- Checks that line endings or the .exe on test programs can be accepted when a target run is approved, and nothing wider. [`test_accepted_before_the_run.py`](../tests/test_accepted_before_the_run.py)
+- Checks that the run history says when a finished check's difference was accepted, and by whom, and that a check finished before this reads as it did. [`test_accepted_in_run_history.py`](../tests/test_accepted_in_run_history.py)
+- Checks that a check which stops says why, from the run's own records, and that the words change no result. [`test_why_a_check_stopped.py`](../tests/test_why_a_check_stopped.py)
+- Checks that a check may go on without a test its plan names and the original does not have, only then, and that the result says so. [`test_tests_the_original_lacks.py`](../tests/test_tests_the_original_lacks.py)
+- Checks that the name of the folder the build helper works in is left out of a comparison, and nothing else with it, and what the Checks view then says of each check. [`test_build_folder.py`](../tests/test_build_folder.py)
 - Checks line-ending normalization at supported comparison boundaries. [`test_line_endings.py`](../tests/test_line_endings.py)
+- Checks that a Windows run whose tests could not start for a missing library says so, and that no other run does. [`test_missing_library.py`](../tests/test_missing_library.py)
 - Checks static analysis findings on representative C and C++ source. [`test_local_analysis_real_code.py`](../tests/test_local_analysis_real_code.py)
 - Checks that the shared visual modules and assets are installed and served. [`test_look.py`](../tests/test_look.py)
 - Checks computed appearance against the recorded browser reference. [`test_look_unchanged.py`](../tests/test_look_unchanged.py)
@@ -654,9 +672,17 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks that decoration moves together, at its usual speed, and stops when nobody is there. [`test_pace.py`](../tests/test_pace.py)
 - Checks that a Windows run says when only the `.exe` on a project's test programs differs. [`test_program_suffix.py`](../tests/test_program_suffix.py)
 - Checks browser layouts across pages and viewport widths. [`test_pages_in_a_browser.py`](../tests/test_pages_in_a_browser.py)
+- Checks that the page self-tests wait longer for Chrome's start than for any later answer. [`test_browser_start.py`](../tests/test_browser_start.py)
 - Checks project memory isolation and approval binding. [`test_project_memory.py`](../tests/test_project_memory.py)
 - Checks real-project planning and stand-in build evidence. [`test_real_projects.py`](../tests/test_real_projects.py)
+- Checks that a Windows build stopped by Clang's warnings can be made with Microsoft's compiler when a person asks, and nowhere else. [`test_helper_v25.py`](../tests/test_helper_v25.py)
+- Checks that Windows checks which could not find the build's own library can be run with it on their path when a person asks, and nowhere else. [`test_helper_v26.py`](../tests/test_helper_v26.py)
+- Checks build helper v27: CTest's results are read as UTF-8 on every machine, and the LLVM step goes on past a file the project's own build did not compile. [`test_helper_v27.py`](../tests/test_helper_v27.py)
+- Checks build helper v28: the CMake the helper installs is one place in a test's command, a step may print bytes that are not UTF-8, and a byte kept as its number is not a number. [`test_helper_v28.py`](../tests/test_helper_v28.py)
+- Checks build helper v29: on a Mac the helper's folder is one folder by either of its two names. [`test_helper_v29.py`](../tests/test_helper_v29.py)
+- Checks build helper v30: valgrind can be installed on the Linux build machines for a check, only when a person chooses it and only there. [`test_helper_v30.py`](../tests/test_helper_v30.py)
 - Checks remote execution contracts with the GitHub stand-in. [`test_remote_build.py`](../tests/test_remote_build.py)
+- Checks that a question GitHub does not answer is asked again, and that what starts a build is never sent twice. [`test_github_asked_again.py`](../tests/test_github_asked_again.py)
 - Checks what only the target computer's compiler would say, with three sets of known bugs. [`test_platform_differences.py`](../tests/test_platform_differences.py)
 - Checks that a project cannot read a file outside it, or learn whether one is there, with the include check switched off. [`test_only_these_folders.py`](../tests/test_only_these_folders.py)
 - Checks when sanitizer flags are accepted and carried into plans. [`test_sanitizer_choice.py`](../tests/test_sanitizer_choice.py)

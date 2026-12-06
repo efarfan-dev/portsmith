@@ -39,8 +39,37 @@ _UP_TO_V17 = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
 _V18 = dict(_UP_TO_V17, include_dirs=20)
 # A project of real size: up to 4000 files, 2 MiB a file, 16 MiB in all. A result holds the source
 # twice, in its report and as files, so 16 MiB of source is about 38 MiB before anything is built.
-LIMITS = dict(_V18, source_bytes=16*1048576, artifact_bytes=64*1048576, source_files=4000,
-              source_file_bytes=2*1048576, artifact_files=8192, tests=25)
+_V19 = dict(_V18, source_bytes=16*1048576, artifact_bytes=64*1048576, source_files=4000,
+            source_file_bytes=2*1048576, artifact_files=8192, tests=25)
+# v23 keeps what a passing test prints up to 64 KiB, where CTest by itself keeps 1,024 bytes, and its record
+# of one test run up to 2 MiB. What CTest cut off was never compared: on 3 December that was what 16 of fmt's
+# 23 tests printed, and 5 of cJSON's 22.
+_V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2*1048576)
+# v24 runs each check of the original a second time, after all of them. What a test prints differently on the
+# same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
+# between the two machines. The second run decides nothing else: whether a check passed is its first run.
+_V24 = dict(_V23, original_test_runs=2)
+# v25 can build a Windows CMake project with Microsoft's own compiler, when a person chooses that for a check.
+# clang-cl calls itself Clang, so a project that adds -Wall for Clang gets every warning there is: cJSON's
+# -Werror then stopped its build, and argh's build printed more than a log holds.
+_V25 = dict(_V24, windows_compilers=2)
+# v26 can run a Windows check with the build's own library folders on its path, when a person chooses that.
+# On Linux a build writes into each program where its libraries are; on Windows nothing does, and three of
+# cJSON's 22 tests could not start there (exit code 0xC0000135). At most this many folders are added.
+_V26 = dict(_V25, windows_library_folders=32)
+# v28 reads the CMake the build helper installs as one place. A project may start a test with CMake itself,
+# and CTest then lists the full name of our CMake, which is in another folder on each system: two of cxxopts'
+# six tests are started this way, and its check stopped for it on 5 December 2026. It is this many places.
+_V28 = dict(_V26, helper_cmake_places=1)
+# v29 knows the build helper's folder on a Mac by both of its names. The helper works in
+# /private/tmp/mission-control-project; /tmp is a link to /private/tmp on every Mac, and CMake and CTest name
+# the folder by the link. libhydrogen, the first library checked to a Mac (5 December 2026), stopped for it.
+_V29 = dict(_V28, mac_folder_names=2)
+# v30 can put valgrind on a Linux build machine, when a person chooses that for a check: xml.c runs two of
+# its six tests under it, GitHub's Linux machines do not have it, and its check stopped (5 December 2026).
+# It is installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
+LIMITS = dict(_V29, linux_tools=1)
+LINUX_TOOLS = {'valgrind': [['sudo','apt-get','update'],['sudo','apt-get','install','-y','--no-install-recommends','valgrind']]}
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -52,7 +81,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-results-that-fit-v22'
+WORKER_RELEASE = 'native-linux-tools-v30'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -474,7 +503,7 @@ def configuration(files, value, *, earlier=False):
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
     b, d = value['build'], value['dependencies']
-    require(set(b)-{'options'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(set(b)-{'options','compiler','library_path','tools'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
     # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
     require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
@@ -497,6 +526,12 @@ def configuration(files, value, *, earlier=False):
         require(metadata['pinned'], 'Conan requirements must preserve explicit version constraints.')
     else:
         require(b['system']=='cmake' and d['manifest']=='vcpkg.json' and 'vcpkg.json' in files and metadata.get('baseline')==d['tool_version'] and metadata['pinned'], 'vcpkg execution requires its exact existing builtin-baseline commit and root CMake.')
+    # Microsoft's own compiler for the Windows build (v25): no sanitizer, no LLVM, and a harness is Clang's, so a plain CMake project only.
+    require('compiler' not in b or (b['compiler']=='msvc' and b['system']=='cmake' and d['manager']=='none' and not value.get('test_harnesses') and not value.get('build_modes')),"Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or vcpkg and has no test harness or build mode of ours.")
+    # A Windows check with the build's own library folders on its path (v26): only the build's, and only for a CMake project.
+    require('library_path' not in b or (b['library_path']=='build' and b['system']=='cmake'),"Only the build's own library folders can be put on the path of a Windows check, for a CMake project.")
+    # A tool the project's own tests are started with, put on a Linux build machine (v30): only valgrind, for a CMake project.
+    require('tools' not in b or (b['tools']==['valgrind'] and b['system']=='cmake'),'Only valgrind can be put on a Linux build machine, for a CMake project.')
     modes=value.get('build_modes',[])
     require(isinstance(modes,list) and len(modes)<=3,'Review at most3 optimization/sanitizer modes.')
     for mode in modes:
@@ -565,8 +600,8 @@ def conan_profile(platform,config,clang_major):
 
 
 def cmake_driver(config, platform):
-    """clang-cl for a Windows CMake project, so CMake sets MSVC; clang for vcpkg, Conan and direct builds."""
-    if platform['os']=='windows' and config['build']['system']=='cmake' and config['dependencies']['manager']=='none':return 'clang-cl'
+    """clang-cl for a Windows CMake project, so CMake sets MSVC, or cl, Microsoft's own compiler, when a person chose it (v25); clang for vcpkg, Conan and direct builds."""
+    if platform['os']=='windows' and config['build']['system']=='cmake' and config['dependencies']['manager']=='none':return 'cl' if config['build'].get('compiler')=='msvc' else 'clang-cl'
     return 'clang'
 
 
@@ -577,6 +612,11 @@ def toolchain(config, platform, earlier=False):
     driver=cmake_driver(config,platform)
     value['policy']='Native preinstalled Clang/LLVM; CMake '+CMAKE_VERSION+' installed by the build helper and checked; reviewed dependency setup only. Binaries built from source, not retained IR.'
     value['commands']+=[['ctest','--version'],*([['clang-cl','--version']] if driver=='clang-cl' else [])]
+    if driver=='cl':
+        # Asked with no argument, cl names itself and its version and compiles nothing.
+        value['policy']="Microsoft's C/C++ compiler from the preinstalled Visual Studio tools, chosen for this check; CMake "+CMAKE_VERSION+' installed by the build helper and checked. No sanitizer and no LLVM output with this compiler. Binaries built from source.'
+        value['commands']+=[['cl']]
+        value['sanitizers']=[]
     value.update(cmake=CMAKE_VERSION,driver=driver)
     return value
 
@@ -587,6 +627,11 @@ def clang_cl_flags(b, key, config):
     if key=='windows-arm64':flags.append('--target='+TRIPLES[key])
     if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
     return flags
+
+
+def cl_flags(b):
+    """What Microsoft's compiler is given beyond the project's own settings: the reviewed definitions and nothing else."""
+    return ['-D'+v for v in b['definitions']]
 
 
 def cacheable_packages(files, config, platform):
@@ -601,7 +646,7 @@ def cacheable_packages(files, config, platform):
                     for n in doc['dependencies']))
 
 
-def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=False):
+def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=False, whole_output=False):
     """Deterministic commands; all uploaded build instructions execute remotely."""
     configuration(files,config,earlier=earlier);normalize(checks)
     require(not any(c['command'][0]=='{ctest}' for c in checks) or config['build']['system']=='cmake','Existing CTest checks require the root CMake project; direct builds cannot invent a suite.')
@@ -615,6 +660,9 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
     def add(name,argv,kind='build',stdin=''):
         result.append(dict(name=name,argv=argv,phase=kind,stdin=stdin))
     if phase!='target-verify':
+        # A tool a person chose for this check (v30) is installed first, on a Linux machine only.
+        for tool in b.get('tools',[]) if platform['os']=='linux' else []:
+            for at,argv in enumerate(LINUX_TOOLS[tool]):add('tool-'+tool+('-list' if not at else ''),list(argv),'dependency')
         if d['manager']=='conan':
             python=root+('/tools/Scripts/python.exe' if windows else '/tools/bin/python')
             add('dependency-tools',['python' if windows else 'python3','-m','venv',root+'/tools'],'dependency')
@@ -645,6 +693,9 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
                 # _INIT: CMake adds its own Windows defaults (such as /EHsc) to these, as for the project's own users.
                 cl=' '.join(clang_cl_flags(b,key,config))
                 compilers=['-DCMAKE_C_COMPILER=clang-cl','-DCMAKE_CXX_COMPILER=clang-cl'];options=['-DCMAKE_C_FLAGS_INIT='+cl,'-DCMAKE_CXX_FLAGS_INIT='+cl]
+            elif driver=='cl':
+                cl=' '.join(cl_flags(b))
+                compilers=['-DCMAKE_C_COMPILER=cl','-DCMAKE_CXX_COMPILER=cl'];options=['-DCMAKE_C_FLAGS_INIT='+cl,'-DCMAKE_CXX_FLAGS_INIT='+cl] if cl else []
             else:
                 compilers=['-DCMAKE_C_COMPILER=clang','-DCMAKE_CXX_COMPILER=clang++'];options=['-DCMAKE_C_FLAGS='+' '.join(flags),'-DCMAKE_CXX_FLAGS='+' '.join(flags)]
             argv=['cmake','-S',src,'-B',build,'-G','Ninja' if windows else 'Unix Makefiles','-DCMAKE_BUILD_TYPE=Release',*compilers,'-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',*options,'-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF','-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF']
@@ -663,7 +714,8 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
         if phase!='target-analysis':
             for h in config.get('test_harnesses',[]):
                 add('harness-build-'+h['name'],['clang','-std='+b['c_standard'],*flags,*sum((['-I',src+('/'+n if n!='.' else '')] for n in h['include_dirs']),[]),*[root+'/harnesses/'+h['name']+'/'+n for n in sorted(h['files']) if PurePosixPath(n).suffix.lower() in SOURCE],*[src+'/'+n for n in h['sources']],'-o',build+'/'+executable_name('harness-'+h['name'],platform)])
-        if phase=='target-analysis' or (windows and phase=='target-check'):
+        # No LLVM is written for a build made with Microsoft's compiler: its compile commands are not Clang's.
+        if driver!='cl' and (phase=='target-analysis' or (windows and phase=='target-check')):
             # LLVM is generated from source on this target. These IR files are
             # diagnostic artifacts, never claimed as the input of target builds.
             for i,name in enumerate(b['sources']):
@@ -677,7 +729,8 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
                 selected = c['command'][1:]
                 match = ['-R', '^(' + '|'.join(re.escape(n) for n in selected) + ')$'] if selected else []
                 add(c['name']+'-inventory',['ctest','--test-dir',build,*match,'--show-only=json-v1'],'inventory')
-                add(c['name'],['ctest','--test-dir',build,*match,'--output-on-failure','--no-tests=error','--output-junit',root+'/'+c['name']+'-junit.xml'],'check')
+                kept=['--test-output-size-passed',str(LIMITS['passed_output_bytes'])] if whole_output else []
+                add(c['name'],['ctest','--test-dir',build,*match,'--output-on-failure','--no-tests=error',*kept,'--output-junit',root+'/'+c['name']+'-junit.xml'],'check')
             else:
                 executable=b['executable']
                 if c['command'][0].startswith('{harness:'):
@@ -688,19 +741,34 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
     return result
 
 
-def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False):
+def _again(commands):
+    """Each check a second time, after all of them. Only the name, the phase and CTest's record file differ."""
+    again=[]
+    for c in commands:
+        if c['phase']!='check':continue
+        argv=list(c['argv'])
+        if argv[0]=='ctest' and '--output-junit' in argv:argv[-1]=argv[-1][:-len('-junit.xml')]+'-again-junit.xml'
+        again.append(dict(c,name=c['name']+'-again',phase='repeat',argv=argv))
+    names=[c['name'] for c in commands+again]
+    require(len(names)==len(set(names)),'A check is named like the second run of another check; rename one of them.')
+    return commands+again
+
+
+def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False,whole_output=False,twice=False):
     """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang."""
     configuration(files,config,earlier=earlier);normalize(checks)
     driver=cmake_driver(config,platform) if toolchain is None else toolchain.get('driver','clang')
+    twice=twice and phase=='original'
     if not config.get('build_modes'):
-        return _steps(files,config,checks,platform,phase,driver,earlier=earlier)
+        result=_steps(files,config,checks,platform,phase,driver,earlier=earlier,whole_output=whole_output)
+        return _again(result) if twice else result
     result=[]
     for mode in config['build_modes']:
         subset=[{k:v for k,v in c.items() if k!='mode'} for c in checks if c.get('mode')==mode['name']]
         require(subset,'Each frozen build mode needs its original reviewed inputs.')
         selected={k:v for k,v in config.items() if k!='build_modes'}
         selected=dict(selected,sanitizers=mode['sanitizers'])
-        for command in _steps(files,selected,subset,platform,phase,driver,earlier=earlier):
+        for command in _steps(files,selected,subset,platform,phase,driver,earlier=earlier,whole_output=whole_output):
             command=dict(command)
             if command['phase']!='check':command['name']=mode['name']+'-'+command['name']
             command['mode']=mode['name']
@@ -723,7 +791,8 @@ def steps(files,config,checks,platform,phase,*,toolchain=None,earlier=False):
                 command['argv']=[optimization(a) for a in command['argv']]
             if command['name'].endswith('llvm-evidence'):command['argv']+=['--mode',mode['name']]
             result.append(command)
-    return [s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
+    result=[s for s in result if s['phase']!='check']+[s for s in result if s['phase']=='check']
+    return _again(result) if twice else result
 
 
 def describe(files,checks,platform,nonce,config,*,earlier=False):
@@ -756,14 +825,20 @@ def validate(value,*,historical=True):
     files=source_files({n:base64.b64decode(raw,validate=True) for n,raw in r['source_files'].items()})
     require(p['manifest']==manifest(files) and p['source_sha256']==identity(manifest(files)),'Source bytes differ from the reviewed immutable revision.')
     earlier=r.get('limits')==_UP_TO_V17
-    # v18 and v18b had smaller limits and the same commands, so only their limits differ here.
-    require(historical or not (earlier or r.get('limits')==_V18),'This request was reviewed for an earlier build helper; review it again.')
+    # v18 and v18b had smaller limits and the same commands, so only their limits differ here. v19 to v22 let
+    # CTest keep 1,024 bytes of what a passing test prints: only their limits and that one argument differ.
+    # v23 ran each check of the original once: only its limits and the second runs differ.
+    before=r.get('limits') in (_V18,_V19,_V23)
+    require(historical or not (earlier or before),'This request was reviewed for an earlier build helper; review it again.')
     expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'],earlier=earlier)
     if earlier:expected=dict(expected,limits=_UP_TO_V17)
-    elif r.get('limits')==_V18:expected=dict(expected,limits=_V18)
+    elif before:expected=dict(expected,limits=r['limits'])
     # A request reviewed for a helper up to v15 (a retained build verified here) has the earlier toolchain form.
     if r.get('toolchain')==toolchain(r['config'],p['platform'],earlier=True):expected=dict(expected,toolchain=r['toolchain'])
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
+    require('compiler' not in r['config']['build'] or 'windows_compilers' in r['limits'],"This request names Microsoft's compiler, which its build helper does not have.")
+    require('library_path' not in r['config']['build'] or 'windows_library_folders' in r['limits'],"This request asks for the build's library folders on a check's path, which its build helper cannot do.")
+    require('tools' not in r['config']['build'] or 'linux_tools' in r['limits'],'This request asks for a tool on the build machine, which its build helper cannot install.')
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')
@@ -789,7 +864,7 @@ def artifact(value,run):return 'project-execution-'+str(run)+'-'+value['review_s
 
 def approved_steps(request):
     p=request['capture_plan']
-    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'],earlier=p['runner']['limits']==_UP_TO_V17)
+    commands=steps(validate(request),p['runner']['config'],p['checks'],p['platform'],request['phase'],toolchain=p['runner']['toolchain'],earlier=p['runner']['limits']==_UP_TO_V17,whole_output='passed_output_bytes' in p['runner']['limits'],twice='original_test_runs' in p['runner']['limits'])
     if p.get('dependency_lock'):
         for command in commands:
             if command['name'].endswith('dependencies'):
@@ -836,7 +911,7 @@ def verify_response(request,report,files):
         require(type(stage.get('exit_code')) is int and type(stage.get('child_reaped')) is bool and stage.get('state')==('passed' if stage['exit_code']==0 and not stage.get('reason') else 'failed'),'Process status contradicts its evidence.')
         for stream in ('stdout','stderr'):
             raw=files['streams/'+str(i)+'-'+stream]
-            require(len(raw)<=LIMITS['output_bytes'] and raw.decode()==stage[stream] and sha(raw)==stage[stream+'_sha256'],'Process stream differs from retained bytes.')
+            require(len(raw)<=LIMITS['output_bytes'] and raw.decode(errors='backslashreplace')==stage[stream] and sha(raw)==stage[stream+'_sha256'],'Process stream differs from retained bytes.')
         if failure is None and len(stages)<len(expected) and i==len(stages)-1:
             require(stage['exit_code']!=0 or stage.get('reason'),'Approved commands were omitted without a recorded failure.')
     require(response.get('cleanup_confirmed')==(all(s['child_reaped'] for s in stages) and response.get('workspace_cleanup_confirmed') is True),'Cleanup assertion differs from process evidence.')
@@ -893,13 +968,103 @@ def baseline_report(request,files):
     return report
 
 
+# ---- What a check prints differently on the same machine (v24) ----
+# A field is a run of letters, digits and . _ : + -, so a number, a time of day or an address is one field.
+_FIELD=re.compile(r'([0-9A-Za-z_.:+\-]+)')
+SET_ASIDE_LINES=3
+
+
+def _line_set_aside(first,again,target):
+    if target==first:return True
+    if first==again:return False
+    a,b,t=_FIELD.split(first),_FIELD.split(again),_FIELD.split(target)
+    # The same shape twice: the target may differ only in the fields that differed by themselves.
+    if len(a)==len(b):return len(t)==len(a) and all(x==z or x!=y for x,y,z in zip(a,b,t))
+    # Another shape the second time: the target must keep what both runs begin and end with.
+    most=min(len(first),len(again));head=0
+    while head<most and first[head]==again[head]:head+=1
+    tail=0
+    while tail<most-head and first[-1-tail]==again[-1-tail]:tail+=1
+    return len(target)>=head+tail and target[:head]==first[:head] and (not tail or target[-tail:]==first[-tail:])
+
+
+def set_aside(first,again,target):
+    """Whether `target` differs from `first` only where `again`, a second run on the first's machine, does too.
+
+    None when anything else differs. Otherwise the first lines that show it, each as [first, again, target]
+    and cut to 160 characters; [] when the two are the same. Line by line, so a line more or less is a
+    difference, and so is a line ending.
+    """
+    if first==target:return []
+    if not all(isinstance(v,str) for v in (first,again,target)):return None
+    a,b,t=(v.splitlines(keepends=True) for v in (first,again,target))
+    if not len(a)==len(b)==len(t):return None
+    shown=[]
+    for x,y,z in zip(a,b,t):
+        if x==z:continue
+        if not _line_set_aside(x,y,z):return None
+        if len(shown)<SET_ASIDE_LINES:shown.append([v.rstrip('\r\n')[:160] for v in (x,y,z)])
+    return shown
+
+
+def mac_short_folder(report):
+    """The other name of the build helper's folder on a Mac: the folder without '/private' before it (/tmp is
+    a link to /private/tmp there, and CMake and CTest name the folder by the link). None for any other report."""
+    plan=report['request']['capture_plan'];workspace=plan['runner']['workspace']
+    if plan['platform']['os']!='macos' or not isinstance(workspace,str):return None
+    return workspace[len('/private'):] if workspace.startswith('/private/tmp/') else None
+
+
+def by_its_full_name(text,workspace,short):
+    """`text` with the helper's folder written by its full name wherever it is named by the link. Only a whole
+    folder name is read: not after a character that can be part of a file's name, and followed by '/', the end,
+    or a character that cannot."""
+    if not short or not isinstance(text,str) or short not in text:return text
+    return re.sub(r'(?<![\w./-])'+re.escape(short)+r'(?=/|$|[^\w.-])',lambda _:workspace,text)
+
+
+HELPER_TOOLS=('cmake','ctest','cpack')
+
+
+def helper_cmake_place(report):
+    """Where the build helper's own CMake is on the machine of this report: its folder, and whether the
+    machine is Windows (there a name is the same in either capitals and with either slash). None when the
+    report does not name it."""
+    tools=(report.get('environment') or {}).get('tools')
+    found=tools.get('cmake') if isinstance(tools,dict) else None
+    path=found.get('path') if isinstance(found,dict) else None
+    if not isinstance(path,str):return None
+    windows=report['request']['capture_plan']['platform']['os']=='windows'
+    plain=path.replace('\\','/').lower() if windows else path
+    folder,_,name=plain.rpartition('/')
+    if not folder or name!=('cmake.exe' if windows else 'cmake'):return None
+    return folder,windows
+
+
+def helper_tool(word,place):
+    """'{helper-cmake}' (or ctest, cpack) when this word is that tool in the helper's own CMake folder,
+    whole; None for every other word, and where the folder is not known."""
+    if not place or not isinstance(word,str):return None
+    folder,windows=place
+    plain=word.replace('\\','/').lower() if windows else word
+    for tool in HELPER_TOOLS:
+        if plain==folder+'/'+tool+('.exe' if windows else ''):return '{helper-'+tool+'}'
+    return None
+
+
+def second_runs(report):
+    """What each check gave on its second run of the original, keyed by the check's own name."""
+    stages=(report.get('response') or {}).get('stages',report.get('stages',[]))
+    return {s['name'][:-len('-again')]:s for s in stages if s['phase']=='repeat' and s['name'].endswith('-again')}
+
+
 def observations(report):
     """Raw captured observations keyed by frozen input name, without an oracle."""
     stages=(report.get('response') or {}).get('stages',report.get('stages',[]))
     return {s['name']:s for s in stages if s['phase']=='check'}
 
 
-def suite_observation(report,name,portable_paths=False):
+def suite_observation(report,name,portable_paths=False,one_place=False,both_names=False):
     """Normalize only worker workspace paths; test inventory remains frozen."""
     from backend.app.project_suite import suite_result
     p=report['request']['capture_plan'];stages={s['name']:s for s in report['response']['stages']}
@@ -907,8 +1072,13 @@ def suite_observation(report,name,portable_paths=False):
     if not check or not listing or listing.get('reason') or listing['exit_code'] or not check.get('ctest_junit'):return None
     tests=decode(listing['stdout'])['tests'];names=[t['name'] for t in tests]
     require(names and len(names)==len(set(names)),'Original/target CTest inventory is empty or ambiguous.')
+    cmake=helper_cmake_place(report) if one_place else None
+    short=mac_short_folder(report) if both_names else None
     def relative(value):
         if isinstance(value,str):
+            tool=helper_tool(value,cmake)
+            if tool:return tool
+            value=by_its_full_name(value,p['runner']['workspace'],short)
             if portable_paths:
                 workspace=p['runner']['workspace'];prefix=workspace.replace('/','\\')
                 if value.startswith(prefix):value=value.replace('\\','/')
@@ -918,22 +1088,42 @@ def suite_observation(report,name,portable_paths=False):
         if isinstance(value,list):return [relative(v) for v in value]
         if isinstance(value,dict):return {k:relative(v) for k,v in value.items()}
         return value
-    return dict(names=names,inventory=relative([{k:t.get(k) for k in ('name','command','properties')} for t in tests]),passed=suite_result(check['ctest_junit'],names)['passed'] and check['exit_code']==0 and not check.get('reason'))
+    return dict(names=names,inventory=relative([{k:t.get(k) for k in ('name','command','properties')} for t in tests]),passed=suite_result(check['ctest_junit'],names,LIMITS['junit_bytes'])['passed'] and check['exit_code']==0 and not check.get('reason'))
 
 
 def compare_original(request,report,original):
     require(request['phase'] in ('target-verify','target-check'),'Behavior comparison belongs to target verification only.')
     expected=observations(original);actual=observations(report);rows=[]
+    # v24: the original ran each check twice. What it printed differently by itself is set aside, and listed.
+    twice='original_test_runs' in request['capture_plan']['runner']['limits'];again=second_runs(original) if twice else {}
+    # v28: the CMake the build helper installs is one place, whatever its folder is called on a machine.
+    one_place='helper_cmake_places' in request['capture_plan']['runner']['limits']
+    # v29: on a Mac the helper's folder is the same folder by either of its two names.
+    both_names='mac_folder_names' in request['capture_plan']['runner']['limits']
     require(set(expected)=={c['name'] for c in request['capture_plan']['checks']},'Frozen original input membership changed; no check can be omitted or replaced.')
     for c in request['capture_plan']['checks']:
         old,current=expected[c['name']],actual.get(c['name'])
         require(old.get('stdin')==c['inputs']['stdin'],'Frozen original stdin changed.')
         if c['command'][0]!='{ctest}':require(old['argv'][1:]==c['command'][1:],'Frozen original program arguments changed.')
         if c['command'][0]=='{ctest}':
-            left=suite_observation(original,c['name'],request['phase']=='target-check');right=suite_observation(report,c['name'],request['phase']=='target-check')
+            left=suite_observation(original,c['name'],request['phase']=='target-check',one_place,both_names);right=suite_observation(report,c['name'],request['phase']=='target-check',one_place,both_names)
             fields=dict(inventory=bool(left and right and left['names']==right['names'] and left['inventory']==right['inventory']),passed=bool(left and right and left['passed'] and right['passed']))
             rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,expected=left,actual=right))
         else:
-            fields={k:bool(current and not current.get('reason') and current.get('child_reaped') is True and current[k]==old[k]) for k in ('stdout','stderr','exit_code')}
-            rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None))
-    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))
+            def as_written(k):
+                # v28: a byte that is not UTF-8 is kept as its number (\\x81), which a program could also print
+                # as four characters. Text that reads the same is then held to the fingerprints of the bytes.
+                if k=='exit_code' or not current:return True
+                # A record with no fingerprint of its own is taken at its word, as it always was.
+                lossy=lambda s:isinstance(s.get(k+'_sha256'),str) and sha(str(s[k]).encode('utf-8','surrogatepass'))!=s[k+'_sha256']
+                return not (lossy(old) or lossy(current)) or old.get(k+'_sha256')==current.get(k+'_sha256')
+            fields={k:bool(current and not current.get('reason') and current.get('child_reaped') is True and current[k]==old[k] and as_written(k)) for k in ('stdout','stderr','exit_code')}
+            second=again.get(c['name']);by_itself={}
+            if second and not second.get('reason') and second.get('child_reaped') is True and second['exit_code']==old['exit_code'] and fields['exit_code']:
+                for k in ('stdout','stderr'):
+                    lines=None if fields[k] else set_aside(old[k],second[k],current[k])
+                    if lines:fields[k]=True;by_itself[k]=lines
+            row=dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None)
+            if by_itself:row['changes_by_itself']=by_itself
+            rows.append(row)
+    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else '')+(' What the original printed differently on its own second run is set aside.' if twice else '')+(" The CMake the build helper installs is one place in a test's command." if one_place else '')+(" On a Mac the build helper's folder is one folder by either of its names." if both_names else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))

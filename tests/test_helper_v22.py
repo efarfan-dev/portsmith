@@ -51,9 +51,11 @@ INSTALLED_V21 = {
 
 
 class TheRelease(unittest.TestCase):
-    def test_v22_is_new_and_v21_is_kept_exactly_as_it_was_installed(self):
-        self.assertEqual(wire.WORKER_RELEASE, V22)
-        self.assertNotIn(V22, worker.ARCHIVES)
+    def test_v22_and_v21_are_kept_exactly_as_they_were_installed(self):
+        # v22 was installed on 3 December and ran real checks, so it is kept as it was (v23 came after it).
+        self.assertNotEqual(wire.WORKER_RELEASE, V22)
+        self.assertIn(V22, worker.ARCHIVES)
+        self.assertEqual(released(V22).WORKER_RELEASE, V22)
         files = worker.bundle("owner/repo", release=V21)
         files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
             b"owner/repo", b"__EXECUTION_REPOSITORY__"
@@ -61,8 +63,8 @@ class TheRelease(unittest.TestCase):
         self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V21)
         self.assertEqual(released(V21).WORKER_RELEASE, V21)
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V22)
-        self.assertEqual(wire.LIMITS, released(V21).LIMITS, "v22 changes no limit")
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
+        self.assertEqual(released(V22).LIMITS, released(V21).LIMITS, "v22 changes no limit")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -185,7 +187,7 @@ class ResultsThatFit(unittest.TestCase):
         report, returned = produced(self.request, 46000000301, script)
         left = self.check_kept(report, returned, names)
         self.assertEqual(len(left), 2, "two of the four large files fit beside the rest")
-        self.assertEqual(report["environment"]["worker_release"], V22)
+        self.assertEqual(report["environment"]["worker_release"], wire.WORKER_RELEASE)
 
     def test_v21_stopped_where_v22_keeps_going(self):
         files = library(10)

@@ -33,7 +33,7 @@ export function createJourneyActions(journeyContext) {
         actor:"Local user · interactive browser", ...(options ? {options} : {}),
       });
       journeyContext.surfaceChosen = false;
-      if (["baseline_capture","test","baseline_without_sanitizer"].includes(kind)) {
+      if (["baseline_capture","test","baseline_without_sanitizer","baseline_without_missing_tests","baseline_with_valgrind"].includes(kind)) {
         journeyContext.userChoseView=false;
         journeyContext.showSurface("evidence");
         await journeyContext.showView("Output").catch(error => notice("Decision saved. " + error.message, true));
@@ -119,6 +119,42 @@ export function createJourneyActions(journeyContext) {
     modal.dialog.append(footer);
     correction.focus();
   }
+  // A target run whose every difference is one harmless kind (line endings, the .exe on a test
+  // program, numbers it printed) can be accepted by a person. It asks once first, in one small
+  // pop-up: the choice is written into the result with who made it. Numbers need a reason, because
+  // a wrong answer can be a number too; for the other two the reason is optional.
+  function acceptDifference(opener, reviewed) {
+    const offered = journeyContext.value.acceptable_difference;
+    if (!offered) return;
+    const numbers = offered.kind === "numbers";
+    const modal = dialog("Accept this difference?", {returnFocus:opener});
+    modal.dialog.classList.add("confirm-step","proposal-request");
+    const field = el("label",null,"proposal-request-field");
+    const reason = el("textarea");
+    reason.name = "accepted-difference-reason";
+    reason.placeholder = numbers ? "For example: each test prints how long it took." : "For example: Windows writes text files this way.";
+    reason.className = "decision-feedback";
+    reason.maxLength = 8192;
+    reason.rows = 3;
+    field.append(el("span","Why this difference is expected"),el("small",numbers ? "Needed" : "Optional"),reason);
+    modal.body.append(
+      el("p", "The target differs from the original only in " + offered.what + ", in " + offered.checks.join(", ") + "."),
+      field,
+      el("p", "The run is still recorded as not matching. The result will say that you accepted this difference" +
+        (numbers ? ", and why. A wrong answer can be a number too, so compare the lines first." : "."), "confirm-consequence"));
+    const footer = el("footer", null, "baseline-footer");
+    const keep = button("Cancel", () => modal.dismiss(), "quiet");
+    const go = button("Accept difference", async () => {
+      if (await decide("accept_difference", reason.value.trim(), {kind:offered.kind, record:offered.record}, reviewed))
+        modal.dialog.close();
+    }, "primary");
+    go.dataset.decision = "accept_difference";
+    go.disabled = numbers;
+    reason.oninput = () => { go.disabled = numbers && !reason.value.trim(); };
+    footer.append(keep, go);
+    modal.dialog.append(footer);
+    (numbers ? reason : keep).focus();
+  }
   // A link that sits in the row of panel buttons looks like the buttons beside it.
   function rowLink(text, url) {
     const a = link(text, url);
@@ -192,6 +228,7 @@ export function createJourneyActions(journeyContext) {
     return rows;
   }
   return {
+    acceptDifference,
     action,
     attemptsLeft,
     choosePlatform,

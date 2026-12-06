@@ -2,8 +2,9 @@
 
 Branch `claude/compiler-sees-only-the-project`, from `main` on 4 December 2026.
 
-**This branch is not pushed.** The repository is public, and this note says how the released app (0.7.0) can
-be asked a question it should not answer. The owner decides when the note and the fix go up.
+**Kept on one computer until 6 December 2026.** The repository is public, and this note says how the
+released app (0.7.0) can be asked a question it should not answer. The owner decided when the note and the
+fix went up, and said so on 5 December.
 
 ## What we found
 
@@ -103,6 +104,9 @@ built or run.
   Their assertions are unchanged. A fault planted in the opened-files check still makes one of them fail.
 - The full self-tests found one thing more: `analyze` had grown past the longest function we allow. Two
   pieces of it are functions of their own now.
+- **With `main` of 6 December merged in** (build helper v30): full self-tests 1575, OK (4 skipped). ruff,
+  black, and mypy for Linux and for a Mac are clean. The saved checks read the same: all 573 entries of a
+  real workspace's 95 checks. The changed self-tests also pass on Python 3.9.
 
 ## What is not proven
 
