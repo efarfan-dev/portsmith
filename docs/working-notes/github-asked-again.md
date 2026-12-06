@@ -101,6 +101,40 @@ All of it ran on one computer, with the stand-in GitHub made to fail.
 - **11 more faults planted, one at a time.** Each made at least one self-test fail; one of them only after
   the self-test about storing a request was added.
 
+## The questions just before a build is sent
+
+Added on its own branch, `claude/asked-again-before-a-send`, on 6 December 2026.
+
+That night a real check (span-lite) stopped with nothing sent: "GitHub API retrieval failed: GitHub's
+servers had an error (HTTP 502)". Taken up again by hand, the app sent the build once and the check went on.
+
+Two questions are asked just before a build is sent, and neither was asked again:
+
+- **which account this is**, when the app makes its GitHub client, and again right before a send or a
+  cancellation;
+- **whether the build helper in the repository is the one the run was reviewed for.**
+
+Both only read. They are now asked again like every other question: after 2, 5 and 10 seconds, and then the
+failure stands. An answer that is final stays final at once: another account, a refusal, a helper that
+changed or is not there.
+
+**What sends is unchanged.** The send that starts a build goes once, and so does a cancellation.
+
+Proven on one computer with stand-ins:
+
+- **13 more self-tests** (`tests/test_github_asked_again.py`). Each of the two questions is asked again
+  after one failure and the answer is used; after four failures the failure stands; another account, a
+  refusal and a helper that changed or is not there are final at once; the helper's check only reads. Before
+  a send the account is asked again and the send goes once; nothing is sent when the account cannot be
+  asked; a send that fails is not sent again; the same for a cancellation.
+- **10 more faults planted, one at a time.** Each made at least one self-test fail, one of them only after a
+  self-test was added: a cancellation that fails was not held to going once.
+- Full self-tests: 1681, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The saved
+  checks read the same (all 573 entries). The self-tests of this note also pass on Python 3.9.
+
+Not proven: a real failure of GitHub's at that moment. We do not know which of the two questions failed on
+6 December; the message a check keeps does not name it.
+
 ## What is not proven
 
 - **A real failure of GitHub's.** We cannot make GitHub answer 502. The five real ones of 5 December were
