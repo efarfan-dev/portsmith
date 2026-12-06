@@ -94,7 +94,8 @@ The rest ran on one computer with the stand-in machines.
 - **Real checks read the same.** The 37 real checks of the trial workspace say, offer and show the same through
   `main` and through this branch. One of them stopped for a test the original lacks, before this; it has no
   offer.
-- **Full self-tests:** FULL
+- **Full self-tests:** 1512, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
+  self-tests also load on Python 3.9.
 
 ## What is not proven
 
