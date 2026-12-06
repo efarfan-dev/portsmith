@@ -172,6 +172,20 @@ class TheFirstParagraph(unittest.TestCase):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class TheReportOfAWholeCheck(unittest.TestCase):
+    """Whole checks under the newest report format. The class after this one runs every one of them again
+    under the first format, whose reports must stay as they were."""
+
+    STARTED_WITH = answer_first.FORMAT
+    # How a failed test is told: since the second format, in the words the check itself used.
+    SAYS_FAILED = "1 of 6 tests failed on the target: minus_one."
+    # And a failed build: its first error, as the check itself says it.
+    SAYS_BUILD = (
+        "The project did not build on the target. The first error: “delta.cpp:6:5: error: stand-in build failure”."
+    )
+
+    # And what a request to a model came back as.
+    SAYS_ANSWER = "; it proposed a change."
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -193,7 +207,11 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.client = github.StandInGitHub(self.workspace, self.binding, script)
         project = application.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), name, self.workspace, draft=True)
         self.project = project["project"]["id"]
-        value = application.start_journey(self.project, "linux-x64", target, "", "codex", None, None, self.workspace)
+        # A check keeps the format it was started with: the one of the day it began.
+        with patch.object(answer_first, "FORMAT", self.STARTED_WITH):
+            value = application.start_journey(
+                self.project, "linux-x64", target, "", "codex", None, None, self.workspace
+            )
         self.run_id = value["root"]["id"]
         if input_check:
             self.decide("baseline_generate")
@@ -300,13 +318,22 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertIn("What went wrong before the change", text)
         self.assertNotIn("Why", text)
         failed = next(line for line in text if line.startswith("Target tests on Linux ARM64 did not pass."))
-        self.assertIn("Failed: minus_one.", failed)
+        self.assertIn(self.SAYS_FAILED, failed)
         self.assertIn("-    const char delta = static_cast<char>(wire_byte);".replace(" ", NBSP), text)
         self.assertIn("+    const signed char delta = static_cast<signed char>(wire_byte);".replace(" ", NBSP), text)
         ran = text[text.index("What ran") + 1 :][:3]
         self.assertFalse(ran[1].endswith("With the accepted change."))
         self.assertTrue(ran[2].endswith("passed, 6 checks. GitHub run 46000000003. With the accepted change."))
         self.assertIn("Found by reading the code, before any build", text)
+        asked = [line for line in text if line.startswith("Repair attempt 1: ")]
+        self.assertEqual(len(asked), 1)
+        # What an answer was is read from its own record for a report of the second format, and not at all
+        # for one of the first.
+        with patch.object(journey_report, "_answers", wraps=journey_report._answers) as read:
+            self.paragraphs(value)
+        self.assertEqual(read.call_count, 1 if self.STARTED_WITH == answer_first.FORMAT else 0)
+        self.assertIn(" was asked; the provider reported ", asked[0])
+        self.assertTrue(asked[0].endswith(self.SAYS_ANSWER), asked[0])
 
     def test_a_failed_build_quotes_the_error(self):
         def script(argv, step, plan):
@@ -317,14 +344,16 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         text = self.paragraphs(value)
         self.assertEqual(text[1], "Build failed on Linux ARM64")
         why = next(line for line in text if line.startswith("Target tests on Linux ARM64 did not pass."))
-        self.assertIn("It did not build", why)
+        self.assertIn(self.SAYS_BUILD, why)
+        # The lines the build printed are still quoted under it, in both formats.
+        self.assertIn("delta.cpp:6:5: error: stand-in build failure".replace(" ", NBSP), text[text.index(why) + 1])
 
     def test_the_zip_carries_the_same_for_a_tool_to_read(self):
         value = self.repaired()
         doc, raw = journey_report.read(self.workspace, value["state"]["downloads"]["zip"])
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             report = json.loads(archive.read("mission-control/assessment.json"))["report"]
-        self.assertEqual(report["format"], answer_first.FORMAT)
+        self.assertEqual(report["format"], self.STARTED_WITH)
         self.assertEqual([run["passed"] for run in report["runs"]], [True, False, True])
         self.assertEqual([run["changed"] for run in report["runs"]], [False, False, True])
         self.assertEqual(report["not_passed"][0]["cause"]["kind"], "check")
@@ -337,8 +366,12 @@ class TheReportOfAWholeCheck(unittest.TestCase):
             "windows-x64", hello_program("hello\n", "hello\n"), ("keep_after_analysis", "test"), input_check=True
         )
         root = journey.journal.get(self.workspace, self.run_id, "journey")
-        self.assertEqual(root["document"]["report"], answer_first.FORMAT)
-        self.assertEqual(journey_report.generator(root, value), answer_first.GENERATOR_VERSION)
+        self.assertEqual(root["document"]["report"], self.STARTED_WITH)
+        versions = {
+            "answer-first-v1": "journey-report-v11-answer-first",
+            "answer-first-v2": "journey-report-v12-says-why",
+        }
+        self.assertEqual(journey_report.generator(root, value), versions[self.STARTED_WITH])
 
         before = dict(root, document={k: v for k, v in root["document"].items() if k != "report"})
         self.assertEqual(journey_report.generator(before, value), journey_report.GENERATOR_VERSION)
@@ -369,6 +402,33 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         again = start()["root"]
         self.assertEqual(again["id"], first["id"])
         self.assertEqual(len(journey.roots(self.workspace, project["project"]["id"])), 1)
+
+
+class TheReportOfACheckOfTheFirstFormat(TheReportOfAWholeCheck):
+    """Every whole check above, started under the first format. Its report says what it said: nothing of the
+    second format reaches it."""
+
+    STARTED_WITH = answer_first.FIRST_FORMAT
+    SAYS_FAILED = "Failed: minus_one."
+    SAYS_BUILD = "It did not build: the step “build” ended with exit status"
+    SAYS_ANSWER = "; response received."
+
+    def test_it_is_the_first_format_and_is_not_said_to_say_why(self):
+        self.repaired()
+        root = journey.journal.get(self.workspace, self.run_id, "journey")
+        self.assertEqual(root["document"]["report"], "answer-first-v1")
+        self.assertTrue(answer_first.applies(root))
+        self.assertFalse(answer_first.says_why(root))
+
+    def test_a_failed_test_is_told_in_the_words_it_had(self):
+        value = self.repaired()
+        text = self.paragraphs(value)
+        failed = next(line for line in text if line.startswith("Target tests on Linux ARM64 did not pass."))
+        self.assertRegex(failed, r"The step “\S+” ended with exit status \d+\. Failed: minus_one\.$")
+        doc, raw = journey_report.read(self.workspace, value["state"]["downloads"]["zip"])
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            report = json.loads(archive.read("mission-control/assessment.json"))["report"]
+        self.assertEqual(sorted(report), ["checks", "differences", "format", "not_passed", "runs"])
 
 
 if __name__ == "__main__":
