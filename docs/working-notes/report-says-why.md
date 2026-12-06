@@ -103,7 +103,7 @@ The rest ran on one computer with the stand-in machines.
   as it was before 4 December, and on the trial workspace, whose real checks since 4 December are of the
   first format, all 451 entries are identical with `main`.
 - **Full self-tests:** 1701, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
-  self-tests also pass on Python 3.9.
+  self-tests also load on Python 3.9, where the whole checks are skipped for want of the app's packages.
 
 ## What is not proven
 
