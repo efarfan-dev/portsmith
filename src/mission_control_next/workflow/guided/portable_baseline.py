@@ -120,8 +120,13 @@ def receipt(workspace: Path, record: Any) -> Any:
 
 def download(workspace: Path, value: Any) -> Any:
     """Download the completed or imported original-platform evidence as a baseline file."""
+    # The latest original run that passed: the one a target run is compared with (journey_execution.prepare).
     original = next(
-        (r for r in value["executions"] if r["document"]["label"] == "Original baseline" and r["document"]["passed"]),
+        (
+            r
+            for r in reversed(value["executions"])
+            if r["document"]["label"] == "Original baseline" and r["document"]["passed"]
+        ),
         None,
     )
     if original:

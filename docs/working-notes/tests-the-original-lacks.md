@@ -43,8 +43,9 @@ button for it.
 
 **What it does not do.**
 
-- **A test only the target lacks is not offered.** That is a difference between the two machines, which is
-  what a check is for. It stops the check and is named, as before.
+- **A test only the target lacks was not offered at first.** We took that for a difference between the two
+  machines, which is what a check is for. The first real run showed otherwise; see "When it is the target
+  that lacks a test" below.
 - **A test that failed, or did not run, is not offered.** Only a test that does not exist.
 - **Not in a check shared with a model comparison**: both runs use one plan.
 - **Nothing is chosen for anyone.** The check waits until a person chooses.
@@ -76,6 +77,35 @@ The result then says which tests were left out and which program they needed:
 This does not put valgrind on our machines. It lets a check of such a project go on with the tests that can
 run on both machines, and say so.
 
+## When it is the target that lacks a test
+
+Added on its own branch, `claude/tests-the-target-lacks`, on 6 December 2026, after the first real run.
+
+optional-lite took the choice above on real machines: `test-cpplatest` was left out, and the original then
+passed its four tests. The Windows run stopped:
+
+> The plan names test-cpp11, and CTest on the target has no test of that name. The 3 it has all passed.
+
+Windows has no `test-cpp11`, as Linux has no `test-cpplatest`. Each system has a test the other lacks, by the
+project's own build files. We had left this case out on purpose, and were wrong: such a check could never
+finish.
+
+**The same choice is now offered at the target's stop**, as narrowly held: every test CTest lists on the
+target is one the plan names, each ran and passed, the run kept its results, and the sanitizer did not stop
+it. The message says what choosing it costs: "You can go on without it: the original is then tested again
+without it, and the result will say so."
+
+**What the choice does there.**
+
+- The plan names the tests both machines have, with a note.
+- **The original is tested again first.** Its recorded run holds the test that is now left out, and the two
+  machines must have run the same tests to be compared.
+- The target is then approved and tested again, as any target run is.
+- A target run is compared with the latest original run that passed.
+- The result names every test left out, where it was missing, and who chose that.
+
+A check may meet both stops, one after the other, as optional-lite does: five runs in all.
+
 ## What stays as it was
 
 - **A check that stopped before this reads as it did**, and is offered nothing: the offer is made where the
@@ -95,8 +125,18 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
-**Nothing here has run on a real machine yet.** optional-lite and span-lite from Linux x64 to Windows x64 are
-the real runs that would show it: 3 builds each, since each original is run twice.
+**Two real checks took the first choice, on 6 December 2026** (Linux x64 to Windows x64, helper v29).
+
+- **optional-lite.** The original stopped as before and the check offered "You can go on without it".
+  Chosen, it left `test-cpplatest` out, ran the original again, and the original passed with its four
+  tests. The Windows run then stopped for `test-cpp11`, which Windows lacks (3 builds). That stop is what
+  the target's choice is for.
+- **span-lite.** The same stop and the same offer. We pressed "Go on without it" in the page itself, and the
+  original ran again (2 builds). Its Windows run was held back until the target's choice existed.
+- **The button as drawn** was seen and pressed in that real check.
+
+The target's choice has not run on a real machine yet: optional-lite and span-lite, taken up where they
+stopped, would show it (2 and 3 builds).
 
 The rest ran on one computer with the stand-in machines.
 
@@ -124,6 +164,15 @@ The rest ran on one computer with the stand-in machines.
   pieces: fifteen runs for which nothing is recorded, and a program the project builds itself.
 - **23 more faults planted, one at a time.** 22 made at least one self-test fail, two of them only after a
   self-test was added. One changed nothing that can happen, and was replaced by one that does.
+- **For the target's choice: 11 more self-tests**, and one older one replaced. Whole checks: the check stops at
+  the target, says why and offers to go on; going on tests the original again and then the target, and the
+  result says so; as optional-lite, each system lacks a test and the check finishes with those both have,
+  in five runs; no offer at the target when a test it has failed, or when it lists a test the plan lacks; a
+  check that stopped at its target before this reads as it did. And the pieces: the offer at the target as
+  recorded and seven ways it no longer holds, what the state a person meets carries, nine failed target
+  runs for which nothing is recorded, and the words.
+- **19 more faults planted, one at a time. Each made at least one self-test fail**, four of them only after
+  a self-test was added.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 - **Real checks read the same.** The 37 real checks of the trial workspace say, offer and show the same through
@@ -133,12 +182,18 @@ The rest ran on one computer with the stand-in machines.
   self-tests also load on Python 3.9.
 - **Full self-tests with the missing-program choice:** 1519, OK (4 skipped), and the same linters and type
   checks clean.
+- **Full self-tests with the target's choice:** 1565, OK (4 skipped), with that day's `main` merged in (build
+  helper v30). The same linters and type checks are clean, the saved checks read the same (all 573 entries),
+  and the changed self-tests load on Python 3.9.
+- **One real check finished through it**: span-lite from Linux x64 to Windows x64 on 6 December 2026, both
+  stops met, the button pressed in the real page. The result names both tests left out and where each was
+  missing. It took 5 builds for that one check.
 
 ## What is not proven
 
-- **A real run.** See above.
-- **The button as drawn.** Which checks are offered it, and what choosing it does, are self-tested. The
-  page's own lines for it are not run by a self-test.
+- **More real runs than these.** Two libraries of one family, by the same author.
+- **The button by a self-test.** It was seen and pressed in a real check. The page's own lines for it are not
+  run by a self-test.
 - **Why the original lacks the test.** Portsmith does not know. It may be right that Linux has no such
   test, as with optional-lite, or the project's build files may be wrong on Linux. The person who goes on
   decides that, and the result names them.

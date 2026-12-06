@@ -144,10 +144,12 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
     )
     capture["runner"] = protocol.describe(files, plan["checks"], platform, capture["nonce"], config)
     if not baseline:
+        # The latest original run that passed. There is more than one when a person went on without a test
+        # the target lacks: the original was then tested again without it, and that run is the one to compare.
         previous = next(
             (
                 r
-                for r in value["executions"]
+                for r in reversed(value["executions"])
                 if r["document"]["label"] == "Original baseline" and r["document"]["passed"]
             ),
             None,
