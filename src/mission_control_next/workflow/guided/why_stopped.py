@@ -157,6 +157,58 @@ def tests_the_machine_lacks(result: Any, checks: Any) -> list:
     return []
 
 
+# A program a test is started with and that the machine is expected to have: a bare name, found by its PATH.
+_PROGRAM_BY_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,63}")
+
+
+def _programs_not_found(step: Any) -> dict:
+    """For each test CTest could not start because it found no such program: that program, as CTest's own
+    results name it ("Unable to find executable: valgrind")."""
+    try:
+        cases = list(ET.fromstring((step or {}).get("ctest_junit") or "").iter("testcase"))
+    except ET.ParseError:
+        return {}
+    found = {}
+    for case in cases:
+        skipped = case.find("skipped")
+        said = re.fullmatch(r"Unable to find executable: (\S+)\s*", case.findtext("system-out") or "")
+        if case.get("status") == "notrun" and skipped is not None and said:
+            if skipped.get("message") == "Unable to find executable":
+                found[case.get("name")] = said.group(1)
+    return found
+
+
+def tests_whose_program_is_missing(result: Any, checks: Any, own: Any = ()) -> tuple:
+    """(the tests, the program) when the only thing wrong with a run is that CTest could not start some
+    tests because the machine has no such program, such as valgrind. ([], None) otherwise.
+
+    Every planned test is listed and no other. The tests that did not run are exactly those CTest says it
+    found no program for, all the same program, named by a bare name that is not one of the project's own
+    (`own`). Every other test ran and passed, and at least one did.
+    """
+    for wanted, suite, step in _suites(result, checks):
+        names = suite.get("names") or []
+        statuses = _statuses(step) or {}
+        if not names or sorted(statuses) != sorted(names) or (wanted and sorted(wanted) != sorted(names)):
+            continue
+        not_run = [name for name in names if statuses[name] == "not run"]
+        without = _programs_not_found(step)
+        programs = {without.get(name) for name in not_run}
+        if (
+            not not_run
+            or len(programs) != 1
+            or None in programs
+            or any(statuses[name] != "passed" for name in names if name not in not_run)
+            or len(not_run) >= len(names)
+        ):
+            return [], None
+        program = str(programs.pop())
+        if not _PROGRAM_BY_NAME.fullmatch(program) or program in set(own or ()):
+            return [], None
+        return not_run, program
+    return [], None
+
+
 def tests_that_did_not_pass(result: Any, checks: Any, where: str) -> Optional[str]:
     """Which of the tests CTest ran did not run or failed, when the run recorded each of them."""
     for _wanted, suite, step in _suites(result, checks):

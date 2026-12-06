@@ -247,6 +247,111 @@ class GoingOnWithoutThem(unittest.TestCase):
         self.assertEqual(keeping[0]["stage"], "attention")
 
 
+NOT_STARTED = (
+    '<testcase name="%s" classname="%s" status="notrun"><skipped message="Unable to find executable"/>'
+    "<system-out>Unable to find executable: %s</system-out></testcase>"
+)
+NEEDS_VALGRIND = (
+    "Original baseline did not pass. 2 of 5 tests did not run on the original: t04, t05. CTest could not find the "
+    "program “valgrind”. Review the recorded evidence before continuing."
+)
+WITHOUT_VALGRIND = (
+    "2 of the project's tests are not among the checks, at the person's choice: t04, t05. They need the program "
+    "valgrind, which the original (Linux x86-64) does not have, so they could not run there, and they were not run "
+    "on the target either."
+)
+
+
+def needs(programs, failing=()):
+    """As xml.c on our machines: every machine has every test, and CTest on Linux cannot start the tests named
+    in `programs`, because it finds no such program (each test's own). Written the way CTest writes it."""
+    every = machines(TESTS, failing=failing)
+
+    def script(argv, step, plan):
+        outcome = every(argv, step, plan)
+        if getattr(outcome, "junit", None) and plan["platform"]["os"] != "windows":
+            for name, program in programs.items():
+                ran = '<testcase name="%s" classname="%s" status="run"></testcase>' % (name, name)
+                if ran in outcome.junit:
+                    outcome.junit = outcome.junit.replace(ran, NOT_STARTED % (name, name, program))
+                    outcome.stdout = (
+                        b"Could not find executable " + program.encode() + b"\nLooked in the following places:\n"
+                    )
+                    outcome.exit_code = 8
+        return outcome
+
+    return script
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+@unittest.skipUnless(
+    importlib.util.find_spec("reportlab"),
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+)
+class TestsThatNeedAProgramTheOriginalLacks(unittest.TestCase):
+    """As xml.c: two of the project's tests are started with valgrind, which the build machines do not have."""
+
+    status = GoingOnWithoutThem.status
+    decide = GoingOnWithoutThem.decide
+    settle = GoingOnWithoutThem.settle
+    records = GoingOnWithoutThem.records
+    setUp = GoingOnWithoutThem.setUp
+    named = GoingOnWithoutThem.named
+    sent = GoingOnWithoutThem.sent
+    original = GoingOnWithoutThem.original
+    to_the_end = GoingOnWithoutThem.to_the_end
+    VALGRIND = {"t04": "valgrind", "t05": "valgrind"}
+
+    def test_the_check_stops_says_why_and_offers_to_go_on(self):
+        value = self.settle(needs(self.VALGRIND))
+        self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "baseline_running"))
+        self.assertEqual(value["state"]["message"], NEEDS_VALGRIND + CHOICE.format(them="them"))
+        self.assertEqual(
+            value["tests_not_there"], dict(record=self.original(value)["id"], tests=["t04", "t05"], program="valgrind")
+        )
+
+    def test_going_on_leaves_them_out_and_the_result_says_which_program_they_needed(self):
+        self.settle(needs(self.VALGRIND))
+        value = self.decide("baseline_without_missing_tests")
+        self.assertEqual(self.named(value), TESTS[:3])
+        self.assertIn(WITHOUT_VALGRIND, value["plan"]["notes"])
+        done = self.to_the_end()
+        self.assertEqual(done["state"]["stage"], "complete")
+        self.assertEqual(self.sent(), [("original", TESTS), ("original", TESTS[:3]), ("target-check", TESTS[:3])])
+        outcome = done["recorded_outcome"]
+        self.assertIn(WITHOUT_VALGRIND, outcome["detail"])
+        self.assertEqual(outcome["tests_left_out"], dict(tests=["t04", "t05"], chosen_by=PERSON))
+        self.assertEqual(done["tests_left_out"]["choices"], [dict(tests=["t04", "t05"], program="valgrind")])
+
+    def test_one_test_is_worded_as_one(self):
+        value = self.settle(needs({"t05": "valgrind"}))
+        self.assertTrue(value["state"]["message"].endswith(CHOICE.format(them="it")))
+        value = self.decide("baseline_without_missing_tests")
+        self.assertIn(
+            "1 of the project's tests is not among the checks, at the person's choice: t05. It needs the program "
+            "valgrind, which the original (Linux x86-64) does not have, so it could not run there, and it was not run "
+            "on the target either.",
+            value["plan"]["notes"],
+        )
+
+    def test_no_offer_for_anything_else_that_did_not_run(self):
+        for label, script in {
+            "another test failed": needs(self.VALGRIND, failing=["t02"]),
+            "two programs are missing": needs({"t04": "valgrind", "t05": "gdb"}),
+            "a program by its full name": needs({"t05": "/tmp/mission-control-project/build/tests/t05"}),
+            "a program in a folder": needs({"t05": "tools/checker"}),
+            "every test needs it": needs({name: "valgrind" for name in TESTS}),
+        }.items():
+            with self.subTest(label):
+                self.setUp()
+                value = self.settle(script)
+                self.assertEqual(value["state"]["stage"], "attention")
+                self.assertNotIn("tests_not_there", value)
+                self.assertNotIn("You can go on", value["state"]["message"])
+                with self.assertRaisesRegex(ValueError, "Only tests the plan names"):
+                    self.decide("baseline_without_missing_tests")
+
+
 class WhatMayBeLeftOut(unittest.TestCase):
     """The pieces by themselves, with records made by hand."""
 
@@ -347,6 +452,93 @@ class WhatMayBeLeftOut(unittest.TestCase):
         }.items():
             with self.subTest(label):
                 self.assertEqual(self.lacking(**given), {})
+
+    def started(self, statuses, programs, **more):
+        """A failed original run in which CTest could not start the tests in `programs`."""
+        result = self.result(statuses, **more)
+        junit = result["stages"][0]["ctest_junit"]
+        for name, program in programs.items():
+            plain = '<testcase name="%s" status="notrun"></testcase>' % name
+            assert plain in junit, junit
+            junit = junit.replace(plain, NOT_STARTED % (name, name, program))
+        result["stages"][0]["ctest_junit"] = junit
+        return result
+
+    def test_tests_whose_program_is_missing(self):
+        statuses = dict({name: "passed" for name in TESTS[:-2]}, t04="not run", t05="not run")
+        valgrind = {"t04": "valgrind", "t05": "valgrind"}
+        result = self.started(statuses, valgrind)
+        self.assertEqual(
+            why_stopped.tests_whose_program_is_missing(result, self.PLAN["checks"]), (["t04", "t05"], "valgrind")
+        )
+        self.assertEqual(
+            self.lacking(result), dict(tests_not_there=dict(record="r1", tests=["t04", "t05"], program="valgrind"))
+        )
+        whole_suite = dict(self.PLAN, checks=[dict(name="existing_ctest_suite", command=["{ctest}"])])
+        self.assertEqual(
+            why_stopped.tests_whose_program_is_missing(result, whole_suite["checks"]),
+            (["t04", "t05"], "valgrind"),
+            "a plan that runs the whole suite names no test, and is read the same",
+        )
+
+    def test_nothing_for_any_other_test_that_did_not_run(self):
+        statuses = dict({name: "passed" for name in TESTS[:-2]}, t04="not run", t05="not run")
+        valgrind = {"t04": "valgrind", "t05": "valgrind"}
+        junit = self.started(statuses, valgrind)["stages"][0]["ctest_junit"]
+
+        def altered(old, new):
+            result = self.started(statuses, valgrind)
+            assert old in junit
+            result["stages"][0]["ctest_junit"] = junit.replace(old, new)
+            return result
+
+        for label, given in {
+            "one of them gives no reason": dict(result=self.started(statuses, {"t04": "valgrind"})),
+            "they need different programs": dict(result=self.started(statuses, {"t04": "valgrind", "t05": "gdb"})),
+            "a full name": dict(
+                result=self.started(statuses, {"t04": "/usr/bin/valgrind", "t05": "/usr/bin/valgrind"})
+            ),
+            "a name with a folder": dict(result=self.started(statuses, {"t04": "bin/valgrind", "t05": "bin/valgrind"})),
+            "one of the project's own programs": dict(result=self.started(statuses, valgrind), own=["valgrind"]),
+            "another reason for not running": dict(
+                result=altered('message="Unable to find executable"', 'message="Disabled"')
+            ),
+            "CTest's words say something else": dict(
+                result=altered("Unable to find executable: valgrind", "valgrind was not found")
+            ),
+            "more words than the program": dict(
+                result=altered("Unable to find executable: valgrind", "Unable to find executable: valgrind now")
+            ),
+            "another test failed": dict(result=self.started(dict(statuses, t02="failed"), valgrind)),
+            "a planned test is not listed": dict(
+                result=self.started({k: v for k, v in statuses.items() if k != "t01"}, valgrind)
+            ),
+            "a test the plan lacks is listed": dict(result=self.started(dict(statuses, t99="passed"), valgrind)),
+            "every test needs it": dict(
+                result=self.started({n: "not run" for n in TESTS}, {n: "valgrind" for n in TESTS})
+            ),
+            "nothing failed to run": dict(result=self.result({name: "passed" for name in TESTS})),
+            "the one test that did not run gives no reason": dict(
+                result=self.result(dict({name: "passed" for name in TESTS[:-1]}, t05="not run"))
+            ),
+            "the results do not cover the tests listed": dict(
+                result=self.started({k: v for k, v in statuses.items() if k != "t03"}, valgrind, listed=TESTS)
+            ),
+        }.items():
+            with self.subTest(label):
+                own = given.get("own", ())
+                self.assertEqual(
+                    why_stopped.tests_whose_program_is_missing(given["result"], self.PLAN["checks"], own), ([], None)
+                )
+
+    def test_a_program_the_project_builds_is_not_one_the_machine_lacks(self):
+        statuses = dict({name: "passed" for name in TESTS[:-1]}, t05="not run")
+        result = self.started(statuses, {"t05": "library-tests"})
+        plan = dict(self.PLAN, test_programs=["library-tests"])
+        self.assertEqual(self.lacking(result, plan=plan), {})
+        plan = dict(self.PLAN, configuration=dict(build=dict(executable="library-tests")))
+        self.assertEqual(self.lacking(result, plan=plan), {})
+        self.assertNotEqual(self.lacking(result), {}, "and by any other name it is")
 
     def test_the_sanitizers_report_comes_first(self):
         passed = {name: "passed" for name in TESTS[:-1]}

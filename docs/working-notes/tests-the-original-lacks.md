@@ -49,6 +49,33 @@ button for it.
 - **Not in a check shared with a model comparison**: both runs use one plan.
 - **Nothing is chosen for anyone.** The check waits until a person chooses.
 
+## The same choice for tests that need a program the original lacks
+
+Added on its own branch, `claude/tests-whose-program-is-missing`, the same night.
+
+xml.c runs two of its six tests under valgrind. Our build machines do not have valgrind. CTest could not
+start those two, the other four passed, and on 5 December the check stopped at its original run:
+
+> Original baseline did not pass. 2 of 6 tests did not run on the original: xml-test-c-valgrind,
+> xml-test-cpp-valgrind. CTest could not find the program “valgrind”.
+
+The same choice is now offered there: go on without those tests. It is held as narrowly:
+
+- CTest itself says, for each test that did not run, that it found no such program
+  ("Unable to find executable: valgrind"), and it is the same program for all of them;
+- the program is named by a bare name, so it is one the machine is expected to have, and it is not one of
+  the project's own programs;
+- every planned test is listed and no other, every other test ran and passed, and at least one did.
+
+The result then says which tests were left out and which program they needed:
+
+> 2 of the project's tests are not among the checks, at the person's choice: xml-test-c-valgrind,
+> xml-test-cpp-valgrind. They need the program valgrind, which the original (Linux x86-64) does not have, so
+> they could not run there, and they were not run on the target either.
+
+This does not put valgrind on our machines. It lets a check of such a project go on with the tests that can
+run on both machines, and say so.
+
 ## What stays as it was
 
 - **A check that stopped before this reads as it did**, and is offered nothing: the offer is made where the
@@ -73,7 +100,8 @@ the real runs that would show it: 3 builds each, since each original is run twic
 
 The rest ran on one computer with the stand-in machines.
 
-- **18 new self-tests** (`tests/test_tests_the_original_lacks.py`).
+- **18 new self-tests** (`tests/test_tests_the_original_lacks.py`), and 7 more for a missing program (see
+  below).
   - Whole checks of a library from Linux x64 to Windows x64, where the stand-in CTest lists and runs the
     tests it is given by name, as the real one does. The check stops, says why and offers to go on. Going on
     names the other tests, notes it in the plan and runs the original again, with the choice kept beside
@@ -89,6 +117,13 @@ The rest ran on one computer with the stand-in machines.
 - **35 faults planted, one at a time.** 34 made at least one self-test fail. The other showed a condition
   that could never matter (a run in which every planned test is missing lists no test at all, and is already
   left alone); it was taken out.
+- **For tests that need a missing program: 7 more self-tests.** Whole checks as xml.c: the check stops, says
+  why and offers to go on; going on leaves the tests out, the check finishes, the target was sent the same
+  tests, and the result names the program; one test is worded as one; no offer when another test failed,
+  when two programs are missing, when the program is named by a path, or when every test needs it. And the
+  pieces: fifteen runs for which nothing is recorded, and a program the project builds itself.
+- **23 more faults planted, one at a time.** 22 made at least one self-test fail, two of them only after a
+  self-test was added. One changed nothing that can happen, and was replaced by one that does.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 - **Real checks read the same.** The 37 real checks of the trial workspace say, offer and show the same through
