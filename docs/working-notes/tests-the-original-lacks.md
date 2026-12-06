@@ -182,6 +182,12 @@ The rest ran on one computer with the stand-in machines.
   self-tests also load on Python 3.9.
 - **Full self-tests with the missing-program choice:** 1519, OK (4 skipped), and the same linters and type
   checks clean.
+- **Full self-tests with the target's choice:** 1565, OK (4 skipped), with that day's `main` merged in (build
+  helper v30). The same linters and type checks are clean, the saved checks read the same (all 573 entries),
+  and the changed self-tests load on Python 3.9.
+- **One real check finished through it**: span-lite from Linux x64 to Windows x64 on 6 December 2026, both
+  stops met, the button pressed in the real page. The result names both tests left out and where each was
+  missing. It took 7 builds in all for that one check.
 
 ## What is not proven
 
