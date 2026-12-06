@@ -763,8 +763,11 @@ def numbers(first, second, rules=V8):
 class AKeptByteIsNotANumber(unittest.TestCase):
     """Comparison rules v8. A byte that is not UTF-8 is kept as `\\x81`; its two digits are not a number."""
 
-    def test_new_results_are_made_under_v8(self):
-        self.assertEqual(outcomes.OUTPUT_RULES, V8)
+    def test_results_were_made_under_v8_and_the_newest_rules_still_hold_it(self):
+        """When this was written v8 was the newest. v9 came after it and keeps everything v8 does."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
+        for first, second in (("caf\\x81\n", "caf\\x82\n"), ("took 5 ms caf\\xe9\n", "took 7 ms caf\\xe9\n")):
+            self.assertEqual(numbers(first, second, outcomes.OUTPUT_RULES), numbers(first, second))
 
     def test_two_different_bytes_are_not_a_difference_in_numbers(self):
         for first, second in (

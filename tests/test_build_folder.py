@@ -399,7 +399,7 @@ class EarlierResultsReadAsTheyDid(unittest.TestCase):
     def test_new_results_are_made_under_rules_that_read_past_the_folder_as_v7_does(self):
         """This said new results are made under v7. v8 is v7 with one thing more (test_helper_v28: a byte kept
         as its number is not a number). For these lines it says what v7 says."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
+        self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for pairs in ({"t": (ON_LINUX, ON_WINDOWS)}, {"t": (ONE, ONE.replace(":7:", ":8:"))}, {"t": (ONE, ONE)}):
             with self.subTest(list(pairs)):
                 now = compared(pairs, rules=outcomes.OUTPUT_RULES, by_ctest={"t"})

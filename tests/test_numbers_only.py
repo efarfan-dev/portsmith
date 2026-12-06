@@ -113,7 +113,7 @@ class TheComparison(unittest.TestCase):
         the build helper's folder. v8 came with helper v28: the two digits of a byte kept as its number are not a
         number. None of these outputs has such a line, names that folder or holds such a byte, so they read under
         the newest rules as under v5, as held below."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
+        self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for pairs in ({"queue": QUEUE, "frozen": SEED}, {"queue": QUEUE, "other": ("ok\n", "fail\n")}):
             self.assertEqual(comparison(pairs, rules=V5), comparison(pairs) | {"rules": V5})
             now = comparison(pairs, rules=outcomes.OUTPUT_RULES)
