@@ -365,6 +365,8 @@ def _llvm_ir_units(
         ir.append(
             {
                 **({"left_out": True} if left else {}),
+                # A file the project's own build did not compile (helper v27): the LLVM step went on past it.
+                **({"not_built": True} if row.get("not_built") is True else {}),
                 "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
                 "member": member,
                 "sha256": digest,

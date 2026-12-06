@@ -128,6 +128,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v23 ran each check of the original once: a request made for it keeps its limits and has no second runs.
 # v24 builds and tests as v25 does, and knows one compiler on Windows: a request made for it names no other.
 # v25 builds and tests as v26 does, and leaves the path of a Windows check as it finds it.
+# v26 has every limit and command v27 has. It reads CTest's results in the machine's own encoding, and its
+# LLVM step stops at a file the project's build did not compile; a request made for it is read as before.
 EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25)
 PHASES = {
     "original": "baseline",
@@ -136,7 +138,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-windows-library-path-v26"
+WORKER_RELEASE = "native-results-as-written-v27"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old

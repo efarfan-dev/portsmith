@@ -78,6 +78,7 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-windows-library-path-v26",
             "native-microsoft-compiler-v25",
             "native-tests-run-twice-v24",
             "native-whole-test-output-v23",
