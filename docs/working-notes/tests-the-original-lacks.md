@@ -187,7 +187,7 @@ The rest ran on one computer with the stand-in machines.
   and the changed self-tests load on Python 3.9.
 - **One real check finished through it**: span-lite from Linux x64 to Windows x64 on 6 December 2026, both
   stops met, the button pressed in the real page. The result names both tests left out and where each was
-  missing. It took 7 builds in all for that one check.
+  missing. It took 5 builds for that one check.
 
 ## What is not proven
 
