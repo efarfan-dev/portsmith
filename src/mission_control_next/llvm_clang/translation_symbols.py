@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 
+from mission_control_next.llvm_clang import only_these_folders
 from mission_control_next.llvm_clang.translation_tokens import tokens, includes_safe
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
@@ -223,7 +224,10 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
         if len(units) > 8:
             raise ValueError("Native translation checks support at most eight translation units.")
         library, flags = _toolchain()
-        with tempfile.TemporaryDirectory(prefix="mc-translation-syntax-") as temporary:
+        with (
+            tempfile.TemporaryDirectory(prefix="mc-translation-syntax-") as temporary,
+            tempfile.TemporaryDirectory(prefix="mc-only-") as beside,
+        ):
             root = Path(temporary)
             for name, raw in files.items():
                 local_path = root / name
@@ -231,6 +235,13 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
                 local_path.write_bytes(raw)
             for folder in sorted({str((root / n).parent) for n in files}):
                 flags += ["-I", folder]
+            # The parser is told that nothing exists but the project and the folders named so far. The include
+            # check above reads the text, and where it and the parser read a line differently a file outside
+            # the project could be opened; nothing here looks at which files were opened.
+            named = [value for flag, value in zip(flags, flags[1:]) if flag in ("-I", "-isystem", "-isysroot")]
+            compiler = shutil.which("clang") or shutil.which("clang++")
+            if compiler:
+                flags += only_these_folders.switches(compiler, beside, root, *named)
             data = dict(library=str(library), root=str(root), units=units, flags=flags)
             from mission_control_next.startup.processes import probe_command
 

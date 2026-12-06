@@ -15,10 +15,10 @@ import time
 import unicodedata
 
 from mission_control_next.github.wire import platform_id, TRIPLES
-from mission_control_next.llvm_clang import platform_differences
+from mission_control_next.llvm_clang import only_these_folders, platform_differences
 from mission_control_next.llvm_clang.reported_paths import far, reported
 from mission_control_next.llvm_clang.translation_symbols import SOURCE_SUFFIXES
-from mission_control_next.llvm_clang.translation_tokens import includes_safe
+from mission_control_next.llvm_clang.translation_tokens import includes_safe, project_macros
 from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
@@ -115,9 +115,17 @@ def _reachable(units, joined):
     return reach
 
 
-def _refusals(joined, reach):
-    """{project file: why the include check refused it} for every file some unit can reach."""
+def _refusals(joined, reach, told=False):
+    """{project file: why the include check refused it} for every file some unit can reach.
+
+    `told` says this computer's Clang keeps to a list of folders (only_these_folders). Only then is a name
+    written after #include let through, when every #define in the project shows it can be nothing but one of
+    the project's own files (translation_tokens.project_macros). That reading of the project's text can miss
+    a #define that Clang sees. With the list, a miss cannot reach a file outside the project; without it,
+    the name is refused as it always was.
+    """
     refused = {}
+    macros = project_macros(joined) if told else None
     for name in sorted(set().union(*reach.values()) if reach else ()):
         # A file whose #include climbs out of its folder ("../x.h") is checked against the files it
         # may name; they are present here as empty stand-ins, which pass the check on their own.
@@ -128,7 +136,7 @@ def _refusals(joined, reach):
             else {}
         )
         try:
-            includes_safe({name: joined[name], **company})
+            includes_safe({name: joined[name], **company}, macros)
         except (ValueError, UnicodeError) as error:
             refused[name] = str(error)
     return refused
@@ -1065,23 +1073,32 @@ def _say_what_was_set_aside(report, same_in_every_use, same_when_followed):
         )
 
 
-def _system_include_roots(compiler):
-    """The folders this computer's compiler searches for its own headers."""
+def _search_list(compiler):
+    """The folders this computer's compiler searches for its own headers, by the names it uses for them.
+
+    A name can go through a link: on a Mac, "MacOSX.sdk" is a link to the SDK of one version. The compiler
+    looks a header up by the name here, so the list of folders it is told exist has to have this name too.
+    """
     try:
         _, _, text = capture(
             [compiler, "-E", "-x", "c++", "-", "-v"], stdin=b"", seconds=5, limit=65536, env=compiler_environment()
         )
     except (ValueError, OSError):
         return []
-    roots, listing = [], False
+    written, listing = [], False
     for line in text.decode("utf-8", "replace").splitlines():
         if line.startswith("#include <...> search starts here"):
             listing = True
         elif line.startswith("End of search list"):
             break
         elif listing and line.strip():
-            roots.append(Path(line.strip().replace(" (framework directory)", "")).resolve())
-    return roots
+            written.append(Path(line.strip().replace(" (framework directory)", "")))
+    return written
+
+
+def _system_include_roots(compiler):
+    """The folders this computer's compiler searches for its own headers, with every link followed."""
+    return [path.resolve() for path in _search_list(compiler)]
 
 
 def _functions(ir):
@@ -1134,7 +1151,7 @@ def _side_by_side(work, names):
         return list(pool.map(work, names))
 
 
-def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), reachable=None):
+def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), reachable=None, only=None):
     """Functions in the uploaded files whose behaviour depends on whether plain char is signed.
 
     Each file is compiled twice, once each way, and the two results compared function by function.
@@ -1156,6 +1173,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         same_for_every_value=0,
     )
     roots = _system_include_roots(compiler)
+    listed = only(root, *_search_list(compiler), *roots) if only else []
 
     def one_way(name, flag, level):
         """The file's code compiled with this meaning of plain char, or None when it cannot be compiled."""
@@ -1179,6 +1197,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
             "c" if name.endswith(".c") else "c++",
             "-std=c17" if name.endswith(".c") else "-std=c++17",
             *compiler_switches(),
+            *listed,
             "-I",
             str(root),
             *_search(root, folders),
@@ -1338,7 +1357,7 @@ def _bug_check_limits(system=os.name):
     return (60, 120) if system == "nt" else (20, 45)
 
 
-def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), reachable=None):
+def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), reachable=None, only=None):
     """Likely bugs in the uploaded files, found by the checker built into clang. Nothing is run.
 
     The checker follows each function's possible paths and reports things such as reading through
@@ -1354,6 +1373,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
         findings=[],
     )
     roots = _system_include_roots(compiler)
+    listed = only(root, *_search_list(compiler), *roots) if only else []
     for_one_file, for_all = _bug_check_limits()
     stop_at = time.monotonic() + (for_all if seconds is None else seconds)
 
@@ -1380,6 +1400,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
             "c" if name.endswith(".c") else "c++",
             "-std=c17" if name.endswith(".c") else "-std=c++17",
             *compiler_switches(),
+            *listed,
             "-I",
             str(root),
             *_search(root, folders),
@@ -1466,7 +1487,7 @@ def _each_once(earlier, rows):
     return list({identity(finding): finding for finding in kept}.values()), listed
 
 
-def _read_as_both(result, compiler, root, units, files, original, target, cancel, folders, reachable):
+def _read_as_both(result, compiler, root, units, files, original, target, cancel, folders, reachable, only=None):
     """Add what only the target's compiler would say about these files (see platform_differences)."""
     if not original or platform_id(original) == platform_id(target):
         return  # names of included files are compared even when the include check let no file through
@@ -1484,6 +1505,7 @@ def _read_as_both(result, compiler, root, units, files, original, target, cancel
             names=list(files),
             search=_search(root, folders),
             reachable=reachable,
+            only=only,
         )
     except (ValueError, OSError) as error:
         if cancel is not None and cancel.is_set():
@@ -1549,10 +1571,11 @@ def _within_the_limit(units, result):
     return [name for name in units if name in kept]
 
 
-def _admit(units, joined, result):
-    """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked."""
+def _admit(units, joined, result, told=False):
+    """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked.
+    `told`: Clang keeps to a list of folders, so the include check may read a name after #include (_refusals)."""
     reach = _reachable(units, joined)
-    refused = _refusals(joined, reach)
+    refused = _refusals(joined, reach, told)
     admitted = []
     for name in units:
         blocked = sorted(f for f in reach[name] if f in refused)
@@ -1743,6 +1766,48 @@ def _unread_by_the_checks(result):
     )
 
 
+def _only(compiler, beside, result):
+    """What gives the switches that tell Clang no folder exists but the ones it is handed (only_these_folders).
+    The lists are written into `beside`. A Clang that cannot be told is used as before, and the result says so."""
+    if not only_these_folders.works(compiler):
+        result["limitations"].append(
+            "This computer's Clang could not be told that only the project's folders exist. Other files "
+            "are guarded by the include check and the check of which files were opened, as before."
+        )
+    return partial(only_these_folders.switches, compiler, beside)
+
+
+def _syntax_command(compiler, target, name, flags, listed, root, folders):
+    """The command that reads one file as the target's compiler would, without building anything.
+
+    No SDK or compiler options from uploaded build metadata. Missing headers are limitations, not target
+    compilation failures.
+    """
+    is_c = name.endswith(".c")
+    return [
+        compiler,
+        "--target=" + TRIPLES[platform_id(target)],
+        "-fsyntax-only",
+        "-nostdinc",
+        *([] if is_c else ["-nostdinc++"]),
+        *flags,
+        "-H",
+        "-fno-crash-diagnostics",
+        "-fno-modules",
+        "-fno-implicit-modules",
+        "-ferror-limit=5",
+        "-fno-color-diagnostics",
+        "-x",
+        "c" if is_c else "c++",
+        "-std=c17" if is_c else "-std=c++17",
+        *listed,
+        "-I",
+        str(root),
+        *_search(root, folders),
+        str(root / name),
+    ]
+
+
 def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
     """Inspect source for target portability issues without compiling or executing the program."""
     result = dict(
@@ -1768,11 +1833,16 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
         joined = _as_the_compiler_reads_them(files)
         units = whole = [n for n in files if Path(n).suffix.lower() in (".c", ".cc", ".cpp", ".cxx")]
         units = _within_the_limit(whole, result)
-        admitted, reachable = _admit(units, joined, result)
+        admitted, reachable = _admit(units, joined, result, only_these_folders.works(compiler))
         folders = _include_folders(joined)
         fragments = _included_by(joined, folders)
-        with tempfile.TemporaryDirectory(prefix="mc-static-") as temporary:
+        # `beside` holds the lists of folders Clang is told exist (only_these_folders). It is not on any list.
+        with (
+            tempfile.TemporaryDirectory(prefix="mc-static-") as temporary,
+            tempfile.TemporaryDirectory(prefix="mc-only-") as beside,
+        ):
             root = Path(temporary).resolve()
+            only = _only(compiler, beside, result)
             for name, raw in files.items():
                 path = root / name
                 if root not in path.resolve().parents:
@@ -1781,6 +1851,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                 path.write_bytes(raw)
             flags = []
             allowed = []
+            written = []
             cross = target == {"os": "linux", "cpu": "riscv64"}
             if cross:
                 flags = ["-ffreestanding"]
@@ -1789,31 +1860,10 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                 if not status and resource.is_dir():
                     flags += ["-isystem", str(resource)]
                     allowed.append(resource.resolve())
+                    written.append(resource)  # the name the compiler is given, which may go through a link
+            listed = only(root, *written, *allowed)
             for name in admitted:
-                # No SDK or compiler options from uploaded build metadata. Missing
-                # headers are limitations, not target compilation failures.
-                is_c = name.endswith(".c")
-                argv = [
-                    compiler,
-                    "--target=" + TRIPLES[platform_id(target)],
-                    "-fsyntax-only",
-                    "-nostdinc",
-                    *([] if is_c else ["-nostdinc++"]),
-                    *flags,
-                    "-H",
-                    "-fno-crash-diagnostics",
-                    "-fno-modules",
-                    "-fno-implicit-modules",
-                    "-ferror-limit=5",
-                    "-fno-color-diagnostics",
-                    "-x",
-                    "c" if name.endswith(".c") else "c++",
-                    "-std=c17" if name.endswith(".c") else "-std=c++17",
-                    "-I",
-                    str(root),
-                    *_search(root, folders),
-                    str(root / name),
-                ]
+                argv = _syntax_command(compiler, target, name, flags, listed, root, folders)
                 # One file that runs out of time or prints too much is reported as not checked;
                 # it no longer stops the files after it. (The output limit was 16 KB until
                 # 2026-11-28; the -H list of entered files alone passed that on a real library.)
@@ -1837,7 +1887,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                 clean = lambda value: _named_from_the_project(value.decode("utf-8", "replace"), root)
                 stage = dict(
                     name="Syntax inspection: " + name,
-                    argv=[_named_from_the_project(v, root) for v in argv],
+                    argv=only_these_folders.shown(_named_from_the_project(v, root) for v in argv),
                     stdout=clean(stdout),
                     stderr=clean(stderr),
                     exit_code=code,
@@ -1869,7 +1919,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                     err = _opened_only_project_files(err, root, allowed)
                     observation = dict(
                         name="RISC-V cross-compilation: " + name,
-                        argv=[_named_from_the_project(a, root) for a in args],
+                        argv=only_these_folders.shown(_named_from_the_project(a, root) for a in args),
                         stdout=clean(out),
                         stderr=clean(err),
                         exit_code=rc,
@@ -1909,7 +1959,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                             )
                         )
             signedness = char_signedness(
-                compiler, root, admitted, target, cancel=cancel, folders=folders, reachable=reachable
+                compiler, root, admitted, target, cancel=cancel, folders=folders, reachable=reachable, only=only
             )
             result["char_signedness"] = signedness
             same_char = _same_char(signedness, original, target)
@@ -1917,11 +1967,13 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                 result["limitations"].append(same_char)
             else:
                 result["findings"].extend(_signedness_findings(signedness))
-            bugs = bug_check(compiler, root, admitted, cancel=cancel, folders=folders, reachable=reachable)
+            bugs = bug_check(compiler, root, admitted, cancel=cancel, folders=folders, reachable=reachable, only=only)
             result["bug_check"] = bugs
             result["findings"].extend(_bug_findings(bugs))
             whole_files = [name for name in admitted if name not in fragments]
-            _read_as_both(result, compiler, root, whole_files, files, original, target, cancel, folders, reachable)
+            _read_as_both(
+                result, compiler, root, whole_files, files, original, target, cancel, folders, reachable, only
+            )
             if cross:
                 result["target_compiled"] = bool(units and len(result.get("objects", [])) == len(whole))
                 result["limitations"].append(

@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from mission_control_next.github.wire import PLATFORMS, TRIPLES
-from mission_control_next.llvm_clang import local_analysis
+from mission_control_next.llvm_clang import local_analysis, only_these_folders
 from mission_control_next.llvm_clang import platform_differences as differences
 from mission_control_next.llvm_clang import stand_in_headers as headers
 from mission_control_next.workflow.guided import journey
@@ -598,21 +598,26 @@ class AHostileProject(unittest.TestCase):
                 result = read({"main.c": (line % secret.as_posix()) + "\nint a;\n"})
                 self.assertNotIn("SECRET-WORDS", json.dumps(result))
                 self.assertEqual(found(result), [])
-            # Even if the first check let it through, what was read is thrown away.
-            with patch.object(local_analysis, "includes_safe", lambda files: None):
+            # Even if the first check let it through, what was read is thrown away. The compiler is not told
+            # here that only the project's folders exist, or it would never open the file.
+            with (
+                patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
+                patch.object(only_these_folders, "works", lambda compiler: False),
+            ):
                 result = read({"main.c": '#include "%s"\nint a;\n' % secret.as_posix()})
             self.assertNotIn("SECRET-WORDS", json.dumps(result))
 
     def test_a_reading_that_opens_a_file_outside_is_thrown_away(self):
-        """The first stage would stop everything, so here it and the include check let the file through. This
-        check has to notice by itself."""
+        """The first stage would stop everything, so here it and the include check let the file through, and
+        the compiler is not told that only the project's folders exist. This check has to notice by itself."""
         real = local_analysis._opened_only_project_files
         with tempfile.TemporaryDirectory() as folder:
             secret = Path(folder).resolve() / "secret.h"
             secret.write_text("long secret_words(int *p) { return (long)p; }\n", encoding="utf-8")
             files = {"main.c": '#include "%s"\nint a;\n' % secret.as_posix(), "other.c": "int b;\n"}
             with (
-                patch.object(local_analysis, "includes_safe", lambda files: None),
+                patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
+                patch.object(only_these_folders, "works", lambda compiler: False),
                 patch.object(
                     local_analysis,
                     "_opened_only_project_files",

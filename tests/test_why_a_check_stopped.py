@@ -180,9 +180,13 @@ class TheOriginalRun(unittest.TestCase):
         self.assertTrue(said.startswith("The sanitizer stopped the original tests: "), said)
         self.assertNotIn("tests failed on the original", said)
 
-    def test_a_build_that_fails_is_worded_as_it_was(self):
+    def test_a_build_that_fails_says_its_first_error(self):
+        """Until 6 December 2026 this said a build that fails is worded as it was. It quotes the compiler now
+        (test_a_failed_build_says_why)."""
         self.assertEqual(
-            self.said(github.tests(TEST_NAMES, build_fails=True)), "Original baseline did not pass. " + REVIEW
+            self.said(github.tests(TEST_NAMES, build_fails=True)),
+            "Original baseline did not pass. The project did not build on the original. The first error: "
+            "“delta.cpp:6:5: error: stand-in build failure”. " + REVIEW,
         )
 
     def test_a_check_that_stopped_before_this_reads_as_it_did(self):
@@ -384,7 +388,8 @@ class APlanThatNamesItsTests(unittest.TestCase):
         self.assertEqual(
             value["state"]["message"],
             "The plan names t05, and CTest on the target has no test of that name. The 4 it has all passed."
-            + accept.CONNECT_OR_KEEP,
+            " You can go on without it: the original is then tested again without it, and the result will say so."
+            " Or connect a provider for a repair proposal, or keep this source.",
         )
         self.assertIs(self.target(value)["document"]["passed"], False)
         self.assertNotIn("acceptable_difference", value)

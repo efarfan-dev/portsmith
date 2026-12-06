@@ -43,7 +43,7 @@ cases = {
 import os
 
 if os.environ.get("NO_TEXT_RULE"):
-    local_analysis.includes_safe = lambda files: None
+    local_analysis.includes_safe = lambda files, macros=None: None
     print("(text rule switched off: testing the opened-files check alone)")
 plats = [k for k in wire.PLATFORMS] if hasattr(wire, "PLATFORMS") else []
 print("platform ids:", plats)

@@ -20,7 +20,7 @@ from unittest.mock import patch
 from test_far_away_names import Watched
 
 from mission_control_next.github import wire
-from mission_control_next.llvm_clang import local_analysis, reported_paths
+from mission_control_next.llvm_clang import local_analysis, only_these_folders, reported_paths
 
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
 
@@ -443,9 +443,16 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
         self.assertTrue([n for n in result["limitations"] if "include check had not read" in n], result["limitations"])
 
     def test_the_word_rules_still_see_the_whole_project_when_switched_off(self):
-        """With includes_safe switched off, the -H check alone still stops an outside file."""
+        """With includes_safe switched off, the -H check alone still stops an outside file.
+
+        The compiler is also not told that only the project's folders exist (only_these_folders): told that,
+        it never opens the file, and this check would have nothing to stop.
+        """
         source = '#include "%s"\nint main(void){return 0;}\n' % self.bait
-        with patch.object(local_analysis, "includes_safe", lambda files: None):
+        with (
+            patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
+            patch.object(only_these_folders, "works", lambda compiler: False),
+        ):
             result = analyze({"main.c": source})
         self.assertNotIn("PORTSMITH_BAIT", json.dumps(result))
         self.assertTrue([n for n in result["limitations"] if "outside the project" in n])
