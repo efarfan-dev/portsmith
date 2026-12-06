@@ -46,7 +46,7 @@ class GitHub:
     ) -> Any:
         return self.client.api("repos/" + self.repository + "/" + route, data, method=method, raw=raw, limit=limit)
 
-    def read(self, route: Any, *, raw: bool = False, limit: Any = 8 * 1048576) -> Any:
+    def read(self, route: Any, *, raw: bool = False, limit: Any = 8 * 1048576, not_there_yet: bool = False) -> Any:
         """Ask GitHub a question that changes nothing there, and ask again if GitHub does not answer.
 
         A server error or a failed connection says nothing about the run we are asking about. On
@@ -56,22 +56,35 @@ class GitHub:
 
         Only questions go through here. What starts a build is sent with `api`, once, and is never repeated:
         a failed send may have arrived.
+
+        `not_there_yet` is for the one question whose answer GitHub may not have at once: the log of a run it
+        has just called finished. Until the log is there GitHub answers "not found" (404). That evening a
+        check of libyaml stopped on such an answer seconds after its Windows run ended, and went on when a
+        person resumed it. For that question a 404 is asked again like a failure to answer; for every other
+        one it is final, as it was.
         """
-        return self.again(lambda: self.api(route, raw=raw, limit=limit))
+        return self.again(lambda: self.api(route, raw=raw, limit=limit), not_there_yet=not_there_yet)
 
     @staticmethod
-    def again(ask: Any) -> Any:
+    def again(ask: Any, *, not_there_yet: bool = False) -> Any:
         """Do `ask`, and do it again after each wait while it fails in a way that may pass. `ask` must be
-        safe to repeat."""
+        safe to repeat. With `not_there_yet`, "not found" (404) may pass as well."""
         for pause in (*ASK_AGAIN_AFTER, None):
             try:
                 return ask()
             except github_account.GitHubOperationError as error:
-                if pause is None or not error.may_pass:
+                later = not_there_yet and error.http_status == "404"
+                if pause is None or not (error.may_pass or later):
                     raise
                 # In the app's log, so a run that had to ask again can be told from one that did not.
                 logging.getLogger("mission_control_next.github").warning(
-                    "GitHub did not answer (%s%s). Asking again in %s seconds; what starts a build is never repeated.",
+                    (
+                        "GitHub does not have it yet (%s%s). Asking again in %s seconds; what starts a build is"
+                        " never repeated."
+                        if later
+                        else "GitHub did not answer (%s%s). Asking again in %s seconds; what starts a build is never"
+                        " repeated."
+                    ),
                     error.stage,
                     ", HTTP " + error.http_status if error.http_status else "",
                     pause,
@@ -93,7 +106,10 @@ class GitHub:
     def logs(self, run_id: int) -> bytes:
         wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid saved run ID for log retrieval.")
         # Same pinned account/repository and first attempt; no gh filesystem cache.
-        raw = self.read("actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576)
+        # A log is asked for only of a run GitHub has called finished, and is not always there at once.
+        raw = self.read(
+            "actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576, not_there_yet=True
+        )
         try:
             text = log_archive_text(raw)
         except EmptyArchive:
