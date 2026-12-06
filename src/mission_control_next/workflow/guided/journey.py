@@ -79,6 +79,50 @@ SANITIZER_STOPPED = (
     "behaviour, not an ordinary test failure."
 )
 SANITIZER_CHOICE = " You can build and test again with the sanitizer off; the run will say so."
+# optional-lite and span-lite build one more test where the compiler is Microsoft's or reads as it does:
+# test-cpplatest. Their plans named it, as a plan for a Windows target should. The original, on Linux, has no
+# such test, so on 5 December 2026 each check stopped at its original run and could go no further, although
+# the four tests Linux does have all passed. A person may now go on without a test the original lacks. The
+# plan then names the tests both machines can have, the original is run again, and the result says which
+# tests were left out and who chose that.
+TESTS_NOT_THERE_CHOICE = " You can go on without {them}; the result will say so."
+TESTS_NOT_THERE_REFUSED = (
+    "Only tests the plan names and the original does not have can be left out this way, when every test it "
+    "does have passed, and not in a check shared with a model comparison."
+)
+TESTS_LEFT_OUT_NOTE = (
+    "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. The original "
+    "({original}) has no test of that name, so there was nothing to compare, and {pronoun} not run on the target "
+    "either."
+)
+
+
+class _Stopped(ValueError):
+    """A step that stopped a check, with what the state that stops it keeps beside its message.
+
+    An offer is made only where the state that stopped a check recorded it, so a check that stopped before
+    the offer existed reads as it did.
+    """
+
+    def __init__(self, message: str, **kept: Any) -> None:
+        super().__init__(message)
+        self.kept = kept
+
+
+def tests_left_out_words(tests: list, original: Any) -> str:
+    """What a plan, and a result, say of tests a person left out because the original does not have them."""
+    from mission_control_next.reports.outcomes import platform_name
+
+    one = len(tests) == 1
+    return TESTS_LEFT_OUT_NOTE.format(
+        count=len(tests),
+        verb="is" if one else "are",
+        tests=", ".join(tests),
+        original=platform_name(original),
+        pronoun="it was" if one else "they were",
+    )
+
+
 SANITIZER_OFF_NOTE = (
     "Built and tested without the sanitizer, on the original and the target alike, at the person's choice. "
     "With it, the original tests had stopped at: {message}"
@@ -1373,6 +1417,7 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
         value["sanitizer_off"] = dict(
             record=chosen["id"], actor=chosen["document"]["actor"], report=chosen["document"]["sanitizer_report"]
         )
+    _say_tests_not_there(value, root, current, executions, preview_plan, records)
     # Present only for runs whose target output differed from the original only in line endings.
     endings = {
         e["document"]["line_endings"]["record"]: e["document"]["line_endings"]["checks"]
@@ -1444,6 +1489,85 @@ def _add_difference_a_person_accepts(
             decision=taken["id"],
             actor=taken["document"]["actor"],
             reason=taken["document"].get("feedback", ""),
+        )
+
+
+def _planned_tests(plan: Any) -> list:
+    """The project's tests a plan names, in its order ([] for a plan that names none)."""
+    for check in (plan or {}).get("checks", []):
+        if check["command"][0] == "{ctest}":
+            return list(check["command"][1:])
+    return []
+
+
+def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its original run failed only because the plan names
+    tests the original does not have: that run's record and those tests. {} for any other failed run.
+
+    Not in a check shared with a model comparison: both runs use one plan.
+    """
+    if (
+        result.get("passed")
+        or result.get("evidence_failure")
+        or result.get("membership_error")
+        or sanitizer_stopped(result, "original")
+        or root["document"].get("comparison_parent")
+        or not (plan or {}).get("own_tests_only")
+    ):
+        return {}
+    from mission_control_next.workflow.guided import why_stopped
+
+    missing = why_stopped.tests_the_machine_lacks(result, plan.get("checks"))
+    # A test always stays: the original lists at least one, and every test it lists is one the plan names.
+    if not missing:
+        return {}
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(tests_not_there=dict(record=record, tests=missing)) if record else {}
+
+
+def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) -> Any:
+    """The tests a person may go on without now: recorded by the state that stopped the check at its
+    original run, and only while that run is still the latest and the plan still names them."""
+    recorded = current.get("tests_not_there")
+    if (
+        current["stage"] != "attention"
+        or current.get("resume_stage") != "baseline_running"
+        or root["document"].get("comparison_parent")
+        or not isinstance(recorded, dict)
+    ):
+        return None
+    original = next((r for r in reversed(executions) if r["document"]["label"] == "Original baseline"), None)
+    if not original or original["document"]["passed"] or original["id"] != recorded.get("record"):
+        return None
+    named, tests = _planned_tests(plan), recorded.get("tests")
+    if not isinstance(tests, list) or not tests or any(test not in named for test in tests) or len(tests) >= len(named):
+        return None
+    return dict(record=recorded["record"], tests=list(tests))
+
+
+def _say_tests_not_there(value: Any, root: Any, current: Any, executions: Any, plan: Any, records: Any) -> None:
+    """Put into a check's status the tests a person may go on without (only while it waits at an original
+    run that lacks tests its plan names), and the tests a person already left out that way."""
+    lacking = _tests_not_there_offer(root, current, executions, plan)
+    if lacking:
+        value["tests_not_there"] = lacking
+    without = [
+        r
+        for r in records
+        if r["kind"] == "journey-decision" and r["document"]["decision"] == "baseline_without_missing_tests"
+    ]
+    if without:
+        value["tests_left_out"] = dict(
+            record=without[-1]["id"],
+            actor=without[-1]["document"]["actor"],
+            tests=[test for r in without for test in r["document"]["tests_not_there"]["tests"]],
         )
 
 
@@ -1745,6 +1869,12 @@ def _add_target_decision_and_downloads(
         _say_what_was_accepted(value, root, target)
         _say_which_compiler_built_windows(value, target, records)
         _say_where_windows_found_libraries(value, target, records)
+        if value.get("tests_left_out"):
+            left_out = tests_left_out_words(value["tests_left_out"]["tests"], (value.get("plan") or {}).get("original"))
+            value["recorded_outcome"]["tests_left_out"] = dict(
+                tests=value["tests_left_out"]["tests"], chosen_by=value["tests_left_out"]["actor"]
+            )
+            value["recorded_outcome"]["detail"] = (value["recorded_outcome"].get("detail", "") + " " + left_out).strip()
         if value.get("sanitizer_off"):
             off = SANITIZER_OFF_NOTE.format(message=value["sanitizer_off"]["report"]["message"])
             value["recorded_outcome"]["sanitizer"] = dict(enabled=False, chosen_by=value["sanitizer_off"]["actor"])
@@ -1868,6 +1998,8 @@ def _decide(
             "Only a baseline the sanitizer stopped can be built and tested again without it, "
             "and not in a check shared with a model comparison."
         )
+    if decision == "baseline_without_missing_tests" and (not value.get("tests_not_there") or feedback or options):
+        raise ValueError(TESTS_NOT_THERE_REFUSED)
     if decision == "build_with_microsoft_compiler" and (not value.get("microsoft_compiler") or feedback or options):
         raise ValueError(MSVC_REFUSED)
     if decision == "run_with_build_libraries" and (not value.get("build_libraries") or feedback or options):
@@ -1926,6 +2058,9 @@ def _decide(
         # What the sanitizer said, kept with the person's choice so that it can always be quoted.
         doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
         doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
+    if decision == "baseline_without_missing_tests":
+        # Which run lacked them, and which tests: kept with the person's choice.
+        doc["tests_not_there"] = dict(value["tests_not_there"])
     if decision == "build_with_microsoft_compiler":
         # Which run stopped, and how: kept with the person's choice.
         doc["microsoft_compiler"] = dict(value["microsoft_compiler"])
@@ -1944,7 +2079,7 @@ def _decide(
         key="journey-decision:" + identifier + ":" + decision_hash,
     )
     _transition(workspace, root, value, doc)
-    if decision == "baseline_without_sanitizer":
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests"):
         _capture_again(workspace, identifier, root, actor)
     if not defer:
         schedule(workspace, identifier)
@@ -1980,6 +2115,7 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "retry_proposal",
             "review_updated_baseline",
             "baseline_without_sanitizer",
+            "baseline_without_missing_tests",
             "authorize_provider",
             "keep_after_analysis",
             "accept_difference",
@@ -2039,8 +2175,9 @@ def _execution_binding_for(
     decision: str, value: Any, root: Any, workspace: Path, identifier: str, decision_hash: str
 ) -> Any:
     execution_binding = None
-    # Building again without the sanitizer is a new original run: it is checked as one.
-    if decision == "baseline_without_sanitizer":
+    # Building again without the sanitizer, or without tests the original lacks, is a new original run: it
+    # is checked as one.
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests"):
         decision = "baseline_capture"
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
         raise ValueError("Your build helper is too old for this check. Update it in Settings first.")
@@ -2108,6 +2245,8 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             )
         elif decision == "baseline_without_sanitizer":
             _plan_without_sanitizer(workspace, root, value, doc)
+        elif decision == "baseline_without_missing_tests":
+            _plan_without_missing_tests(workspace, root, value, doc)
         elif decision == "build_with_microsoft_compiler":
             _plan_with_microsoft_compiler(workspace, root, value, doc)
         elif decision == "run_with_build_libraries":
@@ -2271,6 +2410,34 @@ def _plan_without_sanitizer(workspace: Path, root: Any, value: Any, doc: Any) ->
         root,
         "baseline",
         "Sanitizer off for this check, at your choice. Building and testing the original again.",
+        candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
+    )
+
+
+def _plan_without_missing_tests(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build, and the project's tests without those the original
+    does not have, and say so. The plan is the run's one list of tests for both machines."""
+    plan = deepcopy(value["plan"])
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    tests = doc["tests_not_there"]["tests"]
+    for test in tests:
+        plan = guided_checks.prepare(plan, files, "baseline_delete", "ctest:" + test)
+    plan["notes"] = [*plan.get("notes", []), tests_left_out_words(tests, plan.get("original"))]
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "baseline",
+        "%s left out of the checks, at your choice. Building and testing the original again." % ", ".join(tests),
         candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
     )
 
@@ -2931,6 +3098,17 @@ def _baseline_failure_words(result: Any, plan: Any = None) -> Any:
     return BASELINE_FAILED.format(why=why + " " if why else "")
 
 
+def _original_failed(workspace: Path, root: Any, result: Any, plan: Any) -> _Stopped:
+    """What stops a check whose original run did not pass: its words, and the offer the stopped state keeps
+    when the plan only names tests the original does not have."""
+    words = _baseline_failure_words(result, plan)
+    lacking = _tests_the_original_lacks(workspace, root, result, plan)
+    if lacking:
+        one = len(lacking["tests_not_there"]["tests"]) == 1
+        words += TESTS_NOT_THERE_CHOICE.format(them="it" if one else "them")
+    return _Stopped(words, **lacking)
+
+
 def _target_failure_words(workspace: Path, root: Any, result: Any, plan: Any = None) -> tuple[Any, dict[str, Any]]:
     """What a failed target run is called when the sanitizer stopped it, its line endings are all that
     differ, or its own records say why (None otherwise), and the values kept with the state, so other runs
@@ -3105,7 +3283,7 @@ def advance(
                 )
             elif stage == "baseline_running":
                 if not result["passed"]:
-                    raise ValueError(_baseline_failure_words(result, value["plan"]))
+                    raise _original_failed(workspace, root, result, value["plan"])
                 _event(
                     workspace,
                     root,
@@ -3505,6 +3683,8 @@ def schedule(workspace: Path, identifier: str) -> dict[str, Any]:
                     candidate_revision=saved["candidate_revision"],
                     resume_stage=saved["state"]["stage"],
                     changed=saved["state"].get("changed", False),
+                    # What the step that stopped asks the state to keep (an offer it may make).
+                    **getattr(error, "kept", {}),
                 )
         finally:
             with _lock:

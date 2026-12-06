@@ -371,7 +371,7 @@ class APlanThatNamesItsTests(unittest.TestCase):
         self.assertEqual(
             str(stopped.exception),
             "Original baseline did not pass. The plan names t05, and CTest on the original has no test of that "
-            "name. The 4 it has all passed. " + REVIEW,
+            "name. The 4 it has all passed. " + REVIEW + " You can go on without it; the result will say so.",
         )
         self.assertIs(self.status()["executions"][-1]["document"]["passed"], False)
 

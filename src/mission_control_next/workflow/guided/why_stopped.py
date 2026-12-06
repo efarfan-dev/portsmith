@@ -142,6 +142,21 @@ def planned_tests_not_listed(result: Any, checks: Any, where: str) -> Optional[s
     return None
 
 
+def tests_the_machine_lacks(result: Any, checks: Any) -> list:
+    """The tests the plan names that CTest does not have on this machine, when that is all that is wrong
+    with the run: CTest lists no test the plan lacks, and every test it lists ran and passed. [] otherwise."""
+    for wanted, suite, step in _suites(result, checks):
+        names = suite.get("names") or []
+        missing = [name for name in wanted if name not in names]
+        if not names or not missing or any(name not in wanted for name in names):
+            continue
+        statuses = _statuses(step) or {}
+        if sorted(statuses) == sorted(names) and set(statuses.values()) == {"passed"}:
+            return missing
+        return []
+    return []
+
+
 def tests_that_did_not_pass(result: Any, checks: Any, where: str) -> Optional[str]:
     """Which of the tests CTest ran did not run or failed, when the run recorded each of them."""
     for _wanted, suite, step in _suites(result, checks):
