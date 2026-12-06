@@ -29,6 +29,7 @@ import zipfile
 from unittest.mock import patch
 
 import standin_github as github
+import test_helper_v30 as v30
 import test_tests_the_original_lacks as lacks
 from saved_runs_compare import report_paragraphs
 
@@ -113,11 +114,11 @@ class AsSpanLite(unittest.TestCase):
     def test_the_check_is_one_of_the_second_format_and_ended_accepted(self):
         value = self.finished()
         self.assertEqual(value["state"]["stage"], "complete")
-        self.assertEqual(self.root()["document"]["report"], "answer-first-v2")
+        self.assertEqual(self.root()["document"]["report"], "answer-first-v3")
         self.assertEqual(
             value["recorded_outcome"]["heading"], "Only the .exe on test programs differs on Windows x64 · accepted"
         )
-        self.assertEqual(journey_report.generator(self.root(), value), "journey-report-v12-says-why")
+        self.assertEqual(journey_report.generator(self.root(), value), "journey-report-v13-says-the-choice")
 
     def test_the_stop_is_told_in_the_checks_own_words_with_what_the_person_chose(self):
         text = self.text(self.finished())
@@ -179,7 +180,7 @@ class AsSpanLite(unittest.TestCase):
         doc, raw = journey_report.read(self.workspace, value["state"]["downloads"]["zip"])
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             report = json.loads(archive.read("mission-control/assessment.json"))["report"]
-        self.assertEqual(report["format"], "answer-first-v2")
+        self.assertEqual(report["format"], "answer-first-v3")
         self.assertEqual(report["left_out"], ["t05"])
         first, last = (run["record"] for run in (report["runs"][0], report["runs"][-1]))
         self.assertEqual(sorted(report["stopped"]), sorted([first, last]))
@@ -310,6 +311,132 @@ class AsSpanLite(unittest.TestCase):
         self.assertNotIn(answer_first.ON_THE_WAY, text)
 
 
+NO_VALGRIND = (
+    "Original baseline on Linux x86-64 did not pass. 2 of 5 tests did not run on the original: t04, t05. CTest "
+    "could not find the program “valgrind”."
+)
+HEADING = "The following tests FAILED:"
+
+
+def as_ctest_says_it(argv, step, plan):
+    """Two tests need valgrind, as xml.c's do, and CTest ends its output as a real one does: with a heading
+    and the tests under it."""
+    outcome = v30.under_valgrind()(argv, step, plan)
+    if outcome.exit_code == 8:
+        outcome.stdout += (HEADING + "\n\t  4 - t04 (Not Run)\n\t  5 - t05 (Not Run)\n").encode()
+    return outcome
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+@unittest.skipUnless(
+    importlib.util.find_spec("reportlab"),
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+)
+class AsXmlC(unittest.TestCase):
+    """The first real report of this format (xml.c with valgrind, 6 December 2026) said what stopped the
+    original, quoted one line that says nothing, and did not say what the person chose then."""
+
+    TARGET = "linux-arm64"
+    setUp = lacks.GoingOnWithoutThem.setUp
+    status = lacks.GoingOnWithoutThem.status
+    decide = lacks.GoingOnWithoutThem.decide
+    settle = lacks.GoingOnWithoutThem.settle
+    records = lacks.GoingOnWithoutThem.records
+    to_the_end = lacks.GoingOnWithoutThem.to_the_end
+    root = AsSpanLite.root
+    text = AsSpanLite.text
+    section = AsSpanLite.section
+
+    def finished(self, choice):
+        self.settle(as_ctest_says_it)
+        self.decide(choice)
+        done = self.to_the_end()
+        self.assertEqual(done["state"]["stage"], "complete")
+        return done
+
+    def test_having_valgrind_installed_is_told_after_the_stop(self):
+        text = self.text(self.finished("baseline_with_valgrind"))
+        told = self.section(text, answer_first.ON_THE_WAY)
+        self.assertEqual(told[0], NO_VALGRIND)
+        self.assertEqual(told[-1], "A person then chose to have valgrind installed on the build machines.")
+        self.assertFalse([line for line in text if "chose to go on without" in line])
+
+    def test_ctests_heading_is_not_quoted_alone(self):
+        text = self.text(self.finished("baseline_with_valgrind"))
+        self.assertFalse([line for line in text if line.strip() == HEADING])
+        self.assertEqual(len(self.section(text, answer_first.ON_THE_WAY)), 2, "the stop and the choice")
+
+    def test_going_on_without_them_is_told_after_the_stop(self):
+        text = self.text(self.finished("baseline_without_missing_tests"))
+        told = self.section(text, answer_first.ON_THE_WAY)
+        self.assertEqual(told, [NO_VALGRIND, "A person then chose to go on without t04 and t05."])
+        rows = [" ".join(line.split()) for line in self.section(text, "Each check")]
+        self.assertEqual(
+            rows[-2:],
+            [name + " left out left out not compared: left out at a person's choice" for name in ("t04", "t05")],
+        )
+
+    def test_the_list_of_runs_says_which_program_the_machine_lacks(self):
+        ran = self.section(self.text(self.finished("baseline_with_valgrind")), "What ran")
+        self.assertRegex(
+            ran[0],
+            r"^1\. Original baseline on Linux x86-64: stopped, \d checks: this machine has no program “valgrind” to "
+            r"start t04 and t05 with\. GitHub run \d+\.$",
+        )
+        self.assertRegex(ran[1], r"^2\. Original baseline on Linux x86-64: passed, 5 checks\.")
+
+    def test_the_zip_says_the_same_for_a_tool(self):
+        value = self.finished("baseline_with_valgrind")
+        doc, raw = journey_report.read(self.workspace, value["state"]["downloads"]["zip"])
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            report = json.loads(archive.read("mission-control/assessment.json"))["report"]
+        first = report["stopped"][report["runs"][0]["record"]]
+        self.assertEqual(first["no_program"], dict(program="valgrind", tests=["t04", "t05"], installed=True))
+        self.assertEqual((first["lacks"], first["went_on"], first["accepted"]), ([], [], None))
+
+    def test_a_check_that_only_stopped_names_the_program_and_no_choice(self):
+        value = self.settle(as_ctest_says_it)
+        self.assertEqual(value["state"]["stage"], "attention")
+        text = self.text(value)
+        self.assertEqual(self.section(text, "Why"), [NO_VALGRIND])
+        self.assertFalse([line for line in text if "A person then chose" in line])
+
+    def test_under_the_second_format_the_same_check_reads_as_xml_cs_real_report_does(self):
+        """The one real report of the second format is kept as it was made: the stop in the check's own
+        words, CTest's heading quoted under it, and no line for the choice."""
+        value = self.finished("baseline_with_valgrind")
+        before = dict(self.root(), document=dict(self.root()["document"], report="answer-first-v2"))
+        self.assertEqual(journey_report.generator(before, value), "journey-report-v12-says-why")
+        text = self.text(value, before)
+        self.assertEqual(self.section(text, answer_first.ON_THE_WAY), [NO_VALGRIND, HEADING.replace(" ", "\xa0")])
+        self.assertFalse([line for line in text if "A person then chose" in line])
+        ran = self.section(text, "What ran")
+        self.assertRegex(ran[0], r"^1\. Original baseline on Linux x86-64: did not pass, \d checks\.")
+        doc, raw = journey_report.read(self.workspace, value["state"]["downloads"]["zip"])
+        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+            report = json.loads(archive.read("mission-control/assessment.json"))["report"]
+        self.assertIn("no_program", report["stopped"][report["runs"][0]["record"]], "the check itself is of the third")
+        # The same check's records, told for a tool as a check of the second format: the stop in the check's
+        # own words, and nothing of the program.
+        planned = journey_report._planned_checks(self.workspace, value)
+        first = report["runs"][0]["record"]
+        told = answer_first.summary(value, before, planned, {})["stopped"][first]
+        self.assertEqual(sorted(told), ["accepted", "lacks", "went_on", "words"])
+        self.assertIn("CTest could not find the program “valgrind”.", told["words"])
+        now = answer_first.summary(value, self.root(), planned, {})["stopped"][first]
+        self.assertEqual(now["no_program"]["program"], "valgrind", "with the same records, the third format tells it")
+
+    def test_under_the_first_format_the_same_check_reads_as_it_did(self):
+        value = self.finished("baseline_with_valgrind")
+        before = dict(self.root(), document=dict(self.root()["document"], report="answer-first-v1"))
+        text = self.text(value, before)
+        self.assertIn(HEADING.replace(" ", "\xa0"), text, "the line it quoted is still quoted")
+        self.assertFalse([line for line in text if "A person then chose" in line])
+        self.assertRegex(
+            self.section(text, "What ran")[0], r"^1\. Original baseline on Linux x86-64: did not pass, \d checks\."
+        )
+
+
 class ThePieces(unittest.TestCase):
     def test_the_first_paragraph_of_another_kind_keeps_every_sentence(self):
         plain = answer_first.plain_lead
@@ -404,6 +531,33 @@ class ThePieces(unittest.TestCase):
             [as_it_was.replace("; response received.", ". " + attempt["reason"])],
         )
 
+    def test_installed_is_said_only_when_that_program_was_installed_for_those_tests(self):
+        from mission_control_next.workflow.guided import why_stopped
+
+        doc = dict(label="Original baseline", passed=False, stages=[], source_revision="r")
+        runs = [dict(id="one", document=doc)]
+
+        def told(had):
+            value = dict(executions=runs, candidate_revision="r", tools_installed=had)
+            with (
+                patch.object(why_stopped, "tests_whose_program_is_missing", return_value=(["a", "b"], "valgrind")),
+                patch.object(why_stopped, "of_the_original", return_value="words"),
+            ):
+                return answer_first.stops(value, {"one": []}, None, True)["one"]["no_program"]
+
+        asked = dict(program="valgrind", tests=["a", "b"])
+        self.assertEqual(told(dict(tools=["valgrind"], tests=["a", "b"])), dict(asked, installed=True))
+        self.assertEqual(told(dict(tools=["valgrind"], tests=["a", "b", "c"])), dict(asked, installed=True))
+        for had in (
+            None,
+            {},
+            dict(tools=["gdb"], tests=["a", "b"]),
+            dict(tools=["valgrind"], tests=["a"]),
+            dict(tools=[]),
+        ):
+            with self.subTest(had=had):
+                self.assertEqual(told(had), dict(asked, installed=False))
+
     def test_names_are_joined_as_a_person_writes_them(self):
         self.assertEqual(answer_first._named(["a"]), "a")
         self.assertEqual(answer_first._named(["a", "b"]), "a and b")
@@ -435,8 +589,12 @@ class ThePieces(unittest.TestCase):
         self.assertIsNone(answer_first.accepted_run(other, shown), "a run of another source")
 
     def test_the_formats(self):
-        first, second = (dict(document=dict(report=name)) for name in ("answer-first-v1", "answer-first-v2"))
-        self.assertEqual((answer_first.FIRST_FORMAT, answer_first.FORMAT), ("answer-first-v1", "answer-first-v2"))
+        first, second, third = (dict(document=dict(report="answer-first-v%d" % n)) for n in (1, 2, 3))
+        formats = (answer_first.FIRST_FORMAT, answer_first.SECOND_FORMAT, answer_first.FORMAT)
+        self.assertEqual(formats, ("answer-first-v1", "answer-first-v2", "answer-first-v3"))
+        self.assertEqual([answer_first.says_why(r) for r in (first, second, third)], [False, True, True])
+        self.assertEqual([answer_first.says_the_choice(r) for r in (first, second, third)], [False, False, True])
+        self.assertEqual(answer_first.generator_version(third), "journey-report-v13-says-the-choice")
         self.assertTrue(answer_first.applies(first) and answer_first.applies(second))
         self.assertEqual((answer_first.says_why(first), answer_first.says_why(second)), (False, True))
         self.assertEqual(answer_first.generator_version(first), "journey-report-v11-answer-first")
@@ -448,8 +606,7 @@ class ThePieces(unittest.TestCase):
         self.assertFalse(answer_first.applies(reviewed) or answer_first.says_why(reviewed))
 
     def test_a_new_check_is_started_with_the_second_format(self):
-        with patch.object(answer_first, "FORMAT", "answer-first-v2"):
-            self.assertEqual(answer_first.FORMAT, "answer-first-v2")
+        self.assertEqual(answer_first.FORMAT, "answer-first-v3")
 
 
 if __name__ == "__main__":

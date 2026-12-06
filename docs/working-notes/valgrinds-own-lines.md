@@ -62,6 +62,9 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
+- **One real check finished.** xml.c from Linux x64 to Linux ARM64 again, on 6 December 2026 after this was
+  merged (3 builds): "All 6 checks matched on Linux ARM64". The two tests under valgrind are listed as set
+  aside, and the result says so in words. The night before, the same check had stopped.
 - **The real check, read again.** We took what xml.c's six tests printed on the two real machines and
   compared it under the new rules: no test differs, the two valgrind tests are listed as set aside, and both
   reports count 0 errors. Under the rules before, the same records give the two differences the check
@@ -92,8 +95,7 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is not proven
 
-- **A real check that finishes.** xml.c from Linux x64 to Linux ARM64 again would show it: 3 builds, since
-  the original is run twice.
+- **More than one real check**, and one in which valgrind's counts differ. xml.c's are 0 on both machines.
 - **Other tools of valgrind's**, and other versions. We read memcheck 3.22's lines.
 - **What valgrind counts.** Its count of errors is compared, and with `--leak-check=full` a lost block is
   one. The sizes it reports ("9,312 bytes allocated") are not compared: they differ between processors.

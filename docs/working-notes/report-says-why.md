@@ -75,7 +75,29 @@ The whole checks in them need the clang compiler and the app's installed package
 
 ## What is proven
 
-**No real check has been reported this way yet.** A real check that stops and goes on would show it.
+**One real check has been reported this way**: xml.c from Linux x64 to Linux ARM64 with valgrind installed,
+on 6 December 2026. Its report says "What stopped the check on the way" and gives the check's own words: "2
+of 6 tests did not run on the original: xml-test-c-valgrind, xml-test-cpp-valgrind. CTest could not find the
+program “valgrind”."
+
+That report showed two faults, fixed on the branch `claude/report-says-the-choice` the same day:
+
+- **It quoted one line that says nothing**: "The following tests FAILED:", CTest's heading, alone. Where the
+  check's own words are used, that heading is no longer quoted.
+- **It did not say what the person chose after the stop.** It now says "A person then chose to have valgrind
+  installed on the build machines.", or "... to go on without" the tests, and the list of runs says which
+  program the machine lacks.
+
+**These two are a third format** (`answer-first-v3`), for checks started from then on. The real report is of
+the second format and reads as it was made, also if it is ever made again: a self-test holds a check of
+the second format to the heading it quoted and to saying nothing of the choice.
+
+Proven for this part on one computer with stand-ins: 9 more self-tests, as xml.c's check with valgrind
+(installed, and gone on without); every whole check of the report's self-tests under each of the three
+formats; 18 faults planted one at a time, each caught, two of them only after a self-test was added.
+Reports made again with this code read the same: all 573 entries of the real workspace copy, and all 458
+of the trial workspace, the real xml.c report of the second format among them. Full self-tests: 1758, OK (4
+skipped); ruff, black, and mypy for Linux and for a Mac are clean.
 
 The rest ran on one computer with the stand-in machines.
 
@@ -107,7 +129,7 @@ The rest ran on one computer with the stand-in machines.
 
 ## What is not proven
 
-- **A real check reported this way.** Any check started from now on is; none has been yet.
+- **More than one real check reported this way**, and one that ends with an accepted difference.
 - **A real answer of a model that was refused or was a question**, in a report. The words are self-tested
   on the shape the app records; the whole checks here have a model that proposes a change.
 - **The limits are as long as they were**, and still say some things in programmers' words ("A file probe

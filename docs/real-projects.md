@@ -1004,6 +1004,22 @@ Not done: a library with a 32-bit mistake in it, which is what such a check is f
 linked with different versions of GCC's libraries (14.2 and 13.3), because Ubuntu gives 32-bit parts for one
 version only (`working-notes/helper-v31.md`).
 
+## 6 December 2026, later: a check with tests under valgrind finishes
+
+xml.c was checked again from Linux x64 to Linux ARM64 (3 builds, no model asked), after valgrind's own lines
+got a comparison rule that morning.
+
+| Library | Tests | What happened |
+| --- | --- | --- |
+| xml.c | 6, two of them under valgrind | **All 6 matched.** The night before, the same check had stopped after all six passed |
+
+The original stopped as before for want of valgrind, a person had it installed, and both machines then ran
+every test. Valgrind's own report in the two tests was not compared, but for its count of errors, which was
+0 on both; the result says so.
+
+This is the first check with valgrind that finished, and the first real check whose report says what
+stopped it on the way in the check's own words.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of

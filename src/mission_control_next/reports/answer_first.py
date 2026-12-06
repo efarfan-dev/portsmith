@@ -23,10 +23,15 @@ from typing import Any, Optional
 
 from mission_control_next.reports import outcomes
 
-FORMAT = "answer-first-v2"
+FORMAT = "answer-first-v3"
 FIRST_FORMAT = "answer-first-v1"
+SECOND_FORMAT = "answer-first-v2"
 GENERATOR_VERSION = "journey-report-v11-answer-first"  # of the first format, whose reports are kept as they are
-_GENERATORS = {FIRST_FORMAT: GENERATOR_VERSION, FORMAT: "journey-report-v12-says-why"}
+_GENERATORS = {
+    FIRST_FORMAT: GENERATOR_VERSION,
+    SECOND_FORMAT: "journey-report-v12-says-why",
+    FORMAT: "journey-report-v13-says-the-choice",
+}
 
 CHECK_ROWS = 40  # checks listed by name; a longer list ends with how many more there are
 DIFFERENCES = 5  # checks whose first differing line is quoted
@@ -62,7 +67,15 @@ def applies(root: Any) -> bool:
 
 
 def says_why(root: Any) -> bool:
-    """A check started under the second format, whose report says what stopped each run."""
+    """A check started under the second format or a later one, whose report says what stopped each run."""
+    return applies(root) and root["document"]["report"] in (SECOND_FORMAT, FORMAT)
+
+
+def says_the_choice(root: Any) -> bool:
+    """A check started under the third format. The first real report of the second (xml.c with valgrind,
+    6 December 2026) did not say what the person chose after a stop for a missing program, and quoted
+    CTest's heading alone. A report of the third format does the first and not the second; one of the
+    second reads as it was made."""
     return applies(root) and root["document"]["report"] == FORMAT
 
 
@@ -166,8 +179,13 @@ def cause(result: Any) -> Optional[dict[str, Any]]:
 # --- The second format: what stopped each run, in the words the check itself used ----------------------------
 ON_THE_WAY = "What stopped the check on the way"
 WENT_ON = "A person then chose to go on without %s."
+INSTALLED = "A person then chose to have %s installed on the build machines."
 ACCEPTED_RUN = ("every test passed", "; %s, accepted")  # how the run ended, and after its count of checks
 LACKS = ("stopped", ": this machine has no test named %s")
+NO_PROGRAM = ("stopped", ": this machine has no program “%s” to start %s with")
+# CTest's heading over its list of failed tests. Quoted alone, as the first real report of this format had it
+# (xml.c, 6 December 2026), it says nothing: the tests are named in the sentence above it.
+_ONLY_A_HEADING = "The following tests FAILED:"
 LEFT_OUT = "left out"
 NOT_COMPARED = "not compared: left out at a person's choice"
 ONLY_AS_ACCEPTED = (
@@ -209,11 +227,14 @@ def accepted_run(value: Any, shown: Any) -> Optional[str]:
     return latest["id"] if latest and not latest["document"]["passed"] else None
 
 
-def stops(value: Any, planned: Any, shown: Any = None) -> dict[str, dict[str, Any]]:
+def stops(value: Any, planned: Any, shown: Any = None, choice: bool = False) -> dict[str, dict[str, Any]]:
     """For each run that did not pass, by its record: what the check said had stopped it, the tests it found
     that machine to lack, which of those a person then went on without, and whether its one difference was
     accepted. `planned` gives the checks each run was sent with ({record: checks}); a run without them, or
     whose records do not say why, has no words of its own and keeps the general cause.
+
+    With `choice` (the third format) a run stopped for want of a program also says which program and which
+    tests, and whether a person then had it installed or went on without those tests.
     """
     from mission_control_next.workflow.guided import journey, why_stopped
 
@@ -229,13 +250,19 @@ def stops(value: Any, planned: Any, shown: Any = None) -> dict[str, dict[str, An
         on_target = doc["label"] == "Target tests"
         words = (why_stopped.of_the_target if on_target else why_stopped.of_the_original)(doc, checks)
         lacks = why_stopped.tests_the_machine_lacks(doc, checks)
+        # Tests CTest could not start for want of a program the machine does not have, such as valgrind.
+        unstarted, program = why_stopped.tests_whose_program_is_missing(doc, checks) if choice else ([], None)
         short = journey.ACCEPTED_SHORT.get(str(kind)) if record["id"] == accepted else None
         told[record["id"]] = dict(
             words=words,
             lacks=lacks,
-            went_on=[name for name in lacks if name in left_out],
+            went_on=[name for name in (*lacks, *unstarted) if name in left_out],
             accepted=(short[0].lower() + short[1:]) if short else None,
         )
+        if unstarted:
+            had = value.get("tools_installed") or {}
+            for_these = program in (had.get("tools") or []) and set(unstarted) <= set(had.get("tests") or [])
+            told[record["id"]].update(no_program=dict(program=program, tests=unstarted, installed=bool(for_these)))
     return told
 
 
@@ -378,7 +405,10 @@ def summary(value: Any, root: Any, planned: Any = None, shown: Any = None) -> di
         differences=differences(original, target),
     )
     if says_why(root):
-        told.update(stopped=stops(value, planned, shown), left_out=[row["name"] for row in left_out_rows(value)])
+        told.update(
+            stopped=stops(value, planned, shown, says_the_choice(root)),
+            left_out=[row["name"] for row in left_out_rows(value)],
+        )
     return told
 
 
@@ -420,7 +450,15 @@ def limits(p: Any, heading: Any, value: Any, only_as_accepted: bool = False) -> 
 
 
 def _write_why(
-    p: Any, styles: Any, value: Any, listed: Any, original: Any, target: Any, names: Any, stopped: Any = None
+    p: Any,
+    styles: Any,
+    value: Any,
+    listed: Any,
+    original: Any,
+    target: Any,
+    names: Any,
+    stopped: Any = None,
+    choice: bool = False,
 ) -> None:
     """Every run that did not pass, in order, so that a failure a later change fixed is still told.
 
@@ -456,9 +494,13 @@ def _write_why(
         words = said["words"] if said.get("words") and why["kind"] in _SAID_BY_THE_CHECK else why["words"]
         p("%s on %s%s did not pass. %s" % (row["label"], row["machine"], source, words))
         for line in why["lines"]:
+            if choice and words is not why["words"] and line.strip() == _ONLY_A_HEADING:
+                continue
             p(columns(line), styles["code"])
         if said.get("went_on"):
             p(WENT_ON % _named(said["went_on"]))
+        if (said.get("no_program") or {}).get("installed"):
+            p(INSTALLED % said["no_program"]["program"])
     for row in differences(original, target):
         begin()
         where = "line %d of its %s" % (row["line"], row["stream"]) if row["line"] else "its exit status"
@@ -509,6 +551,9 @@ def _write_runs(p: Any, styles: Any, value: Any, listed: Any, names: Any, stoppe
             ended, checks = ACCEPTED_RUN[0], checks + ACCEPTED_RUN[1] % said["accepted"]
         elif said.get("lacks"):
             ended, checks = LACKS[0], checks + LACKS[1] % _named(said["lacks"])
+        elif said.get("no_program"):
+            missing = said["no_program"]
+            ended, checks = NO_PROGRAM[0], checks + NO_PROGRAM[1] % (missing["program"], _named(missing["tests"]))
         source = " With the accepted change." if row["changed"] else ""
         p(
             "%d. %s on %s: %s%s. GitHub run %s.%s"
@@ -582,11 +627,12 @@ def write(
 
     p(title, styles["heading"])
     p("From " + names[0] + " to " + names[1] + ".")
-    stopped = stops(value, planned, shown) if says_why(root) else None
+    choice = says_the_choice(root)
+    stopped = stops(value, planned, shown, choice) if says_why(root) else None
     if shown.get("detail"):
         first = lead(shown["detail"], names)
         p(plain_lead(first) if stopped is not None else first)
-    _write_why(p, styles, value, listed, original, target, names, stopped)
+    _write_why(p, styles, value, listed, original, target, names, stopped, choice)
     _write_change(p, styles, value, explanation, (answers or {}) if stopped is not None else None)
     _write_runs(p, styles, value, listed, names, stopped)
     _write_checks(p, styles, original, target, names, left_out_rows(value) if stopped is not None else ())
