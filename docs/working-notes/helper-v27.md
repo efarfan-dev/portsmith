@@ -1,6 +1,7 @@
 # Build helper v27: results read as they were written, and a file the project never compiles
 
-Branch `claude/helper-v27`, from `main` on 5 December 2026. **Not installed.** The owner decides that.
+Branch `claude/helper-v27`, from `main` on 5 December 2026. Installed in our build repository the same
+evening, with the owner's yes, and run on real machines (see "What is proven").
 
 ## Why
 
@@ -75,7 +76,21 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 
 ## What is proven
 
-All of it ran on one computer. The stand-in GitHub runs the helper's own code; nothing was built.
+**Two real runs, one for each fault.** On 5 December 2026, with v27 installed, we checked both libraries
+again from Linux x64 to Windows x64 (4 builds, no AI request).
+
+- **tinyxml2 finished and matched**, for the first time: "One check matched on Windows x64". CTest's results
+  held 30 characters beyond ASCII and were read on Windows as on Linux. One line that changes from run to run
+  on Linux itself (a measured time) was set aside, as helper v24 does.
+- **magic_enum's tests ran on Windows**, for the first time. The LLVM step kept 139 records and went on past
+  53 files the build had not compiled, every one of them `test_configuration_compile_fail.cpp` in a case
+  that must not compile. All 25 tests then ran. 20 passed. 5 stopped on a sanitizer's report in magic_enum's
+  own header (`magic_enum_switch.hpp:171`), and the check stopped and said so. That is the library's to
+  look at, not a fault of ours.
+- The record that step printed for magic_enum was 261,039 characters. A log may hold 262,144. A project
+  with a few more such files would pass that, and the step would stop again for another reason.
+
+The rest ran on one computer. The stand-in GitHub runs the helper's own code; nothing was built.
 
 - **The real magic_enum run, looked at again.** Its build log shows the project compiling
   `test_configuration_compile_fail.cpp` four times, each in a case that compiles (case 6). The command our
@@ -107,11 +122,11 @@ All of it ran on one computer. The stand-in GitHub runs the helper's own code; n
 
 ## What is not proven
 
-- **Nothing here ran on a real machine.** v27 is not installed. tinyxml2 and magic_enum to Windows are the
-  two real runs that would show it: 4 builds.
-- **That tinyxml2 then matches.** With its results read, its test output is compared for the first time on
-  Windows. It may differ for a reason of its own.
-- **That magic_enum then passes.** Its tests have never run on Windows here.
+- **More than one real run of each.** tinyxml2 once and magic_enum once.
+- **Whether the sanitizer's report in magic_enum is a real fault.** It is in the library's own header, on
+  Windows with clang-cl only; on Linux all 25 tests pass with the same sanitizer.
+- **A project whose LLVM step prints more than a log may hold** because it has many files that must not
+  compile. magic_enum came within 1 KB of it.
 - **CTest writing its results in another encoding.** We read them as UTF-8, which is what CTest's file says
   it is. A byte that is not is kept as its number, not guessed.
 - **A list of compile commands from a CMake older than 3.20**, which does not name the object file. The

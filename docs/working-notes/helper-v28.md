@@ -1,6 +1,7 @@
 # Build helper v28: our CMake is one place, and a step may print any bytes
 
 Branch `claude/helper-v28`, from `main` on 5 December 2026, on top of [build helper v27](helper-v27.md).
+Installed in our build repository the same evening, with the owner's yes, and run on a real machine.
 
 ## Why
 
@@ -110,15 +111,26 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
-**Nothing here has run on a real machine yet.** cxxopts to Windows is the real run that would show it: 2
-builds, after v28 is installed.
+**One real run, and it finished.** On 5 December 2026, with v28 installed, we checked cxxopts again from
+Linux x64 to Windows x64 (2 builds, no AI request), with the `.exe` accepted as the run was approved.
+
+- Both machines' lists of tests name `{helper-cmake}` where, earlier that day, each named its own folder.
+- The lists then differ only in the `.exe`: on three test programs, and on the program handed to each of
+  the two tests that CMake starts.
+- The check went from the run to its downloads and finished: "Only the .exe on test programs differs on
+  Windows x64 · accepted". It is not said to have matched.
+- **The page was wrong about two tests, and is corrected.** It showed the two tests that CMake starts as
+  "Different" with no reason: the page read the `.exe` only on a command's first word, as the app did before
+  this change. It reads a built program named in an argument now, by the same rule, and two self-tests run
+  the page's own code on such a check.
 
 The rest ran on one computer, where the stand-in GitHub runs the helper's own code.
 
 - **cxxopts' real lists of tests, read again.** We took the two lists CTest gave on 5 December, and the
   CMake each run's report names, from the saved check. With both parts of this change they differ only in the
   `.exe` on the project's own test programs. Before, they were not the same and nothing could be accepted.
-- **41 new self-tests** (`tests/test_helper_v28.py`).
+- **42 self-tests** (`tests/test_helper_v28.py`): 40 when the release was merged (this note first said 41,
+  a miscount) and two more for the page.
   - The release: v28 is new and v27 an archive; one limit is new; no command changed; a request made for
     v27 still reads, and the new helper does not run it; a workspace on v27 or v26 is not told to update, and
     a check it starts is sent with that helper's own limits.
@@ -154,7 +166,7 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 
 ## What is not proven
 
-- **A real run.** See above.
+- **More than one real run.** cxxopts, once.
 - **macOS.** No library has been checked on a Mac yet. If CTest there names our CMake by another path than
   the report does (through a link, say), nothing is read past and the check stops as it does today.
 - **Our CMake's name inside a longer argument**, such as `-DCMAKE_COMMAND=<our cmake>`, is still a
