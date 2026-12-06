@@ -427,7 +427,11 @@ export function createJourneyDecisions(journeyContext) {
       else if (lacking)
         box.append(journeyContext.tip(
           journeyContext.action(lacking.tests.length === 1 ? "Go on without it" : "Go on without them", "baseline_without_missing_tests", true),
-          "Leave " + lacking.tests.join(", ") + " out of the checks and test the original again. The result will say so."));
+          "Leave " + lacking.tests.join(", ") + " out of the checks and test the original again. The result will say so."),
+          // Both machines are Linux and the tests need valgrind: it can be installed for this check instead.
+          ...(lacking.install === "valgrind" ? [journeyContext.tip(
+            journeyContext.action("Install valgrind", "baseline_with_valgrind", false),
+            "Install valgrind on the build machines for this check, from Ubuntu's own packages, and test the original again. The result will say so.")] : []));
       else if (["baseline_running", "testing"].includes(journeyContext.value.state.resume_stage))
         box.append(
           journeyContext.tip(button(

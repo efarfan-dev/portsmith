@@ -100,7 +100,19 @@ _V28 = dict(_V26, helper_cmake_places=1)
 # library checked to a Mac, built, passed its test and printed the same, and the check stopped: the Mac's
 # list of tests named a program in /tmp/mission-control-project, which was not read as our folder. No
 # library with CTest tests could finish a check to a Mac. The folder has this many names there.
-LIMITS = dict(_V28, mac_folder_names=2)
+_V29 = dict(_V28, mac_folder_names=2)
+# v30 can put valgrind on a Linux build machine, when a person chooses that for a check. Some projects run
+# part of their tests under valgrind: xml.c runs two of its six that way. GitHub's Linux machines do not have
+# it, CTest could not start those tests, and the check stopped at its original run (5 December 2026). It is
+# installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
+LIMITS = dict(_V29, linux_tools=1)
+# The one tool there is, and how a Linux build machine gets it.
+LINUX_TOOLS = {
+    "valgrind": [
+        ["sudo", "apt-get", "update"],
+        ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "valgrind"],
+    ]
+}
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -145,7 +157,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # LLVM step stops at a file the project's build did not compile; a request made for it is read as before.
 # v26 and v27 build and test as v28 does, and compare the CMake they install by its full name on each machine.
 # v28 builds and tests as v29 does, and knows its folder on a Mac by one name only.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28)
+# v29 builds and tests as v30 does, and cannot put a tool on a Linux build machine.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -153,7 +166,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-mac-folder-one-place-v29"
+WORKER_RELEASE = "native-linux-tools-v30"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -708,7 +721,7 @@ def configuration(files, value, *, earlier=False):
     )
     b, d = value["build"], value["dependencies"]
     require(
-        set(b) - {"options", "compiler", "library_path"}
+        set(b) - {"options", "compiler", "library_path", "tools"}
         == {"system", "target", "executable", "sources", "include_dirs", "c_standard", "cxx_standard", "definitions"},
         "Unknown build configuration fields.",
     )
@@ -818,6 +831,12 @@ def configuration(files, value, *, earlier=False):
     require(
         "library_path" not in b or (b["library_path"] == "build" and b["system"] == "cmake"),
         "Only the build's own library folders can be put on the path of a Windows check, for a CMake project.",
+    )
+    # A tool the project's own tests are started with, put on a Linux build machine (helper v30). Only
+    # valgrind, and only for a CMake project: its tests are CTest's, which is where such a test is found.
+    require(
+        "tools" not in b or (b["tools"] == ["valgrind"] and b["system"] == "cmake"),
+        "Only valgrind can be put on a Linux build machine, for a CMake project.",
     )
     modes = value.get("build_modes", [])
     require(isinstance(modes, list) and len(modes) <= 3, "Review at most3 optimization/sanitizer modes.")
@@ -1045,6 +1064,11 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
         result.append(dict(name=name, argv=argv, phase=kind, stdin=stdin))
 
     if phase != "target-verify":
+        # A tool a person chose for this check (v30) is installed first, on a Linux machine only: the same
+        # plan is the target's, and a Windows or Mac target has no such package.
+        for tool in b.get("tools", []) if platform["os"] == "linux" else []:
+            for at, argv in enumerate(LINUX_TOOLS[tool]):
+                add("tool-" + tool + ("-list" if not at else ""), list(argv), "dependency")
         _dependency_steps(d, root, windows, add, src, files, config, platform)
         flags = _compiler_flags(b, key, windows, config)
         _configure_steps(
@@ -1726,6 +1750,11 @@ def validate(value, *, historical=True):
     require(
         "library_path" not in r["config"]["build"] or "windows_library_folders" in r["limits"],
         "This request asks for the build's library folders on a check's path, which its build helper cannot do.",
+    )
+    # Nor may a request made for a helper before v30 ask for a tool on its build machine.
+    require(
+        "tools" not in r["config"]["build"] or "linux_tools" in r["limits"],
+        "This request asks for a tool on the build machine, which its build helper cannot install.",
     )
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):

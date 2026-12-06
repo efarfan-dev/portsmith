@@ -64,7 +64,12 @@ _V28 = dict(_V26, helper_cmake_places=1)
 # v29 knows the build helper's folder on a Mac by both of its names. The helper works in
 # /private/tmp/mission-control-project; /tmp is a link to /private/tmp on every Mac, and CMake and CTest name
 # the folder by the link. libhydrogen, the first library checked to a Mac (5 December 2026), stopped for it.
-LIMITS = dict(_V28, mac_folder_names=2)
+_V29 = dict(_V28, mac_folder_names=2)
+# v30 can put valgrind on a Linux build machine, when a person chooses that for a check: xml.c runs two of
+# its six tests under it, GitHub's Linux machines do not have it, and its check stopped (5 December 2026).
+# It is installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
+LIMITS = dict(_V29, linux_tools=1)
+LINUX_TOOLS = {'valgrind': [['sudo','apt-get','update'],['sudo','apt-get','install','-y','--no-install-recommends','valgrind']]}
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -76,7 +81,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-mac-folder-one-place-v29'
+WORKER_RELEASE = 'native-linux-tools-v30'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -498,7 +503,7 @@ def configuration(files, value, *, earlier=False):
     require(set(value) in ({'version', 'build', 'dependencies', 'sanitizers'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses'}, {'version', 'build', 'dependencies', 'sanitizers', 'test_harnesses', 'build_modes'}) and value['version']==1, 'Unknown execution configuration.')
     require('CMakePresets.json' not in files and 'CMakeUserPresets.json' not in files,'CMake preset selection is not yet supported by this bounded profile. Preserve the presets and review a supported configuration; they are never silently ignored.')
     b, d = value['build'], value['dependencies']
-    require(set(b)-{'options','compiler','library_path'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
+    require(set(b)-{'options','compiler','library_path','tools'}=={'system','target','executable','sources','include_dirs','c_standard','cxx_standard','definitions'}, 'Unknown build configuration fields.')
     # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
     require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
@@ -525,6 +530,8 @@ def configuration(files, value, *, earlier=False):
     require('compiler' not in b or (b['compiler']=='msvc' and b['system']=='cmake' and d['manager']=='none' and not value.get('test_harnesses') and not value.get('build_modes')),"Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or vcpkg and has no test harness or build mode of ours.")
     # A Windows check with the build's own library folders on its path (v26): only the build's, and only for a CMake project.
     require('library_path' not in b or (b['library_path']=='build' and b['system']=='cmake'),"Only the build's own library folders can be put on the path of a Windows check, for a CMake project.")
+    # A tool the project's own tests are started with, put on a Linux build machine (v30): only valgrind, for a CMake project.
+    require('tools' not in b or (b['tools']==['valgrind'] and b['system']=='cmake'),'Only valgrind can be put on a Linux build machine, for a CMake project.')
     modes=value.get('build_modes',[])
     require(isinstance(modes,list) and len(modes)<=3,'Review at most3 optimization/sanitizer modes.')
     for mode in modes:
@@ -653,6 +660,9 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
     def add(name,argv,kind='build',stdin=''):
         result.append(dict(name=name,argv=argv,phase=kind,stdin=stdin))
     if phase!='target-verify':
+        # A tool a person chose for this check (v30) is installed first, on a Linux machine only.
+        for tool in b.get('tools',[]) if platform['os']=='linux' else []:
+            for at,argv in enumerate(LINUX_TOOLS[tool]):add('tool-'+tool+('-list' if not at else ''),list(argv),'dependency')
         if d['manager']=='conan':
             python=root+('/tools/Scripts/python.exe' if windows else '/tools/bin/python')
             add('dependency-tools',['python' if windows else 'python3','-m','venv',root+'/tools'],'dependency')
@@ -828,6 +838,7 @@ def validate(value,*,historical=True):
     require(r==expected,'Commands, dependencies, configuration or platform changed.')
     require('compiler' not in r['config']['build'] or 'windows_compilers' in r['limits'],"This request names Microsoft's compiler, which its build helper does not have.")
     require('library_path' not in r['config']['build'] or 'windows_library_folders' in r['limits'],"This request asks for the build's library folders on a check's path, which its build helper cannot do.")
+    require('tools' not in r['config']['build'] or 'linux_tools' in r['limits'],'This request asks for a tool on the build machine, which its build helper cannot install.')
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')
