@@ -2,7 +2,7 @@
 
 Branch `claude/read-more-files`, 4 December 2026, on top of `claude/compiler-sees-only-the-project`.
 
-**This branch is not pushed**, because the one under it is not: see
+**Kept on one computer until 6 December 2026**, with the branch under it: see
 [The compiler sees only the project](only-these-folders.md). It needs that branch, and says why below.
 
 ## What we measured first
@@ -110,6 +110,12 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_source_in
 - The 29 libraries were measured again after these fixes: the numbers above are unchanged.
 - Four older self-tests switch the rule off to test the second check alone. The rule takes one more
   argument now, so the stand-in they put in its place takes it too. They test what they tested.
+- **With `main` of 6 December merged in**: full self-tests 1592, OK (4 skipped). ruff, black, and mypy for
+  Linux and for a Mac are clean. The saved checks read the same: all 573 entries of a real workspace's 95
+  checks. The changed self-tests also pass on Python 3.9.
+- **One conflict was settled by hand in that merge.** `main` had made the reading of comments faster, in
+  the lines this branch had moved into a function of their own. The function now has the faster lines. The
+  self-tests that time a 2 MB file and the ones of this note both pass on the result.
 
 ## What is not proven, and what is left
 
