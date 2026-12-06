@@ -986,6 +986,24 @@ What they showed:
 - **A question GitHub does not answer before a request is sent is not asked again.** span-lite's first
   request met a 502 there. Taken up again by hand, the app sent it once.
 
+## 6 December 2026, morning: the first checks to a 32-bit machine
+
+With build helper v31 installed, two libraries were checked from Linux x64 to Linux x86 32-bit (4 builds, no
+model asked). Until then every machine a check could run on was a 64-bit one.
+
+| Library | Tests | What happened |
+| --- | --- | --- |
+| libhydrogen (C) | 1 | **Matched** |
+| cxxopts (C++) | 6 | **All 6 matched** |
+
+The 32-bit build is made and tested on GitHub's 64-bit Linux machine, after two commands the plan shows
+install the 32-bit C and C++ libraries. Both worked at the first try. The programs the target runs built are
+32-bit x86 programs: we read that from each run's own results.
+
+Not done: a library with a 32-bit mistake in it, which is what such a check is for. And the two sides were
+linked with different versions of GCC's libraries (14.2 and 13.3), because Ubuntu gives 32-bit parts for one
+version only (`working-notes/helper-v31.md`).
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
