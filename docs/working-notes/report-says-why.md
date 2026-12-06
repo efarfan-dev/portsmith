@@ -101,4 +101,15 @@ The rest ran on one computer with the stand-in machines.
 - **Saved reports read the same.** `tests/saved_runs_compare.py` makes the report of every saved check
   again with this code. On a copy of a real workspace (95 checks) all 573 entries are identical with `main`
   as it was before 4 December, and on the trial workspace, whose real checks since 4 December are of the
-  first format, all 432 entries are identical with `main`.
+  first format, all 451 entries are identical with `main`.
+- **Full self-tests:** 1701, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
+  self-tests also pass on Python 3.9.
+
+## What is not proven
+
+- **A real check reported this way.** Any check started from now on is; none has been yet.
+- **A real answer of a model that was refused or was a question**, in a report. The words are self-tested
+  on the shape the app records; the whole checks here have a model that proposes a change.
+- **The limits are as long as they were**, and still say some things in programmers' words ("A file probe
+  assembled from pasted tokens requires explicit review"). Not touched here.
+- **The page that shows a check's result** is unchanged. Only the PDF and `assessment.json` say more.
