@@ -619,6 +619,9 @@ def test_name(arguments: list[str]) -> Optional[str]:
     return arguments[index] if index < len(arguments) and re.fullmatch(NAME, arguments[index]) else None
 
 
+NO_EMULATOR = "${CMAKE_CROSSCOMPILING_EMULATOR}"
+
+
 def test_program(
     arguments: list[str], executables: Optional[dict[str, Any]] = None, binary: Optional[str] = None
 ) -> Optional[str]:
@@ -633,6 +636,11 @@ def test_program(
         command = arguments[arguments.index("COMMAND") + 1 :]
     else:
         command = arguments[1:]
+    # jsoncpp writes `COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:jsoncpp_test>`. The name is
+    # CMake's own, for a build made on one kind of machine to run on another through an emulator. Our builds
+    # are made on the machine they run on and set no such thing, so CMake drops the word.
+    while command and command[0] == NO_EMULATOR:
+        command = command[1:]
     if not command:
         return None
     target = re.fullmatch(r"\$<TARGET_FILE:([A-Za-z0-9_.+-]+)>", command[0])
