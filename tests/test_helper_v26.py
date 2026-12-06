@@ -81,10 +81,11 @@ class TheRelease(unittest.TestCase):
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V25).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v25 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(windows_library_folders=32))
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v26 = released(V25).LIMITS, released(V26).LIMITS
+        self.assertEqual({k: v for k, v in with_v26.items() if k in before}, before, "no limit of v25 changed")
+        self.assertEqual({k: v for k, v in with_v26.items() if k not in before}, dict(windows_library_folders=32))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v26}, with_v26, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v25 is still known")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)

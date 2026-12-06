@@ -51,6 +51,13 @@ HELPER_STOPPED = (
     " Portsmith's build helper stopped with an error of its own: “{error}”. That is a fault in the helper,"
     " not in the project."
 )
+# Since helper v28 a byte that is not UTF-8 is kept as its number (\\x81). A program can print those four
+# characters too, so two outputs can read the same and not be the same bytes. The comparison holds them apart;
+# without these words the check would say only "The target failed" and show no line that differs.
+OTHER_BYTES = (
+    "{checks} printed text that reads the same on both machines, but not the same bytes. At least one machine"
+    " printed bytes that are not UTF-8; they are shown as their numbers, such as \\x81."
+)
 MOST_NAMES = 8
 
 
@@ -217,6 +224,21 @@ def of_the_original(result: Any, checks: Any) -> Optional[str]:
     )
 
 
+def same_text_other_bytes(target: Any) -> Optional[str]:
+    """Every check that did not match printed the same text as the original and ended the same way: what
+    differs is bytes that are not UTF-8. None for any other run."""
+    rows = [row for row in ((target or {}).get("comparison") or {}).get("checks", []) if not row.get("matched")]
+    for row in rows:
+        expected, actual, fields = row.get("expected") or {}, row.get("actual") or {}, row.get("fields") or {}
+        if "stdout" not in fields or actual.get("reason"):
+            return None
+        if any(expected.get(k) != actual.get(k) for k in ("stdout", "stderr", "exit_code")):
+            return None
+        if actual.get("child_reaped") is not True or all(fields.get(k) for k in ("stdout", "stderr")):
+            return None
+    return OTHER_BYTES.format(checks=_named([row.get("name") for row in rows])) if rows else None
+
+
 def of_the_target(result: Any, checks: Any) -> Optional[str]:
     """Why a target run that did not pass stopped, or None when its records do not say."""
     where = "on the target"
@@ -225,6 +247,7 @@ def of_the_target(result: Any, checks: Any) -> Optional[str]:
         or planned_tests_not_listed(result, checks, where)
         or tests_that_did_not_pass(result, checks, where)
         or tests_listed_differently(result)
+        or same_text_other_bytes(result)
     )
 
 

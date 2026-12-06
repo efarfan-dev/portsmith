@@ -111,6 +111,16 @@ class Outcome(SimpleNamespace):
         super().__init__(exit_code=exit_code, stdout=stdout, stderr=stderr, reason=reason)
 
 
+class _Found:
+    """The helper's `shutil`, with `which` answered by the script."""
+
+    def __init__(self, real, which):
+        self._real, self.which = real, which
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+
 @contextlib.contextmanager
 def _worker(repository):
     """The worker exactly as it would be checked out on a runner, imported from a scratch folder."""
@@ -179,6 +189,11 @@ def produce(request, run_id, script, artifacts):
 
         module.Path = mapped
         module.invoke = invoke
+        found = getattr(script, "found", None)
+        if found:
+            # Where this runner's own tools are. The helper asks `shutil.which`; a script that has `found`
+            # answers for the runner it plays (helper v28 knows the CMake it installed by where it is).
+            module.shutil = _Found(module.shutil, lambda name: found(name, plan))
         module.platform = SimpleNamespace(
             system=lambda: SYSTEMS[target["os"]],
             machine=lambda: MACHINES[target["cpu"]],

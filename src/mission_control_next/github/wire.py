@@ -87,7 +87,13 @@ _V25 = dict(_V24, windows_compilers=2)
 # for a check. On Linux a build writes into each program where its libraries are; on Windows nothing does. On
 # 4 December 2026 three of cJSON's 22 tests could not start on Windows (exit code 0xC0000135): they use a DLL
 # of cJSON's own that the build had put in another folder. At most this many folders are added.
-LIMITS = dict(_V25, windows_library_folders=32)
+_V26 = dict(_V25, windows_library_folders=32)
+# v28 reads the CMake the build helper installs as one place. A project may start a test with CMake itself
+# (`add_test(NAME x COMMAND ${CMAKE_COMMAND} -P check.cmake)`), and CTest then lists the full name of our
+# CMake, which is in another folder on each system. On 5 December 2026 all six of cxxopts' tests passed on
+# Windows and printed the same, and the check still stopped: two of them are started this way. That folder is
+# ours, as the build folder is. It is read as this many places.
+LIMITS = dict(_V26, helper_cmake_places=1)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -130,7 +136,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v25 builds and tests as v26 does, and leaves the path of a Windows check as it finds it.
 # v26 has every limit and command v27 has. It reads CTest's results in the machine's own encoding, and its
 # LLVM step stops at a file the project's build did not compile; a request made for it is read as before.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25)
+# v26 and v27 build and test as v28 does, and compare the CMake they install by its full name on each machine.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -138,7 +145,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-results-as-written-v27"
+WORKER_RELEASE = "native-cmake-one-place-v28"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -1416,6 +1423,43 @@ def set_aside(first, again, target):
     return shown
 
 
+# The tools that come with the CMake the build helper installs, in one folder.
+HELPER_TOOLS = ("cmake", "ctest", "cpack")
+
+
+def helper_cmake_place(report):
+    """Where the build helper's own CMake is on the machine of this report: its folder, and whether the
+    machine is Windows. None when the report does not name it.
+
+    The report names the CMake the helper found and ran (`environment.tools`). On Windows a file's name is
+    the same in either capitals and with either slash, so the folder is kept in small letters with `/`.
+    """
+    tools = (report.get("environment") or {}).get("tools")
+    found = tools.get("cmake") if isinstance(tools, dict) else None
+    path = found.get("path") if isinstance(found, dict) else None
+    if not isinstance(path, str):
+        return None
+    windows = report["request"]["capture_plan"]["platform"]["os"] == "windows"
+    plain = path.replace("\\", "/").lower() if windows else path
+    folder, _, name = plain.rpartition("/")
+    if not folder or name != ("cmake.exe" if windows else "cmake"):
+        return None
+    return folder, windows
+
+
+def helper_tool(word, place):
+    """`{helper-cmake}` (or ctest, cpack) when this word is that tool in the helper's own CMake folder,
+    whole; None for every other word, and where the folder is not known."""
+    if not place or not isinstance(word, str):
+        return None
+    folder, windows = place
+    plain = word.replace("\\", "/").lower() if windows else word
+    for tool in HELPER_TOOLS:
+        if plain == folder + "/" + tool + (".exe" if windows else ""):
+            return "{helper-" + tool + "}"
+    return None
+
+
 def second_runs(report):
     """What each check gave on its second run of the original, keyed by the check's own name."""
     stages = (report.get("response") or {}).get("stages", report.get("stages", []))
@@ -1846,7 +1890,7 @@ def verify_response(request, report, files):
             raw = files["streams/" + str(i) + "-" + stream]
             require(
                 len(raw) <= LIMITS["output_bytes"]
-                and raw.decode() == stage[stream]
+                and raw.decode(errors="backslashreplace") == stage[stream]
                 and sha(raw) == stage[stream + "_sha256"],
                 "Process stream differs from retained bytes.",
             )

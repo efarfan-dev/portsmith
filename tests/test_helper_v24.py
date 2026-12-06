@@ -327,8 +327,9 @@ class WhatIsSetAside(unittest.TestCase):
         """This said new results are made under v5. They are made under v6 now, which leaves out one thing more
         (the times Google Test prints), and under v7 after that (the name of the build helper's folder). Every
         self-test here runs under v5 by name and under the newest rules, and must read the same: none of their
-        outputs has such a line or names that folder."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
+        outputs has such a line or names that folder. Nor does any hold a byte kept as its number, which v8
+        does not take for a number."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
         cases = (
             ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}),
             ({"queue": self.FIRST}, {"queue": self.FIRST}, {"queue": self.THERE}),
