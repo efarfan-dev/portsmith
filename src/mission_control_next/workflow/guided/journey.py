@@ -176,20 +176,41 @@ PROGRAM_SUFFIX_RESULT = (
 )
 
 
+# cxxopts starts two of its six tests with CMake and hands each the program to try:
+# `cmake -DPROGRAM={workspace}/build/test/options_test_noexceptions -P check_no_exceptions.cmake`. On Windows
+# that program is options_test_noexceptions.exe. It is one of the project's own test programs, named in an
+# argument where libyaml's is named first. Only a program in the build folder is read this way: the project
+# built it, and Windows adds the suffix. An `.exe` at the end of any other argument is still a difference.
+_BUILT_HERE = "{workspace}/build/"
+
+
+def _built_program_without_exe(word: Any) -> Any:
+    """An argument that names a program in the build folder, without the '.exe' Windows adds to it: the whole
+    argument, or what follows its first '='. Every other argument as it is."""
+    if not isinstance(word, str) or not word.endswith(".exe"):
+        return word
+    named = word if word.startswith(_BUILT_HERE) else word.partition("=")[2]
+    return word[: -len(".exe")] if named.startswith(_BUILT_HERE) and len(named) > len(_BUILT_HERE + ".exe") else word
+
+
 def program_suffix_checks(target: Any) -> list[str]:
     """The CTest suites whose only difference from the original is a '.exe' at the end of a test's program.
 
     Both sides passed, the same tests ran in the same order, nothing printed differs, and the inventories
     are the same once a program path that ends in ".exe" is read without it, while not the same as they are.
+    The program is the first word of a test's command, or a program in the build folder that a later word
+    names.
     """
 
     def plain(inventory: Any) -> Any:
         rows = []
         for row in inventory if isinstance(inventory, list) else []:
             if isinstance(row, dict) and isinstance(row.get("command"), list) and row["command"]:
-                program = row["command"][0]
+                program, rest = row["command"][0], [_built_program_without_exe(w) for w in row["command"][1:]]
                 if isinstance(program, str) and program.endswith(".exe"):
-                    row = dict(row, command=[program[: -len(".exe")]] + row["command"][1:])
+                    program = program[: -len(".exe")]
+                if [program, *rest] != row["command"]:
+                    row = dict(row, command=[program, *rest])
             rows.append(row)
         return rows
 
@@ -1241,17 +1262,17 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, V27, bundle
 
-        # v26 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
+        # v27 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
         # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
         # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V26, V25, V24, V23, V22)
+            releases: tuple = (None, V27, V26, V25, V24, V23, V22)
         elif kept_off:
-            releases = (None, V26, V25, V24, V23, V22, V21)
+            releases = (None, V27, V26, V25, V24, V23, V22, V21)
         else:
-            earlier = (V26, V25, V24, V23, V22, V21, V19)
+            earlier = (V27, V26, V25, V24, V23, V22, V21, V19)
             releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])

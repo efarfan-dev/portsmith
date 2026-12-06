@@ -110,9 +110,10 @@ class TheComparison(unittest.TestCase):
         what the original prints differently on its own second run. With no second run it is v4 word for word.
         v6 came after the first real run of fmt with v24: it also leaves out the times Google Test prints, for a
         test CTest ran. v7 came after the first real run of cJSON with helper v26: it also reads past the name of
-        the build helper's folder. None of these outputs has such a line or names that folder, so they read under
+        the build helper's folder. v8 came with helper v28: the two digits of a byte kept as its number are not a
+        number. None of these outputs has such a line, names that folder or holds such a byte, so they read under
         the newest rules as under v5, as held below."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
+        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
         for pairs in ({"queue": QUEUE, "frozen": SEED}, {"queue": QUEUE, "other": ("ok\n", "fail\n")}):
             self.assertEqual(comparison(pairs, rules=V5), comparison(pairs) | {"rules": V5})
             now = comparison(pairs, rules=outcomes.OUTPUT_RULES)

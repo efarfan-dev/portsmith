@@ -443,7 +443,7 @@ def emit_ir(root,mode=None,allowed=None):
         # A compile that prints more than a log may hold runs to its end (v22). Under clang-cl, -Wall is every
         # warning Clang has, and argh's Windows analysis stopped on 3 December for what it printed.
         result=capture(command,env=environment(root),cwd=item['directory'],seconds=ci.LIMITS['build_seconds'],limit=ci.LIMITS['output_bytes'],keep_going=True)
-        record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(),stderr=result['stderr'].decode(),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
+        record=dict(argv=command,cwd=item['directory'],exit_code=result['exit_code'],reason=result['reason'],stdout=result['stdout'].decode(errors='backslashreplace'),stderr=result['stderr'].decode(errors='backslashreplace'),child_reaped=result['child_reaped'],llvm_sha256=ci.sha(output.read_bytes()) if output.exists() else None)
         # A file the project's own build did not compile is not part of what was built (v27). magic_enum has
         # tests that must fail to compile; its build leaves them out, and on 5 December 2026 this step stopped
         # at one on Windows, so the tests never ran. Such a file is recorded, marked, and the step goes on.
@@ -631,7 +631,7 @@ def run(request,retained,original=None):
             stage=dict(step,**{k:result[k] for k in ('exit_code','reason','elapsed_seconds','child_reaped')})
             stage['state']='passed' if result['exit_code']==0 and not result['reason'] else 'failed'
             for stream in ('stdout','stderr'):
-                raw=result[stream];stage[stream]=raw.decode();stage[stream+'_sha256']=ci.sha(raw)
+                raw=result[stream];stage[stream]=raw.decode(errors='backslashreplace');stage[stream+'_sha256']=ci.sha(raw)
                 dest=out/'streams'/(str(len(stages))+'-'+stream);dest.parent.mkdir(exist_ok=True);dest.write_bytes(raw)
             stages.append(stage)
             if step['phase'] == 'inventory' and stage['state'] == 'passed':

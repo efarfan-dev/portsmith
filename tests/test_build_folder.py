@@ -396,8 +396,14 @@ class BesideTheOtherRules(unittest.TestCase):
 
 
 class EarlierResultsReadAsTheyDid(unittest.TestCase):
-    def test_new_results_are_made_under_v7(self):
-        self.assertEqual(outcomes.OUTPUT_RULES, V7)
+    def test_new_results_are_made_under_rules_that_read_past_the_folder_as_v7_does(self):
+        """This said new results are made under v7. v8 is v7 with one thing more (test_helper_v28: a byte kept
+        as its number is not a number). For these lines it says what v7 says."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
+        for pairs in ({"t": (ON_LINUX, ON_WINDOWS)}, {"t": (ONE, ONE.replace(":7:", ":8:"))}, {"t": (ONE, ONE)}):
+            with self.subTest(list(pairs)):
+                now = compared(pairs, rules=outcomes.OUTPUT_RULES, by_ctest={"t"})
+                self.assertEqual(now, compared(pairs, by_ctest={"t"}) | {"rules": outcomes.OUTPUT_RULES})
 
     def test_a_result_made_under_an_earlier_rule_still_calls_the_folder_a_difference(self):
         for rules in (None, "output-kept-in-part-is-not-compared-v2", "cmake-elapsed-times-v3",
@@ -566,7 +572,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertTrue(target["passed"])
         self.assertTrue(target["matched"])
         proof = target["output_comparison"]
-        self.assertEqual(proof["rules"], V7)
+        self.assertEqual(proof["rules"], outcomes.OUTPUT_RULES)
         self.assertEqual(proof["different"], [])
         self.assertEqual(sorted(proof["source_folder"]), sorted(TEST_NAMES))
         self.assertEqual(proof["folders"], [LINUX, WINDOWS], "the two folders the stand-in machines really used")

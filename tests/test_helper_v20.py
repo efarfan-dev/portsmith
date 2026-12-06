@@ -27,7 +27,7 @@ from mission_control_next.workflow.guided import journey, journey_execution
 V19 = "native-larger-projects-v19"
 # The rules first written for a v20 that was never installed shipped in v21, with more of its own, and every
 # helper since has them too. This is the newest helper's name (v23).
-V20 = "native-results-as-written-v27"
+V20 = "native-cmake-one-place-v28"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
 # Each file as it was installed, with the repository's name taken out of the first one.
@@ -101,6 +101,7 @@ class TheInstalledV19(unittest.TestCase):
                 "original_test_runs",
                 "windows_compilers",
                 "windows_library_folders",
+                "helper_cmake_places",
             },
         )
         self.assertEqual(wire.validate(self.request), self.files)

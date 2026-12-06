@@ -7,7 +7,11 @@ import mission_control_next.github.wire as wire
 from mission_control_next.storage.project_store import IntegrityError
 
 
-def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
+# v28: the CMake the build helper installs is one place, whatever its folder is called on a machine.
+CMAKE_ONE_PLACE = " The CMake the build helper installs is one place in a test's command."
+
+
+def _suite(report: dict, name: str, portable_paths: bool = False, one_place: bool = False) -> Any:
     stages = {s["name"]: s for s in report["response"]["stages"]}
     check, listing = stages.get(name), stages.get(name + "-inventory")
     if not check or not listing or listing.get("reason") or listing["exit_code"] or not check.get("ctest_junit"):
@@ -44,9 +48,13 @@ def _suite(report: dict, name: str, portable_paths: bool = False) -> Any:
         )
     )
     workspace = report["request"]["capture_plan"]["runner"]["workspace"]
+    cmake = wire.helper_cmake_place(report) if one_place else None
 
     def relative(value: Any) -> Any:
         if isinstance(value, str):
+            tool = wire.helper_tool(value, cmake)
+            if tool:
+                return tool
             if portable_paths:
                 prefix = workspace.replace("/", "\\")
                 if value.startswith(prefix):
@@ -93,6 +101,24 @@ def _set_aside_in(fields: dict, old: dict, second: Any, current: Any) -> dict:
     return by_itself
 
 
+def _as_written(old: dict, current: Any, k: str) -> bool:
+    """False when a side printed bytes that are not UTF-8 and the two sides did not print the same bytes.
+
+    Since helper v28 such a byte is kept as its number, `\\x81`. A program could print those four characters
+    themselves, so text that reads the same is then held to the fingerprints of what was printed. Output that
+    is UTF-8 reads back to exactly its bytes, and nothing changes for it.
+    """
+    if k == "exit_code" or not current:
+        return True
+
+    def lossy(stage: dict) -> bool:
+        # A record with no fingerprint of its own is taken at its word, as it always was.
+        kept = stage.get(k + "_sha256")
+        return isinstance(kept, str) and wire.sha(str(stage[k]).encode("utf-8", "surrogatepass")) != kept
+
+    return not (lossy(old) or lossy(current)) or old.get(k + "_sha256") == current.get(k + "_sha256")
+
+
 def compare(request: dict, report: dict, original: dict) -> dict:
     """Compare recorded target checks with the approved original behavior."""
     wire.require(
@@ -106,14 +132,15 @@ def compare(request: dict, report: dict, original: dict) -> dict:
     # v24: the original ran each check twice. What it printed differently by itself is set aside, and listed.
     twice = "original_test_runs" in request["capture_plan"]["runner"]["limits"]
     again = wire.second_runs(original) if twice else {}
+    one_place = "helper_cmake_places" in request["capture_plan"]["runner"]["limits"]
     rows = []
     for check in checks:
         old, current = expected[check["name"]], actual.get(check["name"])
         wire.require(old["stdin"] == check["inputs"]["stdin"], "Frozen stdin changed.")
         if check["command"][0] == "{ctest}":
-            left, right = _suite(original, check["name"], request["phase"] == "target-check"), _suite(
-                report, check["name"], request["phase"] == "target-check"
-            )
+            portable = request["phase"] == "target-check"
+            left = _suite(original, check["name"], portable, one_place)
+            right = _suite(report, check["name"], portable, one_place)
             fields = dict(
                 inventory=bool(
                     left and right and left["names"] == right["names"] and left["inventory"] == right["inventory"]
@@ -131,6 +158,7 @@ def compare(request: dict, report: dict, original: dict) -> dict:
                     and not current.get("reason")
                     and current.get("child_reaped") is True
                     and current[k] == old[k]
+                    and _as_written(old, current, k)
                 )
                 for k in ("stdout", "stderr", "exit_code")
             }
@@ -158,7 +186,8 @@ def compare(request: dict, report: dict, original: dict) -> dict:
             if request["phase"] == "target-check"
             else ""
         )
-        + (" What the original printed differently on its own second run is set aside." if twice else ""),
+        + (" What the original printed differently on its own second run is set aside." if twice else "")
+        + (CMAKE_ONE_PLACE if one_place else ""),
         checks=rows,
         matched=bool(rows) and all(r["matched"] for r in rows),
     )

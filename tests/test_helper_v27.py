@@ -45,27 +45,48 @@ BEYOND_ASCII = "naïve — Ёж 日本"
 RESULTS = "existing_ctest_suite-junit.xml"
 
 
+# The files of v27 as the branch that made it holds them (pull request 22), which is what is installed.
+RELEASED_V27 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "cb49623422a427abd81cdb661dbaa42591027546648171227b9c533b8c9e06b5",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "959953ab77d4350946c351b8cff5de27c11e1d7fe860c99c9c49b9422a59fa89",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
+
+
 class TheRelease(unittest.TestCase):
-    def test_v27_is_new_and_v26_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V27)
-        self.assertNotIn(V27, worker.ARCHIVES)
+    def test_v27_and_v26_are_archives_and_v27_is_kept_exactly_as_it_was_released(self):
+        """When this was written v27 was the newest helper. v28 came after it, so v27 is an archive too."""
+        from mission_control_next.storage.identities import sha256
+
+        self.assertIn(V27, worker.ARCHIVES)
         self.assertIn(V26, worker.ARCHIVES)
+        self.assertEqual(released(V27).WORKER_RELEASE, V27)
+        files = worker.bundle("owner/repo", release=V27)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, RELEASED_V27)
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V27)
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
 
     def test_no_limit_changed_and_a_request_made_for_v26_is_the_request_v27_reads(self):
-        before = released(V26)
-        self.assertEqual(before.LIMITS, wire.LIMITS)
+        before, v27 = released(V26), released(V27)
+        self.assertEqual(before.LIMITS, v27.LIMITS)
         _, files, config, _ = fixtures()[0]
-        for rules, other in ((before, wire), (wire, before)):
+        for rules, other in ((before, v27), (v27, before)):
             request = a_request(rules, files, config, SUITE + RUN, LINUX)
             other.validate(request, historical=False)
+            self.assertEqual(v27.approved_steps(request), before.approved_steps(request))
+            # A later helper's app still reads the request, with the limits it was made for.
+            wire.validate(request)
             self.assertEqual(wire.approved_steps(request), before.approved_steps(request))
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.LIMITS, wire.LIMITS)
 
     def test_two_files_of_the_helper_changed_and_one_of_them_only_in_its_name(self):
-        old, new = worker.bundle("owner/repo", release=V26), worker.bundle("owner/repo")
+        old, new = worker.bundle("owner/repo", release=V26), worker.bundle("owner/repo", release=V27)
         self.assertEqual(sorted(old), sorted(new))
         changed = sorted(name for name in new if new[name] != old[name])
         self.assertEqual(changed, ["backend/app/project_ci.py", "tools/ci/project_execution.py"])

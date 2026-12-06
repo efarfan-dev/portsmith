@@ -195,8 +195,9 @@ class WithTheOriginalsSecondRun(unittest.TestCase):
 
 class EarlierResultsReadAsTheyDid(unittest.TestCase):
     def test_new_results_are_made_under_rules_that_leave_the_times_out_as_v6_does(self):
-        """v7 is v6 with one thing more (test_build_folder). For these lines it says what v6 says."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "our-build-folder-is-one-place-v7")
+        """v7 is v6 with one thing more (test_build_folder), and v8 is v7 with one more (test_helper_v28). For
+        these lines the newest rules say what v6 says."""
+        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
         for pairs in ({"chrono-test": (X64, ARM64)}, {"t": ("sum 19\n" + X64, "sum 20\n" + ARM64)}, {"t": (X64, X64)}):
             with self.subTest(list(pairs)):
                 now = compared(pairs, rules=outcomes.OUTPUT_RULES)

@@ -150,11 +150,19 @@ _TEST_TIMES_RULES = "google-test-times-are-not-compared-v6"
 # compared. Everything else in the line is, and so is every other line. The checks concerned are listed
 # (`source_folder`) with the two folders (`folders`), so the result can be read again as it was made.
 _FOLDER_RULES = "our-build-folder-is-one-place-v7"
-_TIMES_LEFT_OUT = (_TEST_TIMES_RULES, _FOLDER_RULES)
+# The same comparison as v7, with one thing more. Since helper v27 a byte of CTest's results that is not
+# UTF-8 is kept as its number, and since v28 so is such a byte in what any step prints: `\x81`. Two
+# different bytes then read as "\x81" against "\x82", and v4 would name that a difference only in numbers.
+# It is not one a person can weigh as a number: the two machines printed different bytes. Under v8 the two
+# digits of a byte kept this way are not a number. Every other number in the line is one, as before. A
+# result made under v7 reads as it was made.
+_BYTES_RULES = "a-kept-byte-is-not-a-number-v8"
+_FOLDER_ONE_PLACE = (_FOLDER_RULES, _BYTES_RULES)
+_TIMES_LEFT_OUT = (_TEST_TIMES_RULES, *_FOLDER_ONE_PLACE)
 _SECOND_RUN = (_SELF_RULES, *_TIMES_LEFT_OUT)
 _NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, *_SECOND_RUN)
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
-OUTPUT_RULES = _FOLDER_RULES
+OUTPUT_RULES = _BYTES_RULES
 # The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
 # Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
 # by an earlier helper is never larger than that, and is read as it was.
@@ -356,15 +364,19 @@ def _with_folder_of(reference: tuple, output: tuple, folders: tuple) -> tuple:
 
 
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+# v8: a number does not begin inside a byte kept as its number (`\x81`, two digits of sixteen after `\x`).
+_NUMBER_OUTSIDE_A_KEPT_BYTE = re.compile(r"(?<!\\x)(?<!\\x[0-9a-f])[0-9]+(?:\.[0-9]+)?")
 NUMBER_LINES = 3
 
 
-def numbers_only(left: tuple, right: tuple) -> list:
+def numbers_only(left: tuple, right: tuple, rules: Optional[str] = None) -> list:
     """The first lines that differ, when two outputs differ only in the numbers they print ([] otherwise).
 
     Exit status equal, the same lines in the same order, and each line the same once every number in it
-    is set aside. Only lines are given back, at most three, each cut to 160 characters.
+    is set aside. Only lines are given back, at most three, each cut to 160 characters. Under v8 a byte
+    kept as its number is not a number.
     """
+    number = _NUMBER_OUTSIDE_A_KEPT_BYTE if rules == _BYTES_RULES else _NUMBER
     if left == right or left[2] != right[2]:
         return []
     lines = []
@@ -379,7 +391,7 @@ def numbers_only(left: tuple, right: tuple) -> list:
         for x, y in zip(first, second):
             if x == y:
                 continue
-            if _NUMBER.split(x) != _NUMBER.split(y):
+            if number.split(x) != number.split(y):
                 return []
             lines.append([x.rstrip("\r\n")[:160], y.rstrip("\r\n")[:160]])
     return lines[:NUMBER_LINES]
@@ -417,7 +429,7 @@ def compare_outputs(
     timed = []
     foldered = []
     found = None
-    if rules == _FOLDER_RULES and isinstance(folders, (list, tuple)) and len(folders) == 2:
+    if rules in _FOLDER_ONE_PLACE and isinstance(folders, (list, tuple)) and len(folders) == 2:
         found = tuple(_folder_pattern(folder) for folder in folders)
         found = found if all(found) else None
     if rules in _TIMES_LEFT_OUT and by_ctest:
@@ -455,7 +467,7 @@ def compare_outputs(
         result["source_folder"] = foldered
         result["folders"] = list(folders)
     if rules in _NUMBERS_SHOWN:
-        shown = {name: numbers_only(left[name], right[name]) for name in different}
+        shown = {name: numbers_only(left[name], right[name], rules) for name in different}
         if any(shown.values()):
             result["numbers_only"] = {name: lines for name, lines in shown.items() if lines}
     if rules:
