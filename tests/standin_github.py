@@ -311,8 +311,15 @@ class StandInGitHub(GitHub):
             files=self.binding["worker"]["files"],
         )
 
+    # For checks of what Portsmith does when GitHub does not answer: a function given this stand-in and
+    # what is asked (route, data, method), which returns the failure to raise, or None to answer as usual.
+    trouble = None
+
     def api(self, route, *, data=None, raw=False, limit=8 * 1048576, method=None):
         """Serve the recorded GitHub behavior expected by the build operation under test."""
+        failure = self.trouble(route, data, method) if self.trouble else None
+        if failure:
+            raise failure
         workflow = Path(wire.WORKFLOW).name
         if route == "git/blobs":
             raw_file = base64.b64decode(data["content"])
