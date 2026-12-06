@@ -681,6 +681,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks build helper v28: the CMake the helper installs is one place in a test's command, a step may print bytes that are not UTF-8, and a byte kept as its number is not a number. [`test_helper_v28.py`](../tests/test_helper_v28.py)
 - Checks build helper v29: on a Mac the helper's folder is one folder by either of its two names. [`test_helper_v29.py`](../tests/test_helper_v29.py)
 - Checks build helper v30: valgrind can be installed on the Linux build machines for a check, only when a person chooses it and only there. [`test_helper_v30.py`](../tests/test_helper_v30.py)
+- Checks that a new check's report says what stopped each run in the check's own words, and that an earlier check keeps its report. [`test_report_says_why.py`](../tests/test_report_says_why.py)
 - Checks remote execution contracts with the GitHub stand-in. [`test_remote_build.py`](../tests/test_remote_build.py)
 - Checks that a question GitHub does not answer is asked again, and that what starts a build is never sent twice. [`test_github_asked_again.py`](../tests/test_github_asked_again.py)
 - Checks what only the target computer's compiler would say, with three sets of known bugs. [`test_platform_differences.py`](../tests/test_platform_differences.py)

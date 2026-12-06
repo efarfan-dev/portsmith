@@ -74,17 +74,27 @@ def with_exe(linux, windows=TESTS):
     importlib.util.find_spec("reportlab"),
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
-class AsSpanLite(lacks.GoingOnWithoutThem):
+class AsSpanLite(unittest.TestCase):
     """The original lacks a test, a person goes on without it, and the Windows run differs only in the .exe,
     which the person accepted when approving it."""
 
-    def finished(self, script=None, accept=("program_suffix",)):
-        self.settle(script or with_exe(TESTS[:-1]))
+    setUp = lacks.GoingOnWithoutThem.setUp
+    status = lacks.GoingOnWithoutThem.status
+    decide = lacks.GoingOnWithoutThem.decide
+    settle = lacks.GoingOnWithoutThem.settle
+    records = lacks.GoingOnWithoutThem.records
+
+    def on_to_the_target(self, accept):
+        """Go on without the tests just found missing, and take the check to the end of its next target run."""
         self.decide("baseline_without_missing_tests")
         self.settle()
         self.decide("keep_after_analysis")
         self.decide("test", options={"accept_if_only": list(accept)} if accept else None)
         return self.settle()
+
+    def finished(self, script=None, accept=("program_suffix",)):
+        self.settle(script or with_exe(TESTS[:-1]))
+        return self.on_to_the_target(accept)
 
     def root(self):
         return journey.journal.get(self.workspace, self.run_id, "journey")
@@ -186,6 +196,47 @@ class AsSpanLite(lacks.GoingOnWithoutThem):
         self.assertEqual(report["stopped"][last]["went_on"], [])
         self.assertEqual([run["passed"] for run in report["runs"]], [False, True, False], "what ran is as recorded")
 
+    def test_as_span_lite_both_stops_are_told_each_with_what_the_person_chose(self):
+        """Each system lacks a test the other has. The check stops at the original, then at the target, and
+        finishes with the tests both have and the .exe accepted: five runs, as span-lite's real check."""
+        on_linux = [name for name in TESTS if name != "t05"]
+        on_windows = [name for name in TESTS if name != "t02"]
+        value = self.finished(with_exe(on_linux, on_windows))
+        self.assertEqual(value["state"]["stage"], "attention", "the target lacks a test too")
+        value = self.on_to_the_target(("program_suffix",))
+        self.assertEqual(value["state"]["stage"], "complete")
+        text = self.text(value)
+        self.assertEqual(
+            self.section(text, answer_first.ON_THE_WAY),
+            [
+                STOPPED,
+                "A person then chose to go on without t05.",
+                "Target tests on Windows x64 did not pass. The plan names t02, and CTest on the target has no test "
+                "of that name. The 3 it has all passed.",
+                "A person then chose to go on without t02.",
+            ],
+        )
+        ran = [re.sub(r" GitHub run \d+\.$", "", line) for line in self.section(text, "What ran")]
+        self.assertEqual(
+            ran,
+            [
+                "1. Original baseline on Linux x86-64: stopped, 4 checks: this machine has no test named t05.",
+                "2. Original baseline on Linux x86-64: passed, 4 checks.",
+                "3. Target tests on Windows x64: stopped, 3 checks: this machine has no test named t02.",
+                "4. Original baseline on Linux x86-64: passed, 3 checks.",
+                "5. Target tests on Windows x64: every test passed, 3 checks; only the .exe on test programs differs, "
+                "accepted.",
+            ],
+        )
+        rows = [" ".join(line.split()) for line in self.section(text, "Each check")]
+        self.assertEqual(rows[1:4], [name + " Passed Passed printed the same" for name in ("t01", "t03", "t04")])
+        self.assertEqual(
+            rows[4:],
+            [name + " left out left out not compared: left out at a person's choice" for name in ("t05", "t02")],
+        )
+        self.assertNotIn("Why", text)
+        self.assertFalse([line for line in text if GENERAL in line])
+
     # ---- what must not be said ----
 
     def test_a_check_that_stops_and_is_not_gone_on_with_says_why_and_no_choice(self):
@@ -269,7 +320,11 @@ class ThePieces(unittest.TestCase):
             plain(named), "The ZIP contains the original source. 2 of 6 checks in the project's own tests failed."
         )
         self.assertEqual(plain("Only numbers differ in existing_ctest_suite; x."), "Only numbers differ; x.")
-        self.assertEqual(plain("It differs in existing_ctest_suite_2."), "It differs in existing_ctest_suite_2.", "another name is left alone")
+        self.assertEqual(
+            plain("It differs in existing_ctest_suite_2."),
+            "It differs in existing_ctest_suite_2.",
+            "another name is left alone",
+        )
         twice = (
             "The ZIP contains the original source. Only its line endings (\\r\\n against \\n) differ in hello; every "
             "check passed. A said before the run that a difference only in its line endings is accepted. The target "
