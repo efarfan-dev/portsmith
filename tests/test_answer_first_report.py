@@ -331,7 +331,7 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         # for one of the first.
         with patch.object(journey_report, "_answers", wraps=journey_report._answers) as read:
             self.paragraphs(value)
-        self.assertEqual(read.call_count, 1 if self.STARTED_WITH == answer_first.FORMAT else 0)
+        self.assertEqual(read.call_count, 0 if self.STARTED_WITH == answer_first.FIRST_FORMAT else 1)
         self.assertIn(" was asked; the provider reported ", asked[0])
         self.assertTrue(asked[0].endswith(self.SAYS_ANSWER), asked[0])
 
@@ -370,6 +370,7 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         versions = {
             "answer-first-v1": "journey-report-v11-answer-first",
             "answer-first-v2": "journey-report-v12-says-why",
+            "answer-first-v3": "journey-report-v13-says-the-choice",
         }
         self.assertEqual(journey_report.generator(root, value), versions[self.STARTED_WITH])
 
@@ -402,6 +403,20 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         again = start()["root"]
         self.assertEqual(again["id"], first["id"])
         self.assertEqual(len(journey.roots(self.workspace, project["project"]["id"])), 1)
+
+
+class TheReportOfACheckOfTheSecondFormat(TheReportOfAWholeCheck):
+    """Every whole check above, started under the second format. In these checks it says what the third
+    does: the two differ only for a run that stopped for want of a program (test_report_says_why)."""
+
+    STARTED_WITH = answer_first.SECOND_FORMAT
+
+    def test_it_is_the_second_format(self):
+        self.repaired()
+        root = journey.journal.get(self.workspace, self.run_id, "journey")
+        self.assertEqual(root["document"]["report"], "answer-first-v2")
+        self.assertTrue(answer_first.says_why(root))
+        self.assertFalse(answer_first.says_the_choice(root))
 
 
 class TheReportOfACheckOfTheFirstFormat(TheReportOfAWholeCheck):

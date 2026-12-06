@@ -83,8 +83,9 @@ The whole checks in it need the clang compiler and the app's installed packages,
   (kernel, processor, library folders, a process number), so what they print differs between the two
   machines. A person cannot accept that difference today.
 
-So v30 does what it was made for, and a check with tests under valgrind still cannot finish: valgrind's own
-lines need a comparison rule.
+So v30 did what it was made for, and such a check still could not finish. Valgrind's own lines needed a
+comparison rule, and have one since that day ([Valgrind's own lines](valgrinds-own-lines.md)). **Run again
+with it, the same check finished**: "All 6 checks matched on Linux ARM64" (3 builds).
 
 The rest ran on one computer, where the stand-in GitHub runs the helper's own code. Nothing was installed.
 
@@ -117,8 +118,7 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 
 ## What is not proven
 
-- **More than one real run**, and a check with valgrind that finishes: see above.
-- **A rule for valgrind's own lines.** Not written.
+- **More than one library.** xml.c ran twice; the second time its check finished.
 - **Linux ARM64 beyond xml.c.** There is a known report of wrong rounding under valgrind on ARM64; a test
   that depends on exact rounding could differ for that reason. xml.c's tests passed there.
 - **Which version is installed.** It is whatever Ubuntu's archive has; two runs weeks apart could get
