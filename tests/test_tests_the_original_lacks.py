@@ -328,6 +328,29 @@ class TheTargetLacksATest(unittest.TestCase):
         self.assertEqual(done["recorded_outcome"]["tests_left_out"]["tests"], ["t05", "t02"])
         self.assertEqual(done["tests_left_out"]["choices"], [dict(tests=["t05"]), dict(tests=["t02"], where="target")])
 
+    def test_two_people_who_each_left_a_test_out_are_both_named(self):
+        """As span-lite on real machines: one person pressed the button in the page, another answered the
+        second stop. The result named only the second."""
+        on_linux = [name for name in TESTS if name != "t05"]
+        on_windows = [name for name in TESTS if name != "t02"]
+        self.settle(machines(on_linux, on_windows))
+        value = self.status()
+        journey.decide(
+            self.workspace, self.run_id, value["decision_hash"], "baseline_without_missing_tests", "Ada", defer=True
+        )
+        self.to_the_end()
+        self.decide("baseline_without_missing_tests")
+        done = self.to_the_end()
+        self.assertEqual(
+            done["recorded_outcome"]["tests_left_out"], dict(tests=["t05", "t02"], chosen_by="Ada and " + PERSON)
+        )
+        again = self.status()
+        self.assertEqual(again["tests_left_out"]["actor"], "Ada and " + PERSON)
+
+    def test_a_bare_record_of_a_run_is_read_without_complaint(self):
+        """Some self-tests, and perhaps a caller one day, hand over a run that names no check at all."""
+        self.assertEqual(journey._tests_the_target_lacks(Path("."), {"id": "run"}, dict(passed=False), None), {})
+
     def test_no_offer_at_the_target_for_anything_else(self):
         for label, script in {
             "a test the target has failed": machines(TESTS, TESTS[:-1], failing=["t02"]),

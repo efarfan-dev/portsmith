@@ -184,6 +184,50 @@ class AQuestionIsAskedAgain(unittest.TestCase):
                     self.ask(failure(said))
                 self.assertEqual((self.asked(), self.waits()), (1, []))
 
+    def test_a_log_that_is_not_there_yet_is_asked_for_again(self):
+        """GitHub answers "not found" for the log of a run it has just called finished, until the log is
+        there. On 5 December 2026 a check of libyaml stopped on that, seconds after its run ended."""
+        self.client.logs_by_run[7] = "PROJECT_EVIDENCE x\n"
+        self.client.trouble = failing(QUESTIONS["the run's log"], failure(b"gh: Not Found (HTTP 404)\n"))
+        with self.assertLogs("mission_control_next.github", "WARNING") as log:
+            self.assertIn(b"PROJECT_EVIDENCE x", self.client.logs(7))
+        self.assertEqual((self.asked(), self.waits()), (2, [2]))
+        self.assertEqual(
+            [record.getMessage() for record in log.records],
+            [
+                "GitHub does not have it yet (GitHub API retrieval, HTTP 404). Asking again in 2 seconds; "
+                "what starts a build is never repeated."
+            ],
+        )
+
+    def test_a_log_that_never_comes_is_asked_for_three_more_times_and_then_the_answer_stands(self):
+        self.client.logs_by_run[7] = "x\n"
+        last = failure(b"gh: Not Found (HTTP 404)\n")
+        self.client.trouble = failing(QUESTIONS["the run's log"], *[failure(b"gh: Not Found (HTTP 404)\n")] * 3, last)
+        with self.assertRaises(account.GitHubOperationError) as stopped:
+            self.client.logs(7)
+        self.assertIs(stopped.exception, last)
+        self.assertIn("unavailable or hidden by permissions (exit 1, HTTP 404)", str(stopped.exception))
+        self.assertEqual((self.asked(), self.waits()), (4, [2, 5, 10]))
+
+    def test_only_not_found_and_only_for_the_log(self):
+        self.client.logs_by_run[7] = "x\n"
+        for said in (b"gh: HTTP 401", b"gh: HTTP 403", b"gh: HTTP 410", b"gh: HTTP 422"):
+            with self.subTest(said):
+                self.client.trouble = failing(QUESTIONS["the run's log"], failure(said))
+                self.waited.reset_mock()
+                with self.assertRaises(account.GitHubOperationError):
+                    self.client.logs(7)
+                self.assertEqual((self.asked(), self.waits()), (1, []))
+        for route in ("actions/runs/7", "actions/runs/7/artifacts?per_page=100", "actions/artifacts/9/zip"):
+            with self.subTest(route):
+                self.client.trouble = failing(re.escape(route), failure(b"gh: Not Found (HTTP 404)\n"))
+                self.waited.reset_mock()
+                with self.assertRaises(account.GitHubOperationError):
+                    self.client.read(route)
+                self.assertEqual((self.asked(), self.waits()), (1, []))
+        self.assertFalse(failure(b"gh: Not Found (HTTP 404)\n").may_pass, "a 404 by itself is still final")
+
     def test_any_other_fault_is_not_asked_again(self):
         with self.assertRaisesRegex(ValueError, "not GitHub's"):
             self.ask(ValueError("not GitHub's"))
@@ -281,6 +325,28 @@ class InAWholeRun(unittest.TestCase):
                 self.assertEqual(self.client.dispatches, 1, "one build, sent once")
                 self.assertEqual(self.waits(), [2])
 
+    def test_a_log_that_is_not_there_at_first_changes_nothing(self):
+        clean = self.start()
+        self.setUp()
+        trouble = failing(QUESTIONS["the run's log"], failure(b"gh: Not Found (HTTP 404)\n"))
+        value = self.start(trouble)
+        self.assertEqual(len(trouble.asked), 2, "it was asked for, it was not there, and it was asked for again")
+        self.assertEqual(remote.results(value), self.PASSED)
+        self.assertEqual(value["state"]["stage"], clean["state"]["stage"])
+        self.assertEqual((self.client.dispatches, self.waits()), (1, [2]))
+
+    def test_anything_else_that_is_not_found_stops_the_run_at_once(self):
+        for name, route in QUESTIONS.items():
+            if name == "the run's log":
+                continue
+            with self.subTest(name):
+                self.setUp()
+                trouble = failing(route, failure(b"gh: Not Found (HTTP 404)\n"))
+                with self.assertRaises(account.GitHubOperationError):
+                    self.start(trouble)
+                self.assertEqual((len(trouble.asked), self.waits()), (1, []))
+                self.assertLessEqual(self.client.dispatches, 1)
+
     def test_a_question_that_keeps_failing_stops_the_run_and_taking_it_up_again_sends_nothing(self):
         trouble = failing(RUN_BY_ITS_NUMBER, failure(), failure(), failure(), failure())
         with self.assertRaises(account.GitHubOperationError) as stopped:
@@ -319,6 +385,17 @@ class InAWholeRun(unittest.TestCase):
                 self.assertEqual(remote.results(value), self.PASSED)
                 self.assertEqual((self.client.dispatches, self.client.fetches, len(self.client.blobs)), (1, 1, 1))
                 self.assertEqual(self.client.refs, {}, "the stored copy was removed once the results were collected")
+
+    def test_storing_a_large_request_is_not_done_again_when_github_says_not_found(self):
+        """ "Not found" may pass for a run's log only. For storing a request it is about the repository."""
+        for name, route in (("the file", r"^git/blobs$"), ("its folder", r"^git/trees$"), ("its name", r"^git/refs$")):
+            with self.subTest(name):
+                self.setUp()
+                trouble = failing(route, failure(b"gh: Not Found (HTTP 404)\n"))
+                with self.assertRaises(account.GitHubOperationError):
+                    self.start(trouble, large=True)
+                self.assertEqual((len(trouble.asked), self.waits()), (1, []))
+                self.assertEqual(self.client.dispatches, 0)
 
     def test_a_large_request_whose_send_fails_is_not_stored_or_sent_again(self):
         trouble = failing(THE_SEND, failure())

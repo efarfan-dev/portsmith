@@ -1652,7 +1652,7 @@ def _tests_the_target_lacks(workspace: Path, root: Any, result: Any, plan: Any) 
         or result.get("evidence_failure")
         or result.get("membership_error")
         or sanitizer_stopped(result, "target")
-        or root["document"].get("comparison_parent")
+        or (root.get("document") or {}).get("comparison_parent")
         or not (plan or {}).get("own_tests_only")
     ):
         return {}
@@ -1708,7 +1708,8 @@ def _say_tests_not_there(
     if without:
         value["tests_left_out"] = dict(
             record=without[-1]["id"],
-            actor=without[-1]["document"]["actor"],
+            # Everyone who left tests out, in order, each once: two stops may be answered by two people.
+            actor=" and ".join(dict.fromkeys(r["document"]["actor"] for r in without)),
             tests=[test for r in without for test in r["document"]["tests_not_there"]["tests"]],
             # Each choice by itself, with the program its tests needed when that was the reason.
             choices=[
