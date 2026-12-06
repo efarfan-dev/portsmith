@@ -329,7 +329,7 @@ class WhatIsSetAside(unittest.TestCase):
         self-test here runs under v5 by name and under the newest rules, and must read the same: none of their
         outputs has such a line or names that folder. Nor does any hold a byte kept as its number, which v8
         does not take for a number."""
-        self.assertEqual(outcomes.OUTPUT_RULES, "a-kept-byte-is-not-a-number-v8")
+        self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         cases = (
             ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}),
             ({"queue": self.FIRST}, {"queue": self.FIRST}, {"queue": self.THERE}),

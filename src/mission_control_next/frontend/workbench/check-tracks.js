@@ -100,12 +100,15 @@ export function checkPairs(value, readCases=namedChecks) {
   const testTimes=new Set(outputProof?.test_times || []);
   // Checks that printed the name of the folder the build ran in, which differs by machine and was not compared.
   const sourceFolder=new Set(outputProof?.source_folder || []);
+  // Checks that ran under valgrind, whose own report names the machine and was not compared but for its count of errors.
+  const valgrindLines=new Set(outputProof?.valgrind_lines || []);
   return [...names].map(name=>({name,original:original.get(name)||null,target:actual.get(name)||null,
     status:decisions.get(name)||'open',
     ...(endings.has(name) && decisions.get(name)==='different' ? {lineEndings:true} : {}),
     ...(byItself[name]?.length && decisions.get(name)!=='different' ? {byItself:byItself[name]} : {}),
     ...(testTimes.has(name) && decisions.get(name)!=='different' ? {testTimes:true} : {}),
     ...(sourceFolder.has(name) ? {sourceFolder:true} : {}),
+    ...(valgrindLines.has(name) ? {valgrindLines:true} : {}),
     ...(onlySuffix.has(name) && decisions.get(name)==='different' && !(outputProof?.different || []).includes(name) &&
       !(outputProof?.not_kept || []).includes(name) ? {programSuffix:true} : {}),...(a.has(name) || b.has(name) ? {
       input:b.get(name)?.input || a.get(name)?.input || '',
@@ -116,6 +119,14 @@ export const LINE_ENDINGS_LABEL = "Line endings differ";
 export const BY_ITSELF_LABEL = "Matched · part not compared";
 export const TEST_TIMES_LABEL = "Matched · times not compared";
 export const SOURCE_FOLDER_LABEL = "Matched · folder name not compared";
+export const VALGRIND_LINES_LABEL = "Matched · valgrind's report not compared";
+const VALGRIND_LINES = "This check ran under valgrind, which prints its own report beside what the program prints. That report names the machine it ran on (the process, the kernel, the processor), so it was not compared, but for its count of errors, which is the same on both machines.";
+export const VALGRIND_LINES_NOTE = VALGRIND_LINES + " Everything the program itself printed was compared, and is the same.";
+// For a check that counts as different for another reason: valgrind's report is not that reason.
+export const VALGRIND_LINES_ASIDE = VALGRIND_LINES + " It is not why this check counts as different.";
+export function valgrindLinesNote(row) {
+  return row.status === "different" ? VALGRIND_LINES_ASIDE : VALGRIND_LINES_NOTE;
+}
 const SOURCE_FOLDER = "This check printed the name of the folder the build ran in. That folder is Portsmith's and has a different name on each machine, such as “/tmp/mission-control-project” and “C:\\mission-control-project”, so its name was not compared.";
 export const SOURCE_FOLDER_NOTE = SOURCE_FOLDER + " Everything else this check printed was compared, and is the same.";
 // For a check that counts as different for another reason: the folder's name is not that reason.
@@ -132,6 +143,7 @@ export function comparisonWords(row) {
   if (row?.byItself) return BY_ITSELF_LABEL;
   if (row?.testTimes) return TEST_TIMES_LABEL;
   if (row?.sourceFolder && row.status === "matched") return SOURCE_FOLDER_LABEL;
+  if (row?.valgrindLines && row.status === "matched") return VALGRIND_LINES_LABEL;
   return null;
 }
 export const TEST_TIMES_NOTE = "Google Test prints how long each test took, such as “(12 ms)”. Those times differ from run to run, so they were not compared. Everything else this check printed was compared, and is the same.";
@@ -272,6 +284,7 @@ export function createCheckDisplay() {
       if (row.byItself) values.after(el("p", byItselfNote(row)));
       if (row.testTimes) values.after(el("p", TEST_TIMES_NOTE));
       if (row.sourceFolder) values.after(el("p", sourceFolderNote(row)));
+      if (row.valgrindLines) values.after(el("p", valgrindLinesNote(row)));
       if (row.programSuffix) values.after(el("p", PROGRAM_SUFFIX_NOTE));
       reader.scrollTop = 0;
     }

@@ -1,7 +1,7 @@
 /* Opens Workbench's check report with recorded cases and evidence links. */
 import { commonField, outputField } from "./check-observations.js";
 import { evidenceDialog } from "./evidence-dialog.js";
-import { checkPairs, checkSummary, targetCheckFailed, comparisonWords, LINE_ENDINGS_NOTE, byItselfNote, TEST_TIMES_NOTE, sourceFolderNote, PROGRAM_SUFFIX_NOTE } from "./check-tracks.js";
+import { checkPairs, checkSummary, targetCheckFailed, comparisonWords, LINE_ENDINGS_NOTE, byItselfNote, TEST_TIMES_NOTE, sourceFolderNote, valgrindLinesNote, PROGRAM_SUFFIX_NOTE } from "./check-tracks.js";
 import { icon } from "../shared/icons.js";
 import { el, link } from "../shared/ui.js";
 
@@ -82,6 +82,7 @@ function outputPair(column, row, comparison) {
   if (row.byItself) group.append(el("p", byItselfNote(row)));
   if (row.testTimes) group.append(el("p", TEST_TIMES_NOTE));
   if (row.sourceFolder) group.append(el("p", sourceFolderNote(row)));
+  if (row.valgrindLines) group.append(el("p", valgrindLinesNote(row)));
   if (row.programSuffix) group.append(el("p", PROGRAM_SUFFIX_NOTE));
   return group;
 }

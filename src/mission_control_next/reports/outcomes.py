@@ -158,12 +158,22 @@ _FOLDER_RULES = "our-build-folder-is-one-place-v7"
 # digits of a byte kept this way are not a number. Every other number in the line is one, as before. A
 # result made under v7 reads as it was made.
 _BYTES_RULES = "a-kept-byte-is-not-a-number-v8"
-_FOLDER_ONE_PLACE = (_FOLDER_RULES, _BYTES_RULES)
+# The same comparison as v8, with one thing more. A test that a project runs under valgrind prints
+# valgrind's own report beside what the program prints. That report names the machine: the process, the
+# kernel, the processor, the folders its libraries are in. On 6 December 2026 all six of xml.c's tests passed
+# on Linux x64 and on Linux ARM64, two of them under valgrind for the first time, and the check stopped for
+# those lines. Under v9, for a test that CTest ran, valgrind's own lines are not compared, but for one: its
+# count of errors, which must be the same on both machines. What the program itself prints is compared as
+# before. The checks concerned are listed (`valgrind_lines`). A result made under v8 reads as it was made.
+_VALGRIND_RULES = "valgrinds-own-lines-are-not-compared-v9"
+_VALGRIND_SET_ASIDE = (_VALGRIND_RULES,)
+_BYTES_NOT_NUMBERS = (_BYTES_RULES, *_VALGRIND_SET_ASIDE)
+_FOLDER_ONE_PLACE = (_FOLDER_RULES, *_BYTES_NOT_NUMBERS)
 _TIMES_LEFT_OUT = (_TEST_TIMES_RULES, *_FOLDER_ONE_PLACE)
 _SECOND_RUN = (_SELF_RULES, *_TIMES_LEFT_OUT)
 _NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, *_SECOND_RUN)
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
-OUTPUT_RULES = _BYTES_RULES
+OUTPUT_RULES = _VALGRIND_RULES
 # The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
 # Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
 # by an earlier helper is never larger than that, and is read as it was.
@@ -291,6 +301,51 @@ def _times_as(reference: Any, text: Any) -> Any:
     return "".join(a if a != b and _only_its_time_differs(a, b) else b for a, b in zip(theirs, ours))
 
 
+# One line of valgrind's own. "==123== " begins what it reports and "--123-- " what it tells when asked to
+# say more (-v); the number is the process. A line that is only the mark is one too.
+_VALGRIND_LINE = re.compile(r"(?:==[0-9]+==|--[0-9]+--)(?: |\r?\n|\Z)")
+# The one line of its that is compared: how many errors it found, from how many places.
+_VALGRIND_ERRORS = re.compile(r"==[0-9]+== (ERROR SUMMARY: .*?)\s*\Z", re.S)
+
+
+def _apart_from_valgrind(text: str) -> tuple:
+    """(the lines that are not valgrind's own, how many are, what it says of its count of errors each time)."""
+    own, theirs, errors = [], 0, []
+    for line in text.splitlines(keepends=True):
+        if not _VALGRIND_LINE.match(line):
+            own.append(line)
+            continue
+        theirs += 1
+        counted = _VALGRIND_ERRORS.match(line)
+        if counted:
+            errors.append(counted[1])
+    return own, theirs, errors
+
+
+def _valgrind_as(reference: Any, text: Any) -> Any:
+    """`text`, with valgrind's own lines as `reference` has them.
+
+    Only where both hold such lines, each says how many errors it found, and the two say the same. What the
+    program itself printed is then put, line for line and as `text` has it, where `reference` has its own
+    lines, so every other difference is still there. Where the two do not hold the same number of the
+    program's own lines, or valgrind's counts differ, `text` is left as it was printed.
+    """
+    if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
+        return text
+    theirs, _, counted_there = _apart_from_valgrind(reference)
+    ours, _, counted_here = _apart_from_valgrind(text)
+    # A report that does not say its count, or is on one machine only, has no count to agree on.
+    if not counted_there or counted_there != counted_here or len(theirs) != len(ours):
+        return text
+    left = iter(ours)
+    return "".join(line if _VALGRIND_LINE.match(line) else next(left) for line in reference.splitlines(keepends=True))
+
+
+def _with_valgrind_of(reference: tuple, output: tuple) -> tuple:
+    """What a check printed (`output`), with valgrind's own lines as `reference` printed them."""
+    return (*(_valgrind_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
+
+
 def _with_times_of(reference: tuple, output: tuple) -> tuple:
     """What a check printed (`output`), with Google Test's times as `reference` printed them."""
     return (*(_times_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
@@ -377,7 +432,7 @@ def numbers_only(left: tuple, right: tuple, rules: Optional[str] = None) -> list
     is set aside. Only lines are given back, at most three, each cut to 160 characters. Under v8 a byte
     kept as its number is not a number.
     """
-    number = _NUMBER_OUTSIDE_A_KEPT_BYTE if rules == _BYTES_RULES else _NUMBER
+    number = _NUMBER_OUTSIDE_A_KEPT_BYTE if rules in _BYTES_NOT_NUMBERS else _NUMBER
     if left == right or left[2] != right[2]:
         return []
     lines = []
@@ -424,11 +479,15 @@ def compare_outputs(
     `folders` names the folder the build helper worked in on the original and on the target, as each run's
     request has it. Under v7 how that folder is named in a line of such a test is not compared, and a test
     in which it differed is listed under `source_folder`, with `folders`.
+
+    Under v9 valgrind's own lines in what such a test printed are not compared, but for its count of errors,
+    and a test in which they differed is listed under `valgrind_lines`.
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
     timed = []
     foldered = []
+    under_valgrind = []
     found = None
     if rules in _FOLDER_ONE_PLACE and isinstance(folders, (list, tuple)) and len(folders) == 2:
         found = tuple(_folder_pattern(folder) for folder in folders)
@@ -438,6 +497,12 @@ def compare_outputs(
         for name in names:
             if name not in by_ctest or name not in left or name not in right:
                 continue
+            if rules in _VALGRIND_SET_ASIDE:
+                # First of the three: it puts the lines back in step, which the two after it need.
+                target = _with_valgrind_of(left[name], right[name])
+                if target != right[name]:
+                    under_valgrind.append(name)
+                    right[name] = target
             if found:
                 target = _with_folder_of(left[name], right[name], found)
                 if target != right[name]:
@@ -467,6 +532,8 @@ def compare_outputs(
     if foldered:
         result["source_folder"] = foldered
         result["folders"] = list(folders)
+    if under_valgrind:
+        result["valgrind_lines"] = under_valgrind
     if rules in _NUMBERS_SHOWN:
         shown = {name: numbers_only(left[name], right[name], rules) for name in different}
         if any(shown.values()):
@@ -513,6 +580,19 @@ def _said_of_folder(proof: dict) -> str:
     return (
         f"{named[0]}{more} printed the name of the folder the build ran in, which is a different folder on each "
         "machine. That name was not compared. "
+    )
+
+
+def _said_of_valgrind(proof: dict) -> str:
+    """One sentence, with a space after it, for a result that set valgrind's own lines aside ("" for any other
+    result, so every other detail reads as it did)."""
+    named = proof.get("valgrind_lines") or []
+    if not named:
+        return ""
+    more = f" and {len(named) - 1} more" if len(named) > 1 else ""
+    return (
+        f"{named[0]}{more} ran under valgrind, whose own report names the machine it ran on. That report was "
+        "not compared, but for its count of errors, which is the same on both. "
     )
 
 
@@ -645,6 +725,7 @@ def describe(
                 _said_of_itself(proof, original_name, target_name)
                 + _said_of_times(proof)
                 + _said_of_folder(proof)
+                + _said_of_valgrind(proof)
                 + detail
             )
     return dict(
