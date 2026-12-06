@@ -916,6 +916,32 @@ that names a test only Windows has (optional-lite, span-lite), and tests that ne
 The page showed two of cxxopts' tests as "Different" with no reason. That was a fault of the page, found by
 opening the finished check, and is corrected.
 
+## 5 December 2026, night: eight libraries a second time, and the first check to a Mac
+
+**The eight libraries that had finished that afternoon were checked a second time**, from Linux x64 to
+Windows x64 with helper v28, approved the same way, with no model asked (18 builds).
+
+| Library | The second time | The first time |
+| --- | --- | --- |
+| libhydrogen | Matched | The same |
+| cJSON | Finished: only the `.exe` on test programs differs, accepted before the run. Built with Microsoft's compiler and run with the build's libraries, each chosen when offered (4 builds) | The same |
+| libyaml | Finished: only the `.exe` differs, accepted before the run | The same |
+| jansson | Finished: only the `.exe` differs, accepted before the run | The same |
+| argtable3 | Finished: only the `.exe` differs, accepted before the run | The same |
+| termcolor | Finished: only line endings differ, accepted before the run | The same |
+| argparse | Finished: only line endings differ, accepted before the run | The same |
+| Mustache | Finished: only line endings differ, accepted before the run | The same |
+
+**All eight gave the same result twice.** One of them, libyaml, stopped once on the way: seconds after its
+Windows run ended, GitHub answered "not found" (404) to a question about that run. Resumed, the check went on
+from where it was, and nothing was sent again. A 404 is not one of the answers we ask again.
+
+**The first library checked to a Mac stopped for a fault of ours.** libhydrogen, from Linux x64 to macOS ARM64
+with helper v28 (2 builds), built on the Mac, and its one test passed and printed the same. The check
+stopped because the Mac's list of tests named our build folder by its other name: `/tmp/...`, where the
+helper knows it as `/private/tmp/...`. No library with CTest tests could finish a check to a Mac. The check
+said so in words. The fix is build helper v29 (`working-notes/helper-v29.md`).
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of

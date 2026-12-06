@@ -60,7 +60,11 @@ _V26 = dict(_V25, windows_library_folders=32)
 # v28 reads the CMake the build helper installs as one place. A project may start a test with CMake itself,
 # and CTest then lists the full name of our CMake, which is in another folder on each system: two of cxxopts'
 # six tests are started this way, and its check stopped for it on 5 December 2026. It is this many places.
-LIMITS = dict(_V26, helper_cmake_places=1)
+_V28 = dict(_V26, helper_cmake_places=1)
+# v29 knows the build helper's folder on a Mac by both of its names. The helper works in
+# /private/tmp/mission-control-project; /tmp is a link to /private/tmp on every Mac, and CMake and CTest name
+# the folder by the link. libhydrogen, the first library checked to a Mac (5 December 2026), stopped for it.
+LIMITS = dict(_V28, mac_folder_names=2)
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -72,7 +76,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-cmake-one-place-v28'
+WORKER_RELEASE = 'native-mac-folder-one-place-v29'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -992,6 +996,22 @@ def set_aside(first,again,target):
     return shown
 
 
+def mac_short_folder(report):
+    """The other name of the build helper's folder on a Mac: the folder without '/private' before it (/tmp is
+    a link to /private/tmp there, and CMake and CTest name the folder by the link). None for any other report."""
+    plan=report['request']['capture_plan'];workspace=plan['runner']['workspace']
+    if plan['platform']['os']!='macos' or not isinstance(workspace,str):return None
+    return workspace[len('/private'):] if workspace.startswith('/private/tmp/') else None
+
+
+def by_its_full_name(text,workspace,short):
+    """`text` with the helper's folder written by its full name wherever it is named by the link. Only a whole
+    folder name is read: not after a character that can be part of a file's name, and followed by '/', the end,
+    or a character that cannot."""
+    if not short or not isinstance(text,str) or short not in text:return text
+    return re.sub(r'(?<![\w./-])'+re.escape(short)+r'(?=/|$|[^\w.-])',lambda _:workspace,text)
+
+
 HELPER_TOOLS=('cmake','ctest','cpack')
 
 
@@ -1033,7 +1053,7 @@ def observations(report):
     return {s['name']:s for s in stages if s['phase']=='check'}
 
 
-def suite_observation(report,name,portable_paths=False,one_place=False):
+def suite_observation(report,name,portable_paths=False,one_place=False,both_names=False):
     """Normalize only worker workspace paths; test inventory remains frozen."""
     from backend.app.project_suite import suite_result
     p=report['request']['capture_plan'];stages={s['name']:s for s in report['response']['stages']}
@@ -1042,10 +1062,12 @@ def suite_observation(report,name,portable_paths=False,one_place=False):
     tests=decode(listing['stdout'])['tests'];names=[t['name'] for t in tests]
     require(names and len(names)==len(set(names)),'Original/target CTest inventory is empty or ambiguous.')
     cmake=helper_cmake_place(report) if one_place else None
+    short=mac_short_folder(report) if both_names else None
     def relative(value):
         if isinstance(value,str):
             tool=helper_tool(value,cmake)
             if tool:return tool
+            value=by_its_full_name(value,p['runner']['workspace'],short)
             if portable_paths:
                 workspace=p['runner']['workspace'];prefix=workspace.replace('/','\\')
                 if value.startswith(prefix):value=value.replace('\\','/')
@@ -1065,13 +1087,15 @@ def compare_original(request,report,original):
     twice='original_test_runs' in request['capture_plan']['runner']['limits'];again=second_runs(original) if twice else {}
     # v28: the CMake the build helper installs is one place, whatever its folder is called on a machine.
     one_place='helper_cmake_places' in request['capture_plan']['runner']['limits']
+    # v29: on a Mac the helper's folder is the same folder by either of its two names.
+    both_names='mac_folder_names' in request['capture_plan']['runner']['limits']
     require(set(expected)=={c['name'] for c in request['capture_plan']['checks']},'Frozen original input membership changed; no check can be omitted or replaced.')
     for c in request['capture_plan']['checks']:
         old,current=expected[c['name']],actual.get(c['name'])
         require(old.get('stdin')==c['inputs']['stdin'],'Frozen original stdin changed.')
         if c['command'][0]!='{ctest}':require(old['argv'][1:]==c['command'][1:],'Frozen original program arguments changed.')
         if c['command'][0]=='{ctest}':
-            left=suite_observation(original,c['name'],request['phase']=='target-check',one_place);right=suite_observation(report,c['name'],request['phase']=='target-check',one_place)
+            left=suite_observation(original,c['name'],request['phase']=='target-check',one_place,both_names);right=suite_observation(report,c['name'],request['phase']=='target-check',one_place,both_names)
             fields=dict(inventory=bool(left and right and left['names']==right['names'] and left['inventory']==right['inventory']),passed=bool(left and right and left['passed'] and right['passed']))
             rows.append(dict(name=c['name'],matched=all(fields.values()),fields=fields,expected=left,actual=right))
         else:
@@ -1091,4 +1115,4 @@ def compare_original(request,report,original):
             row=dict(name=c['name'],matched=all(fields.values()),fields=fields,inputs=dict(argv=c['command'][1:],stdin=c['inputs']['stdin']),expected={k:old[k] for k in ('stdout','stderr','exit_code')},actual={k:current.get(k) for k in ('stdout','stderr','exit_code','reason','child_reaped')} if current else None)
             if by_itself:row['changes_by_itself']=by_itself
             rows.append(row)
-    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else '')+(' What the original printed differently on its own second run is set aside.' if twice else '')+(" The CMake the build helper installs is one place in a test's command." if one_place else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))
+    return dict(baseline=request['capture_plan']['baseline_reference'],policy='Exact CLI stdout/stderr/exit; existing CTest inventory and structured pass results; no timing comparison.'+(' Native program path/.exe suffix normalized in CTest inventory.' if request['phase']=='target-check' else '')+(' What the original printed differently on its own second run is set aside.' if twice else '')+(" The CMake the build helper installs is one place in a test's command." if one_place else '')+(" On a Mac the build helper's folder is one folder by either of its names." if both_names else ''),checks=rows,matched=bool(rows) and all(r['matched'] for r in rows))

@@ -125,19 +125,39 @@ def whole_check(cls):
     return cls
 
 
-class TheRelease(unittest.TestCase):
-    def test_v28_is_new_and_v27_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V28)
-        self.assertNotIn(V28, worker.ARCHIVES)
-        self.assertIn(V27, worker.ARCHIVES)
-        self.assertEqual(released(V27).WORKER_RELEASE, V27)
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V28)
+# The files of v28 as they were installed in the build repository on 5 December 2026 (commit b14f4704).
+INSTALLED_V28 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "b358d34c480ddab1a0224b876ed61443df1888d0cf9d789b1750b32a1e83759c",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "4b7efb9efe144b349ed3403ab1edfe283626cd1721f4e48a3f1d40db6adcf7a7",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V27).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v27 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(helper_cmake_places=1))
+
+class TheRelease(unittest.TestCase):
+    def test_v28_and_v27_are_archives_and_v28_is_kept_exactly_as_it_was_installed(self):
+        """When this was written v28 was the newest helper. v29 came after it, so v28 is an archive too."""
+        from mission_control_next.storage.identities import sha256
+
+        self.assertIn(V28, worker.ARCHIVES)
+        self.assertIn(V27, worker.ARCHIVES)
+        self.assertEqual(released(V28).WORKER_RELEASE, V28)
+        files = worker.bundle("owner/repo", release=V28)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V28)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
+
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v28 = released(V27).LIMITS, released(V28).LIMITS
+        self.assertEqual({k: v for k, v in with_v28.items() if k in before}, before, "no limit of v27 changed")
+        self.assertEqual({k: v for k, v in with_v28.items() if k not in before}, dict(helper_cmake_places=1))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v28}, with_v28, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v26 or v27 is still known")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
@@ -162,7 +182,7 @@ class TheRelease(unittest.TestCase):
             github.produce(request, 46000000028, github.tests([]), {})
 
     def test_two_files_of_the_helper_changed(self):
-        old, new = worker.bundle("owner/repo", release=V27), worker.bundle("owner/repo")
+        old, new = worker.bundle("owner/repo", release=V27), worker.bundle("owner/repo", release=V28)
         self.assertEqual(sorted(old), sorted(new))
         changed = sorted(name for name in new if new[name] != old[name])
         self.assertEqual(changed, ["backend/app/project_ci.py", "tools/ci/project_execution.py"])
@@ -370,7 +390,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         for side in ("expected", "actual"):
             self.assertEqual(self.first_command(done, side)[0], "{helper-cmake}")
         self.assertEqual(self.first_command(done, "expected"), self.first_command(done, "actual"))
-        self.assertTrue(target["comparison"]["policy"].endswith(verification.CMAKE_ONE_PLACE))
+        self.assertIn(verification.CMAKE_ONE_PLACE, target["comparison"]["policy"])
 
     def test_the_report_keeps_the_real_name_of_each_machines_cmake(self):
         """Nothing is rewritten in what a run recorded: the place is read at comparison only."""

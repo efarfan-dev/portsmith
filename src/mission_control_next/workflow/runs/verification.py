@@ -9,9 +9,13 @@ from mission_control_next.storage.project_store import IntegrityError
 
 # v28: the CMake the build helper installs is one place, whatever its folder is called on a machine.
 CMAKE_ONE_PLACE = " The CMake the build helper installs is one place in a test's command."
+# v29: /tmp is a link to /private/tmp on every Mac, and CMake and CTest name the helper's folder by the link.
+MAC_FOLDER = " On a Mac the build helper's folder is one folder by either of its names."
 
 
-def _suite(report: dict, name: str, portable_paths: bool = False, one_place: bool = False) -> Any:
+def _suite(
+    report: dict, name: str, portable_paths: bool = False, one_place: bool = False, both_names: bool = False
+) -> Any:
     stages = {s["name"]: s for s in report["response"]["stages"]}
     check, listing = stages.get(name), stages.get(name + "-inventory")
     if not check or not listing or listing.get("reason") or listing["exit_code"] or not check.get("ctest_junit"):
@@ -49,12 +53,14 @@ def _suite(report: dict, name: str, portable_paths: bool = False, one_place: boo
     )
     workspace = report["request"]["capture_plan"]["runner"]["workspace"]
     cmake = wire.helper_cmake_place(report) if one_place else None
+    short = wire.mac_short_folder(report) if both_names else None
 
     def relative(value: Any) -> Any:
         if isinstance(value, str):
             tool = wire.helper_tool(value, cmake)
             if tool:
                 return tool
+            value = wire.by_its_full_name(value, workspace, short)
             if portable_paths:
                 prefix = workspace.replace("/", "\\")
                 if value.startswith(prefix):
@@ -133,14 +139,15 @@ def compare(request: dict, report: dict, original: dict) -> dict:
     twice = "original_test_runs" in request["capture_plan"]["runner"]["limits"]
     again = wire.second_runs(original) if twice else {}
     one_place = "helper_cmake_places" in request["capture_plan"]["runner"]["limits"]
+    both_names = "mac_folder_names" in request["capture_plan"]["runner"]["limits"]
     rows = []
     for check in checks:
         old, current = expected[check["name"]], actual.get(check["name"])
         wire.require(old["stdin"] == check["inputs"]["stdin"], "Frozen stdin changed.")
         if check["command"][0] == "{ctest}":
             portable = request["phase"] == "target-check"
-            left = _suite(original, check["name"], portable, one_place)
-            right = _suite(report, check["name"], portable, one_place)
+            left = _suite(original, check["name"], portable, one_place, both_names)
+            right = _suite(report, check["name"], portable, one_place, both_names)
             fields = dict(
                 inventory=bool(
                     left and right and left["names"] == right["names"] and left["inventory"] == right["inventory"]
@@ -187,7 +194,8 @@ def compare(request: dict, report: dict, original: dict) -> dict:
             else ""
         )
         + (" What the original printed differently on its own second run is set aside." if twice else "")
-        + (CMAKE_ONE_PLACE if one_place else ""),
+        + (CMAKE_ONE_PLACE if one_place else "")
+        + (MAC_FOLDER if both_names else ""),
         checks=rows,
         matched=bool(rows) and all(r["matched"] for r in rows),
     )
