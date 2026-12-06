@@ -465,8 +465,59 @@ def _either_way(reading: Any, named: list) -> dict[str, list[str]]:
     return found
 
 
+READS_A_NAME = frozenset("if elseif else endif while endwhile message".split())
+WHOLE_NAME = r"\$\{([A-Za-z0-9_]{1,80})\}"  # one `${NAME}` and nothing else
+
+
+def _copies_a_package_not_fetched(reading: Any, name: str, outside: set[str], unfetched: set[str]) -> bool:
+    """True when the project's build files give `name` one value only: the found-name of a package Portsmith
+    does not fetch, or of one part of it.
+
+    jsoncpp writes `set(PYTHONINTERP_FOUND ${Python3_Interpreter_FOUND})` and then `if(PYTHONINTERP_FOUND)`
+    around two of its three tests. With Python3 not fetched, the name is never true and those tests are never
+    built. Every build file is read as text for this, not only the ones the build reaches: a `set` of the
+    name to anything else, anywhere, a `set` of a name put together from pieces, or any other command
+    handed the name, and the answer is no.
+
+    `set(${out} ...)`, the way a function hands back a result, is let through: the name it sets had to be
+    handed to it, and a command handed this name is already a no. Not seen: a name put together piece by
+    piece inside one variable and then set through it. Such a test would be built and not compared.
+    """
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", name):
+        return False
+    copies, asked_for = 0, set()  # and every package any build file asks CMake to find
+    for path, raw in reading.files.items():
+        if PurePosixPath(path).name != "CMakeLists.txt" and not path.endswith(".cmake"):
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        for command, tokens, _ in cmake_reading.commands(text):
+            if command == "find_package" and tokens:
+                asked_for.add(str(tokens[0]))
+            if command == "set" and tokens and "$" in tokens[0] and not re.fullmatch(WHOLE_NAME, tokens[0]):
+                return False  # a name put together from pieces could be this one
+            if command == "set" and tokens and tokens[0] == name:
+                values = [token for token in tokens[1:] if token != "PARENT_SCOPE"]
+                held = re.fullmatch(WHOLE_NAME, values[0]) if len(values) == 1 else None
+                if not held or held[1] in reading.variables:
+                    return False
+                if held[1] not in unfetched and not any(
+                    re.fullmatch(re.escape(package) + r"_[A-Za-z0-9]{1,40}_FOUND", held[1]) for package in outside
+                ):
+                    return False
+                copies += 1
+            elif command not in READS_A_NAME and name in tokens:
+                return False  # option(), list(), unset(), a function of the project's: each may change it
+    # The found-name of a package that is found some other way is that package's to set.
+    found_otherwise = any(name in (package + "_FOUND", package.upper() + "_FOUND") for package in asked_for - outside)
+    return copies > 0 and not found_otherwise
+
+
 def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[str], list[str]]:
-    """Tests built only when a package Portsmith does not fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`),
+    """Tests built only when a package Portsmith does not fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`;
+    jsoncpp's two tests behind a name it copies from Python3's found-name),
     and tests built only with a switch whose default the project works out under conditions planning cannot
     settle (fmt's module-test, `if (FMT_MODULE)`, whose default follows FMT_USE_MODULES)."""
     unfetched = {package.upper() + "_FOUND" for package in outside} | {package + "_FOUND" for package in outside}
@@ -479,7 +530,12 @@ def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[
             if " OR " not in condition and "(" not in condition
             for part in condition.split(" AND ")
         ]
-        if any(part in unfetched and part not in reading.variables for part in parts):
+        if any(
+            part in unfetched
+            and part not in reading.variables
+            or _copies_a_package_not_fetched(reading, part, outside, unfetched)
+            for part in parts
+        ):
             never.append(name)
         elif any(part in reading.unsettled for part in parts):
             maybe.append(name)
