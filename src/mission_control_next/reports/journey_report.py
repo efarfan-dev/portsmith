@@ -344,6 +344,7 @@ def _write_attempts_and_route(value: dict, p: Any, title: str, heading: Any, dis
         "macos-arm64": "macOS Apple silicon ARM64",
         "windows-arm64": "Windows ARM64",
         "linux-riscv64": "Linux RISC-V 64-bit",
+        "linux-x86": "Linux x86 32-bit",
     }
     p(
         "Original: "

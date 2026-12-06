@@ -1206,6 +1206,27 @@ def baseline_plan(
     return guided_checks.prepare(value, execution_files)
 
 
+NARROW_NOTE = (
+    "Linux x86 32-bit is built and tested on GitHub's 64-bit x86 Linux machine, which runs a 32-bit program as"
+    " it is. Two commands the plan shows install the 32-bit C and C++ libraries there, from Ubuntu's own"
+    " packages."
+)
+
+
+def _for_32_bit(plan: Any, original: Any, target: Any) -> None:
+    """A check to or from 32-bit Linux (helper v31). A project that needs outside libraries is refused in
+    words, before anything is saved; any other has a note in its plan that says where it is built."""
+    if not {original, target} & set(wire.BUILT_ON):
+        return
+    if ((plan.get("configuration") or {}).get("dependencies") or {}).get("manager", "none") != "none":
+        raise ValueError(
+            "A project that needs outside libraries cannot be checked to or from 32-bit Linux yet: Conan and"
+            " vcpkg would fetch 64-bit ones."
+        )
+    if NARROW_NOTE not in plan.get("notes", []):
+        plan["notes"] = [*plan.get("notes", []), NARROW_NOTE]
+
+
 def start(
     workspace: Path,
     project: str,
@@ -1273,6 +1294,7 @@ def start(
     )
     # The plan comes first: a project whose build cannot be planned must leave no run behind.
     plan = baseline_plan(workspace, project, original, view["revision"]["id"], options, target)
+    _for_32_bit(plan, original, target)
     root = journal.append(workspace, view["revision"]["id"], "journey", doc, key="journey:" + signature)[0]
     if not _saved(workspace, root, "journey-plan"):
         journal.append(
@@ -1299,6 +1321,60 @@ def status(workspace: Path, identifier: str) -> dict[str, Any]:
         return _status(workspace, identifier)
     finally:
         memo.reset(token)
+
+
+def _helper_to_update(github: Any, preview_plan: Any, root: Any) -> dict[str, Any]:
+    """Whether the build helper connected now is too old for this check, and for what when that is not the
+    tests a person chose. Empty when the question does not come up."""
+    needs: dict[str, Any] = {}
+    named = max(
+        (len(c["command"]) - 1 for c in (preview_plan or {}).get("checks", []) if c["command"][0] == "{ctest}"),
+        default=0,
+    )
+    # Helpers before v21 stop at a required package, even one behind a switch that is off; v21 also stops at
+    # one that only CMake's Xcode generator asks for.
+    kept_off = bool((preview_plan or {}).get("packages_kept_off"))
+    if (named or kept_off) and github.get("worker"):
+        from mission_control_next.github.worker import (
+            V18B,
+            V19,
+            V21,
+            V22,
+            V23,
+            V24,
+            V25,
+            V26,
+            V27,
+            V28,
+            V29,
+            V30,
+            bundle,
+        )
+
+        # v30 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
+        # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
+        # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
+        if (preview_plan or {}).get("packages_need_v22"):
+            releases: tuple = (None, V30, V29, V28, V27, V26, V25, V24, V23, V22)
+        elif kept_off:
+            releases = (None, V30, V29, V28, V27, V26, V25, V24, V23, V22, V21)
+        else:
+            earlier = (V30, V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
+            releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
+        producers = {
+            sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
+            for release in releases
+        }
+        needs["needs_check_worker"] = github["worker"]["files"].get("backend/app/project_ci.py") not in producers
+    # A check to or from 32-bit Linux needs a helper that can build for it (v31). An earlier one is asked
+    # for nothing: the person is told to update it first.
+    machines = {
+        root["document"].get("target"),
+        (preview_plan or {}).get("original") or root["document"].get("original"),
+    }
+    if github.get("worker") and machines & set(wire.BUILT_ON) and "linux_32_bit" not in connected_limits(github):
+        needs.update(needs_check_worker=True, helper_cannot="build for 32-bit Linux")
+    return needs
 
 
 def _status(workspace: Path, identifier: str) -> dict[str, Any]:
@@ -1352,33 +1428,7 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     )
     if pending_upgrade:
         decision_hash = identity([decision_hash, preview_plan])
-    named = max(
-        (len(c["command"]) - 1 for c in (preview_plan or {}).get("checks", []) if c["command"][0] == "{ctest}"),
-        default=0,
-    )
-    # Helpers before v21 stop at a required package, even one behind a switch that is off; v21 also stops at
-    # one that only CMake's Xcode generator asks for.
-    kept_off = bool((preview_plan or {}).get("packages_kept_off"))
-    if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, V27, V28, V29, bundle
-
-        # v29 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
-        # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
-        # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
-        if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V29, V28, V27, V26, V25, V24, V23, V22)
-        elif kept_off:
-            releases = (None, V29, V28, V27, V26, V25, V24, V23, V22, V21)
-        else:
-            earlier = (V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
-            releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
-        producers = {
-            sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
-            for release in releases
-        }
-        execution_scope["needs_check_worker"] = (
-            github["worker"]["files"].get("backend/app/project_ci.py") not in producers
-        )
+    execution_scope.update(_helper_to_update(github, preview_plan, root))
     from mission_control_next.workflow.guided.portable_baseline import capture_name
 
     valid_pending, reference, pending, supplemental = _baseline_file_state(records, preview_plan, root)
@@ -1561,8 +1611,8 @@ def valgrind_note(tests: list) -> str:
 
 def _valgrind_can_be_installed(workspace: Path, root: Any, plan: Any, lacking: Any) -> bool:
     """True when the tests a check may go on without need valgrind, and it can be installed instead: both
-    machines are Linux, the project is built with CMake, the plan does not ask for it yet, and the build
-    helper connected now can install it (v30)."""
+    machines are Linux and neither is the 32-bit one, the project is built with CMake, the plan does not ask
+    for it yet, and the build helper connected now can install it (v30)."""
     build = ((plan or {}).get("configuration") or {}).get("build") or {}
     keys = (str((plan or {}).get("original")), str(root["document"].get("target")))
     machines = [wire.PLATFORMS.get(key) for key in keys]
@@ -1570,6 +1620,7 @@ def _valgrind_can_be_installed(workspace: Path, root: Any, plan: Any, lacking: A
         isinstance(lacking, dict)
         and lacking.get("program") == "valgrind"
         and all(machine and machine["os"] == "linux" for machine in machines)
+        and not set(keys) & set(wire.BUILT_ON)
         and build.get("system") == "cmake"
         and "tools" not in build
         and "linux_tools" in connected_limits(settings.load(workspace).get("github") or {})
@@ -2129,6 +2180,7 @@ def _decide(
             plan["original"] = options["original"]
             plan["platform"] = wire.PLATFORMS[plan["original"]]
             plan["platform_selection"] = "Explicit original-platform selection"
+            _for_32_bit(plan, plan["original"], root["document"]["target"])
         _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
         files = {name: source[path] for name, path in plan["source_mapping"].items()}
         files.update({name: text.encode() for name, text in plan["generated_files"].items()})

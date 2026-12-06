@@ -154,6 +154,17 @@ def binary_digests(root, names):
     return result
 
 
+def built_for_64_bit(root, names):
+    """The reviewed programs that are 64-bit Linux programs. A build for 32-bit Linux (v31) may make none:
+    the compiler was told the platform, and this is what it made."""
+    found = []
+    for name in names:
+        with (root / "build" / name).open("rb") as stream:
+            if stream.read(5) == b"\x7fELF\x02":
+                found.append(name)
+    return found
+
+
 IR_LEFT_OUT = "retained/ir-left-out.txt"
 
 
@@ -543,7 +554,10 @@ def remove_workspace(root):
 def run(request,retained,original=None):
     source=ci.validate(request,historical=False);p=request['capture_plan'];runner=p['runner'];phase=request['phase'];previous=None
     actual=dict(os='windows' if platform.system()=='Windows' else 'macos' if platform.system()=='Darwin' else 'linux',cpu='arm64' if platform.machine().lower() in ('aarch64','arm64') else 'x86_64' if platform.machine().lower() in ('amd64','x86_64') else platform.machine())
-    ci.require(actual==p['platform'],'Actual runner differs from selected original/target platform.')
+    # A platform built on another's machine (v31) is checked against that machine, and is from here on the
+    # platform the request names: 32-bit x86 Linux, on the 64-bit x86 Linux machine.
+    ci.require(actual==ci.built_on(p['platform']),'Actual runner differs from selected original/target platform.')
+    actual=p['platform']
     root=Path(runner['workspace']);root.mkdir(mode=0o700,exist_ok=False)
     out=Path('project-evidence');out.mkdir(exist_ok=False)
     for name in ('source','build','ir','home','conan-home','harnesses'):(root/name).mkdir()
@@ -612,6 +626,8 @@ def run(request,retained,original=None):
     retained_files, omissions, added = {}, [], {}
     # A person chose, for this check, that a Windows check also finds the libraries the build itself made (v26).
     wants_libraries=actual['os']=='windows' and runner['config']['build'].get('library_path')=='build'
+    narrow=ci.platform_id(actual) in ci.BUILT_ON
+    wide='A program built for 32-bit Linux is a 64-bit program: '
     library_folders=None
     try:
         for step in ci.approved_steps(request):
@@ -622,6 +638,7 @@ def run(request,retained,original=None):
                 observed = binary_digests(root, names)
                 if binary_before is None:
                     binary_before = observed
+                    if narrow:ci.require(not built_for_64_bit(root,names),wide+', '.join(built_for_64_bit(root,names)))
                 ci.require(observed == binary_before, 'A retained executable changed before check execution.')
             seconds=ci.LIMITS['dependency_seconds'] if step['phase']=='dependency' else ci.LIMITS['check_seconds'] if step['phase'] in ('check','repeat') else ci.LIMITS['build_seconds']
             # Keep helper path absolute: project build metadata cannot redirect it.
@@ -639,6 +656,7 @@ def run(request,retained,original=None):
                 extra = [n for n in dict.fromkeys(suite_names) if n not in binary_before]
                 names.extend(extra)
                 binary_before.update(binary_digests(root, extra))
+                if narrow:ci.require(not built_for_64_bit(root,extra),wide+', '.join(built_for_64_bit(root,extra)))
             if cache is not None and step['name']=='dependency-package-install' and stage['state']=='passed':
                 # Snapshot manager output before a project CMake script or executable can run.
                 candidates = files(root/'package-cache',8*1048576, location='retained/package-cache')

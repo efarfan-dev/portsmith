@@ -55,7 +55,8 @@ class WhatClangSaysAboutEachMachine(unittest.TestCase):
                 answer = machine_facts.facts(platform)
                 self.assertEqual(answer["triple"], wire.TRIPLES[platform])
                 if answer["available"]:
-                    self.assertEqual((answer["values"]["int"], answer["values"]["pointer"]), (4, 8))
+                    wide = 4 if platform in wire.BUILT_ON else 8  # the 32-bit one is built on another's machine
+                    self.assertEqual((answer["values"]["int"], answer["values"]["pointer"]), (4, wide))
                     self.assertIn("clang", answer["clang"].lower())
                 else:
                     self.assertIn("does not know the target", answer["reason"])

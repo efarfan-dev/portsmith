@@ -125,7 +125,13 @@ class CMakeNinjaCTest(PlannedCommands):
         plan, files = self.example("thermal-drift-cpp.zip")
         for platform in wire.PLATFORMS:
             root = wire.execution_root(wire.PLATFORMS[platform])
-            for step in self.steps(plan, files, platform):
+            steps = self.steps(plan, files, platform)
+            if platform in wire.BUILT_ON:
+                # A 32-bit build (helper v31) begins with the two commands that install the 32-bit libraries
+                # from Ubuntu's packages. They are plain program calls too, and the only ones outside the folder.
+                self.assertEqual([step["argv"] for step in steps[:2]], [list(argv) for argv in wire.LINUX_32_BIT])
+                steps = steps[2:]
+            for step in steps:
                 with self.subTest(platform=platform, step=step["name"]):
                     self.assertIn(step["argv"][0], ("cmake", "ctest"))
                     for word in step["argv"]:
@@ -204,12 +210,21 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
             journey.status(self.workspace, leftover["id"])
         self.assertIn("never planned", str(refused.exception))
 
+    def refused_for_32_bit(self, plan, files, platform):
+        """A project that needs outside libraries is not built for 32-bit Linux (helper v31): Conan and vcpkg
+        would fetch 64-bit ones."""
+        with self.assertRaisesRegex(ValueError, "outside libraries cannot be built for 32-bit Linux"):
+            self.steps(plan, files, platform)
+
     def test_a_project_without_a_manifest_fetches_nothing(self):
         plan, files = self.example("thermal-drift-cpp.zip")
         self.assertEqual(plan["configuration"]["dependencies"]["manager"], "none")
         for platform in wire.PLATFORMS:
             with self.subTest(platform):
-                self.assertNotIn("dependency", [step["phase"] for step in self.steps(plan, files, platform)])
+                fetched = [step["name"] for step in self.steps(plan, files, platform) if step["phase"] == "dependency"]
+                # Nothing of the project's is fetched. A 32-bit build installs the 32-bit libraries (v31).
+                ours = ["32-bit-libraries-list", "32-bit-libraries"] if platform in wire.BUILT_ON else []
+                self.assertEqual(fetched, ours)
 
     def test_vcpkg_is_checked_out_at_exactly_the_version_the_project_pins(self):
         plan, files = self.plan("Greeter with vcpkg", "greeter.zip", greeter(**{"vcpkg.json": VCPKG_MANIFEST}))
@@ -220,6 +235,9 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         self.assertEqual(plan["missing_configuration"], [])
         for platform in wire.PLATFORMS:
             with self.subTest(platform):
+                if platform in wire.BUILT_ON:
+                    self.refused_for_32_bit(plan, files, platform)
+                    continue
                 steps = self.steps(plan, files, platform)
                 by_name = {step["name"]: step["argv"] for step in steps}
                 root = wire.execution_root(wire.PLATFORMS[platform])
@@ -245,6 +263,9 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         self.assertRegex(dependencies["tool_version"], r"^\d+\.\d+\.\d+$")
         for platform in wire.PLATFORMS:
             with self.subTest(platform):
+                if platform in wire.BUILT_ON:
+                    self.refused_for_32_bit(plan, files, platform)
+                    continue
                 steps = self.steps(plan, files, platform)
                 by_name = {step["name"]: step["argv"] for step in steps}
                 root = wire.execution_root(wire.PLATFORMS[platform])

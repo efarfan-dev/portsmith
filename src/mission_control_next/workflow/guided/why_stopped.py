@@ -58,6 +58,14 @@ OTHER_BYTES = (
     "{checks} printed text that reads the same on both machines, but not the same bytes. At least one machine"
     " printed bytes that are not UTF-8; they are shown as their numbers, such as \\x81."
 )
+# xml.c to Windows (6 December 2026): its tests include <alloca.h>, which Windows does not have, and the build
+# stopped there. That is exactly what a check is for, and the check said only "The target failed". A build that
+# fails now quotes the first error the compiler or CMake printed.
+BUILD_FAILED = "The project did not build {where}. The first error: “{error}”."
+CONFIGURE_FAILED = "CMake could not set the project up {where}. Its first error: “{error}”."
+# A compiler's or a linker's error, as Clang, GCC and Microsoft's tools write one.
+_COMPILER_ERROR = re.compile(r"(?:^|[\s:)\]])error(?: [A-Z]{1,4}[0-9]{3,5})?: \S")
+MOST_ERROR = 300
 MOST_NAMES = 8
 
 
@@ -69,6 +77,43 @@ def _named(names: list) -> str:
 
 def _stage(result: Any, name: str) -> Any:
     return next((s for s in (result or {}).get("stages") or [] if s.get("name") == name), None)
+
+
+def _one_line(text: str) -> str:
+    """One line a person can read: its spaces closed up, nothing that cannot be printed, and not too long."""
+    plain = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return plain if len(plain) <= MOST_ERROR else plain[: MOST_ERROR - 1] + "…"
+
+
+def _is_an_error(line: str) -> bool:
+    """True for a line in which a compiler or linker reports an error, and not for a warning that only has the
+    word in it."""
+    found = _COMPILER_ERROR.search(line)
+    if not found:
+        return False
+    before = line[: found.end()]
+    return "warning: " not in before and "note: " not in before
+
+
+def build_that_failed(result: Any, where: str) -> Optional[str]:
+    """The first error of the step that builds the project, or of the step that sets it up, when that step
+    failed by itself (it was not stopped for time or for what it printed). None when it printed no error
+    line we know."""
+    for stage in (result or {}).get("stages") or []:
+        if stage.get("phase") != "build" or stage.get("state") != "failed":
+            continue
+        if stage.get("reason"):
+            return None
+        lines = ((stage.get("stdout") or "") + "\n" + (stage.get("stderr") or "")).splitlines()
+        if str(stage.get("name", "")).endswith("configure"):
+            at = next((i for i, line in enumerate(lines) if line.startswith("CMake Error")), None)
+            if at is None:
+                return None
+            said = " ".join(line.strip() for line in lines[at : at + 3] if line.strip())
+            return CONFIGURE_FAILED.format(where=where, error=_one_line(said))
+        error = next((line for line in lines if _is_an_error(line)), None)
+        return BUILD_FAILED.format(where=where, error=_one_line(error)) if error else None
+    return None
 
 
 def step_after_the_build(result: Any) -> Optional[str]:
@@ -285,7 +330,8 @@ def of_the_original(result: Any, checks: Any) -> Optional[str]:
     """Why an original run that did not pass stopped, or None when its records do not say."""
     where = "on the original"
     return (
-        step_after_the_build(result)
+        build_that_failed(result, where)
+        or step_after_the_build(result)
         or planned_tests_not_listed(result, checks, where)
         or tests_that_did_not_pass(result, checks, where)
     )
@@ -310,7 +356,8 @@ def of_the_target(result: Any, checks: Any) -> Optional[str]:
     """Why a target run that did not pass stopped, or None when its records do not say."""
     where = "on the target"
     return (
-        step_after_the_build(result)
+        build_that_failed(result, where)
+        or step_after_the_build(result)
         or planned_tests_not_listed(result, checks, where)
         or tests_that_did_not_pass(result, checks, where)
         or tests_listed_differently(result)

@@ -18,8 +18,8 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
-# Earlier releases that still run new checks. v29 runs every check v30 does, but cannot put valgrind on a
-# Linux build machine. v28 also knows its own folder on a Mac by one name only, so a library with CTest
+# Earlier releases that still run new checks. v30 runs every check v31 does, but cannot build for 32-bit
+# Linux. v29 also cannot put valgrind on a Linux build machine. v28 also knows its own folder on a Mac by one name only, so a library with CTest
 # tests cannot finish a check to a Mac. v27 also compares the CMake it
 # installs by its full name on each machine, so a test that a project starts with CMake counts as a
 # difference, and it stops with no result when a step prints bytes that are not UTF-8. v26 also stops on Windows with no
@@ -32,6 +32,7 @@ import mission_control_next.github.wire as wire
 # CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
 # too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
 # those too, has smaller limits, and runs up to ten chosen tests.
+V30 = "native-linux-tools-v30"
 V29 = "native-mac-folder-one-place-v29"
 V28 = "native-cmake-one-place-v28"
 V27 = "native-results-as-written-v27"
@@ -44,6 +45,7 @@ V21 = "native-more-projects-v21"
 V19 = "native-larger-projects-v19"
 V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V30: "worker_linux_tools_v30.zip",
     V29: "worker_mac_folder_one_place_v29.zip",
     V28: "worker_cmake_one_place_v28.zip",
     V27: "worker_results_as_written_v27.zip",

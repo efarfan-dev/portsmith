@@ -255,7 +255,7 @@ export function createJourneyDecisions(journeyContext) {
         modal.body.append(targetCheckGroups(journeyContext.value));
         if (scope.commands?.length) modal.body.append(reviewCommands(scope.commands));
         if (scope.needs_check_worker) {
-          modal.body.append(el("p","Your build helper is too old to run the tests you chose. Update it in Settings."),
+          modal.body.append(el("p","Your build helper is too old to "+(scope.helper_cannot||"run the tests you chose")+". Update it in Settings."),
             link("Review helper update in Settings","/settings.html"));
         } else if (scope.repository && scope.runner) {
           const reviewed = journeyContext.value.decision_hash;

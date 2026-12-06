@@ -10,6 +10,7 @@ PLATFORMS = {
     "linux-x64": "Linux x86-64",
     "linux-arm64": "Linux ARM64",
     "linux-riscv64": "Linux RISC-V",
+    "linux-x86": "Linux x86 32-bit",
     "windows-x64": "Windows x64",
     "windows-arm64": "Windows ARM64",
 }

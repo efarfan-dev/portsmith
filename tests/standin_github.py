@@ -42,7 +42,9 @@ REPOSITORY = {
     "owner": {"id": 2002, "login": "example-owner"},
 }
 WORKER_COMMIT = "c" * 40
-MACHINES = {"x86_64": "x86_64", "arm64": "arm64"}
+# What each platform's build machine says it is. 32-bit x86 Linux is built on the 64-bit x86 Linux machine
+# (helper v31), which says x86_64, as GitHub's does.
+MACHINES = {"x86_64": "x86_64", "arm64": "arm64", "i686": "x86_64"}
 SYSTEMS = {"linux": "Linux", "macos": "Darwin", "windows": "Windows"}
 
 

@@ -71,8 +71,12 @@ class NewCheck(Page, unittest.TestCase):
         self.open_new_check()
         self.choose("#target-os", "linux")
         self.assertEqual(
-            self.options("#target-cpu"), ["Choose CPU", "ARM64", "RISC-V 64-bit · analysis only", "x86-64"]
+            self.options("#target-cpu"),
+            ["Choose CPU", "ARM64", "RISC-V 64-bit · analysis only", "x86-64", "x86 32-bit"],
         )
+        # 32-bit Linux is built and tested (helper v31), so it is not "analysis only".
+        self.choose("#target-cpu", "i686")
+        self.assertEqual(self.browser.evaluate("document.querySelector('#target').value"), "linux-x86")
         self.choose("#target-cpu", "arm64")
         self.assertEqual(self.browser.evaluate("document.querySelector('#target').value"), "linux-arm64")
         self.assertIn("RISC-V 64-bit · analysis only", self.options("#target-cpu"), "still said in the open list")
@@ -85,7 +89,9 @@ class NewCheck(Page, unittest.TestCase):
         )
         # Where a project comes from is never "analysis only": the words belong to targets.
         self.choose("#original-os", "linux")
-        self.assertEqual(self.options("#original-cpu"), ["Choose CPU", "ARM64", "RISC-V 64-bit", "x86-64"])
+        self.assertEqual(
+            self.options("#original-cpu"), ["Choose CPU", "ARM64", "RISC-V 64-bit", "x86-64", "x86 32-bit"]
+        )
         self.assertNoErrors()
 
     def test_with_a_project_chosen_risc_v_says_analysis_only_and_can_still_be_inspected(self):
