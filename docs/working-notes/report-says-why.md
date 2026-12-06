@@ -48,7 +48,14 @@ For a check started from now on:
 - `assessment.json` in the ZIP carries the same for a tool: what stopped each run, which tests that machine
   lacks, which a person went on without, and which run was accepted.
 
-A failed build, a stopped step and a sanitizer report keep the words and the quoted lines they had.
+- **A failed build is told as the check tells it**, with its first error: "The project did not build on the
+  target. The first error: “…”." The lines the build printed are still quoted under it.
+- **Each request to a model says what came back**: "it proposed a change", "it asked a question instead of
+  proposing a change", "it said that no change is needed", or the reason nothing of its answer was used. The
+  first format said "response received" of each. In Mustache's real report that was said of an answer
+  refused for its form and of a question alike.
+
+A stopped step, a sanitizer report and lost evidence keep the words and the quoted lines they had.
 
 ## Saved checks
 
@@ -71,3 +78,27 @@ The whole checks in them need the clang compiler and the app's installed package
 **No real check has been reported this way yet.** A real check that stops and goes on would show it.
 
 The rest ran on one computer with the stand-in machines.
+
+- **22 new self-tests** (`tests/test_report_says_why.py`).
+  - Whole checks as span-lite's: the original lacks a test, a person goes on, and the Windows run differs
+    only in the `.exe`, accepted before the run. The stop is told in the check's own words with what the
+    person chose; the accepted run is not told as a failure; the first paragraph says the difference once;
+    the test left out has its row; the limits say what was shown; the ZIP carries the same.
+  - Both stops, one after the other: each system lacks a test the other has, and the report tells five runs.
+  - What must not be said: a check that stops and is not gone on with says "Why" and no choice; a
+    difference nobody accepted is still a run that did not pass; a test that failed is not said to be one
+    the machine lacks.
+  - The same finished check, read as one of the first format: the words it had.
+  - The pieces: the first paragraph of another kind keeps every sentence; which run can be the accepted
+    one; a run without its plan keeps the general cause; what a request to a model came back as; the two
+    formats and their versions.
+- **Every whole check of the first report's self-tests runs under both formats**
+  (`tests/test_answer_first_report.py`, 46 self-tests). Where the words differ, each format is held to its
+  own.
+- **57 faults planted, one at a time. Each made at least one self-test fail in the end**, three of them only
+  after a self-test was added. One more showed a choice worth changing: a failed build kept the older words
+  although the check has better ones now, so it is told as the check tells it.
+- **Saved reports read the same.** `tests/saved_runs_compare.py` makes the report of every saved check
+  again with this code. On a copy of a real workspace (95 checks) all 573 entries are identical with `main`
+  as it was before 4 December, and on the trial workspace, whose real checks since 4 December are of the
+  first format, all 432 entries are identical with `main`.

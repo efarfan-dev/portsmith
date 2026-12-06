@@ -333,6 +333,77 @@ class ThePieces(unittest.TestCase):
         self.assertEqual(plain(twice).count("only in"), 1)
         self.assertTrue(plain(twice).endswith("is accepted. More."))
 
+    def test_what_a_request_to_a_model_came_back_as(self):
+        """As Mustache's real report: three requests, each said only to have had a "response received"."""
+        attempt = dict(
+            number=1, requested_model="model-a", reported_model="model-a", state="response received", reason=None
+        )
+        asked = "Repair attempt 1: model-a was asked; the provider reported model-a"
+        words = answer_first.attempt_words
+        self.assertEqual(words(attempt, "patch"), asked + "; it proposed a change.")
+        self.assertEqual(
+            words(attempt, "needs_information"), asked + "; it asked a question instead of proposing a change."
+        )
+        self.assertEqual(words(attempt, "no_change"), asked + "; it said that no change is needed.")
+        self.assertEqual(
+            words(attempt, None), asked + "; response received.", "an answer with no record of what it was"
+        )
+        self.assertEqual(words(dict(attempt, state="awaiting collection"), None), asked + "; awaiting collection.")
+        refused = dict(
+            attempt,
+            reason="The model's answer was not in the form Portsmith requires, so nothing from it was used. "
+            "You can request a new proposal. (Detail: Edit path is read-only, absent or duplicated.)",
+        )
+        self.assertEqual(
+            words(refused, None),
+            asked + ". The model's answer was not in the form Portsmith requires, so nothing from it was used. "
+            "(Detail: Edit path is read-only, absent or duplicated.)",
+        )
+        self.assertEqual(words(refused, "patch"), words(refused, None), "a reason comes before what the answer was")
+        lost = dict(
+            attempt, state="no returned patch", reason="The provider did not answer in time.", reported_model=None
+        )
+        self.assertEqual(
+            words(lost, None),
+            "Repair attempt 1: model-a was asked; the provider reported no model name. The provider did not answer in time.",
+        )
+        unnamed = dict(attempt, requested_model=None, number=3)
+        self.assertTrue(words(unnamed, "patch").startswith("Repair attempt 3: an unnamed model was asked; "))
+
+    def test_a_report_of_the_first_format_keeps_its_words_for_a_request_whatever_it_is_given(self):
+        attempt = dict(
+            number=1,
+            request_id="q",
+            requested_model="model-a",
+            reported_model="model-a",
+            state="response received",
+            reason="The model's answer was not in the form Portsmith requires, so nothing from it was used.",
+        )
+        value = dict(executions=[], candidate_revision="r", plan={}, proposal=None, attempts=[attempt], state={})
+        as_it_was = "Repair attempt 1: model-a was asked; the provider reported model-a; response received."
+
+        def written(report):
+            lines = []
+            root = dict(document=dict(report=report, target="linux-arm64"), revision_id="r")
+            answer_first.write(
+                lambda text, *style: lines.append(text),
+                dict(heading="h", code="c"),
+                value,
+                root,
+                {},
+                "title",
+                lambda text: text,
+                planned={},
+                answers={"q": "patch"},
+            )
+            return [line for line in lines if line.startswith("Repair attempt")]
+
+        self.assertEqual(written("answer-first-v1"), [as_it_was])
+        self.assertEqual(
+            written("answer-first-v2"),
+            [as_it_was.replace("; response received.", ". " + attempt["reason"])],
+        )
+
     def test_names_are_joined_as_a_person_writes_them(self):
         self.assertEqual(answer_first._named(["a"]), "a")
         self.assertEqual(answer_first._named(["a", "b"]), "a and b")
@@ -356,6 +427,8 @@ class ThePieces(unittest.TestCase):
         self.assertEqual(answer_first.accepted_run(value, shown), "c")
         self.assertIsNone(answer_first.accepted_run(value, {}), "nothing was accepted")
         self.assertIsNone(answer_first.accepted_run(value, None))
+        after = dict(value, executions=[*runs, run("d", "Original baseline", False)])
+        self.assertEqual(answer_first.accepted_run(after, shown), "c", "an original run is never the accepted one")
         passed = dict(value, executions=[*runs, run("d", "Target tests", True)])
         self.assertIsNone(answer_first.accepted_run(passed, shown), "a run that passed needed no acceptance")
         other = dict(value, executions=[run("a", "Target tests", False, "earlier")])

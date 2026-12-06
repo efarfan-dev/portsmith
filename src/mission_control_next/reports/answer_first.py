@@ -174,7 +174,16 @@ ONLY_AS_ACCEPTED = (
     "Every test that ran passed on both machines and printed the same. The one difference between the two runs "
     "is named above, and a person accepted it. Nothing here shows more than those tests do."
 )
+# What came back for a request to a model. The first format said "response received" of each: in Mustache's
+# real report (3 December 2026) that was said of an answer refused for its form and of a question alike.
+ANSWERS = {
+    "patch": "it proposed a change",
+    "needs_information": "it asked a question instead of proposing a change",
+    "no_change": "it said that no change is needed",
+}
+_PAGE_PROMPT = " You can request a new proposal."  # what the page says beside the reason; not for a report
 _SUITE_NAME = "existing_ctest_suite"
+_SAID_BY_THE_CHECK = ("differs", "check", "build")
 _SAID_TWICE = re.compile(r" The target differs from the original only in that, in [^.]*\.")
 
 
@@ -228,6 +237,20 @@ def stops(value: Any, planned: Any, shown: Any = None) -> dict[str, dict[str, An
             accepted=(short[0].lower() + short[1:]) if short else None,
         )
     return told
+
+
+def attempt_words(attempt: Any, decision: Any) -> str:
+    """One request to a model, with what came back: a reason nothing of its answer was used, or what the
+    answer was (`decision`, from the answer's own record), or the state the request is in."""
+    reported = attempt["reported_model"] or "no model name"
+    asked = "Repair attempt %s: %s was asked; the provider reported %s" % (
+        attempt["number"],
+        attempt["requested_model"] or "an unnamed model",
+        reported,
+    )
+    if attempt.get("reason"):
+        return asked + ". " + str(attempt["reason"]).replace(_PAGE_PROMPT, "")
+    return asked + "; " + ANSWERS.get(str(decision), attempt["state"]) + "."
 
 
 def plain_lead(detail: str) -> str:
@@ -428,8 +451,9 @@ def _write_why(
             continue  # told in the first paragraph and under "What ran": it differs only as accepted
         begin()
         source = " with the accepted change" if row["changed"] else ""
-        # The check's own words take the place of the general ones only where those say nothing of the cause.
-        words = said["words"] if said.get("words") and why["kind"] in ("differs", "check") else why["words"]
+        # The check's own words take the place of the general ones for a difference, a failed test and a
+        # failed build. A stopped step, the sanitizer and lost evidence keep the words they had.
+        words = said["words"] if said.get("words") and why["kind"] in _SAID_BY_THE_CHECK else why["words"]
         p("%s on %s%s did not pass. %s" % (row["label"], row["machine"], source, words))
         for line in why["lines"]:
             p(columns(line), styles["code"])
@@ -444,7 +468,7 @@ def _write_why(
         p(columns(names[1].ljust(width) + "  " + row["target"]), styles["code"])
 
 
-def _write_change(p: Any, styles: Any, value: Any, explanation: Any) -> None:
+def _write_change(p: Any, styles: Any, value: Any, explanation: Any, answers: Any = None) -> None:
     proposal = value.get("proposal")
     p("What changed", styles["heading"])
     if proposal and proposal["response"]["decision"] == "patch" and value["state"].get("changed"):
@@ -462,6 +486,9 @@ def _write_change(p: Any, styles: Any, value: Any, explanation: Any) -> None:
                 + explanation(proposal["response"]["explanation"])
             )
     for attempt in value.get("attempts", []):
+        if answers is not None:
+            p(attempt_words(attempt, answers.get(attempt["request_id"])))
+            continue
         reported = attempt["reported_model"] or "no model name"
         p(
             "Repair attempt %s: %s was asked; the provider reported %s; %s."
@@ -540,10 +567,12 @@ def write(
     title: str,
     explanation: Any,
     planned: Any = None,
+    answers: Any = None,
 ) -> None:
     """The report before its limits: the answer, why, the change, the runs, each check, and what reading found.
 
-    `planned` is the checks each run was sent with, by its record. It is read under the second format only.
+    `planned` is the checks each run was sent with, by its record, and `answers` what each request to a model
+    came back as, by the request. Both are read under the second format only.
     """
     keys = ((value.get("plan") or {}).get("original"), root["document"].get("target"))
     names = (outcomes.platform_name(keys[0]), outcomes.platform_name(keys[1]))
@@ -558,7 +587,7 @@ def write(
         first = lead(shown["detail"], names)
         p(plain_lead(first) if stopped is not None else first)
     _write_why(p, styles, value, listed, original, target, names, stopped)
-    _write_change(p, styles, value, explanation)
+    _write_change(p, styles, value, explanation, (answers or {}) if stopped is not None else None)
     _write_runs(p, styles, value, listed, names, stopped)
     _write_checks(p, styles, original, target, names, left_out_rows(value) if stopped is not None else ())
     _write_findings(p, styles, value)

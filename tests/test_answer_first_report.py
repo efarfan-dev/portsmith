@@ -178,6 +178,13 @@ class TheReportOfAWholeCheck(unittest.TestCase):
     STARTED_WITH = answer_first.FORMAT
     # How a failed test is told: since the second format, in the words the check itself used.
     SAYS_FAILED = "1 of 6 tests failed on the target: minus_one."
+    # And a failed build: its first error, as the check itself says it.
+    SAYS_BUILD = (
+        "The project did not build on the target. The first error: “delta.cpp:6:5: error: stand-in build failure”."
+    )
+
+    # And what a request to a model came back as.
+    SAYS_ANSWER = "; it proposed a change."
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -318,6 +325,15 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertFalse(ran[1].endswith("With the accepted change."))
         self.assertTrue(ran[2].endswith("passed, 6 checks. GitHub run 46000000003. With the accepted change."))
         self.assertIn("Found by reading the code, before any build", text)
+        asked = [line for line in text if line.startswith("Repair attempt 1: ")]
+        self.assertEqual(len(asked), 1)
+        # What an answer was is read from its own record for a report of the second format, and not at all
+        # for one of the first.
+        with patch.object(journey_report, "_answers", wraps=journey_report._answers) as read:
+            self.paragraphs(value)
+        self.assertEqual(read.call_count, 1 if self.STARTED_WITH == answer_first.FORMAT else 0)
+        self.assertIn(" was asked; the provider reported ", asked[0])
+        self.assertTrue(asked[0].endswith(self.SAYS_ANSWER), asked[0])
 
     def test_a_failed_build_quotes_the_error(self):
         def script(argv, step, plan):
@@ -328,7 +344,9 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         text = self.paragraphs(value)
         self.assertEqual(text[1], "Build failed on Linux ARM64")
         why = next(line for line in text if line.startswith("Target tests on Linux ARM64 did not pass."))
-        self.assertIn("It did not build", why)
+        self.assertIn(self.SAYS_BUILD, why)
+        # The lines the build printed are still quoted under it, in both formats.
+        self.assertIn("delta.cpp:6:5: error: stand-in build failure".replace(" ", NBSP), text[text.index(why) + 1])
 
     def test_the_zip_carries_the_same_for_a_tool_to_read(self):
         value = self.repaired()
@@ -392,6 +410,8 @@ class TheReportOfACheckOfTheFirstFormat(TheReportOfAWholeCheck):
 
     STARTED_WITH = answer_first.FIRST_FORMAT
     SAYS_FAILED = "Failed: minus_one."
+    SAYS_BUILD = "It did not build: the step “build” ended with exit status"
+    SAYS_ANSWER = "; response received."
 
     def test_it_is_the_first_format_and_is_not_said_to_say_why(self):
         self.repaired()
