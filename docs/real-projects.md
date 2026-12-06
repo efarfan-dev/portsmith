@@ -960,6 +960,32 @@ nothing had to be accepted.
 Not done: more than four libraries, a second run of each, a Mac with an Intel processor, and a Mac as the
 original machine.
 
+## 6 December 2026, night: tests only one system has, valgrind, and a build that fails
+
+Four checks on real machines, with what was added on 5 and 6 December (14 builds, no model asked).
+
+| Library | From Linux x64 to | What happened | Builds |
+| --- | --- | --- | --- |
+| optional-lite | Windows x64 | The original stopped as before, and the check offered to go on without `test-cpplatest`. Taken: the original then **passed with its 4 tests**. The Windows run stopped: Windows has no `test-cpp11`. Each system has a test the other lacks | 3 |
+| span-lite | Windows x64 | The same two stops, with the choice now offered at the target's stop too. **Finished for the first time**: only the `.exe` on test programs differs, accepted. The result names both tests left out and where each was missing | 5 |
+| xml.c | Windows x64 | Went on without its two valgrind tests; the original **passed with 4 tests**. The Windows build then failed: a test includes `<alloca.h>`, which Windows does not have. A real difference between the machines | 3 |
+| xml.c | Linux ARM64 | With build helper v30, valgrind was installed on both machines (version 3.22; 14 and 24 seconds). **All 6 tests ran and passed on both**, the two under valgrind for the first time. The check then stopped: those two tests print valgrind's own report, which names the machine | 3 |
+
+What they showed:
+
+- **Going on without a test works on real machines**, at the original and at the target. span-lite took 5
+  builds for one check, because each stop tests the original again.
+- **optional-lite's check cannot be taken up again.** It stopped at its target before the target's choice
+  existed, and a stopped check keeps the words and choices it had. It needs a new check.
+- **A build that fails said only "The target failed".** The line that said why (`'alloca.h' file not found`)
+  was in a log. A failed build now quotes its first error (`working-notes/why-a-check-stopped.md`); that
+  has not run on a real machine.
+- **valgrind's own lines need a rule.** They name the kernel, the processor, library folders and a process
+  number, so they differ between any two machines. Until they are set aside, a check with tests under
+  valgrind runs them and still cannot finish.
+- **A question GitHub does not answer before a request is sent is not asked again.** span-lite's first
+  request met a 502 there. Taken up again by hand, the app sent it once.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
