@@ -30,10 +30,19 @@ export function checkPairs(value, readCases=namedChecks) {
   // Suites of this run whose only difference is the .exe on a test's own program (recorded by the run itself,
   // so a check saved before that was said reads as it did), and the tests in them that it is true of.
   const suffixSuites=new Set(value.program_suffix?.[targetRecord?.id] || []), onlySuffix=new Set();
+  // The program is the first word of a test's command, or a program in the build folder that a later word
+  // names: the whole word, or what follows its first "=" (as the run itself reads it, journey.py).
+  const built='{workspace}/build/';
+  const builtWithoutExe=word=>{
+    if(typeof word!=='string' || !word.endsWith('.exe'))return word;
+    const named=word.startsWith(built)?word:(word.includes('=')?word.slice(word.indexOf('=')+1):'');
+    return named.startsWith(built) && named.length>built.length+4 ? word.slice(0,-4) : word;
+  };
   const withoutExe=entry=>{
-    const program=entry?.command?.[0];
-    return typeof program==='string' && program.endsWith('.exe')
-      ? {...entry,command:[program.slice(0,-4),...entry.command.slice(1)]} : entry;
+    const command=entry?.command;
+    if(!Array.isArray(command) || !command.length)return entry;
+    const program=typeof command[0]==='string' && command[0].endsWith('.exe') ? command[0].slice(0,-4) : command[0];
+    return {...entry,command:[program,...command.slice(1).map(builtWithoutExe)]};
   };
   if(bound)for(const check of proof.checks || []){
     if(!check.expected?.names){

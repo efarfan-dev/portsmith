@@ -394,6 +394,36 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
             ["{helper-cmake}", "-DPROGRAM={workspace}/build/tests/%s.exe" % TEST_NAMES[0]],
         )
 
+    @unittest.skipUnless(shutil.which("node"), "runs the page's own code; needs node")
+    def test_as_cxxopts_the_page_says_why_each_test_counts_as_different(self):
+        """The first real run of this (cxxopts, 5 December 2026) finished, and the page showed the two tests
+        that CMake starts as "Different" and no more: it read the .exe only on a command's first word."""
+        done = self.finish(self.begin(started_by(*OURS, exe=True), ahead=["program_suffix"]))
+        rows = folder.rows(done)
+        self.assertEqual(sorted(rows), sorted(TEST_NAMES))
+        for name, row in rows.items():
+            with self.subTest(name):
+                self.assertEqual((row["status"], row["words"]), ("different", "Only the .exe differs"))
+
+    @unittest.skipUnless(shutil.which("node"), "runs the page's own code; needs node")
+    def test_and_the_page_says_it_of_nothing_else(self):
+        done = self.finish(self.begin(started_by(*OURS, exe=True), ahead=["program_suffix"]))
+        first = TEST_NAMES[0]
+        for label, (linux, windows) in {
+            "a word": ("a", "a.exe"),
+            "a file of the source": ("{workspace}/source/a", "{workspace}/source/a.exe"),
+            "after a second equals sign": ("-Da=b={workspace}/build/a", "-Da=b={workspace}/build/a.exe"),
+            "nothing but the suffix": ("{workspace}/build/", "{workspace}/build/.exe"),
+            "another program": ("{workspace}/build/a", "{workspace}/build/b.exe"),
+        }.items():
+            with self.subTest(label):
+                changed = copy.deepcopy(done)
+                row = self.target(changed)["document"]["comparison"]["checks"][0]
+                row["expected"]["inventory"][0]["command"][1] = linux
+                row["actual"]["inventory"][0]["command"][1] = windows
+                shown = folder.rows(changed)[first]
+                self.assertEqual((shown["status"], shown["words"]), ("different", None))
+
     def test_as_cxxopts_with_nothing_accepted_it_stops_and_offers_the_exe(self):
         value = self.finish(self.begin(started_by(*OURS, exe=True)))
         self.assertEqual(value["state"]["stage"], "attention")

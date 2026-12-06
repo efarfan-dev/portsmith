@@ -898,6 +898,24 @@ faults themselves are listed in the first of those, and are not fixed yet.
 - No model was asked.
 - Nothing was run to or from a Mac, or to Linux ARM64.
 
+## 5 December 2026, evening: the three libraries our own faults had stopped
+
+Build helpers v27 and v28 were installed in our build repository, and the three libraries that a fault of
+ours had stopped that afternoon were checked again from Linux x64 to Windows x64. Both of Windows' ways of
+writing were accepted as each run was approved, nothing was accepted after a run, and no model was asked.
+
+| Library | Helper | What happened | Builds |
+| --- | --- | --- | --- |
+| tinyxml2 | v27 | **Finished and matched**, for the first time. CTest's results are read as UTF-8 on Windows too. One line that changes by itself (a measured time) was set aside | 2 |
+| magic_enum | v27 | **All 25 tests ran on Windows**, for the first time: our step after the build went on past 53 files the project's build never compiles. 5 of the 25 stopped on a sanitizer's report in magic_enum's own header, and the check stopped and said so | 2 |
+| cxxopts | v28 | **Finished without stopping.** The CMake we install is read as one place, and only the `.exe` on test programs differs, which was accepted before the run | 2 |
+
+Of the six stops that were ours that afternoon, these three are gone. The other three are not fixed: a plan
+that names a test only Windows has (optional-lite, span-lite), and tests that need valgrind (xml.c).
+
+The page showed two of cxxopts' tests as "Different" with no reason. That was a fault of the page, found by
+opening the finished check, and is corrected.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
