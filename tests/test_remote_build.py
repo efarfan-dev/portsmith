@@ -367,7 +367,11 @@ class RemoteBuildWithNoModel(unittest.TestCase):
             results(value), [("Original baseline", True, len(TEST_NAMES)), ("Target tests", False, len(TEST_NAMES))]
         )
         self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
-        self.assertIn("The target failed", value["state"]["message"])
+        # Until 5 December 2026 this said "The target failed". It now names the test (why_stopped.py).
+        self.assertTrue(
+            value["state"]["message"].startswith("1 of 6 tests failed on the target: minus_one. "),
+            value["state"]["message"],
+        )
         self.assertTrue(value["state"]["previous_downloads"], "the failed run's report stays available")
 
 

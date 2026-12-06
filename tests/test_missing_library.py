@@ -277,16 +277,28 @@ class AWholeCheck(unittest.TestCase):
         self.assertTrue(value["state"]["message"].endswith(accept.CONNECT_OR_KEEP), value["state"]["message"])
         self.assertNotIn("build_libraries", value)
 
-    def test_a_real_failure_beside_them_is_called_what_it_always_was(self):
+    # Until 5 December 2026 the next two said only "The target failed." A failed run now names the tests
+    # that failed (why_stopped.py); what these hold is that it is still not called a missing library.
+    def test_a_real_failure_beside_them_is_not_called_a_missing_library(self):
         value = self.start("windows-x64", a_real_failure_too)
-        self.assertEqual(value["state"]["message"], "The target failed." + accept.CONNECT_OR_KEEP)
+        failed = "3 of 6 tests failed on the target: %s." % ", ".join([*LOST, TEST_NAMES[2]])
+        self.assertEqual(value["state"]["message"], failed + accept.CONNECT_OR_KEEP)
+        self.assertNotIn("build_libraries", value)
 
     def test_on_another_system_that_exit_code_means_nothing_of_the_kind(self):
         value = self.start("linux-arm64", two_tests_cannot_start_on_windows)
-        self.assertEqual(value["state"]["message"], "The target failed." + accept.CONNECT_OR_KEEP)
+        failed = "2 of 6 tests failed on the target: %s." % ", ".join(LOST)
+        self.assertEqual(value["state"]["message"], failed + accept.CONNECT_OR_KEEP)
+        self.assertNotIn("build_libraries", value)
 
     def test_a_check_that_stopped_before_this_reads_as_it_did(self):
-        with patch.object(journey, "_could_not_start", return_value=None):
+        from mission_control_next.workflow.guided import why_stopped
+
+        # As it was saved then: nothing named a missing library, and nothing named the failed tests.
+        with (
+            patch.object(journey, "_could_not_start", return_value=None),
+            patch.object(why_stopped, "of_the_target", return_value=None),
+        ):
             older = self.start("windows-x64", two_tests_cannot_start_on_windows)
         self.assertEqual(older["state"]["message"], "The target failed." + accept.CONNECT_OR_KEEP)
         self.assertEqual(self.status()["state"], older["state"], "opened now, it says what it said")

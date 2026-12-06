@@ -228,4 +228,5 @@ files = [
     "src/mission_control_next/baseline_creation/planner.py",
     "src/mission_control_next/workflow/repairs/repair.py",
     "src/mission_control_next/workflow/guided/journey.py",
+    "src/mission_control_next/workflow/guided/why_stopped.py",
 ]
