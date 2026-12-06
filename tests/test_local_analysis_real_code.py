@@ -450,7 +450,7 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
         """
         source = '#include "%s"\nint main(void){return 0;}\n' % self.bait
         with (
-            patch.object(local_analysis, "includes_safe", lambda files: None),
+            patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
             patch.object(only_these_folders, "works", lambda compiler: False),
         ):
             result = analyze({"main.c": source})

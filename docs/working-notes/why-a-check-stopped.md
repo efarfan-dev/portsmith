@@ -161,6 +161,9 @@ A check that stopped before this reads as it did: the words are kept with the st
 self-tests (`tests/test_a_failed_build_says_why.py`); 19 faults planted one at a time, 18 caught (one after a
 self-test was added) and one that showed a part of the pattern doing nothing, which was removed. One older
 self-test held that a failed build is worded as it was; it holds the new words now.
+Full self-tests: 1577, OK (4 skipped), on top of the branch for a test the target lacks. ruff, black, and mypy
+for Linux and for a Mac are clean; the saved checks read the same (all 573 entries); the new self-tests load
+on Python 3.9.
 
 **Not proven**: a real run. A compiler in another language than English. An error printed only after more
 than a log holds.

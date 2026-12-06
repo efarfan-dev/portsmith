@@ -189,7 +189,7 @@ class TheListAlone(unittest.TestCase):
     def with_the_older_checks_off(self):
         """The include check lets everything through, and nothing is thrown away for the files it opened."""
         off = [
-            patch.object(local_analysis, "includes_safe", lambda files: None),
+            patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
             patch.object(local_analysis, "_opened_only_project_files", lambda stderr, *a, **k: stderr),
         ]
         for one in off:
