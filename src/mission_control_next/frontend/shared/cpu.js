@@ -3,7 +3,7 @@ import { el } from "./ui.js";
 import { environmentName } from "./environments.js";
 
 export function architectureName(cpu) {
-  return ({arm64:"ARM64",x86_64:"x86-64",riscv64:"RISC-V 64"})[cpu] || cpu || "Unspecified";
+  return ({arm64:"ARM64",x86_64:"x86-64",riscv64:"RISC-V 64",i686:"x86 32-bit"})[cpu] || cpu || "Unspecified";
 }
 
 export function processorConnection({stage, run}) {

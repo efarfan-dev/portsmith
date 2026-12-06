@@ -22,7 +22,7 @@ SECONDS = 15
 OUTPUT = 1048576  # predefined macros are a few tens of kilobytes; anything near this is not Clang's list
 
 _SYSTEMS = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
-_PROCESSORS = {"x86_64": "x64", "arm64": "ARM64", "riscv64": "RISC-V 64"}
+_PROCESSORS = {"x86_64": "x64", "arm64": "ARM64", "riscv64": "RISC-V 64", "i686": "32-bit x86"}
 
 # (key, what a person calls it, the macro that holds its size in bytes), most telling first.
 _SIZES = (

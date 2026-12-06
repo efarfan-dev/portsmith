@@ -153,16 +153,28 @@ def around(lines: list[str], wanted: set[int]) -> dict[int, Around]:
 def varying(original: dict[str, Any], target: dict[str, Any]) -> re.Pattern[str]:
     """Matches a type, as Clang writes it, whose size is not the same on these two computers."""
     kinds = [r"(?!)"]
-    if (original["os"] == "windows") != (target["os"] == "windows"):
-        kinds += [r"(?<!long )\blong\b(?! (?:long|double))", r"\bwchar_t\b"]
+    if _bytes("long", original) != _bytes("long", target):
+        kinds.append(r"(?<!long )\blong\b(?! (?:long|double))")
+    if _bytes("wchar_t", original) != _bytes("wchar_t", target):
+        kinds.append(r"\bwchar_t\b")
     if _long_double(original) != _long_double(target):
         kinds.append(r"\blong double\b")
+    if _pointer(original) != _pointer(target):
+        # The types that are as wide as a pointer, by the names Clang prints for them.
+        kinds.append(r"\b(?:s?size_t|ptrdiff_t|u?intptr_t)\b")
     return re.compile("|".join(kinds))
 
 
 def _long_double(computer: dict[str, Any]) -> int:
     """How many bytes a long double takes."""
+    if _os_cpu(computer) == ("linux", "i686"):
+        return 12
     return 8 if computer["os"] == "windows" or (computer["os"], computer["cpu"]) == ("macos", "arm64") else 16
+
+
+def _pointer(computer: dict[str, Any]) -> int:
+    """How many bytes a pointer takes, and `size_t` with it."""
+    return 4 if computer["cpu"] == "i686" else 8
 
 
 def about_the_move(said: Said, original: dict[str, Any], target: dict[str, Any], whole: bool) -> bool:
@@ -177,7 +189,8 @@ def about_the_move(said: Said, original: dict[str, Any], target: dict[str, Any],
     types = varying(original, target)
     if said.kind == "shorten-64-to-32":
         into = said.text.rpartition("' to ")[2]
-        return target["os"] == "windows" and bool(types.search(into))
+        smaller = _bytes("long", target) < _bytes("long", original) or _pointer(target) < _pointer(original)
+        return smaller and bool(types.search(into))
     if said.kind == "format" and "argument has type" in said.text:
         return bool(types.search(said.text))
     if re.search(r"(?<!signed )\bchar\b", said.text) and plain_char(original) != plain_char(target):
@@ -686,5 +699,7 @@ def _bytes(kind: str, computer: dict[str, Any]) -> int:
     """How many bytes one of the types that vary takes on this computer."""
     if kind == "long double":
         return _long_double(computer)
+    if kind in ("size_t", "ssize_t", "ptrdiff_t", "intptr_t", "uintptr_t"):
+        return _pointer(computer)
     windows = computer["os"] == "windows"
-    return (2 if windows else 4) if kind == "wchar_t" else (4 if windows else 8)
+    return (2 if windows else 4) if kind == "wchar_t" else (4 if windows or computer["cpu"] == "i686" else 8)

@@ -25,6 +25,7 @@ WORKSPACE = "/tmp/mission-control-project"
 PLATFORMS = {
     "linux-x64": {"os": "linux", "cpu": "x86_64"},
     "linux-arm64": {"os": "linux", "cpu": "arm64"},
+    "linux-x86": {"os": "linux", "cpu": "i686"},
     "linux-riscv64": {"os": "linux", "cpu": "riscv64"},
     "macos-x64": {"os": "macos", "cpu": "x86_64"},
     "macos-arm64": {"os": "macos", "cpu": "arm64"},
@@ -34,6 +35,7 @@ PLATFORMS = {
 RUNNERS = {
     "linux-x64": "ubuntu-24.04",
     "linux-arm64": "ubuntu-24.04-arm",
+    "linux-x86": "ubuntu-24.04",
     "macos-x64": "macos-15-intel",
     "macos-arm64": "macos-15",
     "windows-x64": "windows-2025",
@@ -42,12 +44,16 @@ RUNNERS = {
 TRIPLES = {
     "linux-x64": "x86_64-linux-gnu",
     "linux-arm64": "aarch64-linux-gnu",
+    "linux-x86": "i686-linux-gnu",
     "linux-riscv64": "riscv64-linux-gnu",
     "macos-x64": "x86_64-apple-darwin",
     "macos-arm64": "arm64-apple-darwin",
     "windows-x64": "x86_64-pc-windows-msvc",
     "windows-arm64": "aarch64-pc-windows-msvc",
 }
+# A platform that has no machine of its own at GitHub is built, and its tests are run, on another one (v31):
+# 32-bit x86 Linux on the 64-bit x86 Linux machine, which runs a 32-bit program as it is.
+BUILT_ON = {"linux-x86": "linux-x64"}
 _UP_TO_V17 = dict(
     job_minutes=60,
     build_seconds=900,
@@ -105,7 +111,7 @@ _V29 = dict(_V28, mac_folder_names=2)
 # part of their tests under valgrind: xml.c runs two of its six that way. GitHub's Linux machines do not have
 # it, CTest could not start those tests, and the check stopped at its original run (5 December 2026). It is
 # installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
-LIMITS = dict(_V29, linux_tools=1)
+_V30 = dict(_V29, linux_tools=1)
 # The one tool there is, and how a Linux build machine gets it.
 LINUX_TOOLS = {
     "valgrind": [
@@ -113,6 +119,17 @@ LINUX_TOOLS = {
         ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "valgrind"],
     ]
 }
+# v31 can build and test for 32-bit x86 Linux. Code that keeps a pointer in an `int`, or counts on `long`
+# having 64 bits, works on every 64-bit machine and breaks on a 32-bit one, and until now no check could run
+# there. GitHub has no 32-bit machine. Its 64-bit x86 Linux machine runs a 32-bit program as it is, and
+# Ubuntu's Clang there has the 32-bit sanitizer library; what is missing is the 32-bit C and C++ libraries,
+# which two commands the plan shows install from Ubuntu's own packages. This many 32-bit platforms.
+LIMITS = dict(_V30, linux_32_bit=1)
+# What the 64-bit Linux machine needs before it can build a 32-bit program, and how it gets it.
+LINUX_32_BIT = (
+    ["sudo", "apt-get", "update"],
+    ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "gcc-multilib", "g++-multilib"],
+)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -158,7 +175,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v26 and v27 build and test as v28 does, and compare the CMake they install by its full name on each machine.
 # v28 builds and tests as v29 does, and knows its folder on a Mac by one name only.
 # v29 builds and tests as v30 does, and cannot put a tool on a Linux build machine.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29)
+# v30 builds and tests as v31 does, and cannot build for 32-bit Linux.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29, _V30)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -166,7 +184,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-linux-tools-v30"
+WORKER_RELEASE = "native-linux-32-bit-v31"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -245,6 +263,12 @@ def platform_id(value):
         if value == platform:
             return key
     raise ValueError("Choose a supported operating system and CPU pair.")
+
+
+def built_on(platform):
+    """The machine a platform is built and tested on: itself, but for one built on another's machine (v31)."""
+    key = platform_id(platform)
+    return PLATFORMS[BUILT_ON.get(key, key)]
 
 
 _CMAKE_TOKENS = re.compile(
@@ -1063,7 +1087,20 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
     def add(name, argv, kind="build", stdin=""):
         result.append(dict(name=name, argv=argv, phase=kind, stdin=stdin))
 
+    # A 32-bit build (v31) is of a project that needs no outside library: Conan and vcpkg would fetch 64-bit
+    # ones. And valgrind is not put beside it: nobody has run a 32-bit program under it here.
+    require(
+        key not in BUILT_ON or d["manager"] == "none",
+        "A project that needs outside libraries cannot be built for 32-bit Linux yet.",
+    )
+    require(
+        key not in BUILT_ON or not b.get("tools"),
+        "valgrind is not installed beside a 32-bit build yet.",
+    )
     if phase != "target-verify":
+        # The 32-bit C and C++ libraries come first of all (v31): nothing can be configured without them.
+        for at, argv in enumerate(LINUX_32_BIT if key in BUILT_ON else ()):
+            add("32-bit-libraries" + ("-list" if not at else ""), list(argv), "dependency")
         # A tool a person chose for this check (v30) is installed first, on a Linux machine only: the same
         # plan is the target's, and a Windows or Mac target has no such package.
         for tool in b.get("tools", []) if platform["os"] == "linux" else []:
@@ -1075,7 +1112,7 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
             b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver, earlier
         )
         _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform)
-        _analysis_steps(phase, windows, b, d, add, src, root, driver)
+        _analysis_steps(phase, windows, b, d, add, src, root, driver, key)
     _check_steps(phase, checks, add, build, root, b, config, platform, whole_output)
     return result
 
@@ -1167,7 +1204,7 @@ def _dependency_steps(d, root, windows, add, src, files, config, platform):
 def _compiler_flags(b, key, windows, config):
     """The compiler options every build of this project gets on this platform."""
     flags = ["-O2", "-Wall", "-Wextra", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
-    if key in ("macos-arm64", "linux-x64", "windows-arm64"):
+    if key in ("macos-arm64", "linux-x64", "windows-arm64", "linux-x86"):
         flags.append("--target=" + TRIPLES[key])
     if windows and b["system"] == "direct":
         flags += ["-fms-runtime-lib=static"]
@@ -1310,7 +1347,7 @@ def _harness_and_build_steps(phase, config, add, b, flags, src, root, build, pla
             )
 
 
-def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang"):
+def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang", key=None):
     """The steps that write out LLVM's intermediate form for inspection. Nothing is run.
 
     None for a build made with Microsoft's compiler: its compile commands are not Clang's.
@@ -1332,6 +1369,8 @@ def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang"):
                         "-g",
                         "-O0",
                         "-fno-color-diagnostics",
+                        # For a platform built on another's machine, LLVM's form is that platform's too.
+                        *(["--target=" + TRIPLES[key]] if key in BUILT_ON else []),
                         "-std=" + b["c_standard" if compiler == "clang" else "cxx_standard"],
                         *["-D" + v for v in b["definitions"]],
                         *sum((["-I", src + ("/" + n if n != "." else "")] for n in b["include_dirs"]), []),
@@ -1755,6 +1794,11 @@ def validate(value, *, historical=True):
     require(
         "tools" not in r["config"]["build"] or "linux_tools" in r["limits"],
         "This request asks for a tool on the build machine, which its build helper cannot install.",
+    )
+    # Nor may a request made for a helper before v31 be for a platform built on another's machine.
+    require(
+        platform_id(p["platform"]) not in BUILT_ON or "linux_32_bit" in r["limits"],
+        "This request is for 32-bit Linux, which its build helper cannot build.",
     )
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):

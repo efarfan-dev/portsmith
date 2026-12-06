@@ -21,7 +21,7 @@ export const osName = (os) =>
 export const cpuName = (cpu, os) =>
   cpu === "arm64" ? (os === "macos" ? "Apple silicon ARM64" : "ARM64") :
   cpu === "x86_64" ? (os === "macos" ? "Intel x86-64" : os === "windows" ? "x64" : "x86-64") :
-  cpu === "riscv64" ? "RISC-V 64-bit" : cpu;
+  cpu === "riscv64" ? "RISC-V 64-bit" : cpu === "i686" ? "x86 32-bit" : cpu;
 export function environmentName(id, profiles) {
   const p = profiles[id];
   return p ? osName(p.os) + " " + cpuName(p.cpu, p.os) : id === "unknown" ? "Original unspecified" : id;

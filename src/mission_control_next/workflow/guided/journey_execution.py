@@ -78,6 +78,7 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
         protocol.WORKER_RELEASE
         not in (
             wire.WORKER_RELEASE,
+            "native-linux-tools-v30",
             "native-mac-folder-one-place-v29",
             "native-cmake-one-place-v28",
             "native-results-as-written-v27",

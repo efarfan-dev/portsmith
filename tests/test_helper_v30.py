@@ -58,19 +58,40 @@ def with_tools(config, value=("valgrind",)):
     return chosen
 
 
-class TheRelease(unittest.TestCase):
-    def test_v30_is_new_and_v29_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V30)
-        self.assertNotIn(V30, worker.ARCHIVES)
-        self.assertIn(V29, worker.ARCHIVES)
-        self.assertEqual(released(V29).WORKER_RELEASE, V29)
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V30)
+# The files of v30 as they were installed in the build repository on 6 December 2026 (commit 2bb60f69).
+INSTALLED_V30 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "a2c0a1a22904394147ff270354bf9b31b4d75251a5f1439326ffa441f7422a79",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "4b7efb9efe144b349ed3403ab1edfe283626cd1721f4e48a3f1d40db6adcf7a7",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V29).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v29 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(linux_tools=1))
+
+class TheRelease(unittest.TestCase):
+    def test_v30_and_v29_are_archives_and_v30_is_kept_exactly_as_it_was_installed(self):
+        """When this was written v30 was the newest helper. v31 came after it, so v30 is an archive too."""
+        from mission_control_next.storage.identities import sha256
+
+        self.assertIn(V30, worker.ARCHIVES)
+        self.assertIn(V29, worker.ARCHIVES)
+        self.assertEqual(released(V30).WORKER_RELEASE, V30)
+        self.assertEqual(released(V29).WORKER_RELEASE, V29)
+        files = worker.bundle("owner/repo", release=V30)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V30)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
+
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v30 = released(V29).LIMITS, released(V30).LIMITS
+        self.assertEqual({k: v for k, v in with_v30.items() if k in before}, before, "no limit of v29 changed")
+        self.assertEqual({k: v for k, v in with_v30.items() if k not in before}, dict(linux_tools=1))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v30}, with_v30, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v29 is still known")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
@@ -85,7 +106,7 @@ class TheRelease(unittest.TestCase):
             github.produce(request, 46000000030, github.tests([]), {})
 
     def test_one_file_of_the_helper_changed(self):
-        old, new = worker.bundle("owner/repo", release=V29), worker.bundle("owner/repo")
+        old, new = worker.bundle("owner/repo", release=V29), worker.bundle("owner/repo", release=V30)
         self.assertEqual(sorted(old), sorted(new))
         self.assertEqual(sorted(name for name in new if new[name] != old[name]), ["backend/app/project_ci.py"])
 
@@ -266,7 +287,7 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
         self.assertEqual(ran[:2], [("tool-valgrind-list", LIST), ("tool-valgrind", INSTALL)])
         self.assertIn("configure", [name for name, _ in ran[2:]])
         self.assertTrue(all(stage["state"] == "passed" for stage in report["response"]["stages"]))
-        self.assertEqual(report["environment"]["worker_release"], V30)
+        self.assertEqual(report["environment"]["worker_release"], wire.WORKER_RELEASE)
 
     def test_nothing_is_installed_without_the_choice_or_on_another_system(self):
         _, config = plain()
