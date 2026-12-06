@@ -37,6 +37,19 @@ again, whatever the failure was.
 are not asked again. Nor is a fault on this computer: a file that cannot be written, a certificate that
 does not check, the CLI's cache.
 
+**One exception, added the same evening: a run's log that is not there yet.** That night we checked eight
+libraries a second time, with the change above merged. One check, libyaml, stopped once: seconds after its
+Windows run ended, GitHub answered "not found" (404) to a question about that run. Resumed, the check went
+on from where it was. Of the questions Portsmith asks at that point, only the run's log can be "not found"
+for a run that exists: GitHub has called the run finished, and its log is not always there at once.
+
+So for that one question, "not found" is asked again like a failure to answer: after 2, 5 and 10 seconds,
+and then the answer stands. For every other question, and for storing a request, 404 is final as before.
+The app's log says:
+
+> GitHub does not have it yet (GitHub API retrieval, HTTP 404). Asking again in 2 seconds; what starts a
+> build is never repeated.
+
 **A server error is called one.** The message for 500, 502, 503 and 504 now reads "GitHub's servers had an
 error" where it read "CLI operation stopped without a classified HTTP response". The other messages are
 word for word what they were.
@@ -80,6 +93,13 @@ All of it ran on one computer, with the stand-in GitHub made to fail.
     run by its number, was never asked in a self-test.
 - **30 faults planted, one at a time. Each made at least one self-test fail**, the first time it was planted.
 - The new self-tests also pass on Python 3.9.
+- **For the log that is not there yet: 6 more self-tests.** The client asks for a log again when it is not
+  found, three more times and no more, and the last answer stands; 401, 403, 410 and 422 for the log are
+  final; "not found" for any other question is final; a whole run whose log is not there at first ends as a
+  clean one does, with its build sent once; any other question that is "not found" stops a whole run at
+  once; storing a large request is not done again on "not found".
+- **11 more faults planted, one at a time.** Each made at least one self-test fail; one of them only after
+  the self-test about storing a request was added.
 
 ## What is not proven
 
@@ -87,6 +107,11 @@ All of it ran on one computer, with the stand-in GitHub made to fail.
   each followed by a resume that found the run at once, which is why we think asking again within seconds
   will do. That is a reading of five cases.
 - **A longer outage.** After 17 seconds the check stops as before, and a person resumes it.
+- **Which question GitHub answered "not found".** The message a check keeps does not name the question. We
+  reasoned it out: the run existed, and the log is the one thing asked about it then that can be missing.
+  One case, and a log that takes longer than 17 seconds still stops the check until it is resumed.
+- **The results themselves, not there yet.** If GitHub lists a finished run's results a moment late, the
+  check takes the run for one that left none. We have not seen that, and this does not change it.
 - **The request that never arrived.** If its failure was in storing the request, this change would have
   asked again. If it was in the start itself, the check would stop as it did. We do not know which it was.
 - **A start that failed and did arrive** is still left to a person: Portsmith shows no way yet to say "look
