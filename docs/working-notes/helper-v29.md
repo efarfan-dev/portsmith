@@ -1,6 +1,7 @@
 # Build helper v29: on a Mac our folder is one folder by either of its names
 
 Branch `claude/helper-v29`, from `main` on 5 December 2026, on top of [build helper v28](helper-v28.md).
+Installed in our build repository the same night, with the owner's yes, and run on real machines.
 
 ## Why
 
@@ -69,8 +70,18 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
-**Nothing here has run on a real machine yet.** libhydrogen to a Mac again is the real run that would show
-it: 2 builds, after v29 is installed.
+**Four real checks to a Mac, and all four finished and matched.** On 5 December 2026, with v29 installed, we
+checked four libraries from Linux x64 to macOS ARM64 (8 builds, no AI request).
+
+| Library | Tests | Result |
+| --- | --- | --- |
+| libhydrogen | 1 | Matched. The check that had stopped an hour before |
+| cxxopts | 6 | Matched. The two tests that CMake starts are read as our CMake on the Mac too (helper v28's rule) |
+| cJSON | 22 | Matched |
+| tinyxml2 | 1 | Matched. One line that changes by itself (a measured time) was set aside |
+
+These are the first library checks to a Mac that finished. On a Mac nothing has to be accepted for line
+endings or `.exe`: all four matched outright.
 
 The rest ran on one computer, where the stand-in GitHub runs the helper's own code.
 
@@ -99,12 +110,10 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 
 ## What is not proven
 
-- **A real run.** See above.
-- **More than one library on a Mac.** Each may show something else: this was the first Mac check we ever ran,
-  and it found a fault at once.
-- **The CMake we install, on a Mac** (helper v28's rule). No real test started by CMake has been listed on a
-  Mac yet; cxxopts would show it.
-- **What a real test prints on a Mac.** libhydrogen's one test printed the same as on Linux.
+- **More than four libraries on a Mac, and more than one run of each.** The first Mac check found a fault at
+  once; the next libraries may show others.
+- **A real test that prints its own folder on a Mac.** cJSON's tests print their source file's name, and it
+  was the same text on both machines, so the rule for our build folder had nothing to do.
 - **macOS on Intel**, and a Mac as the original machine.
 - **A project that names the folder by the link inside a longer word** that begins with a letter, a dot, a
   dash or a slash. It is then not read as our folder, and the check stops as before.

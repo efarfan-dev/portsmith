@@ -90,6 +90,14 @@ TESTS_NOT_THERE_REFUSED = (
     "Only tests the plan names and the original does not have can be left out this way, when every test it "
     "does have passed, and not in a check shared with a model comparison."
 )
+# xml.c runs two of its six tests under valgrind, which our build machines do not have. CTest could not start
+# them, the other four passed, and the check stopped at its original run (5 December 2026). The same choice
+# is offered: go on without the tests that need a program the original does not have.
+TESTS_WITHOUT_PROGRAM_NOTE = (
+    "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. {pronoun} "
+    "the program {program}, which the original ({original}) does not have, so {they} could not run there, and "
+    "{was} not run on the target either."
+)
 TESTS_LEFT_OUT_NOTE = (
     "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. The original "
     "({original}) has no test of that name, so there was nothing to compare, and {pronoun} not run on the target "
@@ -109,11 +117,23 @@ class _Stopped(ValueError):
         self.kept = kept
 
 
-def tests_left_out_words(tests: list, original: Any) -> str:
-    """What a plan, and a result, say of tests a person left out because the original does not have them."""
+def tests_left_out_words(tests: list, original: Any, program: Any = None) -> str:
+    """What a plan, and a result, say of tests a person left out because the original does not have them,
+    or does not have the `program` they are started with."""
     from mission_control_next.reports.outcomes import platform_name
 
     one = len(tests) == 1
+    if program:
+        return TESTS_WITHOUT_PROGRAM_NOTE.format(
+            count=len(tests),
+            verb="is" if one else "are",
+            tests=", ".join(tests),
+            pronoun="It needs" if one else "They need",
+            program=program,
+            original=platform_name(original),
+            they="it" if one else "they",
+            was="it was" if one else "they were",
+        )
     return TESTS_LEFT_OUT_NOTE.format(
         count=len(tests),
         verb="is" if one else "are",
@@ -1500,6 +1520,15 @@ def _planned_tests(plan: Any) -> list:
     return []
 
 
+def _declared_tests(plan: Any) -> list:
+    """Every test the project declares, for a plan that runs them all without naming them."""
+    return list(guided_checks.declarations(plan or {}))
+
+
+def _built_program(plan: Any) -> Any:
+    return (((plan or {}).get("configuration") or {}).get("build") or {}).get("executable")
+
+
 def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any) -> dict[str, Any]:
     """What the state that stops a check records when its original run failed only because the plan names
     tests the original does not have: that run's record and those tests. {} for any other failed run.
@@ -1517,8 +1546,12 @@ def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any
         return {}
     from mission_control_next.workflow.guided import why_stopped
 
-    missing = why_stopped.tests_the_machine_lacks(result, plan.get("checks"))
-    # A test always stays: the original lists at least one, and every test it lists is one the plan names.
+    missing, program = why_stopped.tests_the_machine_lacks(result, plan.get("checks")), None
+    if not missing:
+        # Or it has every test, and could not start some for want of a program the project does not build.
+        own = [*(plan.get("test_programs") or []), plan.get("test_program"), _built_program(plan)]
+        missing, program = why_stopped.tests_whose_program_is_missing(result, plan.get("checks"), own)
+    # A test always stays: the original ran at least one, and every test it lists is one the plan names.
     if not missing:
         return {}
     record = next(
@@ -1529,7 +1562,9 @@ def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any
         ),
         None,
     )
-    return dict(tests_not_there=dict(record=record, tests=missing)) if record else {}
+    if not record:
+        return {}
+    return dict(tests_not_there=dict(dict(record=record, tests=missing), **(dict(program=program) if program else {})))
 
 
 def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) -> Any:
@@ -1546,10 +1581,11 @@ def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) 
     original = next((r for r in reversed(executions) if r["document"]["label"] == "Original baseline"), None)
     if not original or original["document"]["passed"] or original["id"] != recorded.get("record"):
         return None
-    named, tests = _planned_tests(plan), recorded.get("tests")
+    named, tests = _planned_tests(plan) or _declared_tests(plan), recorded.get("tests")
     if not isinstance(tests, list) or not tests or any(test not in named for test in tests) or len(tests) >= len(named):
         return None
-    return dict(record=recorded["record"], tests=list(tests))
+    program = recorded.get("program")
+    return dict(dict(record=recorded["record"], tests=list(tests)), **(dict(program=program) if program else {}))
 
 
 def _say_tests_not_there(value: Any, root: Any, current: Any, executions: Any, plan: Any, records: Any) -> None:
@@ -1568,6 +1604,11 @@ def _say_tests_not_there(value: Any, root: Any, current: Any, executions: Any, p
             record=without[-1]["id"],
             actor=without[-1]["document"]["actor"],
             tests=[test for r in without for test in r["document"]["tests_not_there"]["tests"]],
+            # Each choice by itself, with the program its tests needed when that was the reason.
+            choices=[
+                {k: v for k, v in r["document"]["tests_not_there"].items() if k in ("tests", "program")}
+                for r in without
+            ],
         )
 
 
@@ -1870,7 +1911,11 @@ def _add_target_decision_and_downloads(
         _say_which_compiler_built_windows(value, target, records)
         _say_where_windows_found_libraries(value, target, records)
         if value.get("tests_left_out"):
-            left_out = tests_left_out_words(value["tests_left_out"]["tests"], (value.get("plan") or {}).get("original"))
+            original = (value.get("plan") or {}).get("original")
+            left_out = " ".join(
+                tests_left_out_words(choice["tests"], original, choice.get("program"))
+                for choice in value["tests_left_out"]["choices"]
+            )
             value["recorded_outcome"]["tests_left_out"] = dict(
                 tests=value["tests_left_out"]["tests"], chosen_by=value["tests_left_out"]["actor"]
             )
@@ -2424,7 +2469,8 @@ def _plan_without_missing_tests(workspace: Path, root: Any, value: Any, doc: Any
     tests = doc["tests_not_there"]["tests"]
     for test in tests:
         plan = guided_checks.prepare(plan, files, "baseline_delete", "ctest:" + test)
-    plan["notes"] = [*plan.get("notes", []), tests_left_out_words(tests, plan.get("original"))]
+    said = tests_left_out_words(tests, plan.get("original"), doc["tests_not_there"].get("program"))
+    plan["notes"] = [*plan.get("notes", []), said]
     journal.append(
         workspace,
         root["revision_id"],

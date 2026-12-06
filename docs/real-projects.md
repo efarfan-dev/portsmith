@@ -942,6 +942,24 @@ stopped because the Mac's list of tests named our build folder by its other name
 helper knows it as `/private/tmp/...`. No library with CTest tests could finish a check to a Mac. The check
 said so in words. The fix is build helper v29 (`working-notes/helper-v29.md`).
 
+## 5 December 2026, midnight: four libraries from Linux x64 to a Mac
+
+With build helper v29 installed, four libraries were checked from Linux x64 to macOS ARM64 (8 builds, no model
+asked). These are the first library checks to a Mac that finished.
+
+| Library | Tests | What happened |
+| --- | --- | --- |
+| libhydrogen | 1 | **Matched.** An hour before, with v28, the same check had stopped for our fault |
+| cxxopts | 6 | **Matched.** Two of its tests are started by the CMake we install, which is one place on a Mac too |
+| cJSON | 22 | **Matched** |
+| tinyxml2 | 1 | **Matched.** One line that changes by itself (a measured time) was set aside |
+
+**Four of four matched outright.** Between Linux and a Mac there is no `.exe` and no other line ending, so
+nothing had to be accepted.
+
+Not done: more than four libraries, a second run of each, a Mac with an Intel processor, and a Mac as the
+original machine.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
