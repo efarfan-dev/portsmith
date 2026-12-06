@@ -418,9 +418,16 @@ export function createJourneyDecisions(journeyContext) {
         const reviewed = journeyContext.value.decision_hash;
         recovery.prepend(journeyContext.tip(journeyContext.attemptsLeft(button("New proposal", opener => journeyContext.requestProposal(opener, reviewed), "primary")), "Request a new repair proposal"));
       }
+      // The plan names tests the original does not have, and every test it has passed: a person may go on
+      // without them. Offered only where the state that stopped the check recorded it.
+      const lacking = journeyContext.value.tests_not_there;
       if (sanitizer)
         box.append(journeyContext.tip(journeyContext.action("Skip sanitizer", "baseline_without_sanitizer", true),
           "Build and test again with the sanitizer off. The run will say so."));
+      else if (lacking)
+        box.append(journeyContext.tip(
+          journeyContext.action(lacking.tests.length === 1 ? "Go on without it" : "Go on without them", "baseline_without_missing_tests", true),
+          "Leave " + lacking.tests.join(", ") + " out of the checks and test the original again. The result will say so."));
       else if (["baseline_running", "testing"].includes(journeyContext.value.state.resume_stage))
         box.append(
           journeyContext.tip(button(
