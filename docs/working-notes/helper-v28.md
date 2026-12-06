@@ -149,7 +149,8 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 - **Real checks read the same.** We read the 27 real checks of the trial workspace (the sixteen of
   5 December among them, cxxopts as it stopped) through `main` and through this branch: what each says,
   what it offers, its result and its target runs are identical.
-- Full self-tests: FULL
+- **Full self-tests:** 1472, OK (4 skipped), with the corrected v27 branch merged in. ruff, black, and mypy for
+  Linux and for a Mac are clean. The new self-tests also load on Python 3.9.
 
 ## What is not proven
 
