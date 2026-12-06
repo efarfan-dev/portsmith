@@ -98,6 +98,17 @@ TESTS_WITHOUT_PROGRAM_NOTE = (
     "the program {program}, which the original ({original}) does not have, so {they} could not run there, and "
     "{was} not run on the target either."
 )
+# Where the program is valgrind and both machines are Linux, there is a second choice (build helper v30):
+# have valgrind installed on the build machines for this check, so that those tests run.
+VALGRIND_CHOICE = " Or have valgrind installed on the build machines for this check; the result will say so too."
+VALGRIND_REFUSED = (
+    "valgrind can be installed only for a check whose original could not start tests for want of it, where both "
+    "machines are Linux, the project is built with CMake and the connected build helper can install it."
+)
+VALGRIND_NOTE = (
+    "valgrind is installed on the build machines for this check, at the person's choice, from Ubuntu's own "
+    "packages, so that {count} of the project's tests can run: {tests}."
+)
 TESTS_LEFT_OUT_NOTE = (
     "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. The original "
     "({original}) has no test of that name, so there was nothing to compare, and {pronoun} not run on the target "
@@ -1326,17 +1337,17 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, V27, V28, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, V27, V28, V29, bundle
 
-        # v28 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
+        # v29 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
         # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
         # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V28, V27, V26, V25, V24, V23, V22)
+            releases: tuple = (None, V29, V28, V27, V26, V25, V24, V23, V22)
         elif kept_off:
-            releases = (None, V28, V27, V26, V25, V24, V23, V22, V21)
+            releases = (None, V29, V28, V27, V26, V25, V24, V23, V22, V21)
         else:
-            earlier = (V28, V27, V26, V25, V24, V23, V22, V21, V19)
+            earlier = (V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
             releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
@@ -1437,7 +1448,7 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
         value["sanitizer_off"] = dict(
             record=chosen["id"], actor=chosen["document"]["actor"], report=chosen["document"]["sanitizer_report"]
         )
-    _say_tests_not_there(value, root, current, executions, preview_plan, records)
+    _say_tests_not_there(value, root, current, executions, preview_plan, records, workspace)
     # Present only for runs whose target output differed from the original only in line endings.
     endings = {
         e["document"]["line_endings"]["record"]: e["document"]["line_endings"]["checks"]
@@ -1520,6 +1531,28 @@ def _planned_tests(plan: Any) -> list:
     return []
 
 
+def valgrind_note(tests: list) -> str:
+    """What a plan, and a result, say of valgrind installed for a check."""
+    return VALGRIND_NOTE.format(count=len(tests), tests=", ".join(tests))
+
+
+def _valgrind_can_be_installed(workspace: Path, root: Any, plan: Any, lacking: Any) -> bool:
+    """True when the tests a check may go on without need valgrind, and it can be installed instead: both
+    machines are Linux, the project is built with CMake, the plan does not ask for it yet, and the build
+    helper connected now can install it (v30)."""
+    build = ((plan or {}).get("configuration") or {}).get("build") or {}
+    keys = (str((plan or {}).get("original")), str(root["document"].get("target")))
+    machines = [wire.PLATFORMS.get(key) for key in keys]
+    return bool(
+        isinstance(lacking, dict)
+        and lacking.get("program") == "valgrind"
+        and all(machine and machine["os"] == "linux" for machine in machines)
+        and build.get("system") == "cmake"
+        and "tools" not in build
+        and "linux_tools" in connected_limits(settings.load(workspace).get("github") or {})
+    )
+
+
 def _declared_tests(plan: Any) -> list:
     """Every test the project declares, for a plan that runs them all without naming them."""
     return list(guided_checks.declarations(plan or {}))
@@ -1588,12 +1621,27 @@ def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) 
     return dict(dict(record=recorded["record"], tests=list(tests)), **(dict(program=program) if program else {}))
 
 
-def _say_tests_not_there(value: Any, root: Any, current: Any, executions: Any, plan: Any, records: Any) -> None:
+def _say_tests_not_there(
+    value: Any, root: Any, current: Any, executions: Any, plan: Any, records: Any, workspace: Any = None
+) -> None:
     """Put into a check's status the tests a person may go on without (only while it waits at an original
-    run that lacks tests its plan names), and the tests a person already left out that way."""
+    run that lacks tests its plan names), and the tests a person already left out that way. Also whether
+    valgrind can be installed instead, and for which tests a person already had it installed."""
     lacking = _tests_not_there_offer(root, current, executions, plan)
     if lacking:
+        if workspace is not None and _valgrind_can_be_installed(workspace, root, plan, lacking):
+            lacking["install"] = "valgrind"
         value["tests_not_there"] = lacking
+    installed = [
+        r for r in records if r["kind"] == "journey-decision" and r["document"]["decision"] == "baseline_with_valgrind"
+    ]
+    if installed:
+        value["tools_installed"] = dict(
+            record=installed[-1]["id"],
+            actor=installed[-1]["document"]["actor"],
+            tools=["valgrind"],
+            tests=list(installed[-1]["document"]["tests_not_there"]["tests"]),
+        )
     without = [
         r
         for r in records
@@ -1910,6 +1958,13 @@ def _add_target_decision_and_downloads(
         _say_what_was_accepted(value, root, target)
         _say_which_compiler_built_windows(value, target, records)
         _say_where_windows_found_libraries(value, target, records)
+        if value.get("tools_installed"):
+            value["recorded_outcome"]["tools_installed"] = dict(
+                tools=value["tools_installed"]["tools"], chosen_by=value["tools_installed"]["actor"]
+            )
+            value["recorded_outcome"]["detail"] = (
+                value["recorded_outcome"].get("detail", "") + " " + valgrind_note(value["tools_installed"]["tests"])
+            ).strip()
         if value.get("tests_left_out"):
             original = (value.get("plan") or {}).get("original")
             left_out = " ".join(
@@ -2045,6 +2100,10 @@ def _decide(
         )
     if decision == "baseline_without_missing_tests" and (not value.get("tests_not_there") or feedback or options):
         raise ValueError(TESTS_NOT_THERE_REFUSED)
+    if decision == "baseline_with_valgrind" and (
+        (value.get("tests_not_there") or {}).get("install") != "valgrind" or feedback or options
+    ):
+        raise ValueError(VALGRIND_REFUSED)
     if decision == "build_with_microsoft_compiler" and (not value.get("microsoft_compiler") or feedback or options):
         raise ValueError(MSVC_REFUSED)
     if decision == "run_with_build_libraries" and (not value.get("build_libraries") or feedback or options):
@@ -2103,7 +2162,7 @@ def _decide(
         # What the sanitizer said, kept with the person's choice so that it can always be quoted.
         doc["sanitizer_report"] = {k: v for k, v in value["sanitizer_stop"].items() if k != "record"}
         doc["sanitizer_result"] = value["sanitizer_stop"]["record"]
-    if decision == "baseline_without_missing_tests":
+    if decision in ("baseline_without_missing_tests", "baseline_with_valgrind"):
         # Which run lacked them, and which tests: kept with the person's choice.
         doc["tests_not_there"] = dict(value["tests_not_there"])
     if decision == "build_with_microsoft_compiler":
@@ -2124,7 +2183,7 @@ def _decide(
         key="journey-decision:" + identifier + ":" + decision_hash,
     )
     _transition(workspace, root, value, doc)
-    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests"):
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests", "baseline_with_valgrind"):
         _capture_again(workspace, identifier, root, actor)
     if not defer:
         schedule(workspace, identifier)
@@ -2161,6 +2220,7 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "review_updated_baseline",
             "baseline_without_sanitizer",
             "baseline_without_missing_tests",
+            "baseline_with_valgrind",
             "authorize_provider",
             "keep_after_analysis",
             "accept_difference",
@@ -2222,7 +2282,7 @@ def _execution_binding_for(
     execution_binding = None
     # Building again without the sanitizer, or without tests the original lacks, is a new original run: it
     # is checked as one.
-    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests"):
+    if decision in ("baseline_without_sanitizer", "baseline_without_missing_tests", "baseline_with_valgrind"):
         decision = "baseline_capture"
     if decision in ("baseline_capture", "test") and value["execution_scope"].get("needs_check_worker"):
         raise ValueError("Your build helper is too old for this check. Update it in Settings first.")
@@ -2292,6 +2352,8 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
             _plan_without_sanitizer(workspace, root, value, doc)
         elif decision == "baseline_without_missing_tests":
             _plan_without_missing_tests(workspace, root, value, doc)
+        elif decision == "baseline_with_valgrind":
+            _plan_with_valgrind(workspace, root, value, doc)
         elif decision == "build_with_microsoft_compiler":
             _plan_with_microsoft_compiler(workspace, root, value, doc)
         elif decision == "run_with_build_libraries":
@@ -2484,6 +2546,34 @@ def _plan_without_missing_tests(workspace: Path, root: Any, value: Any, doc: Any
         root,
         "baseline",
         "%s left out of the checks, at your choice. Building and testing the original again." % ", ".join(tests),
+        candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
+    )
+
+
+def _plan_with_valgrind(workspace: Path, root: Any, value: Any, doc: Any) -> None:
+    """Save the plan the run now uses: the same build and tests, with valgrind installed on the build
+    machines first, and say so. The plan is the run's one build setting for both machines."""
+    plan = deepcopy(value["plan"])
+    plan["configuration"]["build"]["tools"] = ["valgrind"]
+    plan["notes"] = [*plan.get("notes", []), valgrind_note(doc["tests_not_there"]["tests"])]
+    _, source, _ = project_store._load(workspace, root["document"]["project_id"], root["revision_id"])
+    files = {name: source[path] for name, path in plan["source_mapping"].items()}
+    files.update({name: text.encode() for name, text in plan.get("generated_files", {}).items()})
+    plan = guided_checks.prepare(plan, files)
+    journal.append(
+        workspace,
+        root["revision_id"],
+        "journey-plan",
+        dict(journey_id=root["id"], plan=plan),
+        parent=root["id"],
+        key="journey-plan:" + root["id"] + ":" + doc["decision_hash"],
+    )
+    _event(
+        workspace,
+        root,
+        "baseline",
+        "valgrind will be installed on the build machines for this check, at your choice. Building and testing "
+        "the original again.",
         candidate_revision=root["document"].get("initial_candidate", root["revision_id"]),
     )
 
@@ -3152,6 +3242,8 @@ def _original_failed(workspace: Path, root: Any, result: Any, plan: Any) -> _Sto
     if lacking:
         one = len(lacking["tests_not_there"]["tests"]) == 1
         words += TESTS_NOT_THERE_CHOICE.format(them="it" if one else "them")
+        if _valgrind_can_be_installed(workspace, root, plan, lacking["tests_not_there"]):
+            words += VALGRIND_CHOICE
     return _Stopped(words, **lacking)
 
 

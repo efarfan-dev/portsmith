@@ -33,7 +33,7 @@ export function createJourneyActions(journeyContext) {
         actor:"Local user · interactive browser", ...(options ? {options} : {}),
       });
       journeyContext.surfaceChosen = false;
-      if (["baseline_capture","test","baseline_without_sanitizer","baseline_without_missing_tests"].includes(kind)) {
+      if (["baseline_capture","test","baseline_without_sanitizer","baseline_without_missing_tests","baseline_with_valgrind"].includes(kind)) {
         journeyContext.userChoseView=false;
         journeyContext.showSurface("evidence");
         await journeyContext.showView("Output").catch(error => notice("Decision saved. " + error.message, true));

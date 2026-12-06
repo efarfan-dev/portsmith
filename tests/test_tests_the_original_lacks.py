@@ -90,7 +90,14 @@ class GoingOnWithoutThem(unittest.TestCase):
             "library.zip", packed(library(len(TESTS) + 1)), "Library", self.workspace, draft=True
         )
         started = app.start_journey(
-            project["project"]["id"], "linux-x64", "windows-x64", "", "codex", None, None, self.workspace
+            project["project"]["id"],
+            "linux-x64",
+            getattr(self, "TARGET", "windows-x64"),
+            "",
+            "codex",
+            None,
+            None,
+            self.workspace,
         )
         self.run_id = started["root"]["id"]
         self.client = github.StandInGitHub(self.workspace, connected, machines(TESTS))

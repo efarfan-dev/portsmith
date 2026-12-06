@@ -46,19 +46,39 @@ FULL = "/private/tmp/mission-control-project"
 SHORT = "/tmp/mission-control-project"
 
 
-class TheRelease(unittest.TestCase):
-    def test_v29_is_new_and_v28_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V29)
-        self.assertNotIn(V29, worker.ARCHIVES)
-        self.assertIn(V28, worker.ARCHIVES)
-        self.assertEqual(released(V28).WORKER_RELEASE, V28)
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V29)
+# The files of v29 as they were installed in the build repository on 5 December 2026 (commit ac1e3ced).
+INSTALLED_V29 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "6da1a392fce3347f80bfc565903d5ec3ef50def4db42c855eb184e5d80dc580a",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "4b7efb9efe144b349ed3403ab1edfe283626cd1721f4e48a3f1d40db6adcf7a7",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_ones_as_the_app(self):
-        before = released(V28).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v28 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(mac_folder_names=2))
+
+class TheRelease(unittest.TestCase):
+    def test_v29_and_v28_are_archives_and_v29_is_kept_exactly_as_it_was_installed(self):
+        """When this was written v29 was the newest helper. v30 came after it, so v29 is an archive too."""
+        from mission_control_next.storage.identities import sha256
+
+        self.assertIn(V29, worker.ARCHIVES)
+        self.assertIn(V28, worker.ARCHIVES)
+        self.assertEqual(released(V29).WORKER_RELEASE, V29)
+        files = worker.bundle("owner/repo", release=V29)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V29)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
+
+    def test_one_limit_was_new_and_the_helper_has_the_same_ones_as_the_app(self):
+        before, with_v29 = released(V28).LIMITS, released(V29).LIMITS
+        self.assertEqual({k: v for k, v in with_v29.items() if k in before}, before, "no limit of v28 changed")
+        self.assertEqual({k: v for k, v in with_v29.items() if k not in before}, dict(mac_folder_names=2))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v29}, with_v29, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v28 is still known")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
@@ -83,7 +103,7 @@ class TheRelease(unittest.TestCase):
             github.produce(request, 46000000029, github.tests([]), {})
 
     def test_one_file_of_the_helper_changed(self):
-        old, new = worker.bundle("owner/repo", release=V28), worker.bundle("owner/repo")
+        old, new = worker.bundle("owner/repo", release=V28), worker.bundle("owner/repo", release=V29)
         self.assertEqual(sorted(old), sorted(new))
         self.assertEqual(sorted(name for name in new if new[name] != old[name]), ["backend/app/project_ci.py"])
 
@@ -287,7 +307,7 @@ class ALibraryCheckedToAMac(unittest.TestCase):
         self.assertEqual(self.commands(done, "actual")[1], "{workspace}/build/tests/" + TEST_NAMES[1])
         row = target["comparison"]["checks"][0]
         self.assertEqual(row["actual"]["inventory"][0]["properties"][0]["value"], "{workspace}/build")
-        self.assertTrue(target["comparison"]["policy"].endswith(verification.MAC_FOLDER))
+        self.assertIn(verification.MAC_FOLDER, target["comparison"]["policy"])
 
     def test_the_report_keeps_what_ctest_wrote(self):
         """Nothing is rewritten in what a run recorded: the name is read at comparison only."""
