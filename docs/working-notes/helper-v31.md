@@ -162,8 +162,8 @@ The before-build self-tests run this computer's real Clang.
   the 32-bit parts of the newer version too, which is another release.
 - **Some 32-bit programs.** In 2024 GitHub's Linux machines could not run 32-bit programs that ask the
   kernel for the time in the old way, for a setting of their kernel; the project that reported it (Zephyr)
-  wrote in August 2024 that it was fixed. Seven test programs ran here. A change of that setting would
-  stop them again.
+  wrote in August 2024 that it was fixed. The tests of two libraries ran here. A change of that setting
+  would stop such programs again.
 - **A project that asks CMake which processor it is on** is told x86_64, because the machine is one. A
   project that chooses 64-bit assembly by that answer will not build, and that is not a fault of its code.
 - **32-bit ARM and 32-bit Windows.** Not here. On Windows the Clang we use has no 32-bit sanitizer library.
