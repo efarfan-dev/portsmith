@@ -130,6 +130,11 @@ The before-build self-tests run this computer's real Clang.
   because the helper accepts only a request with its own limits. The app's same refusal is caught.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
+- **Full self-tests:** 1668, OK (4 skipped), run together with that day's `main` and the two pull requests
+  then open (a failed build says its first error; the before-build check reads more files). The first full
+  run of this branch alone had found six older self-tests that go through every platform and did not know
+  this one; each holds the new platform to its own rule now. ruff, black, and mypy for Linux and for a Mac
+  are clean. The new self-tests also load on Python 3.9.
 
 ## What is not proven
 
