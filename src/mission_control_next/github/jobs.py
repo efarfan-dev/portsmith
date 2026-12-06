@@ -34,7 +34,8 @@ class GitHub:
                 "Historical attempt has no account binding. Its saved evidence opens offline; no connection is inferred for remote resume."
             )
         self.workspace, self.binding = workspace, binding
-        self.selected, self.client = github_account.github_binding(workspace, binding)
+        # Which account this is, is a question: when GitHub does not answer it is asked again, as every other.
+        self.selected, self.client = self.again(lambda: github_account.github_binding(workspace, binding))
         self.repository = binding["repository"]["full_name"]
         self.commit = binding["worker"]["commit"]
 
@@ -92,7 +93,13 @@ class GitHub:
                 wait_before_asking_again(pause)
 
     def published(self) -> Any:
-        result = worker_setup.check(self.workspace, self.commit, client=self.client, persist=False)
+        """The build helper as it is in the repository now, checked against the one this run was reviewed for.
+
+        It is the last thing asked before a build is sent, and it only reads. On 6 December 2026 GitHub
+        answered one of its questions with a server error (502) and a real check stopped with nothing sent;
+        every other question had been asked again since the day before, and this one had not.
+        """
+        result = self.again(lambda: worker_setup.check(self.workspace, self.commit, client=self.client, persist=False))
         if result["connection"] != self.binding:
             raise ValueError("Repository/account/worker binding changed since plan review.")
         return dict(
@@ -142,7 +149,8 @@ class GitHub:
         return f"GitHub says: “{words[:400]}”" if words else "GitHub gave no reason."
 
     def dispatch(self, request: dict) -> None:
-        github_account.github_binding(self.workspace, self.binding)
+        # Asked again when GitHub does not answer. The send below is not: it goes once.
+        self.again(lambda: github_account.github_binding(self.workspace, self.binding))
         if request["repository"] != self.repository or request["source_revision"] != self.commit:
             raise ValueError("Request differs from selected connection/repository/worker.")
         wire.validate(request, historical=False)
@@ -258,7 +266,7 @@ class GitHub:
             request["repository"] == self.repository and request["source_revision"] == self.commit,
             "Cancellation differs from the reviewed repository/worker.",
         )
-        github_account.github_binding(self.workspace, self.binding)
+        self.again(lambda: github_account.github_binding(self.workspace, self.binding))
         run = self.observe(request, run_id)
         if run["status"] == "completed":
             return dict(already_completed=True, run_id=run_id)

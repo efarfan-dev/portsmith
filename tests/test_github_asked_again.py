@@ -241,6 +241,173 @@ class AQuestionIsAskedAgain(unittest.TestCase):
         self.assertEqual((self.asked(), self.waits()), (1, []))
 
 
+class TheQuestionsJustBeforeASend(unittest.TestCase):
+    """On 6 December 2026 a real check (span-lite) stopped with nothing sent: GitHub answered a question with a
+    server error (502), and it was one of the questions asked just before a build is sent, which were not yet
+    asked again. They only read: which account this is, and whether the build helper in the repository is the
+    one the run was reviewed for."""
+
+    BINDING = {"repository": dict(github.REPOSITORY), "worker": {"commit": github.WORKER_COMMIT, "files": {}}}
+
+    def setUp(self):
+        waited = patch.object(jobs, "wait_before_asking_again")
+        self.waited = waited.start()
+        self.addCleanup(waited.stop)
+
+    def waits(self):
+        return [call.args[0] for call in self.waited.call_args_list]
+
+    def answers(self, name, *results):
+        """Have `name` in jobs' own modules give these results in turn: a failure is raised, anything else
+        returned. Gives the stand-in that counts how often it was asked."""
+        asked = patch(name, side_effect=list(results))
+        stand_in = asked.start()
+        self.addCleanup(asked.stop)
+        return stand_in
+
+    def real(self):
+        """Portsmith's own GitHub client, with no network behind it."""
+        client = object.__new__(jobs.GitHub)
+        client.workspace, client.binding = None, self.BINDING
+        client.repository, client.commit = self.BINDING["repository"]["full_name"], github.WORKER_COMMIT
+        client.client = object()
+        return client
+
+    ACCOUNT = "mission_control_next.github.jobs.github_account.github_binding"
+    HELPER = "mission_control_next.github.jobs.worker_setup.check"
+
+    # ---- which account this is ----
+
+    def test_the_account_is_asked_again_when_a_client_is_made(self):
+        asked = self.answers(self.ACCOUNT, failure(), (self.BINDING, "the client"))
+        client = jobs.GitHub(None, self.BINDING)
+        self.assertEqual((client.selected, client.client), (self.BINDING, "the client"))
+        self.assertEqual((asked.call_count, self.waits()), (2, [2]))
+
+    def test_it_is_asked_three_more_times_and_then_the_failure_stands(self):
+        asked = self.answers(self.ACCOUNT, *[failure() for _ in range(4)])
+        with self.assertRaises(account.GitHubOperationError):
+            jobs.GitHub(None, self.BINDING)
+        self.assertEqual((asked.call_count, self.waits()), (4, list(jobs.ASK_AGAIN_AFTER)))
+
+    def test_another_account_is_final_at_once(self):
+        asked = self.answers(self.ACCOUNT, ValueError("The active GitHub account differs from this connection."))
+        with self.assertRaisesRegex(ValueError, "account differs"):
+            jobs.GitHub(None, self.BINDING)
+        self.assertEqual((asked.call_count, self.waits()), (1, []))
+
+    def test_a_refusal_is_final_at_once(self):
+        asked = self.answers(self.ACCOUNT, failure(b"gh: Bad credentials (HTTP 401)"))
+        with self.assertRaises(account.GitHubOperationError):
+            jobs.GitHub(None, self.BINDING)
+        self.assertEqual((asked.call_count, self.waits()), (1, []))
+
+    # ---- the build helper in the repository ----
+
+    def test_the_helper_is_asked_for_again(self):
+        asked = self.answers(self.HELPER, failure(), dict(connection=self.BINDING))
+        told = self.real().published()
+        self.assertEqual((told["commit"], told["repository"]), (github.WORKER_COMMIT, github.REPOSITORY["full_name"]))
+        self.assertEqual((asked.call_count, self.waits()), (2, [2]))
+        self.assertTrue(all(call.kwargs["persist"] is False for call in asked.call_args_list), "it only reads")
+
+    def test_a_helper_that_keeps_failing_stops_after_three_more_askings(self):
+        asked = self.answers(self.HELPER, *[failure() for _ in range(4)])
+        with self.assertRaises(account.GitHubOperationError):
+            self.real().published()
+        self.assertEqual((asked.call_count, self.waits()), (4, list(jobs.ASK_AGAIN_AFTER)))
+
+    def test_a_helper_that_changed_is_final_at_once(self):
+        other = dict(self.BINDING, worker={"commit": "d" * 40, "files": {}})
+        asked = self.answers(self.HELPER, dict(connection=other))
+        with self.assertRaisesRegex(ValueError, "binding changed since plan review"):
+            self.real().published()
+        self.assertEqual((asked.call_count, self.waits()), (1, []))
+
+    def test_a_helper_that_is_not_there_is_final_at_once(self):
+        for final in (failure(b"gh: Not Found (HTTP 404)"), ValueError("The immutable worker producer tag is missing")):
+            with self.subTest(final=str(final)[:40]):
+                self.setUp()
+                asked = self.answers(self.HELPER, final)
+                with self.assertRaises(type(final)):
+                    self.real().published()
+                self.assertEqual((asked.call_count, self.waits()), (1, []))
+
+    # ---- the send itself, and a cancellation ----
+
+    def sending(self, client):
+        """`client` with its send recorded and everything about the request itself taken as right."""
+        sent = []
+        client.api = lambda route, **given: sent.append((route, given.get("method")))
+        for name in ("validate", "fits_the_dispatch_message", "encode"):
+            patched = patch.object(jobs.wire, name, return_value=b"x" if name == "encode" else True)
+            patched.start()
+            self.addCleanup(patched.stop)
+        return sent
+
+    REQUEST = dict(repository=github.REPOSITORY["full_name"], source_revision=github.WORKER_COMMIT, review_sha256="r")
+
+    def test_the_account_is_asked_again_before_a_send_and_the_send_goes_once(self):
+        asked = self.answers(self.ACCOUNT, failure(), (self.BINDING, None))
+        client = self.real()
+        sent = self.sending(client)
+        client.dispatch(dict(self.REQUEST))
+        self.assertEqual((asked.call_count, self.waits()), (2, [2]))
+        self.assertEqual(len(sent), 1)
+        self.assertRegex(sent[0][0], THE_SEND)
+
+    def test_nothing_is_sent_when_the_account_cannot_be_asked(self):
+        asked = self.answers(self.ACCOUNT, *[failure() for _ in range(4)])
+        client = self.real()
+        sent = self.sending(client)
+        with self.assertRaises(account.GitHubOperationError):
+            client.dispatch(dict(self.REQUEST))
+        self.assertEqual((asked.call_count, sent), (4, []))
+
+    def test_a_send_that_fails_is_not_sent_again(self):
+        self.answers(self.ACCOUNT, (self.BINDING, None))
+        client = self.real()
+        self.sending(client)
+        tried = []
+
+        def fails(route, **given):
+            tried.append(route)
+            raise failure()
+
+        client.api = fails
+        with self.assertRaises(account.GitHubOperationError):
+            client.dispatch(dict(self.REQUEST))
+        self.assertEqual((len(tried), self.waits()), (1, []))
+
+    def test_the_account_is_asked_again_before_a_cancellation_and_that_goes_once(self):
+        asked = self.answers(self.ACCOUNT, failure(), (self.BINDING, None))
+        client = self.real()
+        posted = []
+        client.client = type(
+            "Network", (), {"api": lambda self, route, **given: posted.append((route, given.get("method")))}
+        )()
+        client.observe = lambda request, run_id: dict(status="in_progress")
+        told = client.cancel(dict(self.REQUEST), 7)
+        self.assertEqual(told, dict(cancellation_requested=True, run_id=7, terminal_state="Not assumed"))
+        self.assertEqual((asked.call_count, self.waits()), (2, [2]))
+        self.assertEqual(posted, [("repos/" + github.REPOSITORY["full_name"] + "/actions/runs/7/cancel", "POST")])
+
+    def test_a_cancellation_that_fails_is_not_sent_again(self):
+        self.answers(self.ACCOUNT, (self.BINDING, None))
+        client = self.real()
+        tried = []
+
+        def fails(self, route, **given):
+            tried.append(route)
+            raise failure()
+
+        client.client = type("Network", (), {"api": fails})()
+        client.observe = lambda request, run_id: dict(status="in_progress")
+        with self.assertRaises(account.GitHubOperationError):
+            client.cancel(dict(self.REQUEST), 7)
+        self.assertEqual((len(tried), self.waits()), (1, []))
+
+
 class StillRunning(github.StandInGitHub):
     """A stand-in GitHub whose run is still going the first time Portsmith looks, as a real one is. Portsmith
     then asks for that run by its number, which is the question GitHub failed to answer on 5 December."""
