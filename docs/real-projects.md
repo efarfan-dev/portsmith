@@ -850,6 +850,54 @@ of its own ("The before-build check reads more files") has the numbers and a fir
 - mio was not taken to Windows, and no model was asked about it.
 - None of these results was repeated.
 
+## 5 December 2026: sixteen libraries from Linux x64 to Windows x64
+
+We checked 16 of the trial libraries from Linux x64 to Windows x64, one check each, through the merged code
+with build helper v26. **31 builds on GitHub, no AI request. Each result is one run.**
+
+Each Windows run was approved with both of "Windows' own way of writing" ticked: its line endings, and the
+`.exe` on the project's own test programs. Where Portsmith offered Microsoft's compiler or the build's own
+library folders, we chose them. Nothing was accepted after a run: a check that stopped is written down as
+stopped.
+
+| Library | What happened | Builds |
+| --- | --- | --- |
+| libhydrogen | **Same behaviour.** Its test passed on both and the results match | 2 |
+| cJSON | Finished: "Only the .exe on test programs differs on Windows x64 · accepted". Microsoft's compiler and the build's libraries were chosen on the way; all 22 tests passed and printed the same | 4 |
+| libyaml, jansson, argtable3 | Finished the same way: every test passed and printed the same, and the `.exe` was accepted before the run | 2 each |
+| termcolor, argparse, Mustache | Finished: "Only line endings differ on Windows x64 · accepted", accepted before the run | 2 each |
+| cargs | **Stopped on a sanitizer's report in the library**: `cargs.c:482`, a call through a pointer of another function type. 3 of its 23 tests stopped there on Windows. It passes on Linux | 2 |
+| fmt | **Stopped on a sanitizer's report in a header of Windows itself** (`ucrt\wchar.h:459`, a misaligned load). 5 of its 23 tests stopped there. Not in fmt's code | 2 |
+| magic_enum | **Stopped by a fault of ours.** The project built. Our step after the build, which compiles each file again to keep its LLVM, stopped at `test_configuration_compile_fail.cpp`, a test that must fail to compile. The tests never ran. The check said only "The target failed" | 2 |
+| tinyxml2 | **Stopped by a fault of ours.** On Windows the build helper read CTest's results in the machine's own encoding, met a byte it could not read, and stopped with no result | 2 |
+| cxxopts | **Stopped by a fault of ours.** All 6 tests passed on Windows and printed the same. One test is started by the CMake our helper installs, in a folder that differs between the machines, so the two lists of tests did not match. The check said only "The target failed" | 2 |
+| optional-lite, span-lite | **Stopped at the original.** The plan named `test-cpplatest`, which these projects add only on Windows. CTest on Linux had the other 4, and all 4 passed. The check said only "Original baseline did not pass" | 1 each |
+| xml.c | **Stopped at the original.** 2 of its 6 tests need valgrind, and our Linux machine has none. The check said only "Original baseline did not pass" | 1 |
+
+**Eight finished and eight stopped.** Of the eight that stopped, one is a report in the library's own code
+and one is in Windows' headers. The other six are ours: two faults in the build helper, one in how lists of
+tests are compared, two in planning for a system-only test, and a tool our machines lack.
+
+**All seven libraries whose only difference is how Windows writes finished without stopping.** On
+2 December ten of 21 target runs that had not passed were differences of this kind, and each could only
+fail.
+
+**GitHub did not always answer.** Three checks stopped while Portsmith was only asking how a run was going
+(HTTP 502), and were resumed five times in all; each time the run was where it had been. One more check, an
+earlier try at cJSON the same day, stopped for good when the request that starts its third build never
+arrived: Portsmith does not send a request twice. Its two builds are not in the count above.
+
+What we changed because of these runs is in `working-notes/why-a-check-stopped.md` (a check that stops says
+why) and `working-notes/github-asked-again.md` (a question GitHub does not answer is asked again). The
+faults themselves are listed in the first of those, and are not fixed yet.
+
+### What we did not do
+
+- 13 of the 29 trial libraries were not run: the approved builds ran out.
+- No result was repeated.
+- No model was asked.
+- Nothing was run to or from a Mac, or to Linux ARM64.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
