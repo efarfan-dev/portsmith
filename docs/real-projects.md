@@ -1020,6 +1020,21 @@ every test. Valgrind's own report in the two tests was not compared, but for its
 This is the first check with valgrind that finished, and the first real check whose report says what
 stopped it on the way in the check's own words.
 
+## 6 December 2026: ten libraries we had never used
+
+No build and no model for this. We took ten libraries Portsmith had never seen and measured two steps on them
+once, before changing anything (`working-notes/ten-unseen-libraries.md`).
+
+- **Setting up: 2 of 10 planned without help**, against 25 of our own 29. Three were refused at upload for
+  something about the ZIP (links, an encoding), one asks for the C90 standard, one is over the size limit,
+  and three declare their tests or programs in ways we do not read.
+- **The check before any build read 15% of their 626 source files to the end**, 27% in part, and 58% not
+  at all.
+- **Of the reports we read closely, one may be a real difference** and none is sure. More than half of all
+  reports to Windows and to 32-bit Linux come from the bug analyzer and are not about the move.
+
+Our own 29 flattered us on both steps.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
