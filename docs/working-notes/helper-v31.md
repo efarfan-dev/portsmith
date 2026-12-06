@@ -86,7 +86,22 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
-**Nothing here has run on a real machine yet.** See "What is not proven".
+**Two real checks**, on 6 December 2026, after v31 was installed (4 builds, no model asked):
+
+| Library | From Linux x64 to Linux x86 32-bit |
+| --- | --- |
+| libhydrogen (C, 1 test) | **Matched** |
+| cxxopts (C++, 6 tests) | **All 6 matched** |
+
+- The two install commands ran first on GitHub's 64-bit Linux machine and worked: 6 and 7 seconds for
+  libhydrogen, 15 and 19 for cxxopts.
+- Configure and build passed with `--target=i686-linux-gnu`, and the tests ran.
+- **What was built is 32-bit.** We read the first bytes of each program in each run's own results: the
+  target's programs are 32-bit x86 programs (8 of them over the two checks) and the original's are 64-bit.
+- **Clang found the 32-bit libraries**, as its rule says: of the three versions of GCC's libraries on the
+  machine it took the one that has a 32-bit part.
+
+Neither library has a 32-bit mistake to find, so no real check has yet shown a real difference there.
 
 The rest ran on one computer, where the stand-in GitHub runs the helper's own code. Nothing was installed.
 The before-build self-tests run this computer's real Clang.
@@ -138,18 +153,17 @@ The before-build self-tests run this computer's real Clang.
 
 ## What is not proven
 
-- **A real run.** Nothing of this has run on GitHub's machines. In particular:
-  - that the two install commands work there as our helper starts them, and how long they take;
-  - that Clang finds the 32-bit libraries. GitHub's machine has three versions of GCC's libraries, and the
-    install adds the 32-bit ones for one of them. We read Clang's own rule (it passes over a version that has
-    no 32-bit part) and did not try it;
-  - that a 32-bit program runs there. In 2024 GitHub's Linux machines could not run some 32-bit programs,
-    for a setting of their kernel; the project that reported it (Zephyr) wrote in August 2024 that it was
-    fixed. We have not run one.
-- **The libraries are not the same version on both sides.** The 64-bit build uses the newest GCC libraries
-  on the machine, and the 32-bit build the ones Ubuntu installs for 32 bits, which may be one version older.
-  A difference between those two versions of the C++ library would look like a difference between the
-  machines.
+- **More than two real checks**, and one that finds a real difference. See above.
+- **The two sides do not use the same version of GCC's libraries. We measured it.** In both real checks the
+  64-bit programs were linked with GCC 14.2's parts and the 32-bit programs with GCC 13.3's: Ubuntu gives
+  32-bit parts for its own GCC 13 only, and Clang takes the newest version that fits each build. The C++
+  headers a program is compiled with differ in the same way. A difference between those two versions would
+  look like a difference between the machines. cxxopts' six tests showed none. Closing it means installing
+  the 32-bit parts of the newer version too, which is another release.
+- **Some 32-bit programs.** In 2024 GitHub's Linux machines could not run 32-bit programs that ask the
+  kernel for the time in the old way, for a setting of their kernel; the project that reported it (Zephyr)
+  wrote in August 2024 that it was fixed. Seven test programs ran here. A change of that setting would
+  stop them again.
 - **A project that asks CMake which processor it is on** is told x86_64, because the machine is one. A
   project that chooses 64-bit assembly by that answer will not build, and that is not a fault of its code.
 - **32-bit ARM and 32-bit Windows.** Not here. On Windows the Clang we use has no 32-bit sanitizer library.
