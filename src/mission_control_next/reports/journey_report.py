@@ -19,7 +19,7 @@ def generator(root: dict, value: Optional[dict] = None) -> str:
     version = (
         "journey-report-v9-translation-output"
         if root["document"].get("translation_review")
-        else answer_first.GENERATOR_VERSION if answer_first.applies(root) else GENERATOR_VERSION
+        else answer_first.generator_version(root) if answer_first.applies(root) else GENERATOR_VERSION
     )
     receipt = ((value or {}).get("original_recheck") or {}).get("result_id")
     return version + "/" + receipt if receipt else version
@@ -170,8 +170,10 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
     )
     if value.get("imported_baseline"):
         metadata["imported_baseline"] = value["imported_baseline"]
+    # The checks each run was sent with, for a report that says what stopped each run (the second format).
+    planned = _planned_checks(workspace, value) if answers_first and answer_first.says_why(root) else None
     if answers_first:
-        metadata["report"] = external(answer_first.summary(value, root))
+        metadata["report"] = external(answer_first.summary(value, root, planned, display))
     members = {"source/" + name: raw for name, raw in files.items()}
     translation = None
     if root["document"].get("translation_review"):
@@ -224,8 +226,13 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
 
     if answers_first:
         code = ParagraphStyle("JourneyCode", parent=body, fontName="MCNotoMono", fontSize=8, leading=11, spaceAfter=2)
-        answer_first.write(p, dict(heading=heading, code=code), value, root, display, title, explanation)
-        _write_baseline_and_limits(value, answer_first.limits(p, heading, value), tested, heading, matched, proposal)
+        answers = _answers(workspace, value) if planned is not None else None
+        answer_first.write(
+            p, dict(heading=heading, code=code), value, root, display, title, explanation, planned, answers
+        )
+        only_as_accepted = bool(planned is not None and answer_first.accepted_run(value, display))
+        limits = answer_first.limits(p, heading, value, only_as_accepted)
+        _write_baseline_and_limits(value, limits, tested, heading, matched, proposal)
     else:
         _write_accepted_changes(p, heading, translation, proposal, value, explanation)
         _write_baseline_and_limits(value, p, tested, heading, matched, proposal)
@@ -296,6 +303,26 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
         )
         artifacts[kind] = record["id"]
     return artifacts
+
+
+def _planned_checks(workspace: Path, value: dict) -> dict:
+    """{a run's record: the checks it was sent with}, read from each run's own saved plan."""
+    planned = {}
+    for record in value.get("executions", []):
+        plan = journal.get(workspace, record["document"].get("plan_id"), "journey-execution-plan")
+        planned[record["id"]] = plan["document"]["request"]["capture_plan"]["checks"]
+    return planned
+
+
+def _answers(workspace: Path, value: dict) -> dict:
+    """{a request to a model: what its answer was}, from the answer's own record: a change, a question, or
+    that no change is needed. A request whose answer was not used, or has not come, is not in it."""
+    answers = {}
+    for attempt in value.get("attempts", []):
+        result = journal.child(workspace, journal.get(workspace, attempt["request_id"]), "repair-result")
+        if result:
+            answers[attempt["request_id"]] = result["document"]["response"]["decision"]
+    return answers
 
 
 def _write_attempts_and_route(value: dict, p: Any, title: str, heading: Any, display: dict, root: dict) -> None:

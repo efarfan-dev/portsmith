@@ -10,6 +10,12 @@ nothing is worked out again and nothing is run.
 
 A check keeps the report format it started with (`FORMAT`, in its root record), so a check saved before this
 reads exactly as it did.
+
+The second format (6 December 2026) came from reading the report of the first real check that went on
+without tests one machine lacks and finished with an accepted difference (span-lite). For a check that had
+finished, "Why" said three times only that a run "did not pass", and "What ran" said the same of the run
+whose one difference a person had accepted. A report of this format says what stopped each run in the words
+the check itself used, what the person chose then, and that an accepted run differs only as accepted.
 """
 
 import re
@@ -17,8 +23,10 @@ from typing import Any, Optional
 
 from mission_control_next.reports import outcomes
 
-FORMAT = "answer-first-v1"
-GENERATOR_VERSION = "journey-report-v11-answer-first"
+FORMAT = "answer-first-v2"
+FIRST_FORMAT = "answer-first-v1"
+GENERATOR_VERSION = "journey-report-v11-answer-first"  # of the first format, whose reports are kept as they are
+_GENERATORS = {FIRST_FORMAT: GENERATOR_VERSION, FORMAT: "journey-report-v12-says-why"}
 
 CHECK_ROWS = 40  # checks listed by name; a longer list ends with how many more there are
 DIFFERENCES = 5  # checks whose first differing line is quoted
@@ -49,8 +57,18 @@ _SPACE = "\u00a0"  # a paragraph folds ordinary spaces together; code keeps its 
 
 
 def applies(root: Any) -> bool:
-    """A check started under this format. One that reviews a translation keeps the report it has."""
-    return root["document"].get("report") == FORMAT and not root["document"].get("translation_review")
+    """A check started under one of these formats. One that reviews a translation keeps the report it has."""
+    return root["document"].get("report") in _GENERATORS and not root["document"].get("translation_review")
+
+
+def says_why(root: Any) -> bool:
+    """A check started under the second format, whose report says what stopped each run."""
+    return applies(root) and root["document"]["report"] == FORMAT
+
+
+def generator_version(root: Any) -> str:
+    """The version of the report a check of one of these formats gets."""
+    return _GENERATORS[root["document"]["report"]]
 
 
 def seen(text: Any) -> str:
@@ -145,6 +163,112 @@ def cause(result: Any) -> Optional[dict[str, Any]]:
     return dict(kind="check", words=words, lines=quoted)
 
 
+# --- The second format: what stopped each run, in the words the check itself used ----------------------------
+ON_THE_WAY = "What stopped the check on the way"
+WENT_ON = "A person then chose to go on without %s."
+ACCEPTED_RUN = ("every test passed", "; %s, accepted")  # how the run ended, and after its count of checks
+LACKS = ("stopped", ": this machine has no test named %s")
+LEFT_OUT = "left out"
+NOT_COMPARED = "not compared: left out at a person's choice"
+ONLY_AS_ACCEPTED = (
+    "Every test that ran passed on both machines and printed the same. The one difference between the two runs "
+    "is named above, and a person accepted it. Nothing here shows more than those tests do."
+)
+# What came back for a request to a model. The first format said "response received" of each: in Mustache's
+# real report (3 December 2026) that was said of an answer refused for its form and of a question alike.
+ANSWERS = {
+    "patch": "it proposed a change",
+    "needs_information": "it asked a question instead of proposing a change",
+    "no_change": "it said that no change is needed",
+}
+_PAGE_PROMPT = " You can request a new proposal."  # what the page says beside the reason; not for a report
+_SUITE_NAME = "existing_ctest_suite"
+_SAID_BY_THE_CHECK = ("differs", "check", "build")
+_SAID_TWICE = re.compile(r" The target differs from the original only in that, in [^.]*\.")
+
+
+def _named(names: Any) -> str:
+    names = [str(name) for name in names]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def accepted_run(value: Any, shown: Any) -> Optional[str]:
+    """The record of the target run whose one difference a person accepted, when the check ended that way."""
+    accepted = (shown or {}).get("accepted_difference")
+    if not accepted:
+        return None
+    latest = next(
+        (
+            r
+            for r in reversed(value.get("executions", []))
+            if r["document"]["label"] == "Target tests"
+            and r["document"].get("source_revision") == value["candidate_revision"]
+        ),
+        None,
+    )
+    return latest["id"] if latest and not latest["document"]["passed"] else None
+
+
+def stops(value: Any, planned: Any, shown: Any = None) -> dict[str, dict[str, Any]]:
+    """For each run that did not pass, by its record: what the check said had stopped it, the tests it found
+    that machine to lack, which of those a person then went on without, and whether its one difference was
+    accepted. `planned` gives the checks each run was sent with ({record: checks}); a run without them, or
+    whose records do not say why, has no words of its own and keeps the general cause.
+    """
+    from mission_control_next.workflow.guided import journey, why_stopped
+
+    left_out = set((value.get("tests_left_out") or {}).get("tests") or [])
+    accepted = accepted_run(value, shown)
+    kind = ((shown or {}).get("accepted_difference") or {}).get("kind")
+    told: dict[str, dict[str, Any]] = {}
+    for record in value.get("executions", []):
+        doc = record["document"]
+        if doc["passed"]:
+            continue
+        checks = (planned or {}).get(str(record["id"]))
+        on_target = doc["label"] == "Target tests"
+        words = (why_stopped.of_the_target if on_target else why_stopped.of_the_original)(doc, checks)
+        lacks = why_stopped.tests_the_machine_lacks(doc, checks)
+        short = journey.ACCEPTED_SHORT.get(str(kind)) if record["id"] == accepted else None
+        told[record["id"]] = dict(
+            words=words,
+            lacks=lacks,
+            went_on=[name for name in lacks if name in left_out],
+            accepted=(short[0].lower() + short[1:]) if short else None,
+        )
+    return told
+
+
+def attempt_words(attempt: Any, decision: Any) -> str:
+    """One request to a model, with what came back: a reason nothing of its answer was used, or what the
+    answer was (`decision`, from the answer's own record), or the state the request is in."""
+    reported = attempt["reported_model"] or "no model name"
+    asked = "Repair attempt %s: %s was asked; the provider reported %s" % (
+        attempt["number"],
+        attempt["requested_model"] or "an unnamed model",
+        reported,
+    )
+    if attempt.get("reason"):
+        return asked + ". " + str(attempt["reason"]).replace(_PAGE_PROMPT, "")
+    return asked + "; " + ANSWERS.get(str(decision), attempt["state"]) + "."
+
+
+def plain_lead(detail: str) -> str:
+    """The first paragraph without our own name for a project's tests, and without the sentence that says a
+    second time what the only difference is."""
+    if detail.startswith(_ZIP + "the original source. Only "):
+        detail = _SAID_TWICE.sub("", detail, count=1)
+    # "differs in <our name for its tests>" says no more than "differs": the tests are all there is.
+    detail = re.sub(r"\b(differs?) in %s\b" % _SUITE_NAME, r"\1", detail)
+    return re.sub(r"\b%s\b" % _SUITE_NAME, "the project's own tests", detail)
+
+
+def left_out_rows(value: Any) -> list[dict[str, str]]:
+    """A row for each test a person chose to go on without: it is not among the checks, and the table says so."""
+    names = (value.get("tests_left_out") or {}).get("tests") or []
+    return [dict(name=str(name), original=LEFT_OUT, target=LEFT_OUT, printed=NOT_COMPARED) for name in names]
+
+
 def _outputs(result: Any, rules: Any) -> dict[str, tuple]:
     return outcomes.case_outputs((result or {}).get("stages", []), rules, set()) if result else {}
 
@@ -236,8 +360,9 @@ def lead(detail: str, names: tuple) -> str:
     return detail[at:] if detail.startswith(start) and 0 < at <= most else detail
 
 
-def summary(value: Any, root: Any) -> dict[str, Any]:
-    """What a tool can read: every run, the cause of each that did not pass, and each check by name."""
+def summary(value: Any, root: Any, planned: Any = None, shown: Any = None) -> dict[str, Any]:
+    """What a tool can read: every run, the cause of each that did not pass, and each check by name. Under the
+    second format also what the check said had stopped each run (`stopped`) and the tests left out."""
     original = _latest(value, "Original baseline")
     target = _latest(value, "Target tests", value["candidate_revision"])
     failed = [
@@ -245,16 +370,19 @@ def summary(value: Any, root: Any) -> dict[str, Any]:
         for r in value.get("executions", [])
         if not r["document"]["passed"]
     ]
-    return dict(
-        format=FORMAT,
+    told = dict(
+        format=root["document"]["report"],
         runs=runs(value, root),
         not_passed=failed,
         checks=check_rows(original, target)[:400],
         differences=differences(original, target),
     )
+    if says_why(root):
+        told.update(stopped=stops(value, planned, shown), left_out=[row["name"] for row in left_out_rows(value)])
+    return told
 
 
-def limits(p: Any, heading: Any, value: Any) -> Any:
+def limits(p: Any, heading: Any, value: Any, only_as_accepted: bool = False) -> Any:
     """How the older report's limits are written under this format: the same sentences, under a plain heading.
 
     What the older report wrote before its limits heading comes after it here, so the limits are one section.
@@ -282,7 +410,7 @@ def limits(p: Any, heading: Any, value: Any) -> Any:
         elif (ran and text == _SKIPPED) or (told and prompt and text == prompt):
             return
         elif compared and text == _NOT_ESTABLISHED:
-            p(COMPARED, *style)
+            p(ONLY_AS_ACCEPTED if only_as_accepted else COMPARED, *style)
         elif begun:
             p(text, *style)
         else:
@@ -291,26 +419,46 @@ def limits(p: Any, heading: Any, value: Any) -> Any:
     return write
 
 
-def _write_why(p: Any, styles: Any, value: Any, listed: Any, original: Any, target: Any, names: Any) -> None:
-    """Every run that did not pass, in order, so that a failure a later change fixed is still told."""
+def _write_why(
+    p: Any, styles: Any, value: Any, listed: Any, original: Any, target: Any, names: Any, stopped: Any = None
+) -> None:
+    """Every run that did not pass, in order, so that a failure a later change fixed is still told.
+
+    `stopped` is given under the second format (`stops`): a run is then told in the check's own words, with
+    what the person chose after it, and the run whose one difference was accepted is not told as a failure.
+    """
     settled = bool(target and target.get("passed"))
+    title = "What went wrong before the change" if settled else "Why"
+    if stopped is not None:
+        # A check that ended well without any change was stopped on the way, and nothing was changed.
+        ended_well = settled or any(said["accepted"] for said in stopped.values())
+        changed = any(row["changed"] for row in listed)
+        title = "What went wrong before the change" if settled and changed else ON_THE_WAY if ended_well else "Why"
     told = False
 
     def begin() -> None:
         nonlocal told
         if not told:
-            p("What went wrong before the change" if settled else "Why", styles["heading"])
+            p(title, styles["heading"])
             told = True
 
     for row, record in zip(listed, value.get("executions", [])):
         why = cause(record["document"])
         if not why:
             continue
+        said = (stopped or {}).get(record["id"]) or {}
+        if said.get("accepted"):
+            continue  # told in the first paragraph and under "What ran": it differs only as accepted
         begin()
         source = " with the accepted change" if row["changed"] else ""
-        p("%s on %s%s did not pass. %s" % (row["label"], row["machine"], source, why["words"]))
+        # The check's own words take the place of the general ones for a difference, a failed test and a
+        # failed build. A stopped step, the sanitizer and lost evidence keep the words they had.
+        words = said["words"] if said.get("words") and why["kind"] in _SAID_BY_THE_CHECK else why["words"]
+        p("%s on %s%s did not pass. %s" % (row["label"], row["machine"], source, words))
         for line in why["lines"]:
             p(columns(line), styles["code"])
+        if said.get("went_on"):
+            p(WENT_ON % _named(said["went_on"]))
     for row in differences(original, target):
         begin()
         where = "line %d of its %s" % (row["line"], row["stream"]) if row["line"] else "its exit status"
@@ -320,7 +468,7 @@ def _write_why(p: Any, styles: Any, value: Any, listed: Any, original: Any, targ
         p(columns(names[1].ljust(width) + "  " + row["target"]), styles["code"])
 
 
-def _write_change(p: Any, styles: Any, value: Any, explanation: Any) -> None:
+def _write_change(p: Any, styles: Any, value: Any, explanation: Any, answers: Any = None) -> None:
     proposal = value.get("proposal")
     p("What changed", styles["heading"])
     if proposal and proposal["response"]["decision"] == "patch" and value["state"].get("changed"):
@@ -338,6 +486,9 @@ def _write_change(p: Any, styles: Any, value: Any, explanation: Any) -> None:
                 + explanation(proposal["response"]["explanation"])
             )
     for attempt in value.get("attempts", []):
+        if answers is not None:
+            p(attempt_words(attempt, answers.get(attempt["request_id"])))
+            continue
         reported = attempt["reported_model"] or "no model name"
         p(
             "Repair attempt %s: %s was asked; the provider reported %s; %s."
@@ -345,7 +496,7 @@ def _write_change(p: Any, styles: Any, value: Any, explanation: Any) -> None:
         )
 
 
-def _write_runs(p: Any, styles: Any, value: Any, listed: Any, names: Any) -> None:
+def _write_runs(p: Any, styles: Any, value: Any, listed: Any, names: Any, stopped: Any = None) -> None:
     p("What ran", styles["heading"])
     if not listed:
         p("Nothing was built or run on GitHub's machines.")
@@ -353,6 +504,11 @@ def _write_runs(p: Any, styles: Any, value: Any, listed: Any, names: Any) -> Non
         count = row["checks"]
         checks = "" if count is None else ", %s %s" % (count, "check" if count == 1 else "checks")
         ended = "passed" if row["passed"] else "did not pass"
+        said = (stopped or {}).get(row["record"]) or {}
+        if said.get("accepted"):
+            ended, checks = ACCEPTED_RUN[0], checks + ACCEPTED_RUN[1] % said["accepted"]
+        elif said.get("lacks"):
+            ended, checks = LACKS[0], checks + LACKS[1] % _named(said["lacks"])
         source = " With the accepted change." if row["changed"] else ""
         p(
             "%d. %s on %s: %s%s. GitHub run %s.%s"
@@ -364,10 +520,11 @@ def _write_runs(p: Any, styles: Any, value: Any, listed: Any, names: Any) -> Non
         p("The changed source was then run again on %s: %s. GitHub run %s." % (names[0], ended, check["run_id"]))
 
 
-def _write_checks(p: Any, styles: Any, original: Any, target: Any, names: Any) -> None:
+def _write_checks(p: Any, styles: Any, original: Any, target: Any, names: Any, more: Any = ()) -> None:
     rows = check_rows(original, target)
     if not rows:
         return
+    rows = [*rows, *more]
     p("Each check", styles["heading"])
     shown = rows[:CHECK_ROWS]
     wide = [
@@ -402,9 +559,21 @@ def _write_findings(p: Any, styles: Any, value: Any) -> None:
 
 
 def write(
-    p: Any, styles: dict[str, Any], value: Any, root: Any, shown: dict[str, Any], title: str, explanation: Any
+    p: Any,
+    styles: dict[str, Any],
+    value: Any,
+    root: Any,
+    shown: dict[str, Any],
+    title: str,
+    explanation: Any,
+    planned: Any = None,
+    answers: Any = None,
 ) -> None:
-    """The report before its limits: the answer, why, the change, the runs, each check, and what reading found."""
+    """The report before its limits: the answer, why, the change, the runs, each check, and what reading found.
+
+    `planned` is the checks each run was sent with, by its record, and `answers` what each request to a model
+    came back as, by the request. Both are read under the second format only.
+    """
     keys = ((value.get("plan") or {}).get("original"), root["document"].get("target"))
     names = (outcomes.platform_name(keys[0]), outcomes.platform_name(keys[1]))
     original = _latest(value, "Original baseline")
@@ -413,10 +582,12 @@ def write(
 
     p(title, styles["heading"])
     p("From " + names[0] + " to " + names[1] + ".")
+    stopped = stops(value, planned, shown) if says_why(root) else None
     if shown.get("detail"):
-        p(lead(shown["detail"], names))
-    _write_why(p, styles, value, listed, original, target, names)
-    _write_change(p, styles, value, explanation)
-    _write_runs(p, styles, value, listed, names)
-    _write_checks(p, styles, original, target, names)
+        first = lead(shown["detail"], names)
+        p(plain_lead(first) if stopped is not None else first)
+    _write_why(p, styles, value, listed, original, target, names, stopped)
+    _write_change(p, styles, value, explanation, (answers or {}) if stopped is not None else None)
+    _write_runs(p, styles, value, listed, names, stopped)
+    _write_checks(p, styles, original, target, names, left_out_rows(value) if stopped is not None else ())
     _write_findings(p, styles, value)

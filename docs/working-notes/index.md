@@ -6,7 +6,7 @@ the current package layout and entry points, see the [code map](../where-things-
 | Area | Notes |
 | --- | --- |
 | Project pages | [Older workspace](older-page.md), [Page test races](page-test-races.md), [Chrome's slow start](chrome-slow-start.md), [Frontend tidy](frontend-tidy.md), [Style cleanup](style-cleanup.md), [Second style cleanup](style-cleanup-2.md) |
-| Reports | [A report that says the answer first](answer-first-report.md) |
+| Reports | [A report that says the answer first](answer-first-report.md), [A report says what stopped each run](report-says-why.md) |
 | Backend and tests | [Python organization](organize-python.md), [Code review](code-review.md), [Type hints](type-hints.md), [Second type hints](type-hints-2.md), [Additional self-tests](more-tests.md), [The repair form says what is required](form-says-what-is-required.md) |
 | Analysis and builds | [Clang self-tests](clang-self-tests.md), [Build helper v18b](helper-v18b.md), [v19](helper-v19.md), [v20](helper-v20.md), [v21](helper-v21.md), [v22](helper-v22.md), [v23](helper-v23.md), [v24](helper-v24.md), [v25](helper-v25.md) and [v26](helper-v26.md), [v27](helper-v27.md), [v28](helper-v28.md), [v29](helper-v29.md), [v30](helper-v30.md), [v31](helper-v31.md), [CMake output timings](output-timings.md), [Reading as both computers](both-computers.md) and its [known bugs](../known-bugs.md), [Reading large files](large-file-reading.md), [The compiler sees only the project](only-these-folders.md), [The before-build check reads more files](read-more-files.md), [When GitHub does not answer](github-asked-again.md) |
 | Project memory | [Memory bench](memory-bench.md) |
