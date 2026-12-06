@@ -103,7 +103,8 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
   be made, because an earlier helper's rules refuse the setting first. The app's same refusal is caught.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
-- **Full self-tests:** FULL
+- **Full self-tests:** 1548, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
+  self-tests also load on Python 3.9.
 
 ## What is not proven
 
