@@ -645,6 +645,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 - Checks that line endings or the .exe on test programs can be accepted when a target run is approved, and nothing wider. [`test_accepted_before_the_run.py`](../tests/test_accepted_before_the_run.py)
 - Checks that the run history says when a finished check's difference was accepted, and by whom, and that a check finished before this reads as it did. [`test_accepted_in_run_history.py`](../tests/test_accepted_in_run_history.py)
 - Checks that a check which stops says why, from the run's own records, and that the words change no result. [`test_why_a_check_stopped.py`](../tests/test_why_a_check_stopped.py)
+- Checks that a build that fails says its first error, as each compiler writes one, and quotes nothing else. [`test_a_failed_build_says_why.py`](../tests/test_a_failed_build_says_why.py)
 - Checks that a check may go on without a test its plan names and the original does not have, only then, and that the result says so. [`test_tests_the_original_lacks.py`](../tests/test_tests_the_original_lacks.py)
 - Checks that the name of the folder the build helper works in is left out of a comparison, and nothing else with it, and what the Checks view then says of each check. [`test_build_folder.py`](../tests/test_build_folder.py)
 - Checks line-ending normalization at supported comparison boundaries. [`test_line_endings.py`](../tests/test_line_endings.py)

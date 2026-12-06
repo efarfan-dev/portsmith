@@ -133,6 +133,38 @@ The rest ran on one computer with stand-ins.
   only. A list of tests that differs in its properties is said to, and no more.
 - **Whether the words are clear to someone who was not there.** We wrote them for the cases we had dug out.
 
+## A build that fails says its first error
+
+Added on its own branch, `claude/a-failed-build-says-why`, on 6 December 2026.
+
+That night we checked xml.c from Linux x64 to Windows x64. Its tests include `<alloca.h>`, which Windows does
+not have, and the Windows build stopped there. That is exactly what a check is for. The check said only "The
+target failed", and the line that said why was in a log.
+
+A build that fails now quotes the first error the compiler, the linker or CMake printed:
+
+> The project did not build on the target. The first error: “C:\mission-control-project\source\test\test-xml-c.c(23,10):
+> fatal error: 'alloca.h' file not found”.
+
+- **An error as each tool writes one**: Clang, GCC, clang-cl, Microsoft's compiler and linker (with their
+  error numbers), LLVM's linker. A warning, a note, and a line that only has the word in it are not quoted.
+- **CMake's first error** is quoted, with the two lines after it, when it is the step that sets the project
+  up that failed.
+- **Only a step that failed by itself.** A build stopped for time, or for what it printed, keeps the words it
+  had. So does a build that printed no error line we know.
+- The line is cut at 300 characters.
+- The same holds for the original run.
+
+A check that stopped before this reads as it did: the words are kept with the state that stops a check.
+
+**Proven** on one computer with stand-in machines, on the real lines xml.c's Windows build printed: 12 new
+self-tests (`tests/test_a_failed_build_says_why.py`); 19 faults planted one at a time, 18 caught (one after a
+self-test was added) and one that showed a part of the pattern doing nothing, which was removed. One older
+self-test held that a failed build is worded as it was; it holds the new words now.
+
+**Not proven**: a real run. A compiler in another language than English. An error printed only after more
+than a log holds.
+
 ## What these runs showed that is still open
 
 1. **The build helper reads CTest's results in the machine's own encoding.** On Windows that is not UTF-8,
