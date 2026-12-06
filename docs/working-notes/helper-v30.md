@@ -73,9 +73,18 @@ The whole checks in it need the clang compiler and the app's installed packages,
 
 ## What is proven
 
-**Nothing here has run on a real machine yet.** xml.c from Linux x64 to Linux ARM64 is the real run that would
-show it: 3 builds, since the original is run twice. Until then we do not know that the install works on
-GitHub's machines as our helper runs it.
+**One real run**, on 6 December 2026, after v30 was installed: xml.c from Linux x64 to Linux ARM64 (3 builds).
+
+- The check stopped at the original as before and offered both choices. Installing was chosen.
+- The two commands ran first on each machine and worked: valgrind 1:3.22.0-0ubuntu3, in about 14 seconds on
+  x64 and 24 on ARM64.
+- **All 6 tests ran and passed on both machines**, the two under valgrind among them, for the first time.
+- **The check then stopped.** The two valgrind tests print valgrind's own report, which names the machine
+  (kernel, processor, library folders, a process number), so what they print differs between the two
+  machines. A person cannot accept that difference today.
+
+So v30 does what it was made for, and a check with tests under valgrind still cannot finish: valgrind's own
+lines need a comparison rule.
 
 The rest ran on one computer, where the stand-in GitHub runs the helper's own code. Nothing was installed.
 
@@ -108,12 +117,10 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 
 ## What is not proven
 
-- **A real run.** See above. In particular: that `sudo apt-get` works as our helper starts it, how long it
-  takes, and that xml.c's two tests then pass under valgrind on both machines.
-- **valgrind with the sanitizer.** Our builds have the undefined-behaviour sanitizer on. We have not run a
-  program built that way under valgrind.
-- **Linux ARM64.** Ubuntu has valgrind for it. There is a known report of wrong rounding under valgrind on
-  ARM64; a test that depends on exact rounding could differ for that reason.
+- **More than one real run**, and a check with valgrind that finishes: see above.
+- **A rule for valgrind's own lines.** Not written.
+- **Linux ARM64 beyond xml.c.** There is a known report of wrong rounding under valgrind on ARM64; a test
+  that depends on exact rounding could differ for that reason. xml.c's tests passed there.
 - **Which version is installed.** It is whatever Ubuntu's archive has; two runs weeks apart could get
   different ones. The install step's output names it, and nothing compares it.
 - **A project built in several of our modes** installs it once for each mode. That is the same package again
