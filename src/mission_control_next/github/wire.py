@@ -93,7 +93,14 @@ _V26 = dict(_V25, windows_library_folders=32)
 # CMake, which is in another folder on each system. On 5 December 2026 all six of cxxopts' tests passed on
 # Windows and printed the same, and the check still stopped: two of them are started this way. That folder is
 # ours, as the build folder is. It is read as this many places.
-LIMITS = dict(_V26, helper_cmake_places=1)
+_V28 = dict(_V26, helper_cmake_places=1)
+# v29 knows the build helper's folder on a Mac by both of its names. The helper works in
+# /private/tmp/mission-control-project there. /tmp is a link to /private/tmp on every Mac, and CMake and
+# CTest name the folder by the link: /tmp/mission-control-project. On 5 December 2026 libhydrogen, the first
+# library checked to a Mac, built, passed its test and printed the same, and the check stopped: the Mac's
+# list of tests named a program in /tmp/mission-control-project, which was not read as our folder. No
+# library with CTest tests could finish a check to a Mac. The folder has this many names there.
+LIMITS = dict(_V28, mac_folder_names=2)
 # The most a record of one test run may hold, for every reader of one in the app. A record made by a
 # helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
 JUNIT_BYTES = LIMITS["junit_bytes"]
@@ -137,7 +144,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v26 has every limit and command v27 has. It reads CTest's results in the machine's own encoding, and its
 # LLVM step stops at a file the project's build did not compile; a request made for it is read as before.
 # v26 and v27 build and test as v28 does, and compare the CMake they install by its full name on each machine.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26)
+# v28 builds and tests as v29 does, and knows its folder on a Mac by one name only.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -145,7 +153,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-cmake-one-place-v28"
+WORKER_RELEASE = "native-mac-folder-one-place-v29"
 # One CMake on every runner, installed by the build helper from Kitware's published build and
 # checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
 # still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
@@ -1421,6 +1429,32 @@ def set_aside(first, again, target):
         if len(shown) < SET_ASIDE_LINES:
             shown.append([v.rstrip("\r\n")[:160] for v in (x, y, z)])
     return shown
+
+
+def mac_short_folder(report):
+    """The other name of the build helper's folder on a Mac: the folder without `/private` before it. None for
+    a report of any other system, and where the folder is not under /private/tmp.
+
+    /tmp is a link to /private/tmp on every Mac. The helper works in the folder by its full name, and CMake
+    and CTest name it by the link.
+    """
+    plan = report["request"]["capture_plan"]
+    workspace = plan["runner"]["workspace"]
+    if plan["platform"]["os"] != "macos" or not isinstance(workspace, str):
+        return None
+    return workspace[len("/private") :] if workspace.startswith("/private/tmp/") else None
+
+
+def by_its_full_name(text, workspace, short):
+    """`text` with the helper's folder written by its full name wherever it is named by the link.
+
+    Only a whole folder name is read: at the start of the text or after a character that cannot be part of a
+    file's name, and followed by `/`, the end, or such a character. /var/tmp/mission-control-project and
+    /tmp/mission-control-project2 are other folders.
+    """
+    if not short or not isinstance(text, str) or short not in text:
+        return text
+    return re.sub(r"(?<![\w./-])" + re.escape(short) + r"(?=/|$|[^\w.-])", lambda _: workspace, text)
 
 
 # The tools that come with the CMake the build helper installs, in one folder.
