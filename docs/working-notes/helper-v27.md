@@ -49,6 +49,11 @@ says `not_built`.
 - v26 is archived exactly as it was installed (`worker_versions/worker_windows_library_path_v26.zip`); we
   checked the archive against the fingerprints of the helper installed in the build repository. A workspace
   connected to v26 goes on working, and can start new checks.
+- **That last sentence was not true of this branch as it was first pushed.** The app keeps a second list,
+  of the helpers that run a project's own tests, and v26 was not on it. A workspace connected to v26, which
+  was every workspace, would have been told to update its helper before a check with such tests. We found
+  it the same evening, before the branch was merged, while writing the self-tests of the next release. v26
+  is on the list now, and a self-test holds it there.
 - **No limit and no command changed.** A request made for v26 is the request v27 reads, and the other way
   round. Two files of the helper changed: `tools/ci/project_execution.py`, and the release name in
   `backend/app/project_ci.py`.
@@ -76,7 +81,9 @@ All of it ran on one computer. The stand-in GitHub runs the helper's own code; n
   `test_configuration_compile_fail.cpp` four times, each in a case that compiles (case 6). The command our
   step stopped at is another one (case 20), whose object the build never made. That is the case v27 passes
   over.
-- **17 new self-tests** (`tests/test_helper_v27.py`).
+- **18 new self-tests** (`tests/test_helper_v27.py`).
+  - A workspace connected to v26 starts a check with the project's own tests and is not told to update.
+    This one was added after the others, and failed on the branch as it was first pushed.
   - The release: v27 is new and v26 an archive; no limit changed, and a request made for either is read by
     the other; two files of the helper changed, one of them only in its name.
   - CTest's results, in whole checks from Linux x64 to Windows x64 where the stand-in machines read a file as
