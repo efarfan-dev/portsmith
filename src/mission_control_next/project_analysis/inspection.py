@@ -248,20 +248,58 @@ def inspect_project(upload: Any) -> Any:
 
 
 def _what_is_kept(upload: Any) -> str:
-    """Said as it always was, unless source arrived in an older encoding: then the copies are not the bytes sent."""
+    """Said as it always was, unless source arrived in an older encoding, or the upload held links: then what
+    is kept is not, file for file, the bytes sent."""
     converted = getattr(upload, "converted", None) or {}
     if not converted:
-        return "All accepted file bytes and the original upload are retained unchanged."
-    return (
-        "The original upload is retained unchanged. %d source file%s that arrived in an older encoding %s kept as "
-        "UTF-8 %s; every other accepted file is retained byte for byte."
-        % (
-            len(converted),
-            "" if len(converted) == 1 else "s",
-            "is" if len(converted) == 1 else "are",
-            "a copy" if len(converted) == 1 else "copies",
+        kept = "All accepted file bytes and the original upload are retained unchanged."
+    else:
+        kept = (
+            "The original upload is retained unchanged. %d source file%s that arrived in an older encoding %s kept "
+            "as UTF-8 %s; every other accepted file is retained byte for byte."
+            % (
+                len(converted),
+                "" if len(converted) == 1 else "s",
+                "is" if len(converted) == 1 else "are",
+                "a copy" if len(converted) == 1 else "copies",
+            )
         )
-    )
+    return kept + _what_links_became(upload)
+
+
+def _named(names: list, most: int = 5) -> str:
+    more = "" if len(names) <= most else " and %d more" % (len(names) - most)
+    return ", ".join(names[:most]) + more
+
+
+def _what_links_became(upload: Any) -> str:
+    """One or two sentences, each with a space before it, for an upload that held links ("" for any other, so
+    every other project reads as it did)."""
+    followed = getattr(upload, "links", None) or {}
+    left_out = getattr(upload, "links_left_out", None) or {}
+    said = ""
+    if followed:
+        one = len(followed) == 1
+        said += " %d link%s in the upload point%s at %s inside the project and %s kept as %s of %s: %s." % (
+            len(followed),
+            "" if one else "s",
+            "s" if one else "",
+            "a file" if one else "files",
+            "is" if one else "are",
+            "a copy" if one else "copies",
+            "that file" if one else "those files",
+            _named(sorted(followed)),
+        )
+    if left_out:
+        one = len(left_out) == 1
+        said += " %d link%s point%s at a folder or at nothing in the project and %s left out: %s." % (
+            len(left_out),
+            "" if one else "s",
+            "s" if one else "",
+            "was" if one else "were",
+            _named(sorted(left_out)),
+        )
+    return said
 
 
 def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -> Any:
@@ -273,6 +311,9 @@ def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -
         if name in converted:
             row["converted_from"] = converted[name]["from"]
             row["prints_converted_text"] = bool(converted[name]["prints"])
+        if name in (getattr(upload, "links", None) or {}):
+            # A link in the upload, kept as a copy of the file it points at.
+            row["link_to"] = upload.links[name]
         try:
             text = raw.decode("utf-8-sig")
             row["encoding"] = "utf-8-bom" if raw.startswith(b"\xef\xbb\xbf") else "utf-8"
