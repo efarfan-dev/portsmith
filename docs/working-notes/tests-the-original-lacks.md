@@ -131,6 +131,8 @@ The rest ran on one computer with the stand-in machines.
   offer.
 - **Full self-tests:** 1512, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
   self-tests also load on Python 3.9.
+- **Full self-tests with the missing-program choice:** 1519, OK (4 skipped), and the same linters and type
+  checks clean.
 
 ## What is not proven
 
