@@ -1241,17 +1241,17 @@ def _status(workspace: Path, identifier: str) -> dict[str, Any]:
     # one that only CMake's Xcode generator asks for.
     kept_off = bool((preview_plan or {}).get("packages_kept_off"))
     if (named or kept_off) and github.get("worker"):
-        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, bundle
+        from mission_control_next.github.worker import V18B, V19, V21, V22, V23, V24, V25, V26, bundle
 
-        # v24, v23, v22, v21 and v19 run chosen tests as the current helper does, and v18b up to ten of them, so
-        # nobody has to update for those. (v22 keeps less of what a passing test prints; the result says what
-        # was not compared. Only v25 can build on Windows with Microsoft's compiler, when a person asks.)
+        # v26 down to v19 run chosen tests as the current helper does, and v18b up to ten of them, so nobody has
+        # to update for those. (v22 keeps less of what a passing test prints; the result says what was not
+        # compared. Only v25 and later can build on Windows with Microsoft's compiler, when a person asks.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V25, V24, V23, V22)
+            releases: tuple = (None, V26, V25, V24, V23, V22)
         elif kept_off:
-            releases = (None, V25, V24, V23, V22, V21)
+            releases = (None, V26, V25, V24, V23, V22, V21)
         else:
-            earlier = (V25, V24, V23, V22, V21, V19)
+            earlier = (V26, V25, V24, V23, V22, V21, V19)
             releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])

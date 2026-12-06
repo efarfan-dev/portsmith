@@ -31,6 +31,7 @@ from unittest.mock import patch
 
 import standin_github as github
 import test_accept_difference as accept
+import test_helper_v24 as v24
 import test_ir_left_out as kept
 from test_remote_build import RUN, SUITE, a_request, fixtures, released
 from test_sanitizer_choice import TEST_NAMES
@@ -76,6 +77,23 @@ class TheRelease(unittest.TestCase):
             if line[:1] in "+-" and line[:3] not in ("+++", "---")
         ]
         self.assertEqual(rules, ["-WORKER_RELEASE = '%s'" % V26, "+WORKER_RELEASE = '%s'" % V27])
+
+
+class WhoHasToUpdate(unittest.TestCase):
+    """v26 is the helper every workspace was connected to when v27 was written. A check with tests of the
+    project's own must still start there: at first only helpers up to v25 were listed, and it would not."""
+
+    setUp = v24.WhoHasToUpdate.setUp
+    connect = v24.WhoHasToUpdate.connect
+    start = v24.WhoHasToUpdate.start
+
+    def test_nobody_has_to_update_from_v26(self):
+        for release in (None, V26):
+            with self.subTest(release or V27):
+                self.connect(release)
+                value = self.start()
+                self.assertTrue(any(c["command"][0] == "{ctest}" for c in value["plan"]["checks"]))
+                self.assertFalse(value["execution_scope"]["needs_check_worker"])
 
 
 @contextlib.contextmanager
