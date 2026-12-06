@@ -20,19 +20,23 @@ WORKSPACE = '/tmp/mission-control-project'
 PLATFORMS = {
     'linux-x64': {'os': 'linux', 'cpu': 'x86_64'},
     'linux-arm64': {'os': 'linux', 'cpu': 'arm64'},
+    'linux-x86': {'os': 'linux', 'cpu': 'i686'},
     'linux-riscv64': {'os': 'linux', 'cpu': 'riscv64'},
     'macos-x64': {'os': 'macos', 'cpu': 'x86_64'},
     'macos-arm64': {'os': 'macos', 'cpu': 'arm64'},
     'windows-x64': {'os': 'windows', 'cpu': 'x86_64'},
     'windows-arm64': {'os': 'windows', 'cpu': 'arm64'},
 }
-RUNNERS = {'linux-x64': 'ubuntu-24.04', 'linux-arm64': 'ubuntu-24.04-arm',
+RUNNERS = {'linux-x64': 'ubuntu-24.04', 'linux-arm64': 'ubuntu-24.04-arm', 'linux-x86': 'ubuntu-24.04',
            'macos-x64': 'macos-15-intel', 'macos-arm64': 'macos-15',
            'windows-x64': 'windows-2025', 'windows-arm64': 'windows-11-arm'}
 TRIPLES = {'linux-x64': 'x86_64-linux-gnu', 'linux-arm64': 'aarch64-linux-gnu',
            'linux-riscv64': 'riscv64-linux-gnu', 'macos-x64': 'x86_64-apple-darwin',
            'macos-arm64': 'arm64-apple-darwin', 'windows-x64': 'x86_64-pc-windows-msvc',
-           'windows-arm64': 'aarch64-pc-windows-msvc'}
+           'windows-arm64': 'aarch64-pc-windows-msvc', 'linux-x86': 'i686-linux-gnu'}
+# A platform with no machine of its own at GitHub is built and tested on another one (v31): 32-bit x86 Linux
+# on the 64-bit x86 Linux machine, which runs a 32-bit program as it is.
+BUILT_ON = {'linux-x86': 'linux-x64'}
 _UP_TO_V17 = dict(job_minutes=60, build_seconds=900, dependency_seconds=600,
               check_seconds=300, output_bytes=262144, source_bytes=4*1048576,
               artifact_bytes=32*1048576, retries=0)
@@ -68,8 +72,13 @@ _V29 = dict(_V28, mac_folder_names=2)
 # v30 can put valgrind on a Linux build machine, when a person chooses that for a check: xml.c runs two of
 # its six tests under it, GitHub's Linux machines do not have it, and its check stopped (5 December 2026).
 # It is installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
-LIMITS = dict(_V29, linux_tools=1)
+_V30 = dict(_V29, linux_tools=1)
 LINUX_TOOLS = {'valgrind': [['sudo','apt-get','update'],['sudo','apt-get','install','-y','--no-install-recommends','valgrind']]}
+# v31 can build and test for 32-bit x86 Linux, on GitHub's 64-bit x86 Linux machine. Ubuntu's Clang there has
+# the 32-bit sanitizer library; the 32-bit C and C++ libraries are installed from Ubuntu's own packages, by
+# two commands the plan shows. This many 32-bit platforms.
+LIMITS = dict(_V30, linux_32_bit=1)
+LINUX_32_BIT = (['sudo','apt-get','update'],['sudo','apt-get','install','-y','--no-install-recommends','gcc-multilib','g++-multilib'])
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
 # GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
@@ -81,7 +90,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-linux-tools-v30'
+WORKER_RELEASE = 'native-linux-32-bit-v31'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -135,6 +144,11 @@ def platform_id(value):
         if value == platform:
             return key
     raise ValueError('Choose a supported operating system and CPU pair.')
+
+def built_on(platform):
+    """The machine a platform is built and tested on: itself, but for one built on another's machine (v31)."""
+    key=platform_id(platform)
+    return PLATFORMS[BUILT_ON.get(key,key)]
 
 
 _CMAKE_TOKENS = re.compile(
@@ -659,7 +673,12 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
     result=[]
     def add(name,argv,kind='build',stdin=''):
         result.append(dict(name=name,argv=argv,phase=kind,stdin=stdin))
+    # A 32-bit build (v31) is of a project that needs no outside library, and has no valgrind beside it.
+    require(key not in BUILT_ON or d['manager']=='none','A project that needs outside libraries cannot be built for 32-bit Linux yet.')
+    require(key not in BUILT_ON or not b.get('tools'),'valgrind is not installed beside a 32-bit build yet.')
     if phase!='target-verify':
+        # The 32-bit C and C++ libraries come first of all (v31): nothing can be configured without them.
+        for at,argv in enumerate(LINUX_32_BIT if key in BUILT_ON else ()):add('32-bit-libraries'+('-list' if not at else ''),list(argv),'dependency')
         # A tool a person chose for this check (v30) is installed first, on a Linux machine only.
         for tool in b.get('tools',[]) if platform['os']=='linux' else []:
             for at,argv in enumerate(LINUX_TOOLS[tool]):add('tool-'+tool+('-list' if not at else ''),list(argv),'dependency')
@@ -684,7 +703,7 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
                     '--x-manifest-root='+root+'/package-manifest','--x-install-root='+root+'/packages-installed',
                     '--binarysource=clear','--binarysource=files,'+root+'/package-cache,readwrite'],'dependency')
         flags=['-O2','-Wall','-Wextra','-fno-color-diagnostics',*['-D'+v for v in b['definitions']]]
-        if key in ('macos-arm64','linux-x64','windows-arm64'):
+        if key in ('macos-arm64','linux-x64','windows-arm64','linux-x86'):
             flags.append('--target='+TRIPLES[key])
         if windows and b['system']=='direct':flags+=['-fms-runtime-lib=static']
         if config['sanitizers']:flags+=['-fsanitize='+','.join(config['sanitizers']),'-fno-sanitize-recover=all']
@@ -720,7 +739,7 @@ def _steps(files, config, checks, platform, phase, driver='clang', *, earlier=Fa
             # diagnostic artifacts, never claimed as the input of target builds.
             for i,name in enumerate(b['sources']):
                 compiler='clang' if name.endswith('.c') else 'clang++'
-                add('llvm-'+str(i),[compiler,'-S','-emit-llvm','-g','-O0','-fno-color-diagnostics','-std='+b['c_standard' if compiler=='clang' else 'cxx_standard'],*['-D'+v for v in b['definitions']],*sum((['-I',src+('/'+n if n!='.' else '')] for n in b['include_dirs']),[]),*[src+'/'+name],'-o',root+'/ir/'+str(i)+'.ll'],'analysis') if d['manager']=='none' and b['system']=='direct' else None
+                add('llvm-'+str(i),[compiler,'-S','-emit-llvm','-g','-O0','-fno-color-diagnostics',*(['--target='+TRIPLES[key]] if key in BUILT_ON else []),'-std='+b['c_standard' if compiler=='clang' else 'cxx_standard'],*['-D'+v for v in b['definitions']],*sum((['-I',src+('/'+n if n!='.' else '')] for n in b['include_dirs']),[]),*[src+'/'+name],'-o',root+'/ir/'+str(i)+'.ll'],'analysis') if d['manager']=='none' and b['system']=='direct' else None
             if b['system']=='cmake':
                 add('llvm-evidence',['python' if windows else 'python3','tools/ci/project_execution.py','emit-ir','--root',root,'--sources-json',json.dumps(b['sources'],separators=(',',':'))],'analysis')
     if phase in ('original','target-verify','target-check'):
@@ -839,6 +858,7 @@ def validate(value,*,historical=True):
     require('compiler' not in r['config']['build'] or 'windows_compilers' in r['limits'],"This request names Microsoft's compiler, which its build helper does not have.")
     require('library_path' not in r['config']['build'] or 'windows_library_folders' in r['limits'],"This request asks for the build's library folders on a check's path, which its build helper cannot do.")
     require('tools' not in r['config']['build'] or 'linux_tools' in r['limits'],'This request asks for a tool on the build machine, which its build helper cannot install.')
+    require(platform_id(p['platform']) not in BUILT_ON or 'linux_32_bit' in r['limits'],'This request is for 32-bit Linux, which its build helper cannot build.')
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')

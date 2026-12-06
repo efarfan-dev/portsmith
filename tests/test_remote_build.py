@@ -706,6 +706,9 @@ class WindowsBuildsWithClangCl(unittest.TestCase):
                 # Projects with vcpkg or Conan, and direct builds, keep clang on Windows too.
                 if key.startswith("windows") and label.startswith("cmake-"):
                     continue
+                # v15 knows no platform that is built on another's machine: 32-bit Linux came with v31.
+                if key in self.wire.BUILT_ON:
+                    continue
                 for phase in self.wire.PHASES:
                     with self.subTest(project=label, platform=key, phase=phase):
                         self.assertEqual(
@@ -736,15 +739,27 @@ class WindowsBuildsWithClangCl(unittest.TestCase):
                 for key, platform in self.wire.PLATFORMS.items():
                     for phase in self.wire.PHASES:
                         with self.subTest(project=label, platform=key, phase=phase):
-                            self.assertEqual(
-                                self.wire.steps(files, config, checks, platform, phase),
-                                worker_side.steps(files, config, checks, platform, phase),
+                            ours = planned(self.wire.steps, files, config, checks, platform, phase)
+                            # Only a 32-bit build of a project with outside libraries is refused (v31), and
+                            # both sides refuse it in the same words.
+                            self.assertTrue(
+                                isinstance(ours, list) or (key in self.wire.BUILT_ON and label in ("vcpkg", "conan")),
+                                ours,
                             )
+                            self.assertEqual(ours, planned(worker_side.steps, files, config, checks, platform, phase))
                     if key in self.wire.RUNNERS:
                         self.assertEqual(
-                            self.wire.describe(files, checks, platform, "0" * 32, config),
-                            worker_side.describe(files, checks, platform, "0" * 32, config),
+                            planned(self.wire.describe, files, checks, platform, "0" * 32, config),
+                            planned(worker_side.describe, files, checks, platform, "0" * 32, config),
                         )
+
+
+def planned(ask, *given):
+    """What one side plans, or the words it refuses with."""
+    try:
+        return ask(*given)
+    except ValueError as refused:
+        return str(refused)
 
 
 class OnePinnedCMake(unittest.TestCase):
@@ -820,7 +835,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
         stages = by_name(report["response"]["stages"])
         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", stages["configure"])
         environment = report["environment"]
-        self.assertEqual(environment["worker_release"], "native-linux-tools-v30")
+        self.assertEqual(environment["worker_release"], "native-linux-32-bit-v31")
         self.assertEqual((environment["cmake_pin"], environment["driver"]), (self.wire.CMAKE_VERSION, "clang-cl"))
         for tool in ("clang", "clang++", "clang-cl", "cmake", "ctest"):
             self.assertIn(tool, environment["tools"])
@@ -879,7 +894,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
                 if number >= 8:
                     self.assertEqual(protocol.WORKER_RELEASE, release)
                     self.assertIn(release, allowed, "a saved run's helper is still allowed for new checks")
-        self.assertEqual(self.wire.WORKER_RELEASE, "native-linux-tools-v30")
+        self.assertEqual(self.wire.WORKER_RELEASE, "native-linux-32-bit-v31")
         self.assertNotIn(self.wire.WORKER_RELEASE, worker.ARCHIVES)
 
     def test_a_windows_request_made_for_v15_keeps_clang_and_still_verifies(self):

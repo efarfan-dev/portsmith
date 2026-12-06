@@ -284,8 +284,8 @@ def _in_c(text: str) -> str:
     return '#ifdef __cplusplus\nextern "C" {\n#endif\n%s\n#ifdef __cplusplus\n}\n#endif\n' % lines
 
 
-def standard(system: str) -> dict[str, str]:
-    """The stand-ins every file may need, as they are on this operating system."""
+def standard(system: str, cpu: str = "") -> dict[str, str]:
+    """The stand-ins every file may need, as they are on this operating system, and on a 32-bit processor."""
     windows = system == "windows"
     headers = {"assert.h": _ASSERT, "inttypes.h": _INTEGERS}
     for name, functions in _FUNCTIONS.items():
@@ -313,6 +313,9 @@ def standard(system: str) -> dict[str, str]:
             "typedef unsigned int uid_t;\ntypedef unsigned int gid_t;\ntypedef unsigned %s mode_t;\n"
             % (("long long", "short") if system == "macos" else ("long", "int"))
         )
+        if cpu == "i686":
+            # 32-bit x86 Linux: `ssize_t` is an `int` there, as `size_t` is an `unsigned int`.
+            headers["sys/types.h"] = headers["sys/types.h"].replace("typedef long ssize_t;", "typedef int ssize_t;")
         for name, functions in _ALSO_ON_UNIX.items():
             before = "#pragma once\n#include <sys/types.h>\n" + _BEFORE_ON_UNIX.get(name, "")
             headers[name] = headers.get(name, before) + _in_c(functions)
@@ -355,7 +358,7 @@ _ARM_ONLY = frozenset("arm_neon.h arm_acle.h arm_sve.h".split())
 
 def missing_on(header: str, system: str, cpu: str) -> bool:
     """True when this computer's standard tools certainly do not have this header."""
-    if (header in _X86_ONLY and cpu != "x86_64") or (header in _ARM_ONLY and cpu != "arm64"):
+    if (header in _X86_ONLY and cpu not in ("x86_64", "i686")) or (header in _ARM_ONLY and cpu != "arm64"):
         return True
     if system == "windows":
         # Microsoft has its own <malloc.h>.
@@ -374,7 +377,7 @@ def stand_ins(asked: Iterable[str], system: str, cpu: str, ours: Iterable[str] =
     `ours` are names that the project's own files have too. One of those never says that it is missing.
     """
     own = set(ours)
-    headers = standard(system)
+    headers = standard(system, cpu)
     for name in asked:
         if name in headers or len(name) > 100 or not re.fullmatch(r"[A-Za-z0-9_]+(?:[/.+-][A-Za-z0-9_]+)*", name):
             continue

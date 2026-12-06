@@ -265,7 +265,7 @@ function reviewChecks(opener, value, controls, run) {
       approve.append(icon("arrow"));
       footer.append(executionLimits(scope.limits || {}), approve);
     } else {
-      const issue = scope.needs_check_worker ? "Your build helper is too old to run the tests you chose. Update it in Settings."
+      const issue = scope.needs_check_worker ? "Your build helper is too old to "+(scope.helper_cannot||"run the tests you chose")+". Update it in Settings."
         : !scope.repository ? "To run the baseline, get the GitHub CLI if needed and connect GitHub in Settings."
         : !scope.runner ? "Select an original platform with a configured runner." : value.plan.missing_configuration.join(" ");
       footer.append(el("p", issue || "Execution commands are unavailable for this plan."),
