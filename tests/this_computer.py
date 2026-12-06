@@ -17,7 +17,7 @@ import time
 import zipfile
 
 from mission_control_next.ai.shared.process_io import capture, provider_environment
-from mission_control_next.llvm_clang import local_analysis, translation_symbols
+from mission_control_next.llvm_clang import local_analysis, only_these_folders, translation_symbols
 from mission_control_next.storage import host_files
 
 EXAMPLE = Path(local_analysis.__file__).resolve().parents[1] / "frontend/examples/thermal-drift-cpp.zip"
@@ -76,6 +76,9 @@ def headers(compiler):
         print("  %s: exit %d, in %.2f seconds" % (name, code, time.monotonic() - started))
         tail(raw.partition(b"search starts here")[2] or raw, 12)
     print("  Portsmith's own list: %s" % [str(path) for path in local_analysis._system_include_roots(compiler)])
+    print("  By the names Clang uses: %s" % [str(path) for path in local_analysis._search_list(compiler)])
+    told = only_these_folders.works(compiler)
+    print("  Can this Clang be told that only the project's folders exist: %s" % ("yes" if told else "NO"))
 
 
 def analysis():
