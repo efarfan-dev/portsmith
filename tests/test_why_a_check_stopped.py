@@ -384,7 +384,8 @@ class APlanThatNamesItsTests(unittest.TestCase):
         self.assertEqual(
             value["state"]["message"],
             "The plan names t05, and CTest on the target has no test of that name. The 4 it has all passed."
-            + accept.CONNECT_OR_KEEP,
+            " You can go on without it: the original is then tested again without it, and the result will say so."
+            " Or connect a provider for a repair proposal, or keep this source.",
         )
         self.assertIs(self.target(value)["document"]["passed"], False)
         self.assertNotIn("acceptable_difference", value)

@@ -209,16 +209,6 @@ class GoingOnWithoutThem(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match the current decision|Only tests the plan names"):
             self.decide("baseline_without_missing_tests")
 
-    def test_a_test_only_the_target_lacks_is_not_offered(self):
-        """That is a difference between the machines, which is what a check is for."""
-        self.client.script = machines(TESTS, TESTS[:-1])
-        value = self.to_the_end()
-        self.assertEqual(value["state"]["stage"], "attention")
-        self.assertIn("CTest on the target has no test of that name", value["state"]["message"])
-        self.assertNotIn("tests_not_there", value)
-        with self.assertRaisesRegex(ValueError, "Only tests the plan names and the original does not have"):
-            self.decide("baseline_without_missing_tests")
-
     def test_it_takes_no_reason_and_no_options(self):
         self.settle(machines(TESTS[:-1]))
         value = self.status()
@@ -252,6 +242,131 @@ class GoingOnWithoutThem(unittest.TestCase):
         keeping = [s for s in states if "tests_not_there" in s]
         self.assertEqual(len(keeping), 1)
         self.assertEqual(keeping[0]["stage"], "attention")
+
+
+ON_TARGET = "The plan names {tests}, and CTest on the target has no test of that name. The {count} it has all passed."
+TARGET_CHOICE = (
+    " You can go on without {them}: the original is then tested again without {them}, and the result will say so."
+    " Or connect a provider for a repair proposal, or keep this source."
+)
+NOT_ON_WINDOWS = (
+    "1 of the project's tests is not among the checks, at the person's choice: {test}. The target (Windows x64) has "
+    "no test of that name, so there was nothing to compare, and the original was tested again without it."
+)
+
+
+@unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
+@unittest.skipUnless(
+    importlib.util.find_spec("reportlab"),
+    "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
+)
+class TheTargetLacksATest(unittest.TestCase):
+    """As optional-lite on real machines (6 December 2026): Windows has no test-cpp11, and Linux has no
+    test-cpplatest. Each system has a test the other lacks, by the project's own build files."""
+
+    status = GoingOnWithoutThem.status
+    decide = GoingOnWithoutThem.decide
+    settle = GoingOnWithoutThem.settle
+    records = GoingOnWithoutThem.records
+    setUp = GoingOnWithoutThem.setUp
+    named = GoingOnWithoutThem.named
+    sent = GoingOnWithoutThem.sent
+    original = GoingOnWithoutThem.original
+    to_the_end = GoingOnWithoutThem.to_the_end
+
+    def target(self, value):
+        return next(r for r in reversed(value["executions"]) if r["document"]["label"] == "Target tests")
+
+    def test_the_check_stops_at_the_target_says_why_and_offers_to_go_on(self):
+        self.client.script = machines(TESTS, TESTS[:-1])
+        value = self.to_the_end()
+        self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
+        self.assertEqual(
+            value["state"]["message"], ON_TARGET.format(tests="t05", count=4) + TARGET_CHOICE.format(them="it")
+        )
+        self.assertEqual(value["tests_not_there"], dict(record=self.target(value)["id"], tests=["t05"], where="target"))
+        self.assertNotIn("acceptable_difference", value)
+        self.assertEqual(self.named(value), TESTS, "the plan is as it was until a person chooses")
+
+    def test_going_on_tests_the_original_again_and_then_the_target_and_the_result_says_so(self):
+        self.client.script = machines(TESTS, TESTS[:-1])
+        self.to_the_end()
+        value = self.decide("baseline_without_missing_tests")
+        self.assertEqual(self.named(value), TESTS[:-1])
+        self.assertIn(NOT_ON_WINDOWS.format(test="t05"), value["plan"]["notes"])
+        self.assertEqual(value["state"]["stage"], "baseline_running", "the original is tested again first")
+        done = self.to_the_end()
+        self.assertEqual(done["state"]["stage"], "complete")
+        self.assertEqual(
+            self.sent(),
+            [("original", TESTS), ("target-check", TESTS), ("original", TESTS[:-1]), ("target-check", TESTS[:-1])],
+        )
+        outcome = done["recorded_outcome"]
+        self.assertIn(NOT_ON_WINDOWS.format(test="t05"), outcome["detail"])
+        self.assertEqual(outcome["tests_left_out"], dict(tests=["t05"], chosen_by=PERSON))
+        self.assertEqual(done["tests_left_out"]["choices"], [dict(tests=["t05"], where="target")])
+        self.assertEqual(self.target(done)["document"]["suites"]["existing_ctest_suite"]["names"], TESTS[:-1])
+        self.assertEqual(self.original(done)["document"]["suites"]["existing_ctest_suite"]["names"], TESTS[:-1])
+
+    def test_as_optional_lite_each_system_lacks_a_test_and_the_check_finishes_with_those_both_have(self):
+        on_linux = [name for name in TESTS if name != "t05"]
+        on_windows = [name for name in TESTS if name != "t02"]
+        value = self.settle(machines(on_linux, on_windows))
+        self.assertEqual(value["tests_not_there"]["tests"], ["t05"])
+        self.decide("baseline_without_missing_tests")
+        value = self.to_the_end()
+        self.assertEqual(value["state"]["stage"], "attention")
+        self.assertEqual(value["tests_not_there"], dict(record=self.target(value)["id"], tests=["t02"], where="target"))
+        self.decide("baseline_without_missing_tests")
+        done = self.to_the_end()
+        self.assertEqual(done["state"]["stage"], "complete")
+        both = ["t01", "t03", "t04"]
+        self.assertEqual(self.named(done), both)
+        self.assertEqual([names for _, names in self.sent()], [TESTS, on_linux, on_linux, both, both])
+        self.assertIn(LEFT_OUT, done["recorded_outcome"]["detail"])
+        self.assertIn(NOT_ON_WINDOWS.format(test="t02"), done["recorded_outcome"]["detail"])
+        self.assertEqual(done["recorded_outcome"]["tests_left_out"]["tests"], ["t05", "t02"])
+        self.assertEqual(done["tests_left_out"]["choices"], [dict(tests=["t05"]), dict(tests=["t02"], where="target")])
+
+    def test_no_offer_at_the_target_for_anything_else(self):
+        for label, script in {
+            "a test the target has failed": machines(TESTS, TESTS[:-1], failing=["t02"]),
+            "the target lists a test the plan lacks": machines(TESTS, [*TESTS[:-1], "t99"], unplanned=["t99"]),
+            "every test is there and one fails": machines(TESTS, TESTS, failing=["t03"]),
+        }.items():
+            with self.subTest(label):
+                self.setUp()
+                self.client.script = script
+                # A test that fails on both machines stops the check at its original run: fail on Windows only.
+                self.client.script = only_on_windows(script)
+                value = self.to_the_end()
+                self.assertEqual(value["state"]["stage"], "attention")
+                self.assertNotIn("tests_not_there", value)
+                self.assertNotIn("You can go on", value["state"]["message"])
+                with self.assertRaisesRegex(ValueError, "Only tests the plan names"):
+                    self.decide("baseline_without_missing_tests")
+
+    def test_a_check_that_stopped_at_its_target_before_this_reads_as_it_did(self):
+        self.client.script = machines(TESTS, TESTS[:-1])
+        with patch.object(journey, "_tests_the_target_lacks", return_value={}):
+            value = self.to_the_end()
+        self.assertEqual(
+            value["state"]["message"],
+            ON_TARGET.format(tests="t05", count=4) + " Connect a provider for a repair proposal or keep this source.",
+        )
+        self.assertNotIn("tests_not_there", value)
+        with self.assertRaisesRegex(ValueError, "Only tests the plan names"):
+            self.decide("baseline_without_missing_tests")
+
+
+def only_on_windows(script):
+    """`script` for the target, and a machine with every test passing for the original."""
+    passing = machines(TESTS)
+
+    def played(argv, step, plan):
+        return (script if plan["platform"]["os"] == "windows" else passing)(argv, step, plan)
+
+    return played
 
 
 NOT_STARTED = (
@@ -546,6 +661,97 @@ class WhatMayBeLeftOut(unittest.TestCase):
         plan = dict(self.PLAN, configuration=dict(build=dict(executable="library-tests")))
         self.assertEqual(self.lacking(result, plan=plan), {})
         self.assertNotEqual(self.lacking(result), {}, "and by any other name it is")
+
+    # ---- at the target ----
+
+    def at_target(self, **state):
+        recorded = dict(record="t1", tests=["t05"], where="target")
+        return dict(dict(stage="attention", resume_stage="provider_selection", tests_not_there=recorded), **state)
+
+    def target_runs(self, passed=False, identifier="t1"):
+        return [*self.runs(passed=True), dict(id=identifier, document=dict(label="Target tests", passed=passed))]
+
+    def test_the_offer_at_the_target_as_recorded(self):
+        offer = self.offer(state=self.at_target(), runs=self.target_runs())
+        self.assertEqual(offer, dict(record="t1", tests=["t05"], where="target"))
+
+    def test_no_offer_at_the_target_once_it_no_longer_holds(self):
+        original_mark = dict(record="r1", tests=["t05"])
+        for label, given in {
+            "it waits at the original's step": dict(state=self.at_target(resume_stage="baseline_running")),
+            "an original's mark at the target's step": dict(
+                state=self.at_target(tests_not_there=original_mark), runs=[*self.runs(), *self.target_runs()[1:]]
+            ),
+            "a later target run": dict(runs=[*self.target_runs(), *self.target_runs(identifier="t2")[1:]]),
+            "the target passed since": dict(runs=self.target_runs(passed=True)),
+            "no target run": dict(runs=self.runs(passed=True)),
+            "the check is not waiting": dict(state=self.at_target(stage="tests")),
+        }.items():
+            with self.subTest(label):
+                given = dict(dict(state=self.at_target(), runs=self.target_runs()), **given)
+                self.assertIsNone(self.offer(**given))
+        # And a target's mark is not an offer at the original's step either.
+        self.assertIsNone(
+            self.offer(state=self.stopped(tests_not_there=dict(record="r1", tests=["t05"], where="target")))
+        )
+
+    def test_what_the_state_a_person_meets_carries(self):
+        recorded = dict(record="t1", tests=["t05"], where="target")
+        value = dict(state=dict(tests_not_there=recorded))
+        self.assertEqual(journey._tests_not_on_target_carried(value, {"zip": "x"}, None), recorded)
+        self.assertIsNot(journey._tests_not_on_target_carried(value, {"zip": "x"}, None), recorded)
+        for label, given in {
+            "no failed run": (value, None, None),
+            "another offer is made there": (value, {"zip": "x"}, {"acceptable_difference": 1}),
+            "the mark is the original's": (
+                dict(state=dict(tests_not_there=dict(record="r1", tests=["t05"]))),
+                {"zip": "x"},
+                None,
+            ),
+            "the mark is not a record": (dict(state=dict(tests_not_there=["t05"])), {"zip": "x"}, None),
+            "no mark": (dict(state={}), {"zip": "x"}, None),
+        }.items():
+            with self.subTest(label):
+                self.assertIsNone(journey._tests_not_on_target_carried(*given))
+
+    def lacking_on_target(self, result, plan=None, root=None):
+        saved = [{"id": "t1", "document": {"plan_id": "plan"}}]
+        with patch.object(journey, "_saved", return_value=saved):
+            return journey._tests_the_target_lacks(Path("."), root or self.ROOT, result, plan or self.PLAN)
+
+    def test_what_a_state_stopped_at_the_target_records(self):
+        passed = {name: "passed" for name in TESTS[:-1]}
+        self.assertEqual(
+            self.lacking_on_target(self.result(passed)),
+            dict(tests_not_there=dict(record="t1", tests=["t05"], where="target")),
+        )
+        for label, given in {
+            "a test failed": dict(result=self.result(dict(passed, t02="failed"))),
+            "a test the plan lacks is listed": dict(result=self.result(dict(passed, t99="passed"))),
+            "every planned test is there": dict(result=self.result({name: "passed" for name in TESTS})),
+            "the run passed": dict(result=self.result(passed, passed=True)),
+            "the run's results could not be kept": dict(result=self.result(passed, evidence_failure={"message": "x"})),
+            "other tests ran than the reviewed ones": dict(result=self.result(passed, membership_error="x")),
+            "a plan that is not a library's own tests": dict(
+                result=self.result(passed), plan=dict(self.PLAN, own_tests_only=False)
+            ),
+            "a check shared with a model comparison": dict(
+                result=self.result(passed), root={"id": "run", "document": {"comparison_parent": "p"}}
+            ),
+        }.items():
+            with self.subTest(label):
+                self.assertEqual(self.lacking_on_target(**given), {})
+        with patch.object(journey, "sanitizer_stopped", return_value="The sanitizer stopped the target tests"):
+            self.assertEqual(self.lacking_on_target(self.result(passed)), {}, "the sanitizer's report comes first")
+
+    def test_the_words_at_the_target(self):
+        self.assertEqual(
+            journey.tests_left_out_words(["t02"], "linux-x64", None, "windows-x64"), NOT_ON_WINDOWS.format(test="t02")
+        )
+        several = journey.tests_left_out_words(["a", "b"], "linux-x64", None, "macos-arm64")
+        self.assertIn("2 of the project's tests are not among the checks", several)
+        self.assertIn("The target (macOS Apple silicon) has no test of that name", several)
+        self.assertIn("the original was tested again without them.", several)
 
     def test_the_sanitizers_report_comes_first(self):
         passed = {name: "passed" for name in TESTS[:-1]}

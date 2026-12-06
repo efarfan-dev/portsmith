@@ -114,6 +114,20 @@ TESTS_LEFT_OUT_NOTE = (
     "({original}) has no test of that name, so there was nothing to compare, and {pronoun} not run on the target "
     "either."
 )
+# optional-lite on real machines (6 December 2026): with test-cpplatest left out, the original passed its four
+# tests, and the target stopped. Windows has no test-cpp11. Each system has a test the other lacks, by the
+# project's own build files. The same choice is offered when it is the target that lacks a planned test. The
+# plan then names the tests both have, and both machines are tested again: the original first, since its
+# recorded run holds the test that is now left out.
+TESTS_NOT_ON_TARGET_NOTE = (
+    "{count} of the project's tests {verb} not among the checks, at the person's choice: {tests}. The target "
+    "({target}) has no test of that name, so there was nothing to compare, and the original was tested again "
+    "without {them}."
+)
+TESTS_NOT_ON_TARGET_CHOICE = (
+    " You can go on without {them}: the original is then tested again without {them}, and the result will say so."
+    " Or connect a provider for a repair proposal, or keep this source."
+)
 
 
 class _Stopped(ValueError):
@@ -128,12 +142,21 @@ class _Stopped(ValueError):
         self.kept = kept
 
 
-def tests_left_out_words(tests: list, original: Any, program: Any = None) -> str:
+def tests_left_out_words(tests: list, original: Any, program: Any = None, target: Any = None) -> str:
     """What a plan, and a result, say of tests a person left out because the original does not have them,
-    or does not have the `program` they are started with."""
+    or does not have the `program` they are started with; or, with `target`, because that machine does not
+    have them."""
     from mission_control_next.reports.outcomes import platform_name
 
     one = len(tests) == 1
+    if target:
+        return TESTS_NOT_ON_TARGET_NOTE.format(
+            count=len(tests),
+            verb="is" if one else "are",
+            tests=", ".join(tests),
+            target=platform_name(target),
+            them="it" if one else "them",
+        )
     if program:
         return TESTS_WITHOUT_PROGRAM_NOTE.format(
             count=len(tests),
@@ -1602,23 +1625,58 @@ def _tests_the_original_lacks(workspace: Path, root: Any, result: Any, plan: Any
 
 def _tests_not_there_offer(root: Any, current: Any, executions: Any, plan: Any) -> Any:
     """The tests a person may go on without now: recorded by the state that stopped the check at its
-    original run, and only while that run is still the latest and the plan still names them."""
+    original run, or at its target run, and only while that run is still the latest and the plan still
+    names them."""
     recorded = current.get("tests_not_there")
-    if (
-        current["stage"] != "attention"
-        or current.get("resume_stage") != "baseline_running"
-        or root["document"].get("comparison_parent")
-        or not isinstance(recorded, dict)
-    ):
+    if current["stage"] != "attention" or root["document"].get("comparison_parent") or not isinstance(recorded, dict):
         return None
-    original = next((r for r in reversed(executions) if r["document"]["label"] == "Original baseline"), None)
-    if not original or original["document"]["passed"] or original["id"] != recorded.get("record"):
+    on_target = recorded.get("where") == "target"
+    if current.get("resume_stage") != ("provider_selection" if on_target else "baseline_running"):
+        return None
+    label = "Target tests" if on_target else "Original baseline"
+    latest = next((r for r in reversed(executions) if r["document"]["label"] == label), None)
+    if not latest or latest["document"]["passed"] or latest["id"] != recorded.get("record"):
         return None
     named, tests = _planned_tests(plan) or _declared_tests(plan), recorded.get("tests")
     if not isinstance(tests, list) or not tests or any(test not in named for test in tests) or len(tests) >= len(named):
         return None
-    program = recorded.get("program")
-    return dict(dict(record=recorded["record"], tests=list(tests)), **(dict(program=program) if program else {}))
+    more = {k: recorded[k] for k in ("program", "where") if recorded.get(k)}
+    return dict(dict(record=recorded["record"], tests=list(tests)), **more)
+
+
+def _tests_the_target_lacks(workspace: Path, root: Any, result: Any, plan: Any) -> dict[str, Any]:
+    """What the state that stops a check records when its target run failed only because the plan names
+    tests the target does not have: that run's record and those tests. {} for any other failed run."""
+    if (
+        result.get("passed")
+        or result.get("evidence_failure")
+        or result.get("membership_error")
+        or sanitizer_stopped(result, "target")
+        or root["document"].get("comparison_parent")
+        or not (plan or {}).get("own_tests_only")
+    ):
+        return {}
+    from mission_control_next.workflow.guided import why_stopped
+
+    missing = why_stopped.tests_the_machine_lacks(result, plan.get("checks"))
+    record = next(
+        (
+            r["id"]
+            for r in reversed(_saved(workspace, root, "journey-execution-result"))
+            if r["document"].get("plan_id") == result.get("plan_id")
+        ),
+        None,
+    )
+    return dict(tests_not_there=dict(record=record, tests=missing, where="target")) if missing and record else {}
+
+
+def _tests_not_on_target_carried(value: Any, failed_run: Any, other_offers: Any) -> Any:
+    """For the state a check waits in a step after its target run failed: the tests the target lacks, as
+    the state before recorded them, when nothing else is offered there."""
+    recorded = value["state"].get("tests_not_there")
+    if not failed_run or other_offers or not isinstance(recorded, dict) or recorded.get("where") != "target":
+        return None
+    return dict(recorded)
 
 
 def _say_tests_not_there(
@@ -1654,7 +1712,7 @@ def _say_tests_not_there(
             tests=[test for r in without for test in r["document"]["tests_not_there"]["tests"]],
             # Each choice by itself, with the program its tests needed when that was the reason.
             choices=[
-                {k: v for k, v in r["document"]["tests_not_there"].items() if k in ("tests", "program")}
+                {k: v for k, v in r["document"]["tests_not_there"].items() if k in ("tests", "program", "where")}
                 for r in without
             ],
         )
@@ -1850,11 +1908,15 @@ def _built_another_way(workspace: Path, failed: Any, plans: Any) -> bool:
     """Whether the plan now names another compiler than the failed target run was built with. A person chose
     that after the run failed (Microsoft's compiler, helper v25), so the next run is not that run again."""
     previous = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
-    frozen = previous["document"]["request"]["capture_plan"]["runner"]["config"]["build"]
+    request = previous["document"]["request"]["capture_plan"]
+    frozen = request["runner"]["config"]["build"]
     plan = plans[-1]["document"]["plan"] if plans else {}
     now = (plan.get("configuration") or {}).get("build") or {}
     # Microsoft's compiler (v25), or the build's library folders on a Windows check's path (v26).
-    return any(frozen.get(key) != now.get(key) for key in ("compiler", "library_path"))
+    if any(frozen.get(key) != now.get(key) for key in ("compiler", "library_path")):
+        return True
+    # Or the plan now names other tests of the project: a person went on without tests a machine lacks.
+    return _planned_tests(plan) != _planned_tests(request) and bool(plan)
 
 
 def _baseline_file_state(records: Any, preview_plan: Any, root: Any) -> Any:
@@ -1968,7 +2030,12 @@ def _add_target_decision_and_downloads(
         if value.get("tests_left_out"):
             original = (value.get("plan") or {}).get("original")
             left_out = " ".join(
-                tests_left_out_words(choice["tests"], original, choice.get("program"))
+                tests_left_out_words(
+                    choice["tests"],
+                    original,
+                    choice.get("program"),
+                    root["document"].get("target") if choice.get("where") == "target" else None,
+                )
                 for choice in value["tests_left_out"]["choices"]
             )
             value["recorded_outcome"]["tests_left_out"] = dict(
@@ -2531,7 +2598,8 @@ def _plan_without_missing_tests(workspace: Path, root: Any, value: Any, doc: Any
     tests = doc["tests_not_there"]["tests"]
     for test in tests:
         plan = guided_checks.prepare(plan, files, "baseline_delete", "ctest:" + test)
-    said = tests_left_out_words(tests, plan.get("original"), doc["tests_not_there"].get("program"))
+    on_target = root["document"].get("target") if doc["tests_not_there"].get("where") == "target" else None
+    said = tests_left_out_words(tests, plan.get("original"), doc["tests_not_there"].get("program"), on_target)
     plan["notes"] = [*plan.get("notes", []), said]
     journal.append(
         workspace,
@@ -3274,7 +3342,8 @@ def _target_failure_words(workspace: Path, root: Any, result: Any, plan: Any = N
 
     # Kept with the state, as the other reasons are: the message a check gets a step later reads it there.
     why = why_stopped.of_the_target(result, (plan or {}).get("checks"))
-    return why, (dict(stopped_because=why) if why else {})
+    # And, where the plan only names tests the target does not have, the choice to go on without them.
+    return why, dict(dict(stopped_because=why) if why else {}, **_tests_the_target_lacks(workspace, root, result, plan))
 
 
 def _waits_for_a_person(
@@ -3360,6 +3429,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
     if target and not target["passed"] and not stopped:
         stopped = numbers_only_words(target) or value["state"].get("stopped_because")
     offered = _offer(workspace, root, target)
+    lacking = _tests_not_on_target_carried(value, failed_run, offered or microsoft or libraries)
     choices = (
         ACCEPT_OR_CONNECT
         if offered
@@ -3369,6 +3439,8 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
             else LIBRARIES_OR_CONNECT if libraries else " Connect a provider for a repair proposal or keep this source."
         )
     )
+    if lacking:
+        choices = TESTS_NOT_ON_TARGET_CHOICE.format(them="it" if len(lacking["tests"]) == 1 else "them")
     _event(
         workspace,
         root,
@@ -3384,6 +3456,7 @@ def _pause_for_a_model_choice(workspace: Path, root: Any, value: Any) -> None:
         **offered,
         **(microsoft if failed_run else {}),
         **(libraries if failed_run else {}),
+        **(dict(tests_not_there=lacking) if lacking else {}),
     )
 
 
