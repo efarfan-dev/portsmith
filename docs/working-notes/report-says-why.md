@@ -79,7 +79,7 @@ The whole checks in them need the clang compiler and the app's installed package
 
 The rest ran on one computer with the stand-in machines.
 
-- **22 new self-tests** (`tests/test_report_says_why.py`).
+- **20 new self-tests** (`tests/test_report_says_why.py`).
   - Whole checks as span-lite's: the original lacks a test, a person goes on, and the Windows run differs
     only in the `.exe`, accepted before the run. The stop is told in the check's own words with what the
     person chose; the accepted run is not told as a failure; the first paragraph says the difference once;
@@ -93,7 +93,7 @@ The rest ran on one computer with the stand-in machines.
     one; a run without its plan keeps the general cause; what a request to a model came back as; the two
     formats and their versions.
 - **Every whole check of the first report's self-tests runs under both formats**
-  (`tests/test_answer_first_report.py`, 46 self-tests). Where the words differ, each format is held to its
+  (`tests/test_answer_first_report.py`, 40 self-tests). Where the words differ, each format is held to its
   own.
 - **57 faults planted, one at a time. Each made at least one self-test fail in the end**, three of them only
   after a self-test was added. One more showed a choice worth changing: a failed build kept the older words
