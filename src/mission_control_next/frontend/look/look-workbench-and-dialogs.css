@@ -1,20 +1,19 @@
-/* Styles comparisons, result dialogs, terminal tools, and final Workbench layout. */
+/* comparisons, result pop-ups, terminal tools and the final Workbench layout. */
 @layer base {
-/* ---------- Page to page (the side panel: New check, Projects, Connections) ----------
-   Going to another page used to fade this page's panels out, wait, load the next page, and fade
-   its panels in over most of a second, with an empty moment in between. Now the browser carries
-   one page into the next: the side panel holds still, the old page's content fades out in a tenth
-   of a second and the new page's fades in over the next fifth, and the background blends across.
-   Panels that the new page draws a moment later ease in quickly instead of over .8s.
-   Browsers without this (cross-document view transitions) keep the older fade, shortened. */
-/* The whole page blends into the next one as a single picture, over a sixth of a second. Nothing
-   is cut out and animated on its own: doing that made the glass lose its blur while it moved.
-   The side panel and the background are the same on both pages, so they appear to hold still. */
+/* ---- page to page (side panel: New check, Projects, Connections) ----
+   going to another page used to fade out, wait, load, and fade in over most of a second, with an empty
+   moment between. now the browser carries one page into the next: side panel holds still, old content
+   fades out in a tenth of a second, new fades in over the next fifth, background blends across. panels
+   the new page draws a bit later ease in quick instead of over .8s.
+   browsers without cross-document view transitions keep the older fade, shortened. */
+/* the whole page blends into the next as one picture, over a sixth of a second. nothing's cut out and
+   animated by itself: that made the glass lose its blur while moving. side panel and background are the
+   same on both pages, so they look like they hold still. */
 html.up-nav::view-transition-group(root) {animation-duration: .17s; animation-timing-function: ease-out;}
 html.up-nav::view-transition-old(root), html.up-nav::view-transition-new(root) {animation-duration: .17s; animation-timing-function: ease-out;}
 html[data-upgrades="on"].up-leaving :is(.up-host, .step-workbench, .lane-identity):not(.app-rail) {opacity: 0; }
 
-/* ---------- Comparison Overview: an update on both runs ---------- */
+/* ---- Comparison Overview: an update on both runs ---- */
 html[data-upgrades="on"] #comparison-overview .verdict-run > .up-run-update {display: grid; gap: 2px; min-width: 0; margin: 2px 0 4px; text-align: left;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run > .up-run-update small {font: 600 11px/13px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .1em; text-transform: uppercase; color: #9fd9c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run > .up-run-update b {font: 650 15px/1.25 var(--console-sans, "Outfit", system-ui, sans-serif); color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
@@ -22,13 +21,13 @@ html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run > .up-run-update em {font: 500 12px/1.3 var(--console-sans, "Outfit", system-ui, sans-serif); font-style: normal; color: #cfe2d8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"] #comparison-overview .verdict-run.up-no-count > .verdict-count {display: none !important;}
 
-/* ---------- Side by side: the halves cannot be scrolled out from under the top panel ----------
-   Each half carried 22px of spare room below it that the mouse wheel could scroll into, sliding
-   the tops of both halves under the top panel. The area no longer scrolls; only the panels inside do. */
+/* ---- side by side: the halves can't scroll out from under the top panel ----
+   each half had 22px spare below it the wheel could scroll into, sliding both tops under the top panel.
+   the area doesn't scroll anymore; only the panels inside do. */
 
-/* ---------- Work time is easy to read ----------
-   It sat as small text over the processor's pins. It is now on its own solid plate, with the time
-   in a larger weight, and the processor keeps to its own row beside the title. */
+/* ---- work time easy to read ----
+   it sat as small text over the processor's pins. now it's on its own solid plate with the time in a
+   heavier weight, and the processor keeps to its own row beside the title. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {position: relative; z-index: 3; display: grid !important; justify-items: end;
   background: rgba(3,10,8,.88) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.08), 0 8px 18px -10px rgba(0,0,0,.9) !important; text-align: right;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock small {letter-spacing: .14em; text-transform: uppercase; }
@@ -41,13 +40,13 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-label.long {font-size: 20px;}
 }
 
-/* ---------- Connections: the guide card needs no blur of its own ---------- */
+/* ---- Connections: the guide card needs no blur of its own ---- */
 html[data-upgrades="on"] body[data-page="settings"] .up-howto {-webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(3,9,7,.72);}
 
-/* ---------- Comparison Overview: one clear card for each run ----------
-   Each run gets a card laid out the same way: whose run it is and the model at the top; a row of
-   seven steps with the current one lit; what it is waiting for, in the largest type; and the next
-   action as a chip. The app's own result count stays once there are results to count. */
+/* ---- Comparison Overview: one clear card per run ----
+   each run gets the same card: whose run and the model on top; seven steps with the current one lit;
+   what it's waiting for, biggest type; the next action as a chip. the app's result count stays once
+   there are results. */
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name model" "update update" "count count" "track track"; height: auto; min-height: 0; text-align: left;
    background: linear-gradient(135deg, rgba(236,255,247,.06), rgba(236,255,247,.015) 50%, rgba(236,255,247,.03)), rgba(3,9,7,.5) !important; box-shadow: inset 1px 1px 0 rgba(240,255,249,.14), 0 14px 30px -20px rgba(0,0,0,.9) !important; transition: border-color .2s, background-color .2s;}
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card:hover { background-color: rgba(8,20,16,.6) !important;}
@@ -70,13 +69,12 @@ html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-count {gri
 html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-run-track {grid-area: track;}
 html[data-upgrades="on"] #comparison-overview .up-run-card.up-no-count > .verdict-run-track {display: none !important;}
 html[data-upgrades="on"] #comparison-overview .up-run-card::after, html[data-upgrades="on"] #comparison-overview .up-run-card::before {display: none !important;}
-/* the two run cards sit side by side in one row, each only as tall as its contents */
+/* the two run cards side by side in one row, each only as tall as what's in it */
 
-/* ---------- Comparison Overview: the run cards hold their shape at any width ----------
-   The first version of these cards was laid out on the app's own grid and collapsed into two
-   thin strips in a narrower window. Each card is now a simple column with the model pinned to
-   its top-right corner. The two cards share the right half of the header when there is room;
-   in a narrower window they move under the headline as one full-width row. */
+/* ---- Comparison Overview: the run cards hold their shape at any width ----
+   the first version sat on the app's own grid and collapsed into two thin strips in a narrower window.
+   now each card is a simple column with the model pinned top-right. the two share the right half of the
+   header when there's room; narrower -> under the headline as one full-width row. */
 html[data-upgrades="on"] #comparison-overview .verdict-runs {display: grid !important; min-width: 0; }
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .verdict-run.up-run-card {display: flex !important; flex-direction: column; justify-content: flex-start; position: relative; min-width: 0; height: auto !important; }
 html[data-upgrades="on"] #comparison-overview .up-run-card > :not(.verdict-run-name, .verdict-model, .up-run-update, .verdict-count, .verdict-run-track) {display: none !important;}
@@ -86,18 +84,18 @@ html[data-upgrades="on"] #comparison-overview .up-run-card > .up-run-update {dis
 html[data-upgrades="on"]:not([data-style="clean"]) #comparison-overview .up-run-card > .up-run-update b {font-size: 18px;}
 html[data-upgrades="on"] #comparison-overview .up-run-card > .verdict-run-name {justify-self: start; align-self: flex-start; width: 100%; box-sizing: border-box;}
 
-/* ---------- Page to page, final form ----------
-   This page's panels fade out in under a tenth of a second, the next page loads, and its panels
-   fade in over about a fifth. Each glass panel is faded by itself, so the glass stays whole, and
-   two pages are never shown on top of each other. The side panel and the star background do not
-   change between pages (the stars are drawn from the clock, so they carry on where they were). */
+/* ---- page to page, final form ----
+   this page's panels fade out in under a tenth of a second, the next page loads, its panels fade in
+   over about a fifth. each glass panel fades by itself so the glass stays whole, and two pages never
+   show on top of each other. side panel and stars don't change between pages (stars are drawn from the
+   clock, so they carry on where they were). */
 html[data-upgrades="on"].up-leaving :is(.up-host, .step-workbench, .lane-identity):not(.app-rail) {opacity: 0 !important; }
 
-/* ---------- Comparison Overview: "Next for you" ----------
-   The block that said "Review 4 proposed changes" in display type, with no word on what it was,
-   is now a banner across the top: a label saying what it is ("Next for you", or "Where things
-   stand" when nothing is asked of you), the request on one line, which files and which run, and
-   its button at the right end. The two run cards sit in a row beneath it at every width. */
+/* ---- Comparison Overview: "Next for you" ----
+   the block that said "Review 4 proposed changes" in display type, with no word on what it was, is now a
+   banner across the top: a label ("Next for you", or "Where things stand" when nothing's asked of you),
+   the request on one line, which files and which run, its button at the right. the run cards sit in a
+   row under it at every width. */
 html[data-upgrades="on"] #comparison-overview .overview-decision {display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "label label action" "title title action" "file owner action" "sub sub action"; column-gap: 12px; row-gap: 6px; align-items: center; min-width: 0; border-radius: 14px;
   border: 1px solid rgba(200,238,219,.16); background: linear-gradient(90deg, rgba(143,224,192,.07), rgba(143,224,192,.012) 70%), rgba(3,9,7,.45); box-shadow: inset 1px 1px 0 rgba(240,255,249,.13);}
 html[data-upgrades="on"] #comparison-overview .overview-decision.up-asks {border-color: rgba(166,230,201,.42); background: linear-gradient(90deg, rgba(143,224,192,.16), rgba(143,224,192,.03) 70%), rgba(3,9,7,.45); box-shadow: inset 1px 1px 0 rgba(240,255,249,.2), 0 0 26px -14px rgba(120,255,200,.6);}
@@ -117,11 +115,10 @@ html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision
   html[data-upgrades="on"] body[data-page] #comparison-overview .overview-decision > button.primary {justify-self: start; }
 }
 
-/* ---------- "Review comparison run" pop-up ----------
-   Brought into the same glass as "Review baseline run": what is shared sits on a plate, the
-   baseline it reuses is a labelled line, each check is a one-line row with its source as a tag,
-   the note about GitHub is quiet text, and the command list is a glass plate. Its accents use the
-   comparison run's sea-glass colour. */
+/* ---- "Review comparison run" pop-up ----
+   same glass as "Review baseline run": shared stuff on a plate, the baseline it reuses as a labeled line,
+   each check a one-line row with its source as a tag, the GitHub note as quiet text, the command list as
+   a glass plate. accents in the comparison run's sea-glass. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review {--pick: #8fe9dd;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .evidence-glyph { background: rgba(3,9,7,.45) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.12), 0 0 16px -6px rgba(130,240,230,.55);}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .dialog-body {background: none !important; display: grid; gap: 12px; align-content: start;}
@@ -149,23 +146,22 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .rev
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review .model-picker-actions { background: none !important; display: flex; justify-content: flex-end;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.comparison-review button.primary {background-color: #8fe9dd !important; }
 
-/* ---------- Action buttons never lose their words ----------
-   The buttons used to shrink to fit one row and were cut off at both ends ("eview target with
-   current sourc"). They now keep their full width and wrap to a second or third row when the row
-   is too short, at any width, single run or side by side; the run bar grows by one button row for
-   each extra row (the page reports how many rows are in use, see runControls). A label longer
-   than the whole row is the one case that still shortens, with "…" and the full text on hover. */
+/* ---- action buttons never lose their words ----
+   buttons used to shrink to fit one row and got cut at both ends ("eview target with current sourc").
+   now they keep full width and wrap to a second or third row when needed, at any width, single run or
+   side by side; the run bar grows one button row per extra row (the page reports how many, see
+   runControls). a label longer than the whole row is the one case that still ends in "…", full text on
+   hover. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {align-content: flex-start; align-items: center;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip .decision-actions {display: contents !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {overflow: hidden; text-overflow: ellipsis; white-space: nowrap; justify-content: flex-start;}
 
-/* ---------- Check results pop-up ("Failed checks" / "Check results" / "Compare check results") ----------
-   Brought up to the rest of the app. The flat brown and green bands are gone: the verdict sits on
-   a glass plate (warm only when something failed), the search box and the filter are one matched
-   pair, the list of checks is its own inset panel with small mono column labels, each check
-   carries a clear "Failed" / "Matched" tag, and the two outputs open as glass insets with the
-   failing side lit warm. Long check names take up to two lines, long values shorten with "…";
-   the full text is on hover and in the opened row. Presentation only. */
+/* ---- check results pop-up ("Failed checks" / "Check results" / "Compare check results") ----
+   brought up to the rest. flat brown and green bands gone: the verdict on a glass plate (warm only when
+   something failed), search and filter one matched pair, the list its own inset panel with small mono
+   column labels, each check tagged "Failed" / "Matched", the two outputs as glass insets with the failing
+   side lit warm. long names take two lines max, long values end in "…"; full text on hover and in the
+   opened row. look only. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report {--pick: #8fe9dd; --bad: #ffb398;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report:has(.report-overview [data-outcome="different"]) .evidence-glyph { background: rgba(12,6,4,.45) !important; box-shadow: inset 0 1px 0 rgba(255,235,225,.12), 0 0 16px -6px rgba(255,160,130,.6);}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .dialog-body {background: none !important;}
@@ -230,40 +226,37 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-d
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-downloads a {padding: 0 14px; border: 1px solid rgba(200,238,219,.2); border-radius: 10px; background: linear-gradient(180deg, rgba(236,255,247,.09), rgba(236,255,247,.025)); box-shadow: inset 0 1px 0 rgba(240,255,249,.14); transition: border-color .2s, color .2s;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.check-report .report-downloads a:is(:hover, :focus-visible) {border-color: rgba(143,233,221,.55); }
 
-/* ---------- Run panels fit themselves at any window size ----------
-   The stage panel and the run bar no longer have fixed heights. Their contents are measured by
-   the page (see fitPanels) and handed in here as --up-stage and --up-lane; both halves of side by
-   side get the same numbers, so they stay level. Until the first measure, the earlier fixed sizes
-   stand in. Inside the run bar the name gives way first (shortening with "…"), so the Work time
-   plate keeps its place beside it for as long as there is any room. */
+/* ---- run panels fit themselves at any window size ----
+   no fixed heights on the stage panel and run bar. the page measures them (see fitPanels) and hands in
+   --up-stage and --up-lane; both halves of side by side get the same numbers, so they stay level. the
+   old fixed sizes stand in until the first measure. in the run bar the name gives way first ("…"), so
+   the Work time plate keeps its place as long as there's any room. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {height: auto !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {height: auto !important; }
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .lane-name > * {min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 }
 
-/* ---------- Terminal header and tools re-flow in a narrow panel ----------
-   In a narrow half the terminal's title ran under its line count and the tool row squeezed its
-   boxes to "Tar…" and "Sea". Both rows now wrap: the line count drops under the title when the
-   two cannot share a row, and the tools take a second row (search and Log tools) instead of
-   shrinking. With room to spare they sit on one row exactly as before. */
+/* ---- terminal header and tools re-flow in a narrow panel ----
+   in a narrow half the title ran under its line count and the tools squeezed to "Tar…" and "Sea". both
+   rows wrap now: the line count drops under the title when they can't share a row, and the tools take a
+   second row (search and Log tools) instead of shrinking. with room to spare, one row as before. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-mast > * {max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face > .console-strip {min-width: 0; margin-left: auto;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .output-picker > select {width: 100%; max-width: 100%;}
 
-/* ---------- Workbench header: the project name is never the first thing to give way ----------
-   In a narrower window the header kept everything on one row by squeezing the name ("Thermal …")
-   until the memory read-out sat on top of the route line. The name block now asks for the room
-   its words need, so the buttons drop to the next row first; only a name longer than the whole
-   header shortens with "…" (full name on hover). */
+/* ---- Workbench header: the project name isn't the first to give way ----
+   narrower window -> the header squeezed the name ("Thermal …") till the memory read-out sat on the route
+   line. now the name asks for the room its words need, so the buttons drop to the next row first; only a
+   name longer than the whole header ends in "…" (full name on hover). */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-identity > .mast-title {min-width: 0; max-width: 100%;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > .mast-identity #journey-name {max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header > #project-tools {margin-left: auto;}
 
-/* ---------- Messages from the app (errors and confirmations) ----------
-   A message used to drop over the top of the header and cover the project name, with no way to
-   put it away. It now rises from the bottom of the window as a glass card clear of the page's
-   controls, an error is marked warm, and it carries a close button. The wording is the app's. */
+/* ---- messages from the app (errors and confirmations) ----
+   a message used to drop over the header and cover the project name, with no way to close it. now it
+   rises from the bottom as a glass card clear of the page's controls, errors marked warm, with a close
+   button. wording is the app's. */
 html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {top: auto !important; right: auto !important; bottom: 76px !important; left: calc(50% + 34px) !important; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(640px, calc(100vw - 120px));
    background: linear-gradient(135deg, rgba(236,255,247,.09), rgba(236,255,247,.02) 50%), rgba(6,15,11,.88) !important; -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
   box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 18px 44px -14px rgba(0,0,0,.85) !important; text-align: left; animation: up-notice-in .22s cubic-bezier(.2,.7,.2,1);}
@@ -274,29 +267,27 @@ html[data-upgrades="on"] body[data-page] #notice > .up-notice-close {position: a
 html[data-upgrades="on"] body[data-page] #notice > .up-notice-close:is(:hover, :focus-visible) {color: #fff; border-color: rgba(200,238,219,.35); background: rgba(236,255,247,.07); outline: 0;}
 @keyframes up-notice-in {from {opacity: 0; transform: translate(-50%, 10px);} to {opacity: 1; transform: translate(-50%, 0);}}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] #notice:not([hidden]) {animation: none;}}
-/* A confirmation leaving on its own fades out (shared/ui.js). */
+/* a confirmation leaving by itself fades out (shared/ui.js). */
 html[data-upgrades="on"] body[data-page] #notice.notice-leaving:not([hidden]) {opacity: 0; transition: opacity .2s ease-in;}
 html[data-upgrades="on"] body[data-page] #notice > .up-notice-close::before {content: "\00d7";}
 
 #notice > .up-notice-close {display: none;}
 
-/* ---------- The headline sits beside the number ring ----------
-   "Checks matched" / "Checks failed" had slipped under the ring with the count (a side effect of
-   the two-line limit for long names, which treated ring and words as one block). They share one
-   row again in every arrangement: the ring, then the words; the two-line limit now applies to
-   the words alone. */
+/* ---- the headline sits beside the number ring ----
+   "Checks matched" / "Checks failed" had slipped under the ring (side effect of the two-line limit for
+   long names, which treated ring and words as one block). back on one row everywhere: ring, then words;
+   the two-line limit is on the words only. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading {display: flex !important; flex-wrap: nowrap; align-items: center; gap: 12px; min-width: 0; max-width: 100%; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading .title-ink {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading > .result-ring {flex: none;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > h2.result-reading > .result-title {flex: 1 1 auto; min-width: 0;}
 
-/* ---------- Side by side: each half reads who, where it stands, what you can do ----------
-   The two halves are there to be compared, so each now opens with whose run it is: a header band
-   with the model and its work time (in that run's own colour, mint for the primary run and sky
-   for the comparison run), the two clocks level with each other at the top right. Under it the
-   stage (step, ring and headline on one row), and the actions at the foot. The file chip in the
-   stage gives way in a narrow half so the headline keeps to one line. Same parts as before,
-   moved; nothing is added or removed. (--up-stage is the measured height of the stage part.) */
+/* ---- side by side: each half reads who, where it stands, what you can do ----
+   the halves are there to compare, so each opens with whose run it is: a header band with the model and
+   its work time in that run's color (mint primary, sky comparison), the two clocks level at top right.
+   under it the stage (step, ring and headline on one row), actions at the foot. the file chip gives way
+   in a narrow half so the headline stays one line. same parts, moved; nothing added or removed.
+   (--up-stage = measured height of the stage part.) */
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout #codex-shell {--lane-tint: #8ee4b5; --lane-band: rgba(142,228,181,.085); --lane-edge: rgba(142,228,181,.5);}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #main-content #journey-layout #claude-shell {--lane-tint: #76dbf5; --lane-band: rgba(118,219,245,.085); --lane-edge: rgba(118,219,245,.5);}
 @container run-lane (max-width: 1500px) {
@@ -311,29 +302,27 @@ html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-artifact {display: none !important;}
 }
 @container run-lane (max-width: 400px) {
-  /* A very narrow half: the chip picture steps aside so the headline keeps its words. */
+  /* a very narrow half: the chip picture steps aside so the headline keeps its words. */
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-die {display: none !important;}
 }
 
-/* ---------- No "Request changes" button ----------
-   The user's call: when a model proposes a change, the choices are to accept it or to reject it
-   and keep the original. The "Request changes" button (which opened a box to type feedback for
-   another try) is taken out of the Upgraded and Clean looks. "Answer questions", which appears
-   only when the model itself asks something, stays, because a run cannot move on without it. */
+/* ---- no "Request changes" button ----
+   the user's call: when a model proposes a change, you accept it or reject it and keep the original.
+   "Request changes" (a box to type feedback for another try) is out of the Upgraded and Clean looks.
+   "Answer questions" stays: it only shows when the model asks something, and a run can't go on without it. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content button[data-decision="revise"] {display: none !important;}
 
-/* ---------- No "Stage details" button ----------
-   The user's call, like "Request changes" above: it is taken out of the Upgraded and Clean looks. */
+/* ---- no "Stage details" button ----
+   the user's call, like "Request changes" above: out of the Upgraded and Clean looks. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content .lane-identity :is(.up-stage-details, .stage-notes) {display: none !important;}
 
-/* ---------- The run panel keeps one size, whatever the run is doing ----------
-   The user's rule: the panel must not get thicker when its buttons change, and buttons must not
-   push in from nowhere. So the action area is exactly one row high, always. The actions for the
-   current step sit on that row in the app's own order (the main one first); any that do not fit
-   wait behind a small "more" button at the end of the row and open as a sheet over the panel
-   below, without moving anything. The stage above it keeps one height too: its row is always as
-   tall as the number ring, which is also room for a two-line headline. The panel's size now
-   changes only when the window's width does. (The sorting is done by moreActions in the page.) */
+/* ---- the run panel keeps one size, whatever the run's doing ----
+   the user's rule: the panel can't get thicker when its buttons change, and buttons can't push in from
+   nowhere. so the action area is always exactly one row. this step's actions sit on it in the app's
+   order (main first); any that don't fit wait behind a small "more" at the end and open as a sheet over
+   the panel below, moving nothing. the stage keeps one height too: its row is as tall as the number
+   ring, which also fits a two-line headline. the panel only changes size when the window's width does.
+   (sorting is moreActions in the page.) */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip {position: relative; height: 32px !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip button {height: 32px !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip .up-overflow {visibility: hidden;}
@@ -344,25 +333,23 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-strip.up-more-open::after {content: ""; position: absolute; z-index: 3; left: -10px; right: -10px; top: calc(100% + 4px); height: var(--up-more-h, 48px); border: 1px solid rgba(200,238,219,.24); border-radius: 14px; background: linear-gradient(135deg, rgba(236,255,247,.08), rgba(236,255,247,.02) 50%), rgba(5,13,10,.985);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 1px 1px 0 rgba(240,255,249,.14), 0 20px 44px -14px rgba(0,0,0,.9);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {min-height: 52px;}
-/* The step line keeps one height in every state (while a run was in progress it stood 8px taller
-   and pushed the whole panel down with it). */
+/* the step line is one height in every state (mid-run it stood 8px taller and pushed the panel down). */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {height: 18px !important; }
 
-/* ---------- Side by side: the chip picture is labelled "CPU" ----------
-   In a half-width panel the chip is small and the processor's name ("ARM64") did not fit on it.
-   There the picture carries the short word "CPU"; the real target name stays in the header's
-   route line (and on the chip itself in the single-run views, where it fits). */
+/* ---- side by side: the chip picture says "CPU" ----
+   in a half-width panel the chip is small and "ARM64" didn't fit. there it says "CPU"; the real target
+   name stays in the header's route line (and on the chip in single-run views, where it fits). */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-die .up-label::after {content: "CPU"; font: 800 19px/1 "Zalando Sans Expanded", "Onest", sans-serif; letter-spacing: -.02em;}
 
-/* ---------- Side by side has a stage of its own ----------
-   The half-width stage was the full-width one squeezed: step line, then ring, headline, file chip
-   and chip picture all in one crowded row. In side by side it is now built for the half:
-     - the verdict leads: ring and headline first, with the whole width for the words;
-     - the step ("Step 7 of 7 · Verify · Completed") sits under it as a quiet second line;
-     - the file chip is left out (it belongs to the wider view; the file is in the panel below);
-     - the chip picture stands at the right, centred against both lines.
-   Each half therefore reads the same way as its twin: whose run, the verdict, the step, the
-   actions. The single-run views keep their wide arrangement. */
+/* ---- side by side has a stage of its own ----
+   the half-width stage was the full one squeezed: step line, then ring, headline, file chip and chip
+   picture in one crowded row. now built for the half:
+   - the verdict leads: ring and headline first, full width for the words;
+   - the step ("Step 7 of 7 · Verify · Completed") under it as a quiet second line;
+   - no file chip (it's for the wider view; the file's in the panel below);
+   - the chip picture at the right, centered on both lines.
+   so each half reads like its twin: whose run, the verdict, the step, the actions. single-run views keep
+   the wide layout. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .build-board {display: contents !important;}
@@ -372,40 +359,38 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-artifact {display: none !important;}
 }
 
-/* ---------- Side by side: an action row made for three ----------
-   A run offers up to three actions at a time. With room they sit at their natural width, the
-   main one filled, then outlined, then plain. In a narrower half (480 to 600px) the row becomes
-   three equal places instead, each tall enough for a two-line label, so all three stay on screen
-   with every word; the same action is always in the same place. Narrower than that, three
-   labels cannot be read side by side, so the row goes back to natural widths and what does not
-   fit waits behind the "more" button, as does a fourth or fifth action at any width. The row has one height for a given width, so the panel still
-   never changes size. */
+/* ---- side by side: an action row made for three ----
+   a run offers up to three actions at once. with room they sit at natural width: main filled, then
+   outlined, then plain. in a narrower half (480 to 600px) the row turns into three equal places, each
+   tall enough for a two-line label, so all three show with every word; the same action is always in the
+   same place. narrower still, three labels can't be read side by side, so it's back to natural widths
+   and what doesn't fit waits behind "more", same as a fourth or fifth action at any width. one height
+   per width, so the panel never changes size. */
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip {display: grid !important; grid-auto-rows: 44px; height: 44px !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {height: 44px !important; overflow: hidden; align-items: center; overflow-wrap: break-word; box-sizing: border-box;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip > .up-more {height: 44px !important;}
 }
 
-/* ---------- Repair attempts left, on the button that spends one ---------- */
+/* ---- repair attempts left, on the button that spends one ---- */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content button .attempts-left {margin-left: 4px; padding: 1px 7px 2px; border-radius: 999px; background: rgba(3,20,14,.22); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content button:not(.primary) .attempts-left {background: rgba(236,255,247,.1); color: #cfe9dc;}
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
-  /* In the three equal places the count rides on the button's top corner, so the label keeps its
-     two lines. */
+  /* in the three equal places the count rides on the button's top corner, so the label keeps two lines. */
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip :is(button, a):not(.up-more) {position: relative; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity .choice-strip button .attempts-left {position: absolute; top: -9px; right: 8px; padding: 1px 7px 2px; border: 1px solid rgba(166,230,201,.5); background: #06130e !important; box-shadow: 0 2px 8px rgba(0,0,0,.55);}
 }
 
-/* ---------- The terminal's tool row never changes size ----------
-   Typing in Search made "546 matches" and "Jump to latest" appear, which pushed "Log tools" onto
-   a new row and made the header taller. The rule is the same as for the run panel: nothing that
-   appears may change a panel's size. So the tool row has a fixed shape for a given width:
-     - with room it is one row that never wraps: the run picker gives up width to whatever appears;
-     - in a medium panel the newcomers appear in short form (the match count as a number, "Jump to
-       latest" as a down-arrow button) so they still fit that one row;
-     - in a narrow panel it is always two rows with fixed places: Explain and the picker above,
-       search, count, arrow and Log tools below.
-   (The earlier wrap-when-tight rules for this row are superseded by these.) */
+/* ---- the terminal's tool row never changes size ----
+   typing in Search showed "546 matches" and "Jump to latest", which pushed "Log tools" to a new row and
+   made the header taller. same rule as the run panel: nothing that shows up may change a panel's size.
+   so the row has a fixed shape per width:
+   - with room: one row that never wraps; the run picker gives up width to whatever shows up;
+   - medium panel: the newcomers in short form (match count as a number, "Jump to latest" as a
+     down-arrow) so they still fit that row;
+   - narrow panel: always two rows with fixed places: Explain and the picker above, search, count, arrow
+     and Log tools below.
+   (this replaces the earlier wrap-when-tight rules for this row.) */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container run-lane (max-width: 760px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .helper[data-count]::after {content: attr(data-count); font: 600 11.5px/1.4 "Martian Mono", "IBM Plex Mono", monospace; color: #dff7ea;}
@@ -416,15 +401,15 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > input {box-sizing: border-box;}
 }
 
-/* ---------- Overview fits the window: no page scrolling ----------
-   The user's call: Overview must not scroll; everything fits, with room for the most checks a
-   project can have (ten). So the page is budgeted instead of stacked:
-     - the summary at the top is compact: the headline and its note share a line, and each run
-       card is a short strip (name, step and status at the left, the matched count at the right);
-     - the two tables below take exactly the height that is left, and their rows are sized so
-       that ten always fit (the row height is the space left divided by ten, between 22 and 42px);
-     - each table's heading, its note and its button share one line.
-   Only in a window too short for even 22px rows does a table scroll, inside its own panel. */
+/* ---- Overview fits the window: no page scrolling ----
+   the user's call: Overview doesn't scroll; it all fits, with room for the most checks a project can have
+   (ten). so the page is budgeted, not stacked:
+   - the summary up top is compact: headline and note share a line, each run card is a short strip
+     (name, step and status left, matched count right);
+   - the two tables take exactly what's left, rows sized so ten always fit (space left / 10, between 22
+     and 42px);
+   - each table's heading, note and button share one line.
+   only a window too short for even 22px rows lets a table scroll, inside its own panel. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-sheet {display: flex !important; height: 100% !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card {display: grid !important; align-items: center; text-align: left;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {min-width: 0;}
@@ -442,14 +427,13 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {height: clamp(22px, calc((100cqh - 138px) / 10), 42px) !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {flex: none; }
 
-/* The memory read-out's icon, a little larger. */
+/* the memory read-out's icon, a bit bigger. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #project-ram dt > svg {height: 18px !important;}
 
-/* Overview, second pass: a shorter summary so the tables keep readable rows in shorter and
-   narrower windows too. The headline's note sits on the headline's own line (at the right) when
-   there is width for both; each run card puts its status and step on one line; and the two
-   tables stay side by side down to a 760px window instead of stacking (stacked, ten checks and
-   the measurements cannot both fit). */
+/* Overview, second pass: a shorter summary so the tables keep readable rows in shorter and narrower
+   windows. the headline's note sits on the headline's line (at the right) when both fit; each run card
+   puts status and step on one line; the two tables stay side by side down to 760px instead of stacking
+   (stacked, ten checks and the measurements can't both fit). */
 @media (min-width: 1000px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision:not(:has(button:not([hidden]))) > .verdict-headline {max-width: 58%;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .overview-decision:not(:has(button:not([hidden]))) > p:not(.overview-owner) {justify-self: end; align-self: center; max-width: 40%; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
@@ -459,10 +443,10 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > small {order: 2; flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > small > span:last-child {overflow: hidden; text-overflow: ellipsis;}
 
-/* Overview, third pass: nothing in a table row may wrap (a wrapped cell made its row taller and
-   broke the fit). The first column takes what is left and shortens with "…" (full text on
-   hover); value columns keep to their words. Narrow panels use tighter cells. Short windows
-   drop the headline's note (it stays as a hover label) and tighten the summary. */
+/* Overview, third pass: nothing in a table row may wrap (a wrapped cell made its row taller and broke the
+   fit). the first column takes what's left and ends in "…" (full text on hover); value columns keep to
+   their words. narrow panels -> tighter cells. short windows drop the headline's note (still a hover
+   label) and tighten the summary. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table :is(th, td) {overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-checks-table thead :is(th, td):not(:first-child) {width: clamp(72px, 18%, 124px);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures thead :is(th, td):not(:first-child) {width: clamp(96px, 29%, 190px);}
@@ -472,29 +456,28 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table tbody :is(th, td) {height: clamp(20px, calc((100cqh - 128px) / 10), 42px) !important;}
 }
 
-/* Overview, last touches: the shared-baseline line under the checks keeps to one line, and in a
-   narrow window the run cards drop the step words (the dashes still show the step) and give the
-   model's name more room. */
+/* Overview, last touches: the shared-baseline line under the checks stays one line, and in a narrow
+   window the run cards drop the step words (the dashes still show the step) and give the model's name
+   more room. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline {white-space: nowrap; overflow: hidden; min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > .pair-baseline > * {flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 @media (max-width: 999.98px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .up-run-update > small > span:last-child {display: none !important;}
 }
-/* Run cards: the model's name has its own place at the top right, the matched count under it. */
+/* run cards: the model's name gets its own place top right, matched count under it. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-model {justify-self: end;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 
-/* ---------- No page scrolling anywhere on the Workbench ----------
-   The user's call (replacing the earlier short-window page scroll): the page never scrolls.
-   The run panels at the top keep their size; the panel underneath (terminal, files, changes,
-   checks) takes whatever height is left, however little, and scrolls inside itself as it
-   already does for a long log. */
+/* ---- no page scrolling anywhere on the Workbench ----
+   the user's call (replaces the earlier short-window page scroll): the page never scrolls. run panels up
+   top keep their size; the panel below (terminal, files, changes, checks) takes whatever height is left,
+   however little, and scrolls inside itself like it already does for a long log. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {height: auto !important; }
 
-/* ---------- Overview: the measurements fill their panel ----------
-   The checks table keeps room for ten rows (the most a project can have). The measurements are a
-   fixed list, so their rows share the panel's whole height instead of leaving it half empty, and
-   their figures grow a little with the room. (Counted for lists of four to eight rows.) */
+/* ---- Overview: the measurements fill their panel ----
+   the checks table keeps room for ten rows (the most a project can have). the measurements are a fixed
+   list, so their rows share the panel's whole height instead of leaving it half empty, and their figures
+   grow a bit with the room. (counted for lists of four to eight rows.) */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td) {height: clamp(24px, calc((100cqh - 100px) / 6), 78px);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(4):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 100px) / 4), 78px);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(5):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 100px) / 5), 78px);}
@@ -508,12 +491,11 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(8):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 88px) / 8), 78px);}
 }
 
-/* ---------- Overview tables use their whole panel ----------
-   The row heights were worked out against the panel's outer height, which left a strip unused at
-   the foot of both tables. They are now worked out against the room actually inside the panel:
-   the ten check rows (and the measurement rows) fill it, stopping a little short of the bottom
-   edge. The shared-baseline line sits at the foot of the checks panel, so the room kept for
-   checks a project does not have yet is between the last check and that line. */
+/* ---- Overview tables use their whole panel ----
+   row heights were worked out from the panel's outer height, leaving a strip unused at the foot of both
+   tables. now they're worked out from the room inside: ten check rows (and the measurement rows) fill
+   it, stopping a bit short of the bottom edge. the shared-baseline line sits at the foot of the checks
+   panel, so room kept for checks a project doesn't have yet sits between the last check and that line. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-checks-table tbody :is(th, td) {height: clamp(20px, calc((100cqh - 122px) / 10), 58px) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td) {height: clamp(24px, calc((100cqh - 84px) / 6), 96px) !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(4):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 84px) / 4), 96px) !important;}
@@ -529,19 +511,19 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody:has(> tr:nth-child(8):last-child) :is(th, td) {height: clamp(24px, calc((100cqh - 78px) / 8), 96px) !important;}
 }
 
-/* The empty check lines (see checkSlots): ruled like the rest, quieter, and not interactive. */
+/* empty check lines (see checkSlots): ruled like the rest, quieter, not clickable. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-checks-table tbody > tr.up-slot {pointer-events: none; opacity: .5;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-checks-table tbody > tr.up-slot > td {background-image: none !important;}
 
-/* ---------- The terminal header has one shape per width, typing or not ----------
-   In the single-run views the title and the tools shared a row only while they happened to fit.
-   Typing in Search added "546 matches" and "Jump to latest", the tools stopped fitting, and the
-   whole tool row dropped under the title: the header jumped taller as you typed. The shape is
-   now chosen by the panel's width alone, never by what is in the row:
-     - a wide panel (over 1100px): always one row, title then tools; the run picker gives up
-       width to whatever appears, and up to 1320px the newcomers use their short forms (the match
-       count as a number, "Jump to latest" as an arrow);
-     - anything narrower: always two rows, the title above and the tools below. */
+/* ---- the terminal header has one shape per width, typing or not ----
+   in single-run views the title and tools shared a row only while they happened to fit. typing in
+   Search added "546 matches" and "Jump to latest", the tools stopped fitting, the whole tool row dropped
+   under the title, and the header jumped taller as you typed. now the shape comes from the panel's width
+   alone, never from what's in the row:
+   - wide panel (over 1100px): always one row, title then tools; the run picker gives up width to whatever
+     shows up, and up to 1320px the newcomers use short forms (count as a number, "Jump to latest" as an
+     arrow);
+   - anything narrower: always two rows, title above, tools below. */
 @container run-lane (min-width: 1100.02px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .console-face {max-width: 46%;}
 }
@@ -552,22 +534,20 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
   html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls > .terminal-toolbar > .jump-latest::before {content: "\2193"; font: 600 14px/1 "Onest", system-ui, sans-serif;}
 }
 
-/* ---------- Why a run stopped ----------
-   With "Stage details" gone, a run that stopped said only "Run needs attention". The reason now
-   sits on the panel itself: one warm line under the headline, shortened with "…" when the panel
-   is narrow (full sentence on hover). It fits inside the stage's fixed row, so the panel keeps
-   its size. */
+/* ---- why a run stopped ----
+   with "Stage details" gone, a stopped run only said "Run needs attention". now the reason sits on the
+   panel: one warm line under the headline, ending in "…" when narrow (full sentence on hover). it fits
+   in the stage's fixed row, so the panel keeps its size. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {align-content: center; min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input .stage-reason {display: block !important; order: 5; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-text-fill-color: currentColor;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) {max-height: 52px;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input:has(.stage-reason) :is(h2, strong):not(.stage-reason) {display: block !important; overflow: hidden; text-overflow: ellipsis;}
 
-/* ---------- Every stage is exactly the same height ----------
-   A finished run, a run waiting on a review and a stopped run were a few pixels apart (223, 226
-   and 228px at one width): the first is built as a plain block and the others as a grid with a
-   gap, and their headline rows differed (ring, icon, headline plus reason). All three are now
-   laid out the same way, with the headline row at one fixed height, so the panel is the same
-   size in every state, not only "about" the same. */
+/* ---- every stage is exactly the same height ----
+   a finished run, one waiting on a review and a stopped one were a few pixels apart (223, 226 and 228px
+   at one width): the first is a plain block, the others a grid with a gap, and their headline rows
+   differed (ring, icon, headline plus reason). all three are laid out the same now, headline row at one
+   fixed height, so the panel is the same size in every state, not just "about" the same. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench :is(.journey-outcome, .journey-decision) {display: grid !important; grid-template-columns: minmax(0, 1fr); }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {height: 54px !important; }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {max-height: 54px; }
@@ -575,12 +555,11 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .step-workbench .board-input {height: 54px !important; }
 }
 
-/* ---------- Single-run views: the model on top too ----------
-   The user's call: the Primary and Comparison tabs read in the same order as side by side. The
-   run's identity (whose run, the model, its work time, and the file or target note beside it)
-   is a band across the top of the panel in that run's colour; the stage (step, headline, chip
-   picture) sits under it; the actions stay at the foot. Same parts as before, moved; the panel
-   keeps the same height. */
+/* ---- single-run views: the model on top too ----
+   the user's call: Primary and Comparison tabs read in the same order as side by side. the run's
+   identity (whose run, the model, its work time, and the file or target note beside it) is a band across
+   the top in that run's color; the stage (step, headline, chip picture) under it; actions at the foot.
+   same parts, moved; same panel height. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity::before {content: ""; position: absolute; left: 0; right: 0; top: calc(var(--up-stage, 130px) * -1); height: 62px; border-radius: 20px 20px 0 0; border-bottom: 1px solid rgba(236,255,247,.09); background: linear-gradient(180deg, var(--lane-band, rgba(236,255,247,.06)), rgba(236,255,247,0)); box-shadow: inset 0 1px 0 var(--lane-edge, rgba(236,255,247,.3)); pointer-events: none;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-provider-mark {left: 22px; top: calc(15px - var(--up-stage, 130px)); }
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-name {left: 70px; top: calc(7px - var(--up-stage, 130px)); }
@@ -598,13 +577,12 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity > .lane-clock {right: 18px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {display: none !important;}
 }
-/* ---------- Pause and Cancel, just right of Work time ----------
-   The owner's call. Their room is kept whether a run is going or not, so Work time never moves.
-   A run bar of 480px or less has no room beside Work time: there they stand in the action row,
-   which the app takes away while a step runs. For the same reason the bar keeps that row's
-   height (its min-height in look-layout.css), or the panel would become shorter each time a run
-   started. Between 820px and 1100px the platform note gives way, as the header names the
-   platforms too. */
+/* ---- Pause and Cancel, just right of Work time ----
+   the owner's call. their room is kept whether a run is going or not, so Work time never moves. a run
+   bar of 480px or less has no room beside Work time: there they stand in the action row, which the app
+   removes while a step runs. that's also why the bar keeps that row's height (its min-height in
+   look-layout.css), or the panel would get shorter each time a run started. between 820px and 1100px the
+   platform note gives way, since the header names the platforms too. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .up-run-controls {display: flex; align-items: center; gap: 8px; order: -1; width: 136px; height: 32px; margin: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity > .up-run-controls button {flex: 1 1 0; min-width: 0; margin: 0; justify-content: center;}
 @container run-lane (min-width: 480.02px) {
@@ -624,8 +602,8 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 @container run-lane (min-width: 820.02px) and (max-width: 1100px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {display: none !important;}
 }
-/* With the model's band on top, the chip picture is centred on the panel again (it had been set
-   lower, for the old order, and was running off the bottom edge). */
+/* with the model's band on top, the chip picture is centered on the panel again (it was set lower for
+   the old order and ran off the bottom edge). */
 @container run-lane (min-width: 820.02px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .step-workbench .board-die {top: -19px !important;}
 }
@@ -633,32 +611,29 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .step-workbench .board-die {top: -12px !important;}
 }
 
-/* The label on a replay page (see replayLabel). */
+/* the label on a replay page (see replayLabel). */
 .up-replay {position: fixed; left: 84px; bottom: 22px; z-index: 80; padding: 7px 12px; border: 1px solid rgba(255,179,152,.5); border-radius: 10px; background: rgba(12,8,6,.92); color: #ffcdb8; font: 600 11px/13.65px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .08em; text-transform: uppercase; box-shadow: 0 10px 28px -10px rgba(0,0,0,.85); pointer-events: none;}
-/* When a run has stopped, its reason matters more than the file note beside the headline: the
-   note steps aside. (The board's columns are left alone: their names differ from state to state.) */
+/* a stopped run: its reason matters more than the file note beside the headline, so the note steps
+   aside. (the board's columns are left alone: their names differ from state to state.) */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board:has(.stage-reason) > .board-artifact {display: none !important;}
-/* A long headline or reason stops at its own column (shortened with "…") instead of running on
-   underneath the chip picture. */
+/* a long headline or reason stops at its own column ("…") instead of running under the chip picture. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {overflow: hidden;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {flex: 1 1 auto;}
 
-/* ====================================================================================
-   ONE BUTTON SYSTEM
-   The user's call: every button in the app has the same look and the same lettering. A survey
-   found action buttons in at least seven sizes (text 12 to 13.8px, 30 to 38px tall, corners from
-   2 to 10px) and three fonts, differing page by page. From here there is one button, in three
-   strengths, taken from the action row the user approved:
-     - main      (filled mint)      the one thing to do next
-     - standard  (outlined glass)   everything else worth a button
-     - plain     (words only)       the minor or back-out choice
-   All three: Onest 600 12.5px, 10px corners, 32px tall (a touch smaller than the first 13px / 34px,
-   at the user's request on 2026-11-27, to give crowded rows more room). Two places keep their own height because
-   the layout around them is fixed: the terminal's tool row (30px) and the three equal action
-   places in a narrow side-by-side half (44px, for two-line labels). Tabs, the look switch, cards
-   and icon-only buttons are not "buttons" in this sense and are left alone. The (#_) pieces in
-   the selectors only add weight, so these rules win over the older per-page ones.
-   ==================================================================================== */
+/* ==== one button system ====
+   the user's call: every button in the app looks the same and uses the same lettering. a survey found
+   action buttons in at least seven sizes (text 12 to 13.8px, 30 to 38px tall, corners 2 to 10px) and
+   three fonts, different page by page. from here on, one button in three strengths, taken from the
+   action row the user approved:
+   - main      (filled mint)      the one thing to do next
+   - standard  (outlined glass)   everything else worth a button
+   - plain     (words only)       the minor or back-out choice
+   all three: Onest 600 12.5px, 10px corners, 32px tall (a touch under the first 13px / 34px, at the
+   user's ask on 2026-11-27, to give crowded rows more room). two places keep their own height since the
+   layout round them is fixed: the terminal's tool row (30px) and the three equal action places in a
+   narrow side-by-side half (44px, for two-line labels). tabs, the look switch, cards and icon-only
+   buttons aren't "buttons" here and are left alone. the (#_) bits in the selectors only add weight, so
+   these rules beat the older per-page ones. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {cursor: pointer; transition: background .2s, border-color .2s, color .2s, box-shadow .2s, filter .2s;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.choice-strip *):not(.terminal-toolbar *), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a {height: 32px !important; white-space: nowrap;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) {background: linear-gradient(#b4efd4, #6fcaa7) !important; -webkit-text-fill-color: currentColor;  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 6px 18px -8px rgba(111,202,167,.7) !important;}
@@ -669,37 +644,35 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, 
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.secondary, .comparison-checks, .up-empty-jump, .edit-checks, .explanation-trigger):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary):is(:hover, :focus-visible):not(:disabled), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary:is(:hover, :focus-visible), html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a:is(:hover, :focus-visible) { background: rgba(236,255,247,.1) !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):focus-visible, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar details > summary:focus-visible, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a:focus-visible {outline-offset: 2px;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):disabled, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] :is(button, a, summary):is(.primary, .secondary, .quiet, .primary-download, .comparison-checks, .up-empty-jump, .edit-checks, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *)[aria-disabled="true"] {opacity: .5 !important; cursor: not-allowed; filter: none !important;}
-/* "Jump to latest" keeps its own lettering rule (it turns into an arrow where the row is tight),
-   so it takes only the shape and colours here. */
+/* "Jump to latest" keeps its own lettering rule (it turns into an arrow where the row is tight), so it
+   only takes the shape and colors here. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .terminal-toolbar .jump-latest:not([hidden]) {background: rgba(236,255,247,.06) !important;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
-/* The rules above never set "display": several buttons are kept off screen by older rules, and
-   forcing a display value brought one of them back. Links that act as buttons are the exception
-   (a link is inline by default and would ignore the height). */
+/* the rules above never set "display": older rules keep several buttons off screen, and forcing a
+   display brought one back. links acting as buttons are the exception (a link is inline by default and
+   would ignore the height). */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloads a, html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] a.primary-download:not([hidden]) {display: inline-flex !important; justify-content: center; height: 32px !important;}
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
-  /* In the three equal action places every one is the same height, the Download link included,
-     and the attempts tag sits clear of a two-line label. */
+  /* in the three equal action places every one is the same height, the Download link too, and the
+     attempts tag clears a two-line label. */
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {height: 44px !important; text-align: center; }
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip button .attempts-left {top: -13px !important;}
 }
 
-/* ---------- No dead ends, and no shrinking panel, when a run is paused or cancelled ----------
-   A cancelled run showed "Work canceled" and nothing else: no reason, no buttons, and a panel
-   36px shorter than every other state. The app now always offers a way on from there; here the
-   action row keeps its place even in a state that has no actions, so the panel stays one size,
-   and the note under the headline is quiet rather than warm (a pause or cancel is the user's own
-   doing, not a fault). */
-/* Links in the action row are buttons too ("Open Settings", "All projects"): same lettering,
-   same height. One without a strength of its own is a plain one. */
+/* ---- no dead ends and no shrinking panel when a run is paused or cancelled ----
+   a cancelled run showed "Work canceled" and nothing else: no reason, no buttons, and a panel 36px
+   shorter than every other state. the app now always offers a way on from there; here the action row
+   keeps its place even with no actions, so the panel stays one size, and the note under the headline is
+   quiet, not warm (a pause or cancel is the user's own doing, not a fault). */
+/* links in the action row are buttons too ("Open Settings", "All projects"): same lettering, same
+   height. one with no strength of its own is plain. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not([hidden]) {display: inline-flex !important; justify-content: center; height: 32px; padding: 0 13px; white-space: nowrap;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not(.primary, .secondary, .primary-download, [hidden]) {padding: 0 10px; background: none !important;  box-shadow: none !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout .choice-strip a:not(.primary, .secondary, .primary-download):is(:hover, :focus-visible) {background: rgba(236,255,247,.07) !important; }
 
-/* ---------- "Cannot reach Portsmith": a warning that does not move the page ----------
-   When the app stops answering, each run shows a warning with a "Refresh status" button. It was
-   a flat amber strip wedged into the tab bar, which doubled the bar's height and pushed the whole
-   panel down. It is now a glass card laid over the top of the panel (nothing underneath moves),
-   in the same warm treatment as other problems, with the standard button. */
+/* ---- "Cannot reach Portsmith": a warning that doesn't move the page ----
+   when the app stops answering, each run shows a warning with "Refresh status". it was a flat amber
+   strip wedged in the tab bar, doubling its height and pushing the panel down. now it's a glass card
+   over the top of the panel (nothing under it moves), warm like other problems, with the standard button. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-area > .working-bar {position: relative;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error:not([hidden]) {left: 10px; right: 10px; top: calc(100% + 6px); z-index: 7; display: flex !important; align-items: center; gap: 12px; box-sizing: border-box;
    background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.95) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
@@ -708,28 +681,28 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error > span::before {content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar > .workbench-sync-error > button {flex: none;}
 
-/* ---------- Yes-or-no pop-ups, and errors inside any pop-up ----------
-   The short question shown before a step that costs something (for now: skipping the baseline
-   when a model is connected) and the message a pop-up shows when its action fails, both in the
-   theme: the consequence and the error sit on a warm plate so they read as "stop and look". */
+/* ---- yes-or-no pop-ups, and errors inside any pop-up ----
+   the short question before a step that costs something (for now: skipping the baseline with a model
+   connected) and the message a pop-up shows when its action fails, both themed: consequence and error
+   sit on a warm plate so they read as "stop and look". */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body {background: none !important;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body > p {max-width: 62ch; }
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body > p.confirm-consequence, html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-body .action-error {position: relative; border: 1px solid rgba(255,179,152,.4); border-radius: 12px; background: linear-gradient(135deg, rgba(255,160,125,.11), rgba(255,160,125,.02) 60%), rgba(12,8,6,.6) !important; }
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .dialog-body > p.confirm-consequence::before, html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-body .action-error::before {content: ""; position: absolute; left: 15px; top: 18px; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.confirm-step .baseline-footer {display: flex !important; justify-content: flex-end; align-items: center; gap: 10px; background: none !important; }
 
-/* Every pop-up closes with the same cross. Plain pop-ups spelled the word "Close"; the others
-   used a cross icon. The word stays for screen readers. */
+/* every pop-up closes with the same cross. plain ones spelled out "Close", the others used a cross. the
+   word stays for screen readers. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-heading > .dialog-close:not(:has(svg)) {width: 32px; height: 32px; min-height: 0; display: grid; place-items: center; border-radius: 9px; border: 1px solid transparent; background: none; color: #b9d3c6; cursor: pointer;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-heading > .dialog-close:not(:has(svg))::before {content: "\00d7"; font: 400 22px/1 "Onest", system-ui, sans-serif;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog .dialog-heading > .dialog-close:not(:has(svg)):is(:hover, :focus-visible) {color: #fff; border-color: rgba(200,238,219,.35); background: rgba(236,255,247,.07); outline: 0;}
 
-/* Overview, failure states: a longer status in the measurements ("Review · Needs your review")
-   was cut off. Those rows are tall, so their text may take a second line instead. */
+/* Overview, failure states: a longer status in the measurements ("Review · Needs your review") got cut.
+   those rows are tall, so the text can take a second line. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td), html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .comparison-panel > table.comparison-measures tbody :is(th, td) > * {overflow-wrap: break-word;}
 
-/* The page-level "cannot reach the app" card (see lostContact): same warm treatment as the
-   in-panel warning, at the foot of the page above the other floating pieces. */
+/* the page-level "can't reach the app" card (see lostContact): same warm look as the in-panel warning,
+   at the foot of the page above the other floating bits. */
 html[data-upgrades="on"] body > .up-lost {position: fixed; left: calc(50% + 34px); bottom: 76px; transform: translateX(-50%); z-index: 72; display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: max-content; max-width: min(680px, calc(100vw - 120px)); padding: 8px 8px 8px 14px;
   border: 1px solid rgba(255,179,152,.5); border-radius: 14px; background: linear-gradient(135deg, rgba(255,160,125,.12), rgba(255,160,125,.02) 55%), rgba(12,8,6,.95); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
   box-shadow: inset 1px 1px 0 rgba(255,232,220,.16), 0 18px 44px -14px rgba(0,0,0,.85); color: #ffdccd; font: 500 13.5px/1.45 "Onest", system-ui, sans-serif;}
@@ -737,24 +710,24 @@ html[data-upgrades="on"] body > .up-lost > span {display: flex; align-items: cen
 html[data-upgrades="on"] body > .up-lost > span::before {content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #ffb398; box-shadow: 0 0 10px rgba(255,160,130,.8);}
 html[data-upgrades="on"] body > .up-lost > button {flex: none;}
 
-/* ---------- "This run could not be opened" ----------
-   The page shown when a run cannot be opened at all (an old link, a cleared project). A glass
-   card in the middle of the page with the reason and three ways on, in the standard buttons. */
+/* ---- "This run could not be opened" ----
+   the page for a run that can't be opened at all (an old link, a cleared project). a glass card mid-page
+   with the reason and three ways on, in standard buttons. */
 html[data-upgrades="on"] body.guided-app .open-failure {width: min(580px, calc(100% - 40px)); box-sizing: border-box;
   background: linear-gradient(135deg, rgba(236,255,247,.08), rgba(236,255,247,.02) 50%), rgba(6,15,11,.82) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 24px 60px -24px rgba(0,0,0,.9);}
 html[data-upgrades="on"] body.guided-app .open-failure h2 {letter-spacing: -.01em; background: none !important; -webkit-text-fill-color: currentColor;}
 html[data-upgrades="on"] body.guided-app .open-failure p {max-width: 60ch; }
 html[data-upgrades="on"] body.guided-app .open-failure-actions {display: flex; flex-wrap: wrap; align-items: center; gap: 10px;}
-/* When the run cannot be opened the empty run area must really step aside (older rules force it
-   to be shown), so the card sits under the header instead of at the foot of the page. The header
-   already carries the headline, so the card starts with the reason. */
+/* when the run can't be opened, the empty run area really has to step aside (older rules force it to
+   show), so the card sits under the header, not at the foot. the header already has the headline, so
+   the card starts with the reason. */
 html[data-upgrades="on"] body.guided-app #main-content #journey-layout[hidden] {display: none !important;}
 html[data-upgrades="on"] body.guided-app #main-content > .open-failure {order: 2; flex: none; align-self: center;}
 html[data-upgrades="on"] body.guided-app #main-content > .open-failure > h2 {display: none !important;}
 
 /* ---- New check: the upload message has its own place ----
-   The line under the Upload button used to appear from nothing and push the title up. It now
-   keeps two lines of room at all times, so a rejected file changes nothing else on the page. */
+   the line under Upload used to pop up from nothing and push the title up. now it always keeps two lines
+   of room, so a rejected file changes nothing else on the page. */
 html[data-upgrades="on"] body.guided-setup .source-intake #source-help,
 html[data-upgrades="on"] body.guided-setup .source-intake #source-help:empty {
   display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
@@ -762,7 +735,7 @@ html[data-upgrades="on"] body.guided-setup .source-intake #source-help:empty {
 }
 html[data-upgrades="on"] body.guided-setup .source-intake #source-help.error {color: #ff9d8f;}
 
-/* ---- Projects: the same card when the list cannot be loaded ---- */
+/* ---- Projects: the same card when the list can't load ---- */
 html[data-upgrades="on"] body[data-page="projects"] .open-failure {width: min(580px, calc(100% - 40px)); box-sizing: border-box;
   background: linear-gradient(135deg, rgba(236,255,247,.08), rgba(236,255,247,.02) 50%), rgba(6,15,11,.82) !important; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 24px 60px -24px rgba(0,0,0,.9);}
 html[data-upgrades="on"] body[data-page="projects"] .open-failure h2 {letter-spacing: -.01em; background: none !important; -webkit-text-fill-color: currentColor;}
@@ -771,9 +744,9 @@ html[data-upgrades="on"] body[data-page="projects"] .open-failure-actions {displ
 html[data-upgrades="on"] body[data-page="projects"] .open-failure {grid-column: 1 / -1; position: relative; z-index: 3;}
 html[data-upgrades="on"]:not(#_) body[data-page="projects"] .open-failure h2 {background: none !important; }
 
-/* ---- "Request a new proposal" pop-up: where instructions for the next attempt are typed ----
-   The box that used to sit behind "Stage details". It lives in a pop-up so the run panel keeps
-   its size. Glass field, mint focus ring, the standard buttons underneath. */
+/* ---- "Request a new proposal" pop-up: where you type instructions for the next try ----
+   the box that used to sit behind "Stage details". it's in a pop-up so the run panel keeps its size.
+   glass field, mint focus ring, standard buttons under it. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field {display: grid !important; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px 10px;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field span {letter-spacing: 0;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field textarea {grid-column: 1 / -1; max-height: 40vh; box-sizing: border-box; resize: vertical;
@@ -782,44 +755,42 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .prop
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.proposal-request .proposal-request-field textarea:focus-visible { box-shadow: 0 0 0 3px rgba(143,227,191,.18), inset 0 1px 0 rgba(0,0,0,.35) !important;}
 
 /* ---- Undo repair keeps its arrow in every layout ----
-   With shorter words the whole row fits beside another run, so there is room for the small undo
-   arrow. It also separates this plain-text button from the plain-text one after it. */
+   with shorter words the whole row fits beside another run, so there's room for the small undo arrow. it
+   also separates this plain-text button from the plain one after it. */
 html[data-upgrades="on"]:not(#_) body[data-page="workspace"] .lane-identity .choice-strip button[data-decision="undo_changes"] svg {display: inline-block !important; width: 14px; height: 14px; flex: none; margin-right: 6px; opacity: .85;}
 html[data-upgrades="on"]:not(#_) body[data-page="workspace"] .lane-identity .choice-strip.up-has-more button[data-decision="undo_changes"] svg {display: none !important;}
 
-/* ---- Every button has the same box ----
-   The user's call ("all the buttons should look the same"): the words-only kind is gone. What
-   used to be a plain-text button now has the same glass box as every other button, so a row
-   reads as a row of buttons. The one thing that still differs is the single main action, which
-   stays mint so the next step is obvious. */
+/* ---- every button has the same box ----
+   the user's call ("all the buttons should look the same"): no more words-only kind. what used to be a
+   plain-text button now has the same glass box as the rest, so a row reads as a row of buttons. the one
+   thing still different is the single main action, which stays mint so the next step's obvious. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest) {background: rgba(236,255,247,.06) !important; -webkit-text-fill-color: currentColor;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest):is(:hover, :focus-visible):not(:disabled) { background: rgba(236,255,247,.1) !important; }
-/* Same inner spacing as the buttons beside them, in the wide row and in the tight one. */
+/* same inner spacing as the buttons beside them, in the wide row and the tight one. */
 @container run-lane (max-width: 820px) {
 }
 
-/* ---- The main button matches the rest ----
-   The user's call ("Make it match"): the mint fill is gone, so every button in the app is the
-   same glass box with the same light lettering. Which action comes first is told by its place
-   (always first in the row), not by a different colour. */
+/* ---- the main button matches the rest ----
+   the user's call ("Make it match"): no mint fill, so every button is the same glass box with the same
+   light lettering. which action comes first is told by its place (always first in the row), not a color. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) {background: rgba(236,255,247,.06) !important; -webkit-text-fill-color: currentColor;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important; filter: none !important; }
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):is(:hover, :focus-visible):not(:disabled) { background: rgba(236,255,247,.1) !important; filter: none !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
 
-/* ---------- Compare switch: the same height and lettering as the buttons beside it ---------- */
+/* ---- Compare switch: same height and lettering as the buttons beside it ---- */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #workbench-header label.comparison-switch {display: inline-flex !important; height: 32px !important; }
 
-/* ---------- Workbench header: the route sits under the start of the name ----------
-   It was centred under the name, which reads as "left" under a short name and as "adrift in the
-   middle" under a long one. */
+/* ---- Workbench header: the route sits under the start of the name ----
+   it was centered under the name, which reads as "left" under a short name and "adrift in the middle"
+   under a long one. */
 
-/* ---------- Workbench header while two runs are compared: two rows, always ----------
-   The header wrapped item by item, so a long project name pushed the buttons to a second row and
-   the tabs to a third, and the header grew by a row. Now:
-     row 1   name and route  ·  RAM
-     row 2   the four tabs at the left  ·  the buttons at the right, on one level
-   The two summary sentences that used to sit here ("The primary run took ... less overall",
-   "Shared original baseline ...") were removed at the user's request; the Overview tab says both.
-   Below 960px there is not room for tabs and buttons side by side, and the older wrapping stays. */
+/* ---- Workbench header while two runs are compared: always two rows ----
+   the header wrapped item by item, so a long project name pushed the buttons to a second row and the
+   tabs to a third, and the header grew a row. now:
+   row 1   name and route  ·  RAM
+   row 2   the four tabs at the left  ·  the buttons at the right, on one level
+   the two summary sentences that sat here ("The primary run took ... less overall", "Shared original
+   baseline ...") were removed at the user's ask; the Overview tab says both.
+   under 960px tabs and buttons don't fit side by side, so the older wrapping stays. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #comparison-notes {display: none !important;}
 @media (min-width: 960px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) {display: grid !important; grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content; grid-template-rows: auto auto; align-items: center; column-gap: 24px; row-gap: 8px;}
@@ -830,19 +801,19 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-he
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header:has(> #comparison-controls:not([hidden])) > #project-tools {grid-column: 1 / -1; grid-row: 2; justify-self: end; }
 }
 
-/* ---------- Side by side: the lower panel's header, tidied and shorter ----------
-   In a half-width panel the terminal header truncated its line count and repeated the run label
-   that the picker beside it already shows; the Checks header stacked two buttons and let the
-   route wrap, so it stood 30px taller than Files and Changes. Here, only when two runs show:
-     Terminal   row 1  icon · title · line count in full      row 2  the four tools, picker widest
-     Checks     one row like Files and Changes: title (route on one line) · the two buttons
-   Titles are 18px here (20px in the full-width panel). In a half narrower than 540px the Checks
-   buttons take a row of their own, and the terminal keeps its older two-row tool grid. */
+/* ---- side by side: the lower panel's header, tidied and shorter ----
+   in a half-width panel the terminal header cut its line count and repeated the run label the picker
+   already shows; the Checks header stacked two buttons and let the route wrap, so it stood 30px taller
+   than Files and Changes. here, only when two runs show:
+   Terminal   row 1  icon · title · line count in full      row 2  the four tools, picker widest
+   Checks     one row like Files and Changes: title (route on one line) · the two buttons
+   titles are 18px here (20px full width). in a half under 540px the Checks buttons get their own row,
+   and the terminal keeps its older two-row tool grid. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-channel {display: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-identity > :is(h3, small) {display: block; }
 }
 
-/* Borders and text shadows that need precedence over the app's base styles. */
+/* borders and text shadows that must beat the app's base styles. */
 @layer look-edges {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock {border: 1px solid rgba(200,238,219,.2);}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-clock:hover {border-color: rgba(200,238,219,.5);}

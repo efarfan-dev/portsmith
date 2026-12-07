@@ -1,10 +1,8 @@
-/* Styles page-specific headings, account help, dialogs, and narrow-panel details. */
+/* page-specific headings, account help, dialogs and narrow-panel details. */
 @layer base {
-/* ---------- The Workbench's processor, brought up to New check's ----------
-   On New check the chip is calm and its label is clear. In the Workbench the same chip was shown
-   smaller with every tile on its lid flashing white behind a long label, so the label was hard to
-   read and the chip looked busy. Here the tiles glow softly as they do on New check, the label
-   sits on a solid plate with a clear margin, and the chip is a little larger. */
+/* ---- the Workbench processor, brought up to New check's ----
+   calm chip, clear label: tiles glow softly like on New check, the label sits on a solid plate with a
+   clear margin, and the chip is a bit bigger. */
 html[data-upgrades="on"] .board-die .up-label {padding: 4px 8px 3px; background: rgba(3,12,9,.96); box-shadow: inset 0 0 0 1px rgba(225,255,240,.62), 0 0 0 4px rgba(3,12,9,.72), 0 0 12px rgba(120,255,200,.25);}
 html[data-upgrades="on"] .board-die .up-label.long {font-size: 14.5px; letter-spacing: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: translateY(-5px) scale(.86);}
@@ -16,11 +14,10 @@ html[data-upgrades="on"] body[data-page="projects"] #library-content .record-lis
 html[data-upgrades="on"] .board-die .up-label {white-space: nowrap;}
 html[data-upgrades="on"] .board-die .up-label.long {font-size: 12.5px;}
 
-/* ---------- Long names ----------
-   A project, file, model or account can have a name far longer than its space. Wherever a name
-   appears it now stays on one line and ends in "…" when it does not fit (the full name shows when
-   you point at it), so a long name can never push a panel taller, wrap a list row onto five lines
-   or shove its neighbours aside. */
+/* ---- long names ----
+   a project, file, model or account name can be way longer than its space. it stays on one line and
+   ends in "…" when it doesn't fit (full name on hover), so it can't push a panel taller, wrap a row
+   onto five lines or shove neighbors aside. */
 html[data-upgrades="on"]:not([data-style="clean"]) #journey-name {display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .08em;}
 html[data-upgrades="on"] .mast-title {min-width: 0;}
 html[data-upgrades="on"] .model-actions button {max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
@@ -34,50 +31,49 @@ html[data-upgrades="on"] #recent-work .record-identity > a {display: block;}
 html[data-upgrades="on"] .file-tree :is(a, button, p) {min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 html[data-upgrades="on"] :is(.account-list strong, .account-list small, .connection-detail dd) {min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
 
-/* Projects lists: a long route or date takes at most two lines, never four */
+/* Projects lists: a long route or date takes two lines at most, never four */
 html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list :is(.record-route, .record-time) {display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0;}
-/* in a narrower window the stage keeps its whole label by taking a second line, rather than being cut to one word */
+/* narrower window: the stage keeps its whole label on a second line instead of cutting to one word */
 @media (max-width: 1180px) {
   html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-stage {white-space: normal; overflow: visible;}
 }
-/* the three counters in the Projects header take the room their own labels need, so the labels cannot run into each other */
+/* the three Projects header counters take the room their labels need, so labels can't collide */
 html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav {display: flex !important; gap: clamp(12px, 2vw, 30px); min-width: 0;}
 html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav a {flex: 0 0 auto;}
 html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav a span {white-space: nowrap;}
 
-/* Projects header counters: always one row. In a narrower window the labels get a little smaller instead of dropping onto a second row and making the header taller. */
+/* Projects header counters: always one row. narrower window -> labels shrink a bit instead of wrapping */
 html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav {align-items: stretch;}
 @media (max-width: 1180px) {
   html[data-upgrades="on"] body[data-page="projects"] #projects-header .library-nav {gap: 12px;}
-  /* the stage shows its steps on one line and its label on the next, whole, rather than a label broken over three */
+  /* the stage shows its steps on one line, its whole label on the next */
   html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-stage {flex-direction: column; align-items: flex-start; gap: 6px; white-space: nowrap;}
 }
 
 html[data-upgrades="on"] body[data-page="workspace"] #workbench-header #journey-name {display: block !important; }
 
-/* ---------- Resume stays put ----------
-   The Resume panel used to scroll as a whole, so its title and frame slid away with the list. It
-   no longer scrolls: it shows the drafts that fit, and "All drafts" at its foot leads to the rest. */
+/* ---- Resume stays put ----
+   it doesn't scroll: it shows the drafts that fit, and "All drafts" at its foot leads to the rest. */
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.up-over {display: none !important;}
 
-/* ---------- A long name never takes over ----------
-   Besides staying on one line, a name has a ceiling on its width: the project title in the
-   Workbench takes at most about half the header, however long it is. */
+/* ---- a long name never takes over ----
+   besides one line, a name has a width ceiling: the Workbench project title takes at most about half
+   the header. */
 @media (max-width: 1180px) {
   html[data-upgrades="on"] body[data-page="projects"] #library-content .record-list .record-stage::before {display: none !important;}
 }
 
-/* ---------- First visit: somewhere to begin ----------
-   With nothing to resume, the right-hand panel on New check offers the example projects and the
-   three steps of a check, in place of an empty half page. */
+/* ---- first visit: somewhere to begin ----
+   with nothing to resume, New check's right panel offers the example projects and the three steps of a
+   check instead of an empty half page. */
 html.up-picking dialog.example-picker, html.up-picking dialog.example-picker::backdrop {opacity: 0 !important; }
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run .up-first > p {margin: 0 0 12px; color: #d3e7dd; font: 450 14.5px/1.5 var(--console-sans, "Outfit", system-ui, sans-serif);}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run .up-first-choices {display: grid; gap: 6px;}
 html[data-upgrades="on"]:not([data-style="clean"]) .up-first-choice {all: unset; box-sizing: border-box; display: grid; grid-template-columns: 34px minmax(0, 1fr) 18px; gap: 13px; align-items: center; width: 100%; min-height: 46px; padding: 3px 14px; cursor: pointer;
   color: #f2fff8; border: 1px solid rgba(166,242,207,.3); border-radius: 12px; background: linear-gradient(108deg, rgba(120,255,200,.1), rgba(120,255,200,0) 72%), rgba(6,20,15,.5);
   box-shadow: inset 0 1px 0 rgba(240,255,249,.1); transition: border-color .2s, background-color .2s, transform .15s;}
-/* With three examples, a window of a common laptop height had no room left for the last unfinished
-   check, which was then hidden (fitResume). With one to show, the examples give it their room. */
+/* with three examples a common laptop height had no room left for the last unfinished check
+   (fitResume hid it). with one to show, the examples give it their room. */
 @media (min-height: 790px) and (max-height: 900px), (min-height: 761px) and (max-height: 900px) and (max-width: 1279.98px) {
   html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run:has(> .project-record) .up-first-choices {gap: 4px;}
   html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run:has(> .project-record) .up-first-choice {min-height: 42px; padding-block: 1px;}
@@ -94,20 +90,18 @@ html[data-upgrades="on"] .up-first-steps {list-style: none; counter-reset: up-st
 html[data-upgrades="on"] .up-first-steps li {counter-increment: up-step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 11px; align-items: center; color: #dcebe3; font: 500 13.5px/1.4 var(--console-sans, "Outfit", system-ui, sans-serif);}
 html[data-upgrades="on"] .up-first-steps li::before {content: counter(up-step); display: grid; place-items: center; width: 24px; height: 24px; color: #a6f2cf; border: 1px solid rgba(166,242,207,.45); border-radius: 7px; font: 600 11px/1 "Martian Mono", "IBM Plex Mono", ui-monospace, monospace;}
 
-/* ---------- The Workbench processor sits inside its panel ----------
-   It used to be pulled up so far that its top stuck out above the panel. It now sits lower, wholly
-   inside the panel with a margin above it, the way the one on New check sits in its panel. */
+/* ---- the Workbench processor sits inside its panel ----
+   fully inside with a margin above, like New check's. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 3px !important;}
-html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: translateX(-16px) scale(.76) !important;}      /* a little left and smaller, so its lower corner clears the work-time clock beneath it */
+html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: translateX(-16px) scale(.76) !important;}      /* a bit left and smaller, so its lower corner clears the work-time clock */
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 6px;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die .up-cpu {transform: scale(.66);}
 }
 
-/* ---------- New check · Resume: many drafts, compact and even ----------
-   Each draft is one tidy two-line row of the same height, whatever its name or stage:
-   name and draft number above, route and date below, progress and stage at the right.
-   That fits six or more drafts where three or four used to. */
+/* ---- New check · Resume: many drafts, compact and even ----
+   each draft is one tidy two-line row of the same height: name and draft number above, route and date
+   below, progress and stage at the right. fits six or more where three or four used to. */
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.draft-record {display: grid !important; min-height: 0; flex: none;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-identity {display: flex; align-items: baseline; gap: 8px; min-width: 0;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-identity > a {font-size: 14.5px; line-height: 20px;}
@@ -120,10 +114,9 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work > .project-record.
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-time {overflow: visible;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-time {min-width: max-content;}
 
-/* ---------- Workbench: shorter stage and run panels ----------
-   Asked for: the stage panel and the run bar under it "a bit shorter". About a seventh comes off
-   their combined height by tightening the gaps, not by shrinking anything you read or press;
-   the margin under the action buttons stays. The room goes to the working area below. */
+/* ---- Workbench: shorter stage and run panels ----
+   the owner asked for them "a bit shorter": about a seventh off their combined height by tightening
+   gaps, not shrinking anything you read or press. the margin under the action buttons stays. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 104px; --lane-h: 118px; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 118px; }
@@ -134,16 +127,13 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .r
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {--lane-h: 116px; }
 }
 
-/* ---------- Terminal: the screen fills the pane ----------
-   The pane keeps a column at the left for a list of commands. Before anything has run that list
-   is hidden, but its column stayed, so the screen sat squeezed into the right-hand third beside
-   an empty space. With no list, the screen now takes the whole width. */
+/* ---- terminal: the screen fills the pane ----
+   the pane keeps a left column for the command list. before anything ran that list was hidden but its
+   column stayed, squeezing the screen. with no list, the screen takes the whole width. */
 
-/* ---------- Baseline pop-up ("Review baseline run" / "Manage checks") ----------
-   Brought up to the rest of the app: the summary card and the command list are glass plates
-   rather than flat green boxes, each check is a clear row with a lit tick, its source reference
-   is a small tag, "Explain" is a real button, and the three limits at the foot are readable
-   tiles instead of fine print. The numbers shown are the app's own; nothing here changes them. */
+/* ---- baseline pop-up ("Review baseline run" / "Manage checks") ----
+   summary card and command list as glass plates, each check a clear row with a lit tick, its source
+   ref a small tag, "Explain" a real button, the three limits readable tiles. the numbers are the app's. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .dialog-body {background: none !important;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-run-scope {background: linear-gradient(135deg, rgba(236,255,247,.075), rgba(236,255,247,.02) 45%, rgba(236,255,247,.035)), rgba(3,9,7,.42) !important;
   box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), inset -1px -1px 0 rgba(200,245,225,.07), 0 12px 28px -18px rgba(0,0,0,.9) !important;}
@@ -167,7 +157,7 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .basel
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-limits dt {letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-limits dd {margin: 0; white-space: nowrap;}
 
-/* ---------- Chat: the line that says what you asked about ---------- */
+/* ---- chat: the line that says what you asked about ---- */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer > .up-topic {grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; padding: 2px 2px 10px; font: 500 14px/1.3 var(--console-sans, "Outfit", system-ui, sans-serif); color: #e9fff4;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-topic-tag {display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 28px; padding: 0 12px 0 10px; border: 1px solid rgba(150,255,214,.38); border-radius: 999px; background: rgba(1,7,5,.72); box-shadow: inset 0 1px 0 rgba(240,255,249,.1), 0 0 18px -6px rgba(120,255,200,.6);}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-topic-tag small {font: 600 11px/9.5px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #9fd9c0;}
@@ -183,11 +173,9 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-topic butto
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-topic button:focus-visible {outline: 2px solid #c8ffe6; outline-offset: 2px;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer:has(> .up-topic)::before {top: auto !important; bottom: 22px; margin-top: 0;}
 
-/* ---------- The logo in glass ----------
-   The P at the top of the side panel was a flat green shape on an app made of glass. It is now
-   cut from the same glass: light at the top-left edge, depth toward the bottom-right, a clear
-   body you can see the light through, and a slow gleam that crosses it now and then.
-   The app's own logo file gives the shape; only how it is filled changes. */
+/* ---- the logo in glass ----
+   the P is cut from the same glass as the app: light at top-left, depth toward bottom-right, a clear
+   body, and a slow gleam crossing it now and then. the app's logo file gives the shape. */
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {background: none !important; isolation: isolate;}
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand::after {display: block !important; position: absolute; inset: 4px; pointer-events: none;
   -webkit-mask: url("/images/portsmith-mark.png") center / contain no-repeat; mask: url("/images/portsmith-mark.png") center / contain no-repeat;
@@ -201,10 +189,9 @@ html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand::after {dis
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand:hover::after {filter: drop-shadow(-.7px -.7px 0 rgba(255,255,255,.95)) drop-shadow(.8px 1px 0 rgba(2,34,24,.75)) drop-shadow(0 0 11px rgba(110,255,200,.65)) drop-shadow(0 3px 5px rgba(0,0,0,.5));}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand::after {animation: none;}}
 
-/* ---------- Terminal: a proper terminal window ----------
-   A window bar sits on top of the screen (lamps, where you are, and IDLE / LIVE / ERROR), the
-   screen gets a glass rim like the app's panels, and while it waits it is no longer an empty
-   black box: a faint dot grid, a glow rising from the foot, and marks in its lower corners. */
+/* ---- terminal: a proper terminal window ----
+   a window bar on top (lamps, where you are, IDLE / LIVE / ERROR), a glass rim like the panels, and
+   while waiting a faint dot grid, a glow from the foot and marks in the lower corners. */
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane > .up-term-bar {grid-area: output; align-self: start; z-index: 2; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-width: 0; height: 32px; margin: 10px 12px 0; padding: 0 14px; pointer-events: none;
   border: 1px solid rgba(200,238,219,.17); border-bottom-color: rgba(200,238,219,.1); border-radius: 12px 12px 0 0;
   background: linear-gradient(180deg, rgba(236,255,247,.1), rgba(236,255,247,.03)), #06130f; box-shadow: inset 1px 1px 0 rgba(240,255,249,.16);
@@ -240,28 +227,21 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
   html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane:has(> .up-term-bar) > .terminal-empty, html[data-upgrades="on"] .terminal-pane > .up-term-bar .up-term-lamps i:first-child {animation: none;}
 }
 
-/* ---------- Chat: no flashes ----------
-   Asked for: "remove the random flashes, those hurt my eyes". The random dips in brightness, the
-   sideways tear and the band of light that swept across are gone from the picture (chat3d.js),
-   and what marks a real event (a new message, a change of state, opening) is now a slow, faint
-   ring rather than a flash. Here: a new message fades in instead of arriving over-bright. */
+/* ---- chat: no flashes ----
+   the owner asked: "remove the random flashes, those hurt my eyes". dips, tear and sweeping band are
+   gone (chat3d.js); real events get a slow faint ring. here: a new message fades in. */
 @keyframes up-turn-in {from {opacity: 0; transform: translateY(8px);}}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil.dim {background-color: transparent;}
 
-/* ---------- Workbench: the top panel is plain glass like the rest ----------
-   The top panel still had a circuit board drawn inside it (bars at its left end, traces behind
-   the title). No other panel has lines inside it, so it stood apart. It is clear glass now. */
+/* ---- Workbench: the top panel is plain glass like the rest ----
+   no circuit board inside it anymore; no other panel has lines inside. */
 html[data-upgrades="on"] body[data-page="workspace"] #workbench-header > .up-floor {display: none !important;}
 
-/* ---------- The light on the glass travels ----------
-   Each panel had two bright corners that never moved. That light was meant to be a reflection,
-   and a reflection moves: it is now two soft gleams, opposite each other, that glide round the
-   rim of every panel at a steady pace (one full turn in 34 seconds). Nothing blinks; the gleams
-   only travel. The older, fainter single gleam is retired so there is one light, not two.
-   How: the layer is cut down to the panel's 1.5px rim, and two soft patches of light travel
-   along the rim's own path behind that cut, so only the part on the rim is ever seen.
-   Still for anyone who has asked for less motion. */
-/* Only where the browser can move something along a rounded path; other browsers keep the two lit corners. */
+/* ---- the light on the glass travels ----
+   two soft gleams, opposite each other, glide round every panel's rim (one turn in 34 s). nothing
+   blinks. the layer is cut down to the 1.5px rim, and two soft patches travel along its path behind
+   that cut, so only the rim part shows. still for anyone who asked for less motion. */
+/* only where the browser can move things along a rounded path; others keep the two lit corners. */
 @supports (offset-path: inset(0 round 20px)) {
 html[data-upgrades="on"] .up-corners {border: 0; padding: 2px; box-sizing: border-box; overflow: hidden; filter: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
@@ -279,10 +259,9 @@ html[data-upgrades="on"] #app-shell .app-rail > .up-corners::after {animation-de
 html[data-upgrades="on"] .up-edge::after {display: none;}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] .up-corners::before, html[data-upgrades="on"] .up-corners::after {animation: none;}}
 
-/* ---------- Choose model / Compare models pop-ups ----------
-   Brought into the app's glass: the "Primary run" strip is a glass plate, not a flat green bar;
-   the effort choices are a row of pills, and the chosen one is lit in the app's own colour
-   (mint for the primary run, the sea-glass tone for the comparison run) instead of orange. */
+/* ---- Choose model / Compare models pop-ups ----
+   "Primary run" strip as a glass plate, effort choices as a row of pills, the chosen one lit in the
+   app's color (mint for primary, sea-glass for comparison). */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker {--pick: #8fe0c0; --pick-ink: #042015; --pick-glow: rgba(120,255,200,.55);}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker.comparison-picker {--pick: #8fe9dd; --pick-ink: #04201f; --pick-glow: rgba(130,240,230,.55);}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .dialog-body {background: none !important;}
@@ -302,15 +281,14 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .effort-o
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker .effort-options input:focus-visible + span {outline: 2px solid var(--pick); outline-offset: 2px;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.model-picker.comparison-picker button.primary {background-color: #8fe9dd !important; }
 
-/* ---------- Page headers are plain glass (no circuit lines inside), on every page ---------- */
+/* ---- page headers are plain glass (no circuit lines inside), every page ---- */
 html[data-upgrades="on"] body[data-page] :is(#connections-header, #projects-header) > .up-floor {display: none !important;}
 
-/* The control a step has just opened, pointed out with a steady ring (it does not blink) */
+/* the control a step just opened, pointed out with a steady ring (no blinking) */
 
-/* ---------- New check: one wide "Choose file" button ----------
-   "Try an example" stood beside "Choose file", but examples are already offered in the panel at
-   the lower right ("Start here" for a first visit). So the hero has a single button, as wide as
-   the two were together, and returning users find "Try an example" at the foot of Resume. */
+/* ---- New check: one wide "Choose file" button ----
+   examples are offered in the lower-right panel already, so the hero has one button as wide as the two
+   were; returning users find "Try an example" at the foot of Resume. */
 html[data-upgrades="on"] body[data-page="setup"] .source-actions > #example-source {display: none !important;}
 html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker {width: 310px; max-width: 100%; box-sizing: border-box; justify-content: center;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .up-examples {position: absolute; right: 20px; bottom: 16px; z-index: 4; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 1px solid rgba(200,238,219,.26); border-radius: 999px; background: rgba(3,9,7,.45); color: #dff7ec; font: 550 12.5px/1 var(--console-sans, "Outfit", system-ui, sans-serif); cursor: pointer; transition: background .2s, border-color .2s;}
@@ -318,9 +296,9 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work > .up-examples::af
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .up-examples:hover {border-color: rgba(200,238,219,.6); background: rgba(236,255,247,.08);}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .up-examples:focus-visible {outline: 2px solid #c8ffe6; outline-offset: 2px;}
 
-/* ---------- Connections: "How to connect" inside each account's section ----------
-   Uses the empty middle of each section: what the account is for, three steps with the finished
-   ones ticked and the current one lit, and where to go next. */
+/* ---- Connections: "How to connect" inside each account's section ----
+   uses each section's empty middle: what the account is for, three steps (done ones ticked, current lit),
+   and where to go next. */
 html[data-upgrades="on"] body[data-page="settings"] .up-howto {position: relative; z-index: 1; margin: 14px 0 6px; padding: 16px 18px 16px; border: 1px solid rgba(200,238,219,.15); border-radius: 14px; max-width: none;
   background: linear-gradient(135deg, rgba(236,255,247,.06), rgba(236,255,247,.015) 45%, rgba(236,255,247,.03)), rgba(3,9,7,.5); box-shadow: inset 1px 1px 0 rgba(240,255,249,.13), 0 14px 30px -20px rgba(0,0,0,.9);}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto > header {display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px;}
@@ -341,21 +319,20 @@ html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="settings"] .u
 html[data-upgrades="on"] body[data-page="settings"] .up-howto-go::after {content: " \2192";}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto-go:hover {border-color: rgba(166,230,201,.8); background: rgba(143,224,192,.2);}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto-go:focus-visible {outline: 2px solid #c8ffe6; outline-offset: 2px;}
-/* The section's own lines stay behind the guide, never through its text */
+/* the section's own lines stay behind the guide, never through its text */
 html[data-upgrades="on"] body[data-page="settings"] .up-howto {-webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto[data-done="3"] {padding: 12px 16px;}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto[data-done="3"] > header {margin-bottom: 0;}
 html[data-upgrades="on"] body[data-page="settings"] .up-howto[data-done="3"] > footer {margin-top: 10px; padding-top: 10px;}
 
-/* ---------- New check: "Start here" for everyone ---------- */
+/* ---- New check: "Start here" for everyone ---- */
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run .up-first-label {display: block; margin: 14px 0 2px; font: 600 11px/13px "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .14em; text-transform: uppercase; color: #9fd9c0;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run.up-no-last .up-first-label {display: none;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run > .project-record.draft-record {  background: rgba(3,9,7,.35);}
 
-/* ---------- New check: the Upload control ----------
-   Asked for: the wide flat bar "looks ugly". It is now a drop button in the app's glass: a lit
-   mint tile with the arrow, the word "Upload" in the title weight, and a second line saying what
-   it takes. It lifts and brightens under the pointer. Same control underneath, same behaviour. */
+/* ---- New check: the Upload control ----
+   a drop button in the app's glass: a lit mint tile with the arrow, "Upload" in title weight, and a
+   second line saying what it takes. lifts and brightens under the pointer. same control underneath. */
 html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker {display: grid !important; grid-template-columns: 46px minmax(0, 1fr); grid-template-areas: "icon title" "icon hint"; column-gap: 14px; row-gap: 3px; align-items: center; justify-content: start; text-align: left;
   width: 336px; max-width: 100%; min-height: 68px; box-sizing: border-box; cursor: pointer;
   background: linear-gradient(135deg, rgba(170,245,212,.26), rgba(170,245,212,.07) 55%, rgba(170,245,212,.13)), rgba(3,9,7,.55) !important;
@@ -372,10 +349,9 @@ html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker:
 html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker:focus-within {outline: 2px solid #c8ffe6; outline-offset: 3px;}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker:hover > svg {transform: none;}}
 
-/* ---------- Workbench: the processor sits in the middle of its panel ----------
-   After the panel was made shorter the processor ended up pressed against the top edge. It is
-   lowered to the vertical middle of the area above the action buttons, and the work-time clock
-   moves to its left so the two never overlap. The same in the narrower side-by-side panels. */
+/* ---- Workbench: the processor sits in the middle of its panel ----
+   lowered to the vertical middle of the area above the action buttons, with the work-time clock to its
+   left so they never overlap. same in the narrow side-by-side panels. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 40px !important;}
 }
@@ -383,28 +359,26 @@ html[data-upgrades="on"] body[data-page="setup"] .source-actions > .file-picker:
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 38px;}
 }
 
-/* ---------- New check: no repeated sentence under the title ----------
-   "Drop a C or C++ source file or a project ZIP." said what the Upload control now says itself. */
+/* ---- New check: no repeated sentence under the title ----
+   the Upload control already says it. */
 html[data-upgrades="on"] body[data-page="setup"] #upload-policy {display: none !important;}
 
-/* ---------- Workbench: while a step is running ----------
-   No "elapsed · last update" line (the work-time clock already counts); Pause and Cancel stand
-   beside that clock; the stage's content can never be pushed out through the top of its panel. */
+/* ---- Workbench: while a step is running ----
+   no "elapsed · last update" line (the clock counts already); Pause and Cancel beside the clock; the
+   stage's content can never be pushed out the top of its panel. */
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .phase-timing {display: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .step-workbench > .journey-provider {display: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .lane-identity .up-stage-details {display: none !important;}
 
-/* ---------- Workbench side by side: the half-width panel is its own layout ----------
-   Two runs side by side leave each panel half the width. It used to be the full-width panel
-   squeezed: the title wrapped and pushed the step line out through the top, the processor sat
-   over the file name, and labels were cut to "…ows x64". Now it is laid out for its width:
-     line 1  the step and its status
-     line 2  title · the file it concerns · a small processor at the right end, all on one row,
-             each shortening with "…" instead of wrapping (hover shows the full text)
-     line 3  the run (model) with the work-time clock at the right end
-     line 4  the actions
-   The path or platform tag that used to be cut off in line 3 is dropped there: the file is
-   already in line 2 and the platform is on the processor and in the page header. */
+/* ---- Workbench side by side: the half-width panel is its own layout ----
+   each panel gets half the width, laid out for it:
+   line 1  the step and its status
+   line 2  title · the file it's about · a small processor at the right, one row, each shortening
+           with "…" instead of wrapping (hover shows it all)
+   line 3  the run (model), work-time clock at the right
+   line 4  the actions
+   the path or platform tag is dropped from line 3: the file is in line 2, the platform is on the
+   processor and in the page header. */
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .build-board {display: grid !important; }
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {min-width: 0; }
@@ -422,7 +396,7 @@ html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .l
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .choice-context {display: none !important;}
 }
 @container run-lane (max-width: 820px) {
-  /* a long title may take two lines here (the row has the height for it); the step line keeps clear of the processor */
+  /* a long title may take two lines here (the row has room); the step line stays clear of the processor */
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {display: -webkit-box !important; -webkit-box-orient: vertical; text-wrap: balance;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout {min-width: 0; overflow: hidden;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > * {min-width: 0; white-space: nowrap;}
@@ -430,23 +404,21 @@ html[data-upgrades="on"] body[data-page="workspace"] .branch-shell.up-running .l
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-die {top: 10px;}
 }
 @container run-lane (max-width: 820px) {
-  /* the step line stays on one line: the row of dots is dropped here (it repeats "step 5 of 7") */
+  /* the step line stays one line: the dots are dropped here (they repeat "step 5 of 7") */
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-meter {display: none !important;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-position {flex: none;}
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .workflow-readout > .workflow-detail {flex: 0 1 auto;}
 }
 
-/* ---------- Long names, second pass (Workbench) ----------
-   Tested by putting a 90-character name everywhere a person or a tool can supply one. What gave
-   way: a long model name ran out of its panel, a long file name squeezed the title beside it to
-   nothing, and a long model name in the tab bar pushed the history button off the edge. Each now
-   keeps to its own space and shortens with "…"; the full text shows on hover. */
+/* ---- long names, second pass (Workbench) ----
+   tested with a 90-char name everywhere one can come in. a long model name, file name and tab-bar name
+   each now keep to their own space and shorten with "…"; full text on hover. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-name {max-width: min(46%, 360px);}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-name > :is(span, strong, small) {display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar .journey-details-nav {min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar .journey-details-nav > button {flex: none;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .working-bar .terminal-provider {flex: 0 1 auto; min-width: 0; max-width: min(30%, 240px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
-/* full-width stage: the title and the file beside it share the row; neither can push the other out */
+/* full-width stage: title and file share the row; neither can push the other out */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input {min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
@@ -464,30 +436,29 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .lane-identity .lane-name {max-width: calc(100% - 150px);}
 }
 
-/* full-width stage: a long title keeps to one line and to at most three-fifths of the row,
-   so the file beside it always keeps its place */
+/* full-width stage: a long title stays one line and at most three-fifths of the row, so the file beside
+   it keeps its place */
 @container run-lane (min-width: 821px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div > :is(h2, strong) {display: block !important; text-wrap: nowrap;}
 }
 
-/* ---------- Switching tabs ----------
-   See "Switching tabs" in upgrades.js. The browser fades between a picture of the old panel and
-   the new one: old out in 90ms, then new in over 170ms with the faintest settle, 260ms in all.
-   The page around the panel does not move. The marker under the Workbench tabs glides in 180ms. */
+/* ---- switching tabs ----
+   see "Switching tabs" in upgrades.js. old panel out in 90ms, new in over 170ms with the faintest
+   settle, 260ms in all. the page around doesn't move. the Workbench tab marker glides in 180ms. */
 html[data-upgrades="on"] body[data-page="workspace"] .working-bar .journey-details-nav.up-inked {position: relative;}
 html[data-upgrades="on"] body[data-page="workspace"] .journey-details-nav > .up-tab-ink {position: absolute; left: 0; top: 0; bottom: 0; width: 0; opacity: 0; pointer-events: none; z-index: 0; border-radius: 9px 9px 0 0;
   background: linear-gradient(0deg, rgba(143,224,192,.2), rgba(143,224,192,.03) 80%, rgba(143,224,192,0)); box-shadow: inset 0 -2px 0 #a3ecce, 0 8px 16px -10px rgba(120,255,200,.9);
   transition: transform .18s cubic-bezier(.2,.7,.2,1), width .18s cubic-bezier(.2,.7,.2,1), opacity .18s ease;}
 html[data-upgrades="on"] body[data-page="workspace"] .journey-details-nav.up-inked > button {position: relative; z-index: 1; transition: color .18s ease;}
 html[data-upgrades="on"] body[data-page="workspace"] #main-content .working-bar .journey-details-nav.up-inked > button[aria-selected="true"] {background: none !important; box-shadow: none !important;}
-/* after a page has arrived, panels shown by a tab switch do not also fade in by themselves */
+/* after a page has arrived, panels shown by a tab switch don't also fade in on their own */
 @media (prefers-reduced-motion: reduce) {
   html[data-upgrades="on"] body[data-page="workspace"] .journey-details-nav > .up-tab-ink {transition: none;}
 }
 
-/* ---------- Long names, second pass (pop-ups, New check, Connections) ----------
-   Each check stays a one-line row however long its name or its source path is; the repository
-   and runner names keep to one line; a long uploaded file name takes at most two lines. */
+/* ---- long names, second pass (pop-ups, New check, Connections) ----
+   each check stays a one-line row however long its name or source path; repo and runner names stay one
+   line; a long uploaded file name takes two lines at most. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case {min-width: 0;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case > strong {display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .check-source {min-width: 0;}
@@ -504,10 +475,9 @@ html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .basel
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case > .check-source {justify-self: start; max-width: 100%;}
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case > .check-source[open] {grid-column: 1 / -1;}
 
-/* ---------- Side by side is always two equal halves ----------
-   Below 1100px the app shows one run at a time with a switch between them. Side by side now
-   stays a 50/50 split screen at any width down to a small tablet: two equal columns, both runs
-   showing, and neither can grow at the other's expense whatever is inside it. */
+/* ---- side by side is always two equal halves ----
+   below 1100px the app shows one run with a switch. side by side stays a 50/50 split down to a small
+   tablet: two equal columns, both runs showing, neither growing at the other's cost. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] > .branch-shell {max-width: 100%; overflow: hidden;}
 @media (min-width: 700px) and (max-width: 1100px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout.journey-layout-compare[data-active-run="split"] > #codex-shell {display: flex !important; }
@@ -521,22 +491,20 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 }
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-case > strong {box-sizing: border-box;}
 
-/* ---------- New check: "Resume" is a title like the others ---------- */
+/* ---- New check: "Resume" is a title like the others ---- */
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run .up-first > .up-t {margin: 16px 0 8px;}
 html[data-upgrades="on"] body[data-page="setup"] #recent-work.up-first-run.up-no-last .up-first > .up-t {display: none;}
 
-/* ---------- Preview only: "Updated look ready" chip ---------- */
+/* ---- preview only: "Updated look ready" chip ---- */
 .up-reload-chip {position: fixed; right: 22px; bottom: 70px; z-index: 2147483000; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(225,255,240,.7); background: #8fe0c0; color: #042015; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 10px 26px -10px rgba(120,255,200,.8);}
 .up-reload-chip:hover {background: #b4f1d8;}
 
-/* ---------- Side by side: the same gap everywhere ----------
-   A width limit added with the 50/50 change made each half 28px narrower than its column, which
-   left a 42px gap between the halves and 40px at the right. The limit is gone: 12px between the
-   halves, 12px at the right, 12px at the left, the same as round the top panel. */
+/* ---- side by side: the same gap everywhere ----
+   12px between the halves, at the right and at the left, same as round the top panel. */
 
 }
 
-/* Borders and text shadows that need precedence over the app's base styles. */
+/* borders and text shadows that must beat the app's base styles. */
 @layer look-edges {
   html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-run-scope {border: 1px solid rgba(200,238,219,.17);}
   html[data-upgrades="on"] body[data-page] dialog.mc-dialog.baseline-review .baseline-destination {border-left-color: rgba(200,238,219,.14);}

@@ -1,5 +1,5 @@
-/* Applies the highest normal cascade layer for shared look and app declarations. */
-/* Former priority declarations. Other files join this layer in their existing stylesheet order. */
+/* the top normal layer for shared look and app rules. */
+/* rules that used to be !important. other files join this layer in their usual order. */
 @layer look-priority {
 @media (max-height: 780px) {
   html[data-upgrades="on"] body[data-page="setup"] .inspect-actions .helper {font-size: 12px; line-height: 1.3;}
@@ -172,7 +172,7 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout {overflow-x: clip;}
 html.up-chat-open .up-pageboard *, html.up-chat-open .up-edge::after, html.up-chat-open .up-cpu *, html.up-chat-open .up-floor *,
 html.up-chat-open .up-matrix *, html.up-chat-open .up-route *, html.up-chat-open .route-signal, html.up-chat-open .up-core-button * {animation-play-state: paused;}
-/* The background turned off in Settings holds the same decoration still (shared/background-setting.js). */
+/* background off in Settings -> same decoration, held still (shared/background-setting.js). */
 html[data-background-animation="off"] :is(.up-pageboard *, .up-cpu *, .up-floor *, .up-matrix *, .up-route *, .route-signal),
 html[data-background-animation="off"] .up-edge::after, html[data-background-animation="off"] .up-corners::before,
 html[data-background-animation="off"] .up-corners::after {animation-play-state: paused;}

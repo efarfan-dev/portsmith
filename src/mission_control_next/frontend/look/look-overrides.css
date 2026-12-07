@@ -1,13 +1,11 @@
-/* Styles the later appearance overrides across the five pages. */
-/* =========================================================
-   The look's overrides
-   ========================================================= */
+/* the later look overrides across the five pages. */
+/* ---- the look's overrides ---- */
 @layer look-overrides {
 /* 4 · Connections: keyring account list and stacked Access plates */
 html[data-upgrades="on"] .account-inspector .connection-signals {gap: 9px;}
 html[data-upgrades="on"] .account-inspector .inspector-access dl > div {padding: 22px 26px;}
 
-/* 9 · Film-style effects: panels power on, light follows the pointer */
+/* 9 · film effects: panels power on, light follows the pointer */
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-empty {max-width: none;}
 html[data-upgrades="on"], html[data-upgrades="on"] body[data-page] {overflow: hidden;}
 html[data-upgrades="on"] body:is([data-page="setup"], [data-page="projects"], [data-page="settings"]) main.app-main {padding-bottom: 16px;}
@@ -19,10 +17,9 @@ html[data-upgrades="on"] body:is([data-page="setup"], [data-page="projects"], [d
 @media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] :is(.route-controls, #recent-work) > h2 {margin-bottom: 8px;}}
 @media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .route-controls fieldset {margin-block: 0 6px; padding-block: 0;}}
 @media (max-height: 780px) {html[data-upgrades="on"] body[data-page="setup"] .inspect-actions {margin-top: 4px; padding: 8px 0 12px;}}
-/* In a short window the target was out of sight under the Inspect project row, at 1366 by 650 all of it.
-   Where their names fit, the two platforms are side by side, sooner when the last run takes room below
-   them. Elsewhere, and in the smallest windows, the last run gives its room to them. It can still be
-   opened from All projects. */
+/* in a short window the target hid under the Inspect project row (at 1366 × 650 entirely). where names
+   fit, the two platforms sit side by side, sooner when the last run takes room below. elsewhere, and in
+   the smallest windows, the last run gives them its room; it still opens from All projects. */
 @media (max-height: 700px) and (min-width: 1280px) {
   html[data-upgrades="on"] body[data-page="setup"] #main-content .intake-grid .platform-pair {grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;}
   html[data-upgrades="on"] body[data-page="setup"] #main-content .intake-grid .platform-pair .two-col {gap: 8px;}
@@ -48,11 +45,11 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea {padding-left: 40px;}
 html[data-upgrades="on"] body[data-page="settings"] .account-detail .connection-title .provider-mark {padding: 8px;}
 
-/* One surface: every panel takes the side panel's exact colour and finish */
+/* one surface: every panel takes the side panel's exact color and finish */
 html[data-upgrades="on"] body[data-page] :is(.intake-hero, .route-controls, #recent-work, #projects-header, .record-list, .library-empty, #connections-header, .connections-layout, #workbench-header, .branch-shell) {border-radius: 15px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);}
 html[data-upgrades="on"] body[data-page="settings"] .account-inspector :is(.connection-row, #repository-settings, .inspector-access) {border-radius: 12px;}
 
-/* LIVING BOARD PASS (Upgraded) */
+/* living board pass */
 html[data-upgrades="on"] body[data-page] #latest-result {border-radius: 15px; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); padding-inline: 22px;}
 html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero .source-intake {padding-block: 34px 18px;}
 html[data-upgrades="on"] body[data-page="setup"] #latest-result {padding-block: 8px;}
@@ -409,14 +406,13 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .terminal-pane .console-controls .console-strip {flex: 0 1 auto;}}
 @container run-lane (max-width: 540px) {html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-workspace #journey-layout[data-up-lanes="2"] .branch-shell .shelf-heading > .shelf-tools:has(> :nth-child(2)) {flex: 1 0 100%; justify-content: flex-start;}}
 
-/* The Portsmith chat turned off in Settings (shared/chat-setting.js): its button in the side
-   panel and every button that opens it are left out: "Ask for explanation", the checks' "Explain",
-   "Why this change?" at Review, and "Ask the Explainer" on the older project page. */
+/* chat off in Settings (chat-setting.js): its side-panel button and every button that opens it are left
+   out: "Ask for explanation", the checks' "Explain", "Why this change?" at Review, "Ask the Explainer". */
 html[data-chat="off"] :is(.up-core-button, .explanation-trigger, .chat-entry, .review-chat, #explainer-button) {display: none !important;}
-/* The chat's animation turned off in Settings: its button keeps the drawn icon, holding still. */
+/* chat animation off in Settings: its button keeps the drawn icon, still. */
 html[data-chat-animation="off"] .up-core-button :is(.arc, .heart) {animation: none !important;}
-/* Settings: the App switches, under the accounts: one card like an account's (its border,
-   background and name type) holding four rows that touch, each a name and a switch. */
+/* Settings: the App switches under the accounts: one card like an account's, four touching rows, each
+   a name and a switch. */
 html[data-upgrades="on"] .account-inspector .connection-directory > .app-preferences-title {margin-top: 14px;}
 html[data-upgrades="on"] .account-inspector .app-preferences {display: grid; border: 1px solid rgba(167,214,190,.14); border-radius: 2px;
   background: linear-gradient(160deg, rgba(16,31,25,.9), rgba(6,12,10,.92)); box-shadow: 0 12px 24px -18px #000;}

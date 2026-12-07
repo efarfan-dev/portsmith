@@ -1,6 +1,6 @@
-/* Applies responsive sizing and alignment above the base look. */
-/* Layout declarations that must also beat look-overrides, kept in their original source order.
-   This layer gives them precedence without the retired Clean mode qualifier. */
+/* responsive sizing and alignment above the base look. */
+/* layout rules that must also beat look-overrides, in their original order. this layer gives them that
+   without the retired Clean-mode qualifier. */
 @layer look-layout {
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail .brand {margin: 0 auto 2px; padding: 0; align-self: center; border-radius: 10px;}
 html[data-upgrades="on"] body[data-page="setup"]:has(#latest-result:not([hidden])) .intake-hero {margin-bottom: 14px;}
@@ -221,8 +221,8 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] .report-downloa
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
   html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page] #journey-layout[data-up-lanes="2"] .choice-strip a.primary-download:not([hidden]) {padding: 3px 9px;}
 }
-/* The least height is that of a full action row, because the app takes that row away while a step
-   runs and the panel must keep one height. (It was 60px, one less than the row really needs.) */
+/* the minimum height is a full action row, since the app removes that row while a step runs and the
+   panel must keep one height. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .lane-identity {min-height: max(61px, var(--up-lane, var(--lane-h)));}
 @container run-lane (min-width: 480.02px) and (max-width: 600px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="2"] .branch-shell > .lane-identity {min-height: max(73px, var(--up-lane, var(--lane-h)));}
