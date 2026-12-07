@@ -1,12 +1,12 @@
-"""A file is refused for `##` near a probe or a pragma only when the project's names could make one.
+"""a file is refused for `##` near a probe or a pragma only when the project's names could make one.
 
-The include check refused any file that had `##` anywhere and a word such as `__has_cpp_attribute`
-anywhere, and any file that had `##` and `_Pragma`. On 39 real libraries those two rules refused 22
-files, and with them every file that can open one: robin_hood.h has
-`#define ROBIN_HOOD(x) ROBIN_HOOD_PRIVATE_DEFINITION_##x()` and asks `__has_cpp_attribute`.
+the include check refused any file with `##` anywhere and a word like `__has_cpp_attribute` anywhere,
+and any file with `##` and `_Pragma`. on 39 real libraries those two rules refused 22 files, and with
+them every file that can open one: robin_hood.h has `#define ROBIN_HOOD(x) ROBIN_HOOD_PRIVATE_DEFINITION_##x()`
+and asks `__has_cpp_attribute`.
 
-`##` joins whole names, and only names written somewhere in the project's code. When no two or more of
-them spell a probe's name, no `##` can make one. Everything here is text only; no compiler is started.
+`##` joins whole names, and only names written somewhere in the project's code. when no two or more of
+them spell a probe's name, no `##` can make one. it's all text only; no compiler starts.
 """
 
 import unittest
@@ -29,7 +29,7 @@ def names(text):
 
 
 def why(files, name="main.c", known=True):
-    """Why the include check refuses one file of a project, or None when it lets it through."""
+    """why the include check refuses one file of a project, or None when it lets it through."""
     raw = {n: text.encode() for n, text in files.items()}
     try:
         includes_safe({name: raw[name]}, project_macros(raw) if known else None)
@@ -56,7 +56,7 @@ class WhatCountsAsAName(unittest.TestCase):
         )
 
     def test_a_string_that_runs_over_a_line_end_is(self):
-        # Clang ends it with the line and reads the next line as code. We read on, so we count its words.
+        # Clang ends it with the line and reads the next line as code. we read on, so we count its words.
         self.assertLessEqual({"__has_", "include"}, names('char *s = "open\n__has_ include "; int a;\n'))
         self.assertLessEqual({"__has_", "include"}, names('const char *s = R"(\n__has_ include\n)";\n'))
 
@@ -79,7 +79,7 @@ def in_conditions(text):
 
 
 class WhatCanTakePartInAnIf(unittest.TestCase):
-    """A probe only works inside an `#if` or `#elif`. The words there, and on `#define` lines, are all it can use."""
+    """a probe only works inside an `#if` or `#elif`. the words there, and on `#define` lines, are all it can use."""
 
     def test_the_three_kinds_of_line(self):
         self.assertEqual(in_conditions("#if alpha > beta\n#elif gamma\n#endif\n"), {"alpha", "beta", "gamma"})
@@ -96,7 +96,7 @@ class WhatCanTakePartInAnIf(unittest.TestCase):
     def test_a_hash_line_as_clang_sees_it(self):
         self.assertEqual(in_conditions("/* c */ #define A __has_\n"), {"A", "__has_"}, "after a comment")
         self.assertEqual(in_conditions("/* c\n   d */ #define A __has_\n"), {"A", "__has_"})
-        # A comment that ends on a later line does not end the line for Clang.
+        # a comment that ends on a later line doesn't end the line for Clang.
         self.assertEqual(
             in_conditions("#define A x /* c\n d */ __has_ /* e\n */ include\nint y;\n"), {"A", "x", "__has_", "include"}
         )
@@ -134,7 +134,7 @@ class WhatCanTakePartInAnIf(unittest.TestCase):
         self.assertEqual(in_conditions("#define FLAG (1 << 2) /* ID start: [_A-Za-z], next */\n"), {"FLAG"})
         self.assertEqual(in_conditions("#if a < b /* has include */\n#endif\n"), {"a", "b"})
         self.assertEqual(in_conditions("#define T(x) vector<x> /* of has */\n"), {"T", "vector"})
-        # After a bracket or an #include it may be one.
+        # after a bracket or an #include it can be one.
         self.assertLessEqual({"__has_"}, in_conditions("#if CAT(p, q)(<a/*b>) /* __has_ */\n#endif\n"))
         self.assertLessEqual({"__has_"}, in_conditions("#define C __has_include(<a.h>) /* __has_ */\n"))
         self.assertLessEqual({"__has_"}, in_conditions("#  include <a.h> /* __has_ */\n"))
@@ -208,8 +208,8 @@ class TheProbeRule(unittest.TestCase):
         self.assertIsNone(why({"main.c": ROBIN_HOOD, **three}), "one piece short")
 
     def test_names_in_ordinary_code_are_no_pieces_of_a_probe(self):
-        # A probe only works inside an #if. What an #if works out is made of its own line and of #define
-        # lines; the name of a variable never takes part.
+        # a probe only works inside an #if. what an #if works out is made of its own line and #define lines; a
+        # variable's name never takes part.
         self.assertIsNone(why({"main.c": ROBIN_HOOD, "other.h": "int __has_;\nint include;\n"}))
         self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.c": "int _ = 0;\nint has;\nint include;\n"}))
         self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.c": "#ifdef __has_\n#endif\n#undef include\n"}))
@@ -226,14 +226,14 @@ class TheProbeRule(unittest.TestCase):
                 self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "other.cpp": hidden}))
 
     def test_a_lone_underscore_that_is_pasted_keeps_the_old_rule(self):
-        # utf8.h's tests have `#define UTF8_TEST_NAME3(set, name) set##_##name`. With `has` and `include`
-        # on such lines too, `_`, `_`, `has`, `_`, `include` spells a probe.
+        # utf8.h's tests have `#define UTF8_TEST_NAME3(set, name) set##_##name`. with `has` and `include` on such
+        # lines too, `_`, `_`, `has`, `_`, `include` spells a probe.
         pasted = "#define NAME3(set, name) set##_##name\n"
         self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "test.h": pasted + "#define H has\n#define I include\n"}))
         self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.h": pasted + "#define H has\n"}), "no `include`")
 
     def test_a_macros_own_parameter_is_no_piece(self):
-        # frozen: `#define FROZEN_THROW_OR_ABORT(_) std::abort()`. The `_` stands for what it is handed.
+        # frozen: `#define FROZEN_THROW_OR_ABORT(_) std::abort()`. the `_` stands for what it's handed.
         more = "#define H has\n#define I include\n"
         self.assertIsNone(why({"main.c": ROBIN_HOOD, "f.h": "#define THROW_OR_ABORT(_) abort()\n" + more}))
         self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "f.h": "#define THROW_OR_ABORT (_) abort()\n" + more}))
@@ -272,7 +272,7 @@ class ThePragmaRule(unittest.TestCase):
                 self.assertIn(PRAGMA, why({"main.c": PASTE + DIAGNOSTIC + MAIN, "other.h": pieces + "\n"}))
 
     def test_the_two_rules_are_judged_apart(self):
-        # Pieces of a probe do not refuse a file for its pragma, and the other way round.
+        # pieces of a probe don't refuse a file for its pragma, and the other way round.
         probe_pieces = {"other.h": "#define A __has_\n#define B include\n"}
         self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, **probe_pieces}))
         self.assertIsNone(why({"main.c": PASTE + DIAGNOSTIC + MAIN, **probe_pieces}))
@@ -287,7 +287,7 @@ class ThePragmaRule(unittest.TestCase):
 
 
 class ThroughTheAnalysis(unittest.TestCase):
-    """The same, the way the analysis asks: only a Clang that keeps to its list of folders gets the new rule."""
+    """same, the way the analysis asks: only a Clang that sticks to its list of folders gets the new rule."""
 
     def refusals(self, files, told):
         raw = {n: text.encode() for n, text in files.items()}
