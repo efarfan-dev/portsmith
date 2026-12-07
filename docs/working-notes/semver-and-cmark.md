@@ -44,6 +44,11 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_semver_an
   start; a condition on another list, a name the project sets itself, a package that is fetched or has another
   name, and an `OR` are not taken for it.
 - **6 faults planted, one at a time; all 6 made a self-test fail.**
+- **Every other plan is the same.** All 49 libraries we keep for this (39 trial, 10 fresh) planned for ARM64 Linux
+  and Windows x64 with `main` and with this branch: 94 of 98 plans are the same byte for byte. The four that
+  changed are semver's and cmark's, now ready. Ready plans: 29 to 31 (ARM64), 30 to 32 (Windows).
+- Saved checks: two copied workspaces read the same with `main` and with this branch.
+- Full self-tests: 1,873 OK (4 skipped).
 
 ## What is not proven
 
