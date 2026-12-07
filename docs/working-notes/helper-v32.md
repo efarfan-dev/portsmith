@@ -1,0 +1,74 @@
+# Build helper v32: C90 code
+
+Branch `claude/helper-v32`, on top of [build helper v31](helper-v31.md), the short-comments branch and the
+cleanup branch (7 December 2026).
+
+## Why
+
+zip (kuba--/zip), one of the ten libraries we had never seen, stopped at its plan:
+
+```
+Unsupported language standard.
+```
+
+Two things were in the way:
+
+- **The helper's list of standards.** Its top `CMakeLists.txt` says `set(CMAKE_C_STANDARD 90)`. The plan writes
+  that down as `c90`, and every helper up to v31 takes only `c99`, `c11` and `c17`.
+- **Which file the plan read it from.** `fuzz/CMakeLists.txt` says `set(CMAKE_C_STANDARD 23)`. That folder is
+  added only when `ZIP_BUILD_FUZZ` is on, and it is off. The plan read every build file and kept the last
+  value it saw, so zip's plan said `c23`.
+
+## What changed
+
+- **v32 takes `c90`.** For a CMake project the standard is the project's own: nothing of ours repeats it on a
+  command line, and the helper only checks it. For a project with no build system it becomes `-std=c90`.
+- **The top build file's own setting wins.** When the build root's `CMakeLists.txt` sets the standard, that
+  value is the plan's. When it doesn't, the plan reads the others as before. The same goes for the C++
+  standard.
+- **Nothing else.** `c89`, `c23`, `gnu90` and the rest are still refused, by both sides.
+
+## The release
+
+- The helper is `native-c90-v32`.
+- v31 is archived exactly as it was installed (`worker_versions/worker_linux_32_bit_v31.zip`; all seven files
+  match the fingerprints v31 was published with).
+- **One limit is new:** `c_standards` (4). No command changed for any kind of project on any platform: a
+  self-test compares every command of every fixture, platform and phase with v31's.
+- One file of the helper changed: `backend/app/project_ci.py`.
+- A request made for v31 keeps its limits and cannot be for C90 code. A workspace on v31 goes on working;
+  a check of C90 code tells the person, before anything is sent: "Your build helper is too old to build C90
+  code. Update it in Settings."
+
+## What stays as it was
+
+- **Every other plan.** We planned all 39 trial libraries for Linux ARM64 and for Windows x64 with `main` and
+  with this branch: 76 of the 78 plans are the same byte for byte (ids made fresh at each import left out).
+  The two that changed are zip's, which is now ready for review (C90, 11 checks).
+- **A saved result reads as it did.** Not measured yet on this branch (see below).
+
+## How to check it
+
+```sh
+PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v32
+```
+
+## What is proven
+
+- **21 new self-tests** (`tests/test_helper_v32.py`): the release (v32 new, v31 an archive, one limit new,
+  the helper's tables the same as the app's, no command changed anywhere, one file changed, a v31 request
+  still reads and the new helper doesn't run it); the standards (v31 refuses `c90`, both sides of v32 take
+  it, ten other spellings refused by both, a request with v31's limits can't be for C90, a CMake project is
+  never told its standard, a direct build gets `-std=c90` and the helper makes the same commands); the
+  helper's own code runs a C90 request; the plan (zip's shape, no top setting, top wins, last top setting
+  wins, C++ the same, C23 still refused in words); who has to update (C90 on v31 is told to update and
+  can't start; nobody updates for another standard or for picked tests; on v32 nothing is asked).
+- **16 faults planted, one at a time; all 16 made a self-test fail.** The two in the helper itself (its
+  list without `c90`, its gate gone) are caught by the fingerprint check, since the helper accepts only
+  requests with its own limits and such a request never reaches its gate.
+
+## What is not proven
+
+- **No real build yet.** zip has not been built on GitHub's machines with v32. Until it is, "zip plans" is
+  all we can say, not "zip checks".
+- **Saved checks, full self-tests, Python 3.9:** to be run before the pull request.

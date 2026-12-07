@@ -19,7 +19,7 @@ import mission_control_next.github.wire as wire
 
 
 # older releases that still run new checks, and what each can't do on top of the one after it:
-# v30 no 32-bit Linux. v29 no valgrind on Linux. v28 knows its Mac folder by one name only, so no
+# v31 no C90. v30 no 32-bit Linux. v29 no valgrind on Linux. v28 knows its Mac folder by one name only, so no
 # CTest library to a Mac. v27 counts a CMake-started test as a difference, stops on non-UTF-8 output.
 # v26 stops on Windows when CTest's results aren't in the machine's encoding, and its LLVM step stops
 # at a file the build doesn't compile. v25 can't put the build's library folders on a Windows path.
@@ -27,6 +27,7 @@ import mission_control_next.github.wire as wire
 # passing test's output. v21 refuses only Xcode-only required packages, keeps every build file or
 # stops, stops a chatty analysis step. v19 also refuses a required package behind an off switch.
 # v18b refuses those too, smaller limits, up to ten chosen tests.
+V31 = "native-linux-32-bit-v31"
 V30 = "native-linux-tools-v30"
 V29 = "native-mac-folder-one-place-v29"
 V28 = "native-cmake-one-place-v28"
@@ -40,6 +41,7 @@ V21 = "native-more-projects-v21"
 V19 = "native-larger-projects-v19"
 V18B = "native-runtime-evidence-v18b"
 ARCHIVES = {
+    V31: "worker_linux_32_bit_v31.zip",
     V30: "worker_linux_tools_v30.zip",
     V29: "worker_mac_folder_one_place_v29.zip",
     V28: "worker_cmake_one_place_v28.zip",

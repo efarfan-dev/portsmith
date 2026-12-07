@@ -506,16 +506,21 @@ def _note_missing_build_details(
             missing.append(
                 "Select the existing CMake executable target and build-relative executable path explicitly; multiple or no literal targets were detected."
             )
-        # respect the project's declared standards.
-        for setting in report["build"]["settings"]:
-            value = setting.get("value")
-            if (
-                setting.get("variable") in ("CMAKE_C_STANDARD", "CMAKE_CXX_STANDARD")
-                and isinstance(value, list)
-                and len(value) == 1
-            ):
-                key = "c_standard" if setting["variable"] == "CMAKE_C_STANDARD" else "cxx_standard"
-                config["build"][key] = ("c" if key == "c_standard" else "c++") + value[0]
+        # respect the project's declared standards. the top build file's own setting wins over one in a
+        # folder the build may never read: zip says C90 at the top and C23 in fuzz/, behind an off switch.
+        top = "CMakeLists.txt" if root == "." else root + "/CMakeLists.txt"
+        for variable, key, prefix in (
+            ("CMAKE_C_STANDARD", "c_standard", "c"),
+            ("CMAKE_CXX_STANDARD", "cxx_standard", "c++"),
+        ):
+            rows = [
+                s
+                for s in report["build"]["settings"]
+                if s.get("variable") == variable and isinstance(s.get("value"), list) and len(s["value"]) == 1
+            ]
+            rows = [s for s in rows if s.get("path") == top] or rows
+            if rows:
+                config["build"][key] = prefix + rows[-1]["value"][0]
         for key in ("build", "dependencies", "sanitizers"):
             if key in options:
                 if key == "build":

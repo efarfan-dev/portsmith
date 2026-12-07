@@ -52,6 +52,16 @@ LINUX, ARM, WINDOWS, MAC, NARROW = (
 LIST = ["sudo", "apt-get", "update"]
 INSTALL = ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "gcc-multilib", "g++-multilib"]
 TARGET = "--target=i686-linux-gnu"
+# v31's files as installed in the build repo on 6 Dec 2026, archived when v32 was written.
+INSTALLED_V31 = {
+    ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
+    "backend/app/project_ci.py": "0d7058850ef91fbb11d090a7d48c5f000c1c16b9f2305023a03eb0625634b5d4",
+    "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
+    "backend/app/project_suite.py": "448f79ec93f6f6a49481d097dcbe0ba8ba9f672e777b89fe2e7d9658b5b19438",
+    "backend/app/worker_data.py": "dafbdbe5affdb5cf0a65cdd98a3df558270990a2790e4fb87b4de6e62f1e5c52",
+    "tools/ci/project_execution.py": "80a038998d5a0a3585eccf5b0e4d138ea538c7dfb7dbfcf393cc196ced3549d2",
+    "tools/ci/project_process.py": "12dfbd9703d668d9be8e621b5ac5cd06273f8110d8aae9f32fd9da18d5eff70e",
+}
 CLANG = shutil.which("clang")
 
 
@@ -71,19 +81,29 @@ def as_64_bit(commands):
 
 
 class TheRelease(unittest.TestCase):
-    def test_v31_is_new_and_v30_is_an_archive(self):
-        self.assertEqual(wire.WORKER_RELEASE, V31)
-        self.assertNotIn(V31, worker.ARCHIVES)
-        self.assertIn(V30, worker.ARCHIVES)
-        self.assertEqual(released(V30).WORKER_RELEASE, V30)
-        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
-            self.assertEqual(module.ci.WORKER_RELEASE, V31)
+    def test_v31_and_v30_are_archives_and_v31_is_kept_exactly_as_it_was_installed(self):
+        """when this was written v31 was the newest helper. v32 came after, so v31 is an archive too."""
+        from mission_control_next.storage.identities import sha256
 
-    def test_one_limit_is_new_and_the_helper_has_the_same_tables_as_the_app(self):
-        before = released(V30).LIMITS
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in before}, before, "no limit of v30 changed")
-        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k not in before}, dict(linux_32_bit=1))
+        self.assertIn(V31, worker.ARCHIVES)
+        self.assertIn(V30, worker.ARCHIVES)
+        self.assertEqual(released(V31).WORKER_RELEASE, V31)
+        self.assertEqual(released(V30).WORKER_RELEASE, V30)
+        files = worker.bundle("owner/repo", release=V31)
+        files["backend/app/project_ci.py"] = files["backend/app/project_ci.py"].replace(
+            b"owner/repo", b"__EXECUTION_REPOSITORY__"
+        )
+        self.assertEqual({name: sha256(raw) for name, raw in files.items()}, INSTALLED_V31)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            self.assertEqual(module.ci.WORKER_RELEASE, wire.WORKER_RELEASE)
+
+    def test_one_limit_was_new_and_the_helper_has_the_same_tables_as_the_app(self):
+        before, with_v31 = released(V30).LIMITS, released(V31).LIMITS
+        self.assertEqual({k: v for k, v in with_v31.items() if k in before}, before, "no limit of v30 changed")
+        self.assertEqual({k: v for k, v in with_v31.items() if k not in before}, dict(linux_32_bit=1))
+        self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in with_v31}, with_v31, "nor since")
         self.assertIn(before, wire.EARLIER_LIMITS, "a request made for v30 is still known")
+        self.assertIn(with_v31, wire.EARLIER_LIMITS, "and one made for v31")
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             for table in ("LIMITS", "PLATFORMS", "RUNNERS", "TRIPLES", "BUILT_ON"):
                 self.assertEqual(getattr(module.ci, table), getattr(wire, table), table)
@@ -303,7 +323,7 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
         self.assertIn("configure", [name for name, _ in ran[2:]])
         self.assertTrue(all(stage["state"] == "passed" for stage in report["response"]["stages"]))
         self.assertEqual(report["response"]["platform"], NARROW)
-        self.assertEqual(report["environment"]["worker_release"], V31)
+        self.assertEqual(report["environment"]["worker_release"], wire.WORKER_RELEASE)
 
     def test_nothing_is_installed_for_a_64_bit_build(self):
         ran, report = self.carried_out(LINUX)
