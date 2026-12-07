@@ -1,5 +1,5 @@
-/* Formats saved records for Workspace evidence and the shared details controls. */
-// Human-readable record detail. Code, commands and streams retain exact text.
+/* readable saved records for Workspace evidence and the shared details controls. */
+// readable record detail. code, commands and streams keep their exact text.
 const titles = {
   argv: "Command",
   stdin: "Standard input",

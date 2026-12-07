@@ -1,4 +1,4 @@
-/* Loads the Projects library, run history, usage, and project actions. */
+/* the Projects library, run history, usage and project actions. */
 import { icon } from "../shared/icons.js";
 import { createRunUsage } from "../workbench/run-usage.js";
 import { environmentName } from "../shared/environments.js";
@@ -124,8 +124,8 @@ function applySearch() {
   pager.hidden=!matches.length;
   pages=[];
   if (matches.length) {
-    // A page holds as many rows as fit down to the foot of the side rail, so the list ends level
-    // with the rail's last button instead of stopping at six rows with the page half empty.
+    // a page holds as many rows as fit down to the foot of the side rail, so the list ends level with the
+    // rail's last button instead of six rows and half a page empty.
     const first=matches[0].getBoundingClientRect();
     const rail=document.querySelector(".app-rail");
     const floor=rail ? rail.getBoundingClientRect().bottom : document.documentElement.clientHeight - 12;
@@ -206,8 +206,10 @@ function render(){
       remove.title = "Delete " + row.name;
       remove.append(icon("trash"));
       entry.append(remove);
-      /* A saved project or a draft can be renamed. Only its name changes: everything else points to
-         it by its ID, so its runs and reports still open. A run in Run history keeps the name it had. */
+      /*
+       * saved projects and drafts can be renamed. only the name changes: everything else points at it by id,
+       * so its runs and reports still open. a run in Run history keeps the name it had.
+       */
       if (section !== "history") {
         const rename = button("", opener => renameProject(section, row, opener), "rename-project");
         rename.setAttribute("aria-label", "Rename " + row.name);

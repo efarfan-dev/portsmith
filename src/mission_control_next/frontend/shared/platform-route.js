@@ -1,4 +1,4 @@
-/* Shows the selected original and target platforms in Workbench and Workspace. */
+/* picked original and target platforms, in Workbench and Workspace. */
 import { el } from "./ui.js";
 
 export function renderPlatformRoute(host, original, target) {

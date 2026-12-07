@@ -1,5 +1,5 @@
-/* Keeps the older Workspace layout module URL available for existing clients. */
-// Stable legacy module URL. Page controllers now own layout; no old listeners run.
+/* keeps the older Workspace layout module URL working. */
+// old module URL kept. page controllers own layout now; no old listeners run.
 export function composition(model) {
   if (
     !model ||

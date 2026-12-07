@@ -1,5 +1,5 @@
-/* Presents platform choices and labels for setup and run views. */
-// Choose supported OS/CPU pairs without guessing an original platform.
+/* platform choices and labels for setup and run views. */
+// pick supported OS/CPU pairs without guessing the original platform.
 export function platformId(profiles, os, cpu) {
   return (
     Object.entries(profiles).find(
@@ -26,7 +26,7 @@ export function environmentName(id, profiles) {
   const p = profiles[id];
   return p ? osName(p.os) + " " + cpuName(p.cpu, p.os) : id === "unknown" ? "Original unspecified" : id;
 }
-// Targets that can be analysed and compiled for but have no machine to run the tests on.
+// targets we can analyze and compile for, with no machine to run tests on.
 let analysisOnly = [];
 export function setAnalysisOnly(ids) {
   analysisOnly = ids || [];
@@ -65,8 +65,8 @@ export function mountEnvironment(
     osName,
   );
   os.value = selection.os || "";
-  // A target with no machine to run its tests says so in the list. The chosen one shows its plain
-  // name, which fits the closed box; the page says "analysis only" beside it instead.
+  // a target with no test machine says so in the list. the picked one shows its plain name, which fits the
+  // closed box; the page says "analysis only" beside it instead.
   const label = () => {
     for (const option of cpu.options)
       if (option.value)

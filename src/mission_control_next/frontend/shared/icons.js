@@ -1,5 +1,5 @@
-/* Supplies the line icons for controls and readouts across Portsmith pages. */
-// One authored 20px line-icon family.
+/* line icons for controls and readouts across pages. */
+// one 20px line-icon family.
 const paths = {
   speaker: "M2 8h4l4-4v12l-4-4H2zM13 7a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12",
   pencil: "m3 13 9-9 4 4-9 9-5 1zM10 6l4 4",
@@ -32,7 +32,7 @@ const paths = {
   expand: "M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4",
   check: "M4 10l4 4 8-8",
 };
-// The rail glyphs have independently moving parts. Other icons use one stroke.
+// the rail glyphs have parts that move on their own. other icons use one stroke.
 const railGlyphs = {
   "rail-create": '<path d="M10 3.5v13"/><path d="M3.5 10h13"/>',
   "rail-projects": '<path d="M2 15.5V5a1 1 0 0 1 1-1h4.5L10 6.5h6.5a1 1 0 0 1 1 1V9"/><path class="folder-lid" d="M2.3 9h15.8l-1.5 7H3.8z"/>',

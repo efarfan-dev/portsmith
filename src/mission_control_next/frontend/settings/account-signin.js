@@ -1,4 +1,4 @@
-/* Tracks the pending provider sign-in shown on Settings. */
+/* the pending provider sign-in on Settings. */
 import * as api from "../shared/api-client.js";
 import { button, el, link } from "../shared/ui.js";
 
@@ -14,7 +14,7 @@ export function savedAttempt(provider, id) {
     if (id === undefined) return sessionStorage.getItem(key);
     if (id) sessionStorage.setItem(key, id);
     else sessionStorage.removeItem(key);
-  } catch { /* The current attempt also works without browser storage. */ }
+  } catch { /* the current attempt works without browser storage too. */ }
 }
 
 function externalLink(label, url) {

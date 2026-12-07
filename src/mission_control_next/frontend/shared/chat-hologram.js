@@ -1,4 +1,4 @@
-/* Draws the canvas projection used by the shared explanation chat. */
+/* the canvas projection for the shared explanation chat. */
 const circle = Math.PI * 2;
 
 export function mountHologram(canvas, paint = paintProjection) {
@@ -104,7 +104,7 @@ function dial(c,x,y,r,t,energy){
     ellipse(c,x,y,r*.82,r*.82,0,-a+.1,-a+.8,"#4ba7c19e",2.2+energy);
   }
 }
-// Three paired transmission lines link the projection to the glass perimeter.
+// three paired lines link the projection to the glass edge.
 function projectionTraces(c,w,h,x,y,r,t,energy) {
   const reach = Math.min(w*.20,r*1.22);
   for (let i=0;i<3;i++) {

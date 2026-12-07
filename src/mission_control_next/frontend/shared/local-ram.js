@@ -1,4 +1,4 @@
-/* Shows the local RAM reading on Workbench and in the shared usage dialog. */
+/* local RAM reading on Workbench and in the usage dialog. */
 import { get } from "./api-client.js";
 import { icon } from "./icons.js";
 import { el } from "./ui.js";

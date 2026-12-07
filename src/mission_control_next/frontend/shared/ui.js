@@ -1,4 +1,4 @@
-/* Supplies DOM elements, controls, and status helpers for all app pages. */
+/* DOM elements, controls and status helpers for every page. */
 import { readable, present } from "./readable.js";
 export const $ = (selector) => document.querySelector(selector);
 export function el(tag, text, cls) {
@@ -25,7 +25,7 @@ export function link(text, url) {
   a.href = url;
   return a;
 }
-/* How long a confirmation stays before it leaves on its own. */
+/* how long a confirmation stays before leaving on its own. */
 export const NOTICE_SECONDS = 5;
 let noticeTimer = 0;
 export function notice(message, error = false, { keep = error } = {}) {
@@ -34,13 +34,15 @@ export function notice(message, error = false, { keep = error } = {}) {
   box.classList.remove("notice-leaving");
   box.hidden = false;
   box.classList.toggle("error", error);
-  // A failure interrupts (screen readers announce it at once); a confirmation waits its turn.
+  // a failure interrupts (screen readers say it at once); a confirmation waits its turn.
   box.setAttribute("role", error ? "alert" : "status");
   box.setAttribute("aria-live", error ? "assertive" : "polite");
   box.textContent = message;
-  /* A confirmation leaves after a few seconds, but not while the pointer or the keyboard is on it,
-     so it can be read to the end. A failure, or a warning given `keep`, stays until it is closed
-     or replaced. It fades out, unless the computer asks for reduced motion. */
+  /*
+   * a confirmation leaves after a few seconds, but not while the pointer or keyboard is on it, so it can
+   * be read to the end. a failure, or a warning given `keep`, stays until closed or replaced. fades out
+   * unless the computer asks for reduced motion.
+   */
   if (!keep) {
     const leave = () => {
       if (box.hidden || box.textContent !== message) return;
@@ -60,7 +62,7 @@ export function notice(message, error = false, { keep = error } = {}) {
     };
     noticeTimer = setTimeout(leave, NOTICE_SECONDS * 1000);
   }
-  // A recovered background read must not erase a newer user-facing message.
+  // a recovered background read mustn't wipe a newer message.
   return () => {
     if (box.textContent === message) box.hidden = true;
   };
@@ -130,7 +132,7 @@ export function dialog(title, { returnFocus = document.activeElement, layout } =
     d.setAttribute("data-closing", "");
     const animation = d.animate([{opacity:1, transform:"translateY(0)"}, {opacity:0, transform:"translateY(4px)"}],
       {duration:110, easing:"ease-in", fill:"forwards"});
-    // A backgrounded WebKit view may suspend the animation before it finishes.
+    // a WebKit view in the background may pause the animation before it ends.
     const fallback = setTimeout(finish, 160);
     function finish() {
       clearTimeout(fallback);

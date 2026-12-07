@@ -1,4 +1,4 @@
-/* Stores the Workbench source-language choice for later visits. */
+/* remembers the Workbench source-language pick. */
 const preferences = new Map();
 function key(journey) { return "portsmith.english-source." + journey; }
 
@@ -13,6 +13,6 @@ export function chooseEnglish(journey, choice) {
   try {
     if (choice) localStorage.setItem(key(journey), JSON.stringify(choice));
     else localStorage.removeItem(key(journey));
-  } catch { /* In-memory selection still applies to this tab. */ }
+  } catch { /* the in-memory pick still applies to this tab. */ }
   document.dispatchEvent(new CustomEvent("source-language", {detail:journey}));
 }

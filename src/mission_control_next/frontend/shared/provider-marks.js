@@ -1,4 +1,4 @@
-/* Supplies account and model brand marks for Settings and Workbench. */
+/* account and model brand marks for Settings and Workbench. */
 /*
  * Brand marks identify their respective products.
  * Codex and Claude: https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg/icons

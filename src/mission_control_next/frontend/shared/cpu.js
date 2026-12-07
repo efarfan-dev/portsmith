@@ -1,4 +1,4 @@
-/* Draws processor and platform connections on New Check and Workbench. */
+/* processor and platform connections on New Check and Workbench. */
 import { el } from "./ui.js";
 import { environmentName } from "./environments.js";
 
@@ -12,7 +12,7 @@ export function processorConnection({stage, run}) {
   return run.status === "queued" ? "queued" : "idle";
 }
 
-// Share the ink filter and die reflection across all processors on the page.
+// share the ink filter and die reflection across all processors on the page.
 function mountProcessorInk() {
   if (document.getElementById("processor-ink")) return;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -30,7 +30,7 @@ function mountProcessorInk() {
 
 let processorNumber = 0;
 
-// Each lead starts at a package pin. Draw the travelling charge on the same copper.
+// each lead starts at a package pin. draw the moving charge on the same copper.
 const outputLeads = [
   "M40 -25h6l13 -13h24l5 -5h12", "M40 -18h11l11 -11h23",
   "M40 -11h16l8 -8h23l6 6h13", "M40 -4h22l5 -5h28",
@@ -40,7 +40,7 @@ const outputLeads = [
   "M24 40v4l8 8h13"
 ];
 
-// The workbench routes the outer leads between these contacts and the lane frame.
+// the workbench routes the outer leads between these contacts and the lane frame.
 function panelProcessor() {
   const print = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   print.setAttribute("class", "panel-processor");

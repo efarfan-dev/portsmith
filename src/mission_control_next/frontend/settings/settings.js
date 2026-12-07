@@ -1,4 +1,4 @@
-/* Renders the Settings page's account, model, and repository controls. */
+/* Settings: account, model and repo controls. */
 import { savedAttempt, signIn } from "./account-signin.js";
 import { openAccountUsage } from "../workbench/run-usage.js";
 import { providerMark } from "../shared/provider-marks.js";
@@ -92,7 +92,7 @@ export async function mountSettingsPage() {
         history.replaceState(history.state,"",item.href); inspect();
       };
       links.set(provider,item);
-      // Keep model accounts together, followed by execution services.
+      // model accounts together, then run services.
       signals.replaceChildren(...["codex","claude","github","actions"].map(id=>links.get(id)).filter(Boolean));
     }
     item.dataset.state = status;

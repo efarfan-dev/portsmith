@@ -1,8 +1,9 @@
-/* Whether the chat shows the weather. To show it, Portsmith asks a public service which city this
-   internet connection is in, then asks open-meteo.com for that city's forecast (web_api/weather.py).
-   Someone who would rather it did not can turn it off in Settings: then the chat never asks.
-   The choice is kept in this browser and starts on. A change made in another tab of this browser
-   arrives as a "storage" event, and is passed on here as "portsmith-weather". */
+/*
+ * does the chat show the weather. to show it we ask a public service which city this connection is in,
+ * then open-meteo.com for that city's forecast (web_api/weather.py). turn it off in Settings and the
+ * chat never asks. kept in this browser, starts on. a change in another tab arrives as a "storage"
+ * event and is passed on as "portsmith-weather".
+ */
 const KEY = "portsmith-weather";
 
 export function weatherOn() {

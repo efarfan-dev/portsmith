@@ -1,4 +1,4 @@
-/* Handles uploads, platform choices, and check creation on New Check. */
+/* uploads, platform picks and making the check, on New Check. */
 import { projectRow, historyRow } from "../projects/library-rows.js";
 import * as api from "../shared/api-client.js";
 import { $, el, link, notice, dialog, platforms, run } from "../shared/ui.js";
@@ -12,10 +12,10 @@ const chip = createCPU();
 const examples = [
   {name:"Thermal Drift", glyph:"sensor", description:"C++ sensor monitor · English", file:"thermal-drift-cpp.zip", original:["windows","x86_64"], target:["linux","arm64"]},
   {name:"Shopping Total", glyph:"receipt", description:"C checkout · Spanish", file:"shopping-total.zip", original:["windows","x86_64"], target:["linux","arm64"]},
-  // A real library, exactly as its authors publish it. Its fault showed on Windows, so it goes the other way.
+  // a real library, exactly as its authors publish it. its fault showed on Windows, so it goes the other way.
   {name:"mio", glyph:"mapped", description:"C++ library · Real bug", file:"mio.zip", original:["linux","x86_64"], target:["windows","x86_64"]},
 ];
-// The example being loaded, and the one whose draft is open: choosing it again makes no second draft.
+// the example being loaded, and the one whose draft is open: picking it again makes no second draft.
 let exampleLoading = null, exampleOpen = null;
 let profiles, draft, generation = 0, uploading = false, opening = false, routeWrites = Promise.resolve();
 const route = () => ({original:$("#original").value, target:$("#target").value});
@@ -98,13 +98,13 @@ function showDraft(view) {
   $("#source-drop").classList.add("source-ready");
   $("#source-help").textContent="";
 }
-/* The open draft can have been deleted, or its check started, in another tab. Then the example is loaded again. */
+/* the open draft may have been deleted, or its check started, in another tab. then load the example again. */
 async function draftStillWaits() {
   try {
     const {drafts}=await api.get("/api/library");
     return drafts.some(item => item.id===draft.project.id && !item.journey);
   } catch {
-    return false;   // loading it again says what is wrong
+    return false;   // loading it again says what's wrong
   }
 }
 async function select(file, example) {
@@ -113,7 +113,7 @@ async function select(file, example) {
     if (uploading && example.file===exampleLoading) return;
     const asked = generation;
     if (!uploading && example.file===exampleOpen && await draftStillWaits()) return;
-    if (opening || asked !== generation) return;   // something else was chosen while we asked
+    if (opening || asked !== generation) return;   // something else got picked while we asked
   }
   const ticket = ++generation;
   exampleLoading = example ? example.file : null;

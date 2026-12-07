@@ -1,4 +1,4 @@
-/* Offers English source preparation and downloads in Workbench. */
+/* English source prep and downloads in the Workbench. */
 import { action } from "./api-client.js";
 import { button, dialog, el, link } from "./ui.js";
 
@@ -16,8 +16,8 @@ export async function prepareEnglish(journey, project, revision) {
   }
   return pending.get(id);
 }
-// The download at the end of a check. The check itself always runs on the project in its original
-// language; an English copy is only made here, when someone asks for it, after the checks finish.
+// the download at the end of a check. the check always runs on the project in its original language;
+// an English copy is only made here, on request, after the checks finish.
 export function sourceDownload(label, run) {
   const original = "/api/journey-artifact?assessment=current&id=" + encodeURIComponent(run.state.downloads.zip);
   const anchor = link(label, original);
