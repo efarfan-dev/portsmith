@@ -1,14 +1,14 @@
-"""Read each file as two computers' compilers would, and report only what is new on the second.
+"""read each file as both computers' compilers would, report only what's new on the second.
 
-A compiler looks at one computer at a time. On the original computer `long` holds 64 bits and the code
-is fine, so it says nothing. On Windows `long` holds 32 bits, and the same line loses half of an
-address. Nobody sees that until the code has been moved.
+a compiler looks at one computer at a time. on the original, `long` is 64 bits and the code is fine,
+so it says nothing. on Windows `long` is 32 bits and the same line loses half an address. nobody sees
+that until the code moves.
 
-So Clang reads each file twice, once as the original computer and once as the target. A message that
-appears only the second time is about the move. One that appears both times is left to the project.
-The system headers of the other computer are not here, so stand_in_headers gives declarations for them.
+so Clang reads each file twice, as the original and as the target. a message only the second time is
+about the move; one both times is the project's own business. the other computer's system headers
+aren't here, so stand_in_headers gives declarations for them.
 
-Clang only reads. Nothing is built, linked or run.
+Clang only reads. nothing built, linked or run.
 """
 
 from bisect import bisect_left
@@ -25,14 +25,14 @@ from mission_control_next.llvm_clang import stand_in_headers as headers
 from mission_control_next.llvm_clang.reported_paths import reported
 
 SECONDS = 15  # for one reading of one file
-SECONDS_FOR_ALL = 45  # no new file is started after this
+SECONDS_FOR_ALL = 45  # no new file starts after this
 OUTPUT = 1048576
 MOST = 40  # findings kept
-READ = 2000  # messages looked at in one reading, and as many saved values: far more than any real file gives
-STAND_INS = 400  # headers a project asks for, beyond the standard ones, that get a stand-in
+READ = 2000  # messages looked at per reading, and as many saved values: way more than any real file gives
+STAND_INS = 400  # headers a project asks for beyond the standard ones that get a stand-in
 RECORD_LINES = 400  # lines looked at for the name after a record that has none of its own
 
-# What Clang is asked about, and what each message means once only the target has it.
+# what we ask Clang about, and what each message means once only the target has it.
 _ADDRESS = "This type is too small for an address on {target}, so part of the address is lost."
 _SHORT = "This value can have 64 bits, and the type it goes into has only 32 on {target}. A large value is cut short."
 _NUMBER = "This number does not fit its type on {target}."
@@ -81,7 +81,7 @@ _QUOTED = re.compile(r'[ \t]*#[ \t]*include[ \t]*"([^"\r\n]+)"')
 _PROBED = re.compile(r"__has_include\s*\(\s*[<\"]([^>\"\r\n]+)[>\"]")
 _BUILTIN = re.compile(r"use of unknown builtin '(__builtin_\w+)'")
 _INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"\r\n]+)[>"]', re.M)
-# Names by which code asks which computer it is on, or how large its types are.
+# names code uses to ask which computer it's on, or how big its types are.
 _ASKS_WHERE = re.compile(
     r"_WIN32|_WIN64|WIN32|_MSC_VER|__MINGW|__CYGWIN__|__linux__|__linux\b|__unix__|__APPLE__|__MACH__|__LP64__|_LP64|"
     r"__aarch64__|__arm|__x86_64__|__amd64__|__i386__|_M_X64|_M_IX86|_M_ARM|__riscv|__SIZEOF_|SIZEOF_|"
@@ -90,7 +90,7 @@ _ASKS_WHERE = re.compile(
 
 
 class Said(NamedTuple):
-    """One message from one reading, at a place in the project."""
+    """one message from one reading, at a place in the project."""
 
     path: str
     line: int
@@ -100,7 +100,7 @@ class Said(NamedTuple):
 
 
 class Reading(NamedTuple):
-    """What one reading of one file gave. `complete` is False when part of the file could not be understood."""
+    """what one reading of one file gave. `complete` False when part of it couldn't be understood."""
 
     said: list[Said]
     saved: list[tuple[str, int, str]]  # (file, line, type) for each value written or read as raw bytes
@@ -108,14 +108,14 @@ class Reading(NamedTuple):
 
 
 class Around(NamedTuple):
-    """What the `#if` lines around one line say."""
+    """what the `#if` lines around one line say."""
 
-    condition: bool  # it is inside an `#if`, and not just inside the usual guard of a header
-    asks_where: bool  # one of them asks which computer this is, or how large its types are
+    condition: bool  # inside an `#if`, not just a header's usual guard
+    asks_where: bool  # one of them asks which computer this is, or how big its types are
 
 
 def around(lines: list[str], wanted: set[int]) -> dict[int, Around]:
-    """What the `#if` lines around each wanted line say. The file is gone through once, however many are wanted."""
+    """what the `#if` lines around each wanted line say. one pass over the file, however many are wanted."""
     found: dict[int, Around] = {}
     blocks: list[Around] = []
     counts = [0, 0]
@@ -151,7 +151,7 @@ def around(lines: list[str], wanted: set[int]) -> dict[int, Around]:
 
 
 def varying(original: dict[str, Any], target: dict[str, Any]) -> re.Pattern[str]:
-    """Matches a type, as Clang writes it, whose size is not the same on these two computers."""
+    """matches a type, as Clang writes it, whose size differs on these two computers."""
     kinds = [r"(?!)"]
     if _bytes("long", original) != _bytes("long", target):
         kinds.append(r"(?<!long )\blong\b(?! (?:long|double))")
@@ -160,29 +160,29 @@ def varying(original: dict[str, Any], target: dict[str, Any]) -> re.Pattern[str]
     if _long_double(original) != _long_double(target):
         kinds.append(r"\blong double\b")
     if _pointer(original) != _pointer(target):
-        # The types that are as wide as a pointer, by the names Clang prints for them.
+        # types as wide as a pointer, by the names Clang prints.
         kinds.append(r"\b(?:s?size_t|ptrdiff_t|u?intptr_t)\b")
     return re.compile("|".join(kinds))
 
 
 def _long_double(computer: dict[str, Any]) -> int:
-    """How many bytes a long double takes."""
+    """bytes in a long double."""
     if _os_cpu(computer) == ("linux", "i686"):
         return 12
     return 8 if computer["os"] == "windows" or (computer["os"], computer["cpu"]) == ("macos", "arm64") else 16
 
 
 def _pointer(computer: dict[str, Any]) -> int:
-    """How many bytes a pointer takes, and `size_t` with it."""
+    """bytes in a pointer, and so `size_t`."""
     return 4 if computer["cpu"] == "i686" else 8
 
 
 def about_the_move(said: Said, original: dict[str, Any], target: dict[str, Any], whole: bool) -> bool:
-    """Whether a new message about sizes or char comes from the move, and not from code read only in part.
+    """is a new size or char message from the move, not from code read only in part?
 
-    One reading can understand more of a file than the other, and then has more to say. So when either
-    was read in part, the message has to name a type that really differs. A value cut short needs a
-    type that got smaller: what fitted in 32 bits before still does when `long` grows to 64.
+    one reading can understand more of a file than the other and then says more. so when either was
+    read in part, the message must name a type that really differs. a value cut short needs a type that
+    got smaller: what fit in 32 bits still does when `long` grows to 64.
     """
     if said.kind not in MEANING:
         return True
@@ -199,7 +199,7 @@ def about_the_move(said: Said, original: dict[str, Any], target: dict[str, Any],
 
 
 def plain_char(computer: dict[str, Any]) -> str:
-    """Whether plain char can be negative on this computer."""
+    """can plain char be negative here?"""
     return "unsigned" if _os_cpu(computer) in (("linux", "arm64"), ("linux", "riscv64")) else "signed"
 
 
@@ -208,7 +208,7 @@ def _os_cpu(computer: dict[str, Any]) -> tuple[str, str]:
 
 
 def _place(named: str, roots: tuple[Path, Path]) -> tuple[Optional[str], Optional[str]]:
-    """(project path, stand-in name) for a file Clang named. Both are None for any other file."""
+    """(project path, stand-in name) for a file Clang named. both None for any other file."""
     path = reported(named, roots)
     root, stand_ins = roots
     if path is None:
@@ -221,7 +221,7 @@ def _place(named: str, roots: tuple[Path, Path]) -> tuple[Optional[str], Optiona
 
 
 def understand(text: str, roots: tuple[Path, Path], texts: dict[str, list[str]], system: str, is_c: bool) -> Reading:
-    """Sort one reading's messages. A message outside the project counts only for where it was included from."""
+    """sort one reading's messages. a message outside the project counts only for where it was included from."""
     said: list[Said] = []
     saved: list[tuple[str, int, str]] = []
     complete = True
@@ -275,10 +275,10 @@ def understand(text: str, roots: tuple[Path, Path], texts: dict[str, list[str]],
     return Reading(said, saved, complete)
 
 
-# ---- Values saved as raw bytes ------------------------------------------------------------------
-# {record: (its size, [(where a field starts, its type, its name)])}
+# ---- values saved as raw bytes ------------------------------------------------------------------
+# {record: (size, [(field offset, type, name)])}
 Layouts = dict[str, tuple[int, list[tuple[int, str, str]]]]
-# Some versions of Clang leave out the first word, and some write `(unnamed struct at ...)`.
+# some Clang versions drop the first word, some write `(unnamed struct at ...)`.
 _RECORD = re.compile(r"^\s*0 \| (?:(?:struct|class|union) )?(\S.*)$")
 _UNNAMED = re.compile(r"\((?:unnamed|anonymous)(?: struct| class| union)? at (.+):(\d+):(\d+)\)$")
 _FIELD = re.compile(r"^\s*(\d+)(?::\d+-\d+)? \|   (\S.*?) (\w+)$")
@@ -286,7 +286,7 @@ _SIZE = re.compile(r"\[sizeof=(\d+)")
 
 
 def layouts(text: str) -> Layouts:
-    """Every record's layout, from Clang's own list. Only its own fields, not those of records inside it."""
+    """every record's layout, from Clang's own list. only its own fields, not nested records'."""
     found: Layouts = {}
     for block in text.split("*** Dumping AST Record Layout"):
         rows = [row for row in block.splitlines() if row.strip()]
@@ -299,7 +299,7 @@ def layouts(text: str) -> Layouts:
 
 
 def pointed_to(written: str) -> str:
-    """The type a pointer points to, from Clang's words: `'record_t *' (aka 'struct record *')` gives `record`."""
+    """the type a pointer points to, from Clang's words: `'record_t *' (aka 'struct record *')` -> `record`."""
     names = re.findall(r"'([^']*)'", written)
     name = re.sub(r"\b(?:const|volatile)\b ?", "", names[-1] if names else "")
     if not name.rstrip().endswith("*"):
@@ -308,7 +308,7 @@ def pointed_to(written: str) -> str:
 
 
 def _named_later(text: str, at: int) -> list[str]:
-    """The names after the closing brace of a record: `typedef struct { ... } item;` gives item."""
+    """names after a record's closing brace: `typedef struct { ... } item;` -> item."""
     start = text.find("{", at)
     depth, end = 1, start + 1
     while start >= 0 and end < len(text) and depth:
@@ -319,7 +319,7 @@ def _named_later(text: str, at: int) -> list[str]:
 
 
 def with_names(found: Layouts, texts: dict[str, list[str]], roots: tuple[Path, Path]) -> Layouts:
-    """The same layouts, where a record that has no name of its own can also be found by its typedef's name."""
+    """same layouts, where an unnamed record can also be found by its typedef name."""
     named = dict(found)
     unnamed = [record for record in found if _UNNAMED.match(record)]
     for record in unnamed[:STAND_INS]:
@@ -336,9 +336,9 @@ def with_names(found: Layouts, texts: dict[str, list[str]], roots: tuple[Path, P
 def first_difference(
     record: str, original: Layouts, target: Layouts, types: re.Pattern[str]
 ) -> Optional[tuple[str, str]]:
-    """(record, field) where two layouts of a record begin to differ, looking inside records it holds.
+    """(record, field) where two layouts of a record start to differ, looking into nested records.
 
-    The field is empty when only the whole differs. None when nothing that matters does.
+    field empty when only the whole differs. None when nothing that matters does.
     """
     for _ in range(8):
         (size, fields), (other_size, other_fields) = original[record], target[record]
@@ -350,8 +350,8 @@ def first_difference(
             return None
         spans = [(b - a, d - c) for a, b, c, d in zip(ends, ends[1:], other_ends, other_ends[1:])]
         held = {field: re.sub(r"^(?:struct|class|union) ", "", field[1]) for field in fields}
-        # A type that varies, or a record inside this one that differs, is the cause. A field that only
-        # takes more room is often the one before it, with a gap after it.
+        # a type that varies, or a nested record that differs, is the cause. a field that just takes more
+        # room is often the one before it, with a gap after.
         causes = [field for field in fields if types.search(field[1])]
         causes += [f for f, kind in held.items() if kind in original and original[kind] != target.get(kind)]
         causes += [field for field, (one, two) in zip(fields, spans) if one != two]
@@ -365,7 +365,7 @@ def first_difference(
 
 
 def _field_line(lines: list[str], record: str, field: str) -> Optional[int]:
-    """Where a field of a record is declared, when the plain text of the file shows it."""
+    """where a record field is declared, when the plain text shows it."""
     text = "\n".join(lines)
     place = _UNNAMED.search(record)
     named = r"\b(?:struct|class|union)\s+%s\b[^;{}]{0,400}\{" % re.escape(record.split("::")[-1])
@@ -385,9 +385,9 @@ def _field_line(lines: list[str], record: str, field: str) -> Optional[int]:
     return text.count("\n", 0, start + found.start()) + 1 if found else None
 
 
-# ---- What can be seen in the text alone ---------------------------------------------------------
+# ---- what the text alone shows ---------------------------------------------------------
 def include_names(texts: dict[str, list[str]], original: str, target: str) -> list[Said]:
-    """Names in `#include "..."` that only the original system can find. Lines under a condition are left alone."""
+    """names in `#include "..."` only the original system can find. lines under a condition are left alone."""
     found: list[Said] = []
     if target == "windows":
         return found
@@ -412,7 +412,7 @@ def include_names(texts: dict[str, list[str]], original: str, target: str) -> li
 
 
 def _describe(said: Said, original: str, target: str) -> str:
-    """One finding in plain words."""
+    """one finding in plain words."""
     names = dict(original=original, target=target)
     if said.kind == "header":
         return "<%s> does not exist on %s. If this file is built there, the build stops at this line." % (
@@ -450,8 +450,9 @@ def _describe(said: Said, original: str, target: str) -> str:
 
 
 class Seen:
-    """What the text of each file shows around the lines that have a message. Each file is gone through once,
-    however many source files include it and however many messages it has."""
+    """what each file's text shows around lines that have a message. one pass per file, however many
+    sources include it and however many messages it has.
+    """
 
     def __init__(self, texts: dict[str, list[str]], said: Iterable[Said]) -> None:
         wanted: dict[str, set[int]] = {}
@@ -462,14 +463,14 @@ class Seen:
                 opened.add(one.path)
         self.near = {path: around(texts.get(path, []), lines) for path, lines in wanted.items()}
         self.both_slashes = {path for path in wanted if any("'\\\\'" in line for line in texts.get(path, []))}
-        # Where a line starts with a closing brace: a function ends there, the way most people write one.
+        # a line starting with a closing brace: a function ends there, the way most people write it.
         self.ends = {
             path: [number for number, line in enumerate(texts.get(path, []), 1) if line.startswith("}")]
             for path in opened
         }
 
     def raw_data_after(self, opened: Said, raw: dict[str, list[int]]) -> Optional[int]:
-        """The line in the same function where data that is not plain text goes through a file, or None."""
+        """the line in the same function where non-text data goes through a file, or None."""
         lines, ends = raw.get(opened.path, []), self.ends[opened.path]
         first, end = bisect_left(lines, opened.line), bisect_left(ends, opened.line)
         if first == len(lines) or end < len(ends) and ends[end] < lines[first]:
@@ -484,7 +485,7 @@ def _kept(
     saved: list[tuple[str, int, str]],
     probed: set[str],
 ) -> Iterable[Said]:
-    """The messages that belong in the report. Code that already asks which computer it is on is left alone."""
+    """messages that belong in the report. code that already asks which computer it's on is left alone."""
     raw: dict[str, list[int]] = {}
     for path, number, kind in sorted(saved):
         if pointed_to(kind) not in ("", "void", "char"):
@@ -524,12 +525,12 @@ def compare(
     reachable: Optional[dict[str, Any]] = None,
     only: Optional[Callable[..., list[str]]] = None,
 ) -> dict[str, Any]:
-    """What the target's compiler would say about these files that the original's would not.
+    """what the target's compiler would say about these files that the original's wouldn't.
 
-    `run`, `opened`, `is_system` and `many` are local_analysis's own: they start Clang with its time and
-    output limits, throw a reading away when it opened a file it may not, tell a system's header from a
-    project's, and read several files at a time. `only` gives the switches that tell Clang no folder exists
-    but the ones it is given (only_these_folders).
+    `run`, `opened`, `is_system`, `many` are local_analysis's: start Clang with its time and output
+    limits, throw a reading away if it opened a file it shouldn't, tell system headers from project
+    ones, read several files at once. `only` = the switches telling Clang no folder exists but the
+    ones it's given (only_these_folders).
     """
     here, there = platform_id(original), platform_id(target)
     report: dict[str, Any] = dict(
@@ -542,13 +543,13 @@ def compare(
         skipped_files=[],
         findings=[],
     )
-    # Split where Clang does. Python's splitlines also splits at a form feed, and the line numbers would differ.
+    # split where Clang does. Python's splitlines also splits at a form feed, and line numbers would drift.
     texts = {name: re.split(r"\r\n|\r|\n", (root / name).read_bytes().decode("utf-8", "replace")) for name in names}
     systems = (original["os"], target["os"])
     asked = {found[2].strip() for lines in texts.values() for found in _INCLUDE.finditer("\n".join(lines))}
-    # A name that one of the project's own files has is never said to be missing, wherever that file is:
-    # libhydrogen has its own windows.h, which includes <windows.h>. With nothing there by that name,
-    # Clang would take the project's file instead, again and again.
+    # a name one of the project's own files has is never called missing, wherever that file is:
+    # libhydrogen has its own windows.h, which includes <windows.h>. with nothing there by that name,
+    # Clang would keep taking the project's file instead.
     tails = {tail for path in texts for tail in _tails(path.casefold())}
     ours = {name for name in asked if name.casefold() in tails}
     probed = {name for lines in texts.values() for line in lines for name in _PROBED.findall(line)}
@@ -569,7 +570,7 @@ def compare(
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(text, encoding="utf-8")
                 except OSError:
-                    continue  # such as a file where another name needs a folder: reading stops at that include
+                    continue  # like a file where another name needs a folder: reading stops at that include
 
         def read(name: str, computer: dict[str, Any], *more: str) -> tuple[bytes, str]:
             folder = top / platform_id(computer)
@@ -602,7 +603,7 @@ def compare(
             return name, (pair, [sizes(name, c) if saves_more else {} for c in (original, target)])
 
         def sizes(name: str, computer: dict[str, Any]) -> dict[str, Any]:
-            """The layout of every record in the file on this computer. Empty when the list is too long."""
+            """layout of every record in the file on this computer. empty when the list is too long."""
             try:
                 listed = layouts(read(name, computer, *_LAYOUTS)[0].decode("utf-8", "replace"))
                 return with_names(listed, texts, (root, top / platform_id(computer)))
@@ -619,10 +620,10 @@ def compare(
             continue
         (before, after), _ = result
         report["checked_files" if before.complete and after.complete else "part_read_files"].append(name)
-        # Compared without their words: the same message can name a type differently on each computer.
+        # compared without their words: the same message can name a type differently per computer.
         already = {said[:4] if said.kind != "header" else said for said in before.said}
-        # A file that stops on every computer says nothing about the move: base64 has one that only asks
-        # which computer it is on.
+        # a file that stops on every computer says nothing about the move: base64 has one that only asks
+        # which computer it's on.
         stopped = {said.path for said in before.said if said.kind == "stop"}
         whole = before.complete and after.complete
         only_there[name] = [
@@ -658,9 +659,9 @@ def _saved_differently(
     target: dict[str, Any],
     looked_at: set[str],
 ) -> Iterable[tuple[Said, str]]:
-    """Values that are saved or read as raw bytes and do not have the same size or layout on both computers.
+    """values saved or read as raw bytes that don't have the same size or layout on both computers.
 
-    Each record that differs is looked for once in the whole project, and at most as many as are listed.
+    each differing record is looked for once in the whole project, at most as many as are listed.
     """
     here, there, types = platform_id(original), platform_id(target), varying(original, target)
     for path, line, written in saved:
@@ -693,13 +694,13 @@ def _saved_differently(
 
 
 def _tails(path: str) -> list[str]:
-    """Every way an include could end in this path: `a/b/c.h` gives `a/b/c.h`, `b/c.h` and `c.h`."""
+    """every way an include could end in this path: `a/b/c.h` -> `a/b/c.h`, `b/c.h`, `c.h`."""
     parts = path.split("/")
     return ["/".join(parts[start:]) for start in range(len(parts))]
 
 
 def _bytes(kind: str, computer: dict[str, Any]) -> int:
-    """How many bytes one of the types that vary takes on this computer."""
+    """bytes one of the varying types takes on this computer."""
     if kind == "long double":
         return _long_double(computer)
     if kind in ("size_t", "ssize_t", "ptrdiff_t", "intptr_t", "uintptr_t"):

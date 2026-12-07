@@ -1,7 +1,7 @@
-"""Isolated trusted libclang reader. No linking, build scripts or code execution.
+"""isolated libclang reader. no linking, no build scripts, nothing run.
 
-C ABI: clang.llvm.org/docs/LibClang.html and clang-c/Index.h. This module runs in
-its own bounded process so a parser crash never terminates the application.
+C ABI: clang.llvm.org/docs/LibClang.html and clang-c/Index.h. runs in its own bounded process,
+so a parser crash never takes the app down.
 """
 
 from typing import Any, Optional
@@ -13,25 +13,25 @@ import sys
 
 
 class Cursor(C.Structure):
-    """Represent a libclang cursor for reading source declarations and references."""
+    """a libclang cursor, for reading declarations and references."""
 
     _fields_ = [("kind", C.c_uint), ("xdata", C.c_int), ("data", C.c_void_p * 3)]
 
 
 class Location(C.Structure):
-    """Represent a libclang source location so findings can be tied to files and offsets."""
+    """a libclang source location, to tie findings to files and offsets."""
 
     _fields_ = [("data", C.c_void_p * 2), ("integer", C.c_uint)]
 
 
 class String(C.Structure):
-    """Represent a libclang string returned by symbol and source queries."""
+    """a libclang string from symbol and source queries."""
 
     _fields_ = [("data", C.c_void_p), ("flags", C.c_uint)]
 
 
 def run(data: dict[str, Any]) -> dict[str, Any]:
-    """Collect declarations, references, and macro uses from the supplied source with libclang."""
+    """declarations, references and macro uses in the given source, via libclang."""
     lib = C.CDLL(data["library"])
 
     def fn(name: str, result: Any, args: list[Any]) -> Any:
@@ -141,7 +141,7 @@ def run(data: dict[str, Any]) -> dict[str, Any]:
                     nonlocal nodes, overflow
                     p = loc(cur)
                     if p is None:
-                        return 1  # Do not walk dependency implementations.
+                        return 1  # don't walk into dependency implementations.
                     nodes += 1
                     if nodes > 20000:
                         overflow = True
