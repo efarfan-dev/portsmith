@@ -1,4 +1,4 @@
-"""Read-only presentation and saved user configuration, shared by every transport."""
+"""read-only display plus saved user settings, shared by every transport."""
 
 from copy import deepcopy
 from pathlib import Path
@@ -25,7 +25,7 @@ def configure(
     target_options: object = None,
     target_memory_gib: Optional[float] = None,
 ) -> dict[str, Any]:
-    """Save approved original and target settings for the selected project revision."""
+    """save approved original and target settings for a revision."""
     view = project_store.open_project(workspace, project, revision)
     if original not in worker_wire.PLATFORMS or target not in worker_wire.PLATFORMS:
         raise ValueError("Select supported OS and CPU environments; equal CPUs are permitted.")
@@ -99,7 +99,7 @@ def configure(
 
 
 def present(workspace: Path, view: dict[str, Any]) -> dict[str, Any]:
-    """Assemble the older workspace view from the project's saved records."""
+    """the older workspace view, from the project's saved records."""
     view = deepcopy(view)
     revision = view["revision"]["id"]
     records = store.records(workspace, revision)
@@ -217,8 +217,8 @@ def present(workspace: Path, view: dict[str, Any]) -> dict[str, Any]:
         cached,
         primary,
     )
-    # Keep state tied to the selected environment and configuration.
-    # Ignore completed results from other targets.
+    # keep state tied to the picked environment and settings.
+    # ignore finished results from other targets.
     selected_next = view["workflow"]["next_action"]
     if primary and primary["kind"] in ("configure", "plan", "plan-analysis"):
         selected_next = (
@@ -311,7 +311,7 @@ def _next_action(
     cached: Optional[dict[str, Any]],
     primary: Optional[dict[str, Any]],
 ) -> Optional[dict[str, Any]]:
-    """The one step the older source screen offers next, chosen from what the project has saved so far."""
+    """the one step the older source screen offers next, from what the project has saved so far."""
     if pending:
         primary = action("Resume saved execution", "resume", dict(plan_id=pending["plan"]["id"], timeout_seconds=0))
     elif not settings.get("original") or not settings.get("target"):

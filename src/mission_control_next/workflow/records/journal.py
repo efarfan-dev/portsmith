@@ -1,4 +1,4 @@
-"""Append-only baseline journal and atomic one-use claims, in the intake DB."""
+"""append-only journal and one-use claims, in the intake database."""
 
 from typing import Any
 from pathlib import Path
@@ -22,16 +22,14 @@ from mission_control_next.storage.database import inspect_database
 from mission_control_next.storage.database import SCHEMA_VERSION
 
 
-# Every read of a saved record re-checks its content against the hash stored beside it. That
-# check rebuilds the record's canonical text and hashes it, and one page refresh reads the same
-# records about fifteen times over, so it was the largest single cost of answering the page.
-# A record never changes once written, so a text that has passed the check is remembered by a
-# fingerprint of that exact text; the same text is not re-checked, and any other text (an
-# altered row included) still gets the full check.
+# every read re-checks a record against its stored hash, which means rebuilding its text and hashing
+# it, and one page refresh reads the same records about fifteen times: the biggest single cost of an
+# answer. records never change, so text that passed is remembered by a fingerprint of that exact text
+# and not checked again. any other text (an altered row too) still gets the full check.
 _VERIFIED: set[Any] = set()
-# While one answer is being built, the same project's records are wanted many times over. This
-# holds them for the length of that one answer only (never between answers), and is emptied the
-# moment anything is written, so a read can never miss a record saved during the same answer.
+# while building one answer the same project's records are wanted over and over. this holds them for
+# that one answer only (never across answers), and empties the moment anything is written, so a read
+# can't miss a record saved during the same answer.
 from contextvars import ContextVar
 
 _read_memo = ContextVar("journal_read_memo", default=None)
@@ -65,10 +63,9 @@ def _record(row: Any) -> Any:
 
 
 def records(workspace: Any, revision: Any) -> Any:
-    """List saved workflow records visible for a project revision."""
-    # Within one answer (see _read_memo) the same revision's records are asked for again and
-    # again; they are read once. Only when no branch scope is active, so visibility is the same
-    # for every caller.
+    """saved workflow records visible for a revision."""
+    # within one answer (_read_memo) the same revision's records get asked for again and again; read
+    # them once. only with no branch scope active, so every caller sees the same.
     memo = _read_memo.get() if scope.active() is None else None
     key = ("revision", str(workspace), revision)
     if memo is not None and key in memo:
@@ -85,7 +82,7 @@ def records(workspace: Any, revision: Any) -> Any:
 
 
 def journey_questions(workspace: Path, identifier: Any, revisions: Any) -> Any:
-    """Keep insertion order across child revisions, including a return to the original."""
+    """keep insertion order across child revisions, including a return to the original."""
     slots = ",".join("?" for _ in revisions)
     with _read_connection(workspace) as connection:
         rows = connection.execute(
@@ -97,7 +94,7 @@ def journey_questions(workspace: Path, identifier: Any, revisions: Any) -> Any:
 
 
 def observed_model(workspace: Path, selection: Any, model: Any) -> Any:
-    """Confirm only a validated local response for this exact account and model."""
+    """confirm only a checked local answer for this exact account and model."""
     if not selection or not model or inspect_database(workspace).get("schema_version") != SCHEMA_VERSION:
         return False
     with _read_connection(workspace) as connection:
@@ -112,7 +109,7 @@ def observed_model(workspace: Path, selection: Any, model: Any) -> Any:
 
 
 def get(workspace: Any, identifier: Any, kind: Any = None) -> Any:
-    """Read a saved record by identity and check its expected kind."""
+    """a saved record by id, checked for the expected kind."""
     with _read_connection(workspace) as connection:
         row = connection.execute("SELECT * FROM baseline_records WHERE id=?", (identifier,)).fetchone()
         if row is None or kind and row["kind"] != kind:
@@ -133,7 +130,7 @@ def append(
     identifier: Any = None,
     blobs: Any = None,
 ) -> Any:
-    """Save a workflow record and any linked evidence with retry-safe identity checks."""
+    """save a workflow record and any linked evidence, safe to retry."""
     memo = _read_memo.get()
     if memo is not None:
         memo.clear()
@@ -270,13 +267,13 @@ def append(
 
 
 def blob(workspace: Path, digest: str) -> Any:
-    """Read and verify the saved bytes associated with an evidence digest."""
+    """read and check the saved bytes of an evidence digest."""
     with _read_connection(workspace) as connection:
         return _blob(connection, digest)
 
 
 def child(workspace: Any, record: Any, kind: Any) -> Any:
-    """Find the saved child of the given kind for a workflow record."""
+    """the saved child of a kind for a workflow record."""
     snapshot = current_read_snapshot(workspace)
     if snapshot is None or scope.active() is not None:
         matches = [

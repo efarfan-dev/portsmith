@@ -1,1 +1,1 @@
-"""Assemble the older Workspace's state and provider comparisons."""
+"""the older Workspace's state and provider comparisons."""

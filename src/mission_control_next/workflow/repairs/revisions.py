@@ -1,4 +1,4 @@
-"""Promote an explicitly accepted Codex candidate to a new immutable revision."""
+"""turn an accepted Codex candidate into a new fixed revision."""
 
 from typing import Any
 from pathlib import Path
@@ -18,9 +18,9 @@ from mission_control_next.storage.database import database_path, database_connec
 from mission_control_next.file_handling.validation import validate_upload
 
 
-# Portsmith used to offer translating a project's source before checking it. That made the check
-# about a renamed copy instead of the person's own code, so it is no longer offered. Translations
-# accepted in the past still open; English is now a reading view, and a download option at the end.
+# we used to offer translating the source before a check. that made the check about a renamed copy
+# instead of your code, so it's gone. old accepted translations still open; English is now a reading
+# view and a download option at the end.
 TRANSLATE_FIRST_RETIRED = (
     "Translating a project before its check is no longer offered. Read it in English from the Files tab, "
     "or choose the English copy when you download the finished project."
@@ -28,7 +28,7 @@ TRANSLATE_FIRST_RETIRED = (
 
 
 def promotion(workspace: Any, revision: Any) -> Any:
-    """Find the proposal acceptance record that created a source revision."""
+    """the proposal acceptance that created a revision."""
     values = [r for r in store.records(workspace, revision) if r["kind"] == "source-promotion"]
     if len(values) > 1:
         raise project_store.IntegrityError("Multiple source promotions identify this revision.")
@@ -36,7 +36,7 @@ def promotion(workspace: Any, revision: Any) -> Any:
 
 
 def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
-    """Save an approved proposal as a new revision with its original evidence intact."""
+    """save an approved proposal as a new revision, original evidence intact."""
     saved = repair_service.reopen(workspace, identifier)
     proposal, review = saved["proposal"], saved["review"]
     if (
@@ -64,7 +64,7 @@ def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
         if workflow_scope.active()
         else "source-promotion:" + proposal["id"]
     )
-    # Revision, current selection, files, inspection and provenance commit together.
+    # revision, current pick, files, inspection and provenance commit together.
     with database_connection(database_path(workspace)) as connection:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys=ON")
@@ -178,7 +178,7 @@ def promote(workspace: Any, identifier: Any, approved_hash: Any) -> Any:
 
 
 def reopen(workspace: Any, project: str, revision: Any) -> Any:
-    """Read a promoted source revision and verify its saved provenance."""
+    """read a promoted revision, check its saved provenance."""
     view, files, _ = project_store._load(workspace, project, revision)
     record = promotion(workspace, revision)
     if not record:
@@ -211,7 +211,7 @@ def reopen(workspace: Any, project: str, revision: Any) -> Any:
 
 
 def journey_translation(workspace: Path, root: Any) -> Any:
-    """Return the reviewed source diff and links for the bound English child."""
+    """the reviewed source diff and links of the English child."""
     doc = root["document"]
     if not doc.get("translation_review"):
         raise ValueError("This workbench has no accepted translation.")
@@ -225,7 +225,7 @@ def journey_translation(workspace: Path, root: Any) -> Any:
 
 
 def comparison_revision(workspace: Any, project: str, revision: Any) -> Any:
-    """Original reference for a translation chain; never freeze translated output as an oracle."""
+    """original reference for a translation chain; never freeze translated output as the expected answer."""
     for _ in range(16):
         view = project_store.open_project(workspace, project, revision)
         record = promotion(workspace, revision)
@@ -240,7 +240,7 @@ def comparison_revision(workspace: Any, project: str, revision: Any) -> Any:
 
 
 def accepted_ancestor(workspace: Path, project: str, revision: Any, ancestor: Any) -> Any:
-    """Find the accepted source ancestor within the revision verification bound."""
+    """the accepted source ancestor, within the verification limit."""
     for _ in range(16):
         if revision == ancestor:
             return True
@@ -252,10 +252,10 @@ def accepted_ancestor(workspace: Path, project: str, revision: Any, ancestor: An
 
 
 def save_candidate(workspace: Path, root: dict, proposal: dict, decision: dict) -> dict:
-    """Atomic exact accepted child for the optional-testing controller.
+    """the exact accepted child for the optional-testing controller, saved in one go.
 
-    Runtime evidence is deliberately absent. Provider branches retain their own
-    child identity; creating this child cannot grant another branch approval.
+    no run evidence on purpose. provider branches keep their own child identity; making this one
+    can't give another branch approval.
     """
     request = store.get(workspace, proposal["request_id"], "repair-request")
     response = store.child(workspace, request, "repair-response")
@@ -349,6 +349,6 @@ def save_candidate(workspace: Path, root: dict, proposal: dict, decision: dict) 
                         created,
                     ),
                 )
-                # Branch selection lives in the journey. The project pointer stays
-                # on its original source so parallel providers cannot overwrite it.
+                # branch choice lives in the journey. the project pointer stays on its original source so parallel
+                # providers can't overwrite it.
     return project_store.open_project(workspace, project, revision)

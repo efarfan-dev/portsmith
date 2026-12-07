@@ -1,4 +1,4 @@
-"""Branch-scoped accounting. Read local receipts without contacting a provider."""
+"""per-branch accounting from local receipts. contacts no provider."""
 
 from datetime import datetime, timezone
 import json
@@ -13,7 +13,7 @@ from mission_control_next.storage.project_store import _read_connection
 
 
 def _requests(con: sqlite3.Connection, identifier: str, end: Optional[str]) -> list[Sequence[Any]]:
-    # Extract metering fields only. Response documents can contain source or raw model output.
+    # metering fields only: answer documents can hold source or raw model output.
     rows = con.execute(
         """
         WITH requests AS (
@@ -65,7 +65,7 @@ def snapshot(
     *,
     bindings: Optional[list[tuple[str, str, Optional[str], Optional[str], str]]] = None,
 ) -> dict[str, Any]:
-    """Summarize the saved timing, usage, and costs attributable to a guided check."""
+    """saved timing, usage and costs of a guided check."""
     root = con.execute(
         "SELECT created_at_utc,json_extract(document_json,'$.provider') "
         "FROM baseline_records WHERE id=? AND kind='journey'",
@@ -124,7 +124,7 @@ def snapshot(
             and (not complete or counts["input_tokens"] is None or counts["output_tokens"] is None)
         )
         if partial and counts["tokens"] is None:
-            # Partial usage requires a saved metering object.
+            # partial usage needs a saved metering object.
             partial_metering = cast(dict[str, Any], metering)
             parts = [
                 count(partial_metering.get(k))
@@ -167,13 +167,13 @@ def snapshot(
 
 
 def local(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Read locally recorded usage and timing for a guided check."""
+    """locally recorded usage and timing of a guided check."""
     with _read_connection(workspace) as con:
         return snapshot(con, identifier)
 
 
 def read_provider(workspace: Path, provider: str, journey_id: Optional[str] = None) -> dict[str, Any]:
-    """Read provider account usage separately from the current guided check."""
+    """provider account usage, apart from the current check."""
     if provider not in ("codex", "claude"):
         raise ValueError("Select a supported provider.")
     selected = settings.load(workspace).get(provider) or {}
@@ -221,7 +221,7 @@ def read_provider(workspace: Path, provider: str, journey_id: Optional[str] = No
                         key="provider-credit-receipt:" + rid,
                     )
             if matches and response["receipts"]:
-                # Matches can only come from the snapshot of a selected journey.
+                # matches can only come from a picked journey's snapshot.
                 result["run_metrics"] = local(workspace, cast(str, journey_id))
         if settings.load(workspace).get(provider) != selected:
             return dict(result, state="disconnected", allowance=None)

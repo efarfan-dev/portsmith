@@ -1,4 +1,4 @@
-"""Review, one-use dispatch, reconciliation, evidence import and frozen reopening."""
+"""review, one-use dispatch, catching up, evidence import and frozen reopening."""
 
 from typing import Any
 from pathlib import Path
@@ -16,16 +16,15 @@ from mission_control_next.baseline_creation.real_projects import stays_behind
 
 
 def _not_accounted_for(value: Any, files: Any) -> set[str]:
-    """The saved files a plan neither sends nor says it leaves behind, and any it sends that were never saved.
+    """saved files a plan neither sends nor says it leaves behind, plus any it sends that were never saved.
 
-    A plan sends every file of the project except hidden and settings files, which stay behind and
-    are listed in its `left_out`. Listing a file is not enough: it must also be one the rule
-    itself leaves behind, from its name or from what was saved in it, so a plan cannot drop a source
-    file, or a Conan recipe that asks for packages, by naming it there. A plan made
-    before files were left behind has no list, and must send everything, as it always had to.
+    a plan sends every project file except hidden and settings files, which stay behind and are listed
+    in `left_out`. listing isn't enough: the rule itself must leave it behind, from its name or content,
+    so a plan can't drop a source file, or a recipe that asks for packages, just by naming it there.
+    plans from before files were left behind have no list and must send everything.
     """
     sent = set(value["source_mapping"].values())
-    # Analysis and target plans, and plans saved before a build root could be chosen, name no root.
+    # analysis and target plans, and plans saved before a build root could be picked, name no root.
     root = value.get("build_root") or "."
     prefix = "" if root == "." else root + "/"
     left_behind = {
@@ -80,7 +79,7 @@ def _plan(workspace: Path, identifier: str) -> Any:
         }[plan["kind"]]
     ):
         raise IntegrityError("Plan kind differs from its worker operation.")
-    # Revalidate the saved original tree and the execution overlay every time.
+    # re-check the saved original tree and the run overlay every time.
     from mission_control_next.storage.project_store import _load
 
     view, files, _ = _load(workspace, value["project_id"], value["revision_id"])
@@ -110,7 +109,7 @@ def _plan(workspace: Path, identifier: str) -> Any:
 
 
 def kinds(plan: Any) -> Any:
-    """Identify the journal record kinds associated with a plan's lifecycle."""
+    """journal record kinds in a plan's life."""
     prefix = {"analysis-plan": "analysis-", "build-plan": "build-", "verification-plan": "verification-"}.get(
         plan["kind"], ""
     )
@@ -120,7 +119,7 @@ def kinds(plan: Any) -> Any:
 def summarize(
     plan: Any, report: Any, files: Any, run: Any, *, projection_version: int = 2, workspace: Any = None
 ) -> Any:
-    """Project verified worker evidence into the result appropriate to the plan's phase."""
+    """checked worker evidence -> the result for this plan's phase."""
     failure = report["response"].get("evidence_failure")
     if failure:
         result = original_observations(plan["document"]["request"], report)
@@ -134,7 +133,7 @@ def summarize(
             from mission_control_next.workflow.runs.verification import summarize as verify_summary
             from mission_control_next.workflow.runs.target import validate_binding
 
-            # Raw original artifact is already checked by baseline reopening.
+            # the raw original files are already checked when the baseline reopens.
             baseline, build = validate_binding(workspace, plan)
             original_files = evidence_files(workspace, baseline["plan"]["id"])
             original = wire.decode(original_files["comparison.json"])
@@ -167,7 +166,7 @@ def summarize(
 
 
 def reopen(workspace: Any, plan_id: Any) -> Any:
-    """Recover a saved plan, approval, execution evidence, and result for review."""
+    """a saved plan, approval, run evidence and result, for review."""
     snapshot = current_read_snapshot(workspace) if workflow_scope.active() is None else None
     if snapshot is not None and plan_id in snapshot.completed_plans:
         return deepcopy(snapshot.completed_plans[plan_id])
@@ -311,7 +310,7 @@ def reopen(workspace: Any, plan_id: Any) -> Any:
 
 
 def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, github: Any = None) -> Any:
-    """Submit the approved execution plan or resume its existing attempt."""
+    """send the approved plan, or resume its existing attempt."""
     plan = _plan(workspace, plan_id)
     names = kinds(plan)
     value = plan["document"]
@@ -334,7 +333,7 @@ def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, gi
                 preserved = reopen(workspace, peer["id"])
                 if preserved.get("build", {}).get("succeeded") or preserved.get("verification", {}).get("verified"):
                     return preserved
-    # Saved approvals survive restart; unclaimed requests still expire.
+    # saved approvals survive a restart; unclaimed requests still expire.
     review(workspace, plan_id, approved_hash, actor=actor)
     if store.child(workspace, plan, names["claim"]):
         return reconcile(workspace, plan_id, github=github)
@@ -343,8 +342,8 @@ def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, gi
 
         github = GitHub(workspace, value.get("connection"))
     existing = github.observe(value["request"])
-    # A restored pre-claim backup may still name an already dispatched run.
-    # Expiry forbids a new submission; it must not prevent recovering that run.
+    # a restored pre-claim backup may still name a run already sent. expiry forbids a new send; it
+    # mustn't stop us recovering that run.
     if not existing:
         wire.validate(value["request"], historical=False)
     publication = github.published()
@@ -357,13 +356,13 @@ def execute(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, gi
         key=names["claim"] + ":" + plan_id,
     )
     if created and not existing:
-        # Save the claim first; recover failures without dispatching again.
+        # save the claim first; recover failures without sending again.
         github.dispatch(value["request"])
     return reconcile(workspace, plan_id, github=github, run_id=existing["id"] if existing else None)
 
 
 def review(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any) -> Any:
-    """Record a real exact-scope decision without dispatching or using providers."""
+    """save a real exact-scope decision. sends nothing, calls no provider."""
     plan = _plan(workspace, plan_id)
     names = kinds(plan)
     if approved_hash != plan["document"]["review_sha256"] or not isinstance(actor, str) or not actor.strip():
@@ -380,7 +379,7 @@ def review(workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any) -> 
 
 
 def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any = None) -> Any:
-    """Recover a remote attempt's outcome and record it against the approved plan."""
+    """pick up a remote attempt's outcome and record it against the approved plan."""
     saved = reopen(workspace, plan_id)
     if saved["result"]:
         return saved
@@ -428,9 +427,9 @@ def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any 
     if run["status"] != "completed":
         return reopen(workspace, plan_id)
     evidence = github.collect(plan["document"]["request"], run)
-    github.release(plan["document"]["request"])  # an uploaded request is no longer needed once its run is collected
+    github.release(plan["document"]["request"])  # an uploaded request isn't needed once its run is collected
     if evidence is None:
-        # Missing receipts are infrastructure failures, not source findings.
+        # missing receipts are infrastructure failures, not source findings.
         logs = (
             github.logs(run["id"])
             if hasattr(github, "logs")
@@ -487,7 +486,7 @@ def reconcile(workspace: Path, plan_id: Any, *, github: Any = None, run_id: Any 
 
 
 def project_baselines(workspace: Path, revision: str) -> Any:
-    """Read the saved original-platform baseline runs for a project revision."""
+    """saved original-platform runs of a revision."""
     plans = [r for r in store.records(workspace, revision) if r["kind"] == "plan"]
     return [reopen(workspace, p["id"]) for p in plans]
 
@@ -516,7 +515,7 @@ def _save_error(workspace: Path, saved: Any, error: Any) -> None:
 def start(
     workspace: Path, plan_id: Any, approved_hash: Any, *, actor: Any, wait: bool = True, timeout_seconds: int = 4500
 ) -> Any:
-    """Normal CLI/API operation: execute once, then automatically import evidence."""
+    """normal CLI/API path: run once, then import the evidence."""
     if not 0 <= timeout_seconds <= 4500:
         raise ValueError("Monitor timeout must be 0–4500 seconds.")
     plan = _plan(workspace, plan_id)
@@ -540,7 +539,7 @@ def start(
 def monitor(
     workspace: Path, plan_id: Any, *, timeout_seconds: int = 4500, poll_seconds: int = 10, github: Any = None
 ) -> Any:
-    """Only observe an existing claim. Never dispatch or manufacture approval."""
+    """only watch an existing claim. never send, never make up an approval."""
     import time
 
     if not 0 <= timeout_seconds <= 4500 or not 0 < poll_seconds <= 60:
@@ -561,7 +560,7 @@ def monitor(
 
 
 def evidence_files(workspace: Path, plan_id: Any) -> Any:
-    """List the preserved evidence files for a completed execution plan."""
+    """kept evidence files of a finished plan."""
     saved = reopen(workspace, plan_id)
     if saved["result"] is None:
         raise ValueError("No imported execution evidence yet; approve or resume the saved plan.")
@@ -577,7 +576,7 @@ def evidence_files(workspace: Path, plan_id: Any) -> Any:
 
 
 def read_evidence(workspace: Path, plan_id: Any, path: Any) -> Any:
-    """Read a requested file from the execution's preserved evidence."""
+    """one file from a run's kept evidence."""
     files = evidence_files(workspace, plan_id)
     if path not in files:
         raise ValueError("Evidence member is absent from this exact saved result.")

@@ -1,4 +1,4 @@
-"""Accepted/unchanged target builds and frozen verification via the shared worker."""
+"""target builds (accepted or unchanged source) and frozen verification, through the shared worker."""
 
 from typing import Any
 from pathlib import Path
@@ -33,7 +33,7 @@ def _reference(saved: Any) -> Any:
 
 
 def validate_binding(workspace: Path, plan: Any) -> Any:
-    """Require target execution to match the approved source and baseline evidence."""
+    """a target run must match the approved source and baseline evidence."""
     doc = plan["document"]
     capture = doc["request"]["capture_plan"]
     baseline = execution.reopen(workspace, doc["baseline_plan_id"])
@@ -130,7 +130,7 @@ def validate_binding(workspace: Path, plan: Any) -> Any:
 def prepare_build(
     workspace: Any, project: str, *, analysis_plan: Any, revision: Any = None, renew: bool = False
 ) -> Any:
-    """Save a target build plan linked to the original baseline and Clang analysis."""
+    """save a target build plan tied to the original baseline and Clang analysis."""
     view, files, _ = project_store._load(workspace, project, revision)
     analysis = execution.reopen(workspace, analysis_plan)
     if analysis["plan"]["kind"] != "analysis-plan" or analysis["plan"]["document"]["project_id"] != project:
@@ -166,7 +166,7 @@ def prepare_build(
 
 
 def prepare_verification(workspace: Path, build_plan: Any, *, renew: bool = False) -> Any:
-    """Save verification for the exact target build artifact selected for comparison."""
+    """save verification for the exact target build picked for comparison."""
     identifier = store.get(workspace, build_plan)
     cached = None
     if identifier["kind"] == "cached-build-association":
@@ -297,7 +297,7 @@ def _prepare(
 
 
 def summarize_build(plan: Any, report: Any, files: Any) -> Any:
-    """Explain the target build outcome supported by its recorded worker stages."""
+    """the target build's outcome, from its recorded worker stages."""
     from mission_control_next.llvm_clang.diagnostics import summarize
 
     result = summarize(plan, report, files)
@@ -331,7 +331,7 @@ def summarize_build(plan: Any, report: Any, files: Any) -> Any:
 
 
 def project_targets(workspace: Path, revision: str) -> Any:
-    """Read target build and verification plans saved for the selected revision."""
+    """saved target build and verification plans of a revision."""
     return [
         execution.reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

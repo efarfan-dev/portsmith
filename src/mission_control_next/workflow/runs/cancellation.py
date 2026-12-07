@@ -1,4 +1,4 @@
-"""Exactly reviewed cancellation of one existing run; never dispatch or force-cancel."""
+"""cancel exactly one existing run, as reviewed. never dispatch, never force."""
 
 from typing import Any
 from pathlib import Path
@@ -9,7 +9,7 @@ from mission_control_next.storage.identities import identity
 
 
 def prepare(workspace: Path, plan_id: Any) -> Any:
-    """Show the exact execution and scope the owner would authorize canceling."""
+    """show exactly which run and scope the owner would be canceling."""
     saved = execution.reopen(workspace, plan_id)
     if saved["result"]:
         return dict(ready=False, state="Already terminal; saved result retained")
@@ -56,7 +56,7 @@ def prepare(workspace: Path, plan_id: Any) -> Any:
 
 
 def cancel(workspace: Path, identifier: Any, approved_hash: Any, actor: Any, github: Any = None) -> Any:
-    """Apply an approved cancellation and preserve the observed outcome."""
+    """apply an approved cancel, keep the outcome we saw."""
     review = journal.get(workspace, identifier, "execution-cancel-review")
     scope = review["document"]["scope"]
     if (
