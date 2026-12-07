@@ -1,4 +1,4 @@
-"""Build or zip the current system's private Portsmith bundle."""
+"""build or zip this system's private Portsmith bundle."""
 
 import argparse
 from pathlib import Path
@@ -45,7 +45,7 @@ MAC_LABELS = {"arm64": "Apple silicon", "x86_64": "Intel"}
 
 
 def mac_architecture():
-    """Read the architecture of the Python that will go into this Mac bundle."""
+    """the CPU type of the Python going into this Mac bundle."""
     architecture = platform.machine()
     if architecture not in MAC_ARCHITECTURES:
         raise ValueError(f"Unsupported Mac architecture {architecture}.")
@@ -53,7 +53,7 @@ def mac_architecture():
 
 
 def archive_name(system, architecture=None):
-    """Name the ready-to-run download for the runtime inside it."""
+    """name the ready-to-run download after the runtime inside it."""
     if system == "macOS":
         if architecture not in MAC_ARCHITECTURES:
             raise ValueError("Expected a Mac runtime with one supported architecture.")
@@ -62,13 +62,13 @@ def archive_name(system, architecture=None):
 
 
 def mac_runtime_architecture(bundle):
-    """Read the packaged runtime's Mach-O architecture, independently of the launcher and host."""
+    """the packed runtime's Mach-O CPU type, apart from the launcher and the host."""
     runtime = bundle / ENTRY["macOS"].with_name("Portsmith-runtime")
     return subprocess.check_output(["/usr/bin/lipo", "-archs", str(runtime)], text=True).strip()
 
 
 def build_mac_launcher(destination, architecture):
-    """Build a small native entry point that can explain an incompatible download on either Mac."""
+    """build a small native entry point that can explain a wrong download on either Mac."""
     flag = {"arm64": "1", "x86_64": "0"}[architecture]
     subprocess.run(
         [
@@ -94,7 +94,7 @@ def build_mac_launcher(destination, architecture):
 
 
 def finish_mac_app(destination, architecture):
-    """Give Finder the universal launcher and Portsmith's version, then seal the completed bundle."""
+    """give Finder the universal launcher and Portsmith's version, then seal the finished bundle."""
     app = destination / "Portsmith.app"
     launcher = destination / ENTRY["macOS"]
     build_mac_launcher(launcher, architecture)
@@ -106,21 +106,21 @@ def finish_mac_app(destination, architecture):
         CFBundleVersion=__version__,
     )
     info.write_bytes(plistlib.dumps(metadata))
-    # PyInstaller signed the runtime as the main executable against the old plist.
+    # PyInstaller signed the runtime as the main program against the old plist.
     for item in (launcher.with_name("Portsmith-runtime"), launcher, app):
         subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(item)], check=True)
     subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], check=True)
 
 
 def install_linux_desktop_assets(folder):
-    """Add the portable desktop entry and its Portsmith mark to the bundle."""
+    """add the portable desktop entry and its Portsmith mark to the bundle."""
     shutil.copyfile(ROOT / ICON, folder / "portsmith.png")
     shutil.copyfile(ROOT / "install/bundle-linux.desktop", folder / "Portsmith.desktop")
     (folder / "Portsmith.desktop").chmod(0o755)
 
 
 def resource_files():
-    """Find committed paths that the app reads as files at runtime."""
+    """committed paths the app reads as files at runtime."""
     names = subprocess.check_output(["git", "ls-files", "-z", "--", "src/mission_control_next"], cwd=ROOT)
     paths = (
         Path(os.fsdecode(name)).relative_to("src/mission_control_next").as_posix()
@@ -131,7 +131,7 @@ def resource_files():
 
 
 def build(destination, work, system):
-    """Pack the host's app with PyInstaller's directory bootloader."""
+    """pack this host's app with PyInstaller's folder bootloader."""
     import PyInstaller
 
     if PyInstaller.__version__ != PYINSTALLER:
@@ -179,7 +179,7 @@ def build(destination, work, system):
 
 
 def write_zip(bundle, destination):
-    """Keep relative macOS/Linux links and the executable modes when zipping the bundle."""
+    """keep relative macOS/Linux links and the run bits when zipping the bundle."""
     with ZipFile(destination, "x", compression=ZIP_DEFLATED, compresslevel=6) as archive:
         for path in sorted(bundle.rglob("*")):
             if path.is_dir() and not path.is_symlink():
@@ -197,7 +197,7 @@ def write_zip(bundle, destination):
 
 
 def main():
-    """Build from source or archive a verified bundle directory."""
+    """build from source, or zip a verified bundle folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["build", "zip"])
     parser.add_argument("--bundle", required=True, type=Path)

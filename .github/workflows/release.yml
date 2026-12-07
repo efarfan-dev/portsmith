@@ -1,10 +1,10 @@
-# Makes one DRAFT release with every download: the four ready-to-run apps, the three installers and
-# the two one-line installers. Only the owner can see a draft, and only the owner publishes it.
+# makes one DRAFT release with every download: the four ready-to-run apps, the three installers and the
+# two one-line installers. only the owner can see a draft, and only the owner publishes it.
 #
-# Started by hand, from main only. The apps are built and tried here, from the same commit as
-# everything else in the release, so no download can be older than the page it sits on. If any app
-# fails its trial, or a file is missing or has an unexpected name, no draft is made.
-# It costs one Bundle run: the two Mac jobs count ten times and the Windows one twice.
+# started by hand, from main only. the apps are built and tried here, from the same commit as the rest
+# of the release, so no download can be older than the page it sits on. if any app fails its trial, or
+# a file is missing or has an odd name, no draft is made.
+# it costs one Bundle run: the two Mac jobs count ten times and the Windows one twice.
 name: Release
 on:
   workflow_dispatch:

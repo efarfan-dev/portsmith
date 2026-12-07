@@ -1,4 +1,4 @@
-"""Start the packaged desktop app or one of its own child processes."""
+"""start the packed desktop app or one of its own child processes."""
 
 import os
 from pathlib import Path
@@ -16,7 +16,7 @@ CHILDREN = {
 
 
 def restore_streams():
-    """Use redirected pipes when a windowed Windows executable has no Python streams."""
+    """use redirected pipes when a windowed Windows program has no Python streams."""
     for name, number, mode in (("stdin", -10, "r"), ("stdout", -11, "w"), ("stderr", -12, "w")):
         if getattr(sys, name) is not None:
             continue
@@ -37,7 +37,7 @@ def restore_streams():
 
 
 def verify_worker():
-    """Check the shipped helper files with the packaged application's own worker reader."""
+    """check the shipped helper files with the packed app's own worker reader."""
     import hashlib
     import json
     from mission_control_next.github import wire, worker
@@ -58,7 +58,7 @@ def verify_worker():
 
 
 def main():
-    """Use the installed launcher's loopback and browser behavior."""
+    """use the installed launcher's loopback and browser behavior."""
     from multiprocessing import freeze_support
 
     freeze_support()

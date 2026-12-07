@@ -1,4 +1,4 @@
-"""Exercise the real packed app in a temporary home without external builds or AI."""
+"""try the real packed app in a temp home, with no outside builds or AI."""
 
 import argparse
 from contextlib import suppress
@@ -30,7 +30,7 @@ from build_bundle import (
 from verify_install import PAGES, PUBLIC
 
 
-# Each example with its name and the two computers New check chooses for it.
+# each example with its name and the two computers New check picks for it.
 EXAMPLES = {
     "thermal-drift-cpp.zip": ("Thermal Drift", "windows-x64", "linux-arm64"),
     "shopping-total.zip": ("Shopping Total", "windows-x64", "linux-arm64"),
@@ -39,7 +39,7 @@ EXAMPLES = {
 
 
 class Loopback:
-    """Make the same local calls as the browser, with its per-process session token."""
+    """make the same local calls the browser does, with its per-process session token."""
 
     def __init__(self, port):
         self.base = f"http://127.0.0.1:{port}"
@@ -119,7 +119,7 @@ class Loopback:
 
 
 def tree_fingerprint(root):
-    """Detect the creation, deletion, or rewriting of any file inside the app."""
+    """catch any file inside the app being made, deleted or rewritten."""
     result = {}
     for path in root.rglob("*"):
         name = path.relative_to(root)
@@ -131,7 +131,7 @@ def tree_fingerprint(root):
 
 
 def scratch_environment(folder):
-    """Give the packed program its usual data paths inside a disposable home."""
+    """give the packed program its usual data paths inside a throwaway home."""
     home = folder / "User Home"
     home.mkdir()
     search = str(Path(os.environ["SystemRoot"]) / "System32") if os.name == "nt" else "/usr/bin:/bin"
@@ -150,7 +150,7 @@ def scratch_environment(folder):
 
 
 def check_resources(app, directory, names):
-    """Compare bundled resources with source and read every public frontend file over HTTP."""
+    """compare bundled resources with source and read every public frontend file over HTTP."""
     for name in names:
         shipped = directory / name
         expected = (PACKAGE / name).read_bytes()
@@ -167,7 +167,7 @@ def check_resources(app, directory, names):
 
 
 def check_mac_launchers(entry, root, env):
-    """Prove the real entry agrees with this host and its opposite gives the download instruction."""
+    """show the real entry matches this host and its opposite gives the download instruction."""
     architecture = mac_architecture()
     subprocess.run([str(entry), "--check-architecture"], cwd=root, env=env, check=True, timeout=30)
     other = "x86_64" if architecture == "arm64" else "arm64"
@@ -185,7 +185,7 @@ def check_mac_launchers(entry, root, env):
 
 
 def check_mac_version(entry, running):
-    """Require the version Finder shows to be the one the running app reports."""
+    """the version Finder shows has to be the one the running app reports."""
     details = plistlib.loads((entry.parents[1] / "Info.plist").read_bytes())
     for name in ("CFBundleShortVersionString", "CFBundleVersion"):
         if details.get(name) != running:
@@ -194,7 +194,7 @@ def check_mac_version(entry, running):
 
 
 def run(bundle):
-    """Launch, exercise, replace, and stop a bundle without touching the user's home."""
+    """launch, try, replace and stop a bundle without touching the user's home."""
     system = platform_name()
     with tempfile.TemporaryDirectory(prefix="Portsmith bundle check ") as scratch:
         root = Path(scratch)
@@ -261,7 +261,7 @@ def run(bundle):
 
 
 def main():
-    """Run the platform's verification against a built bundle directory."""
+    """run this platform's checks against a built bundle folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", required=True, type=Path)
     args = parser.parse_args()

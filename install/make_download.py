@@ -1,4 +1,4 @@
-"""Package one committed Portsmith checkout as three desktop downloads."""
+"""pack one committed Portsmith checkout as three desktop downloads."""
 
 import argparse
 import hashlib
@@ -13,18 +13,18 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = ("src", "install", "pyproject.toml", "LICENSE")
-# The one file a person opens. In the project these are kept in this folder; in a download each sits at
-# the top, beside the install folder it starts, exactly as before.
+# the one file a person opens. in the project they're kept in this folder; in a download each sits at
+# the top, beside the install folder it starts, same as before.
 START_HERE = "install/start-here/"
 COMMON = ("LICENSE", "pyproject.toml", "install/portsmith_setup.py")
 MAC_BUNDLES = {
     "AppleSilicon": "Portsmith-macOS-AppleSilicon.zip",
     "Intel": "Portsmith-macOS-Intel.zip",
 }
-# One release carries both kinds of download, so no two may share a name. The ready-to-run apps have
-# plain names with no version in them, so that the README's download links always fetch the newest
-# one. The installers say what they are, and carry the version: the one-line installers check the
-# fingerprint of the ZIP they fetch by name.
+# one release carries both kinds of download, so no two can share a name. the ready-to-run apps have
+# plain names with no version, so the README's download links always fetch the newest. the installers
+# say what they are and carry the version: the one-line installers check the fingerprint of the ZIP
+# they fetch by name.
 INSTALLER = "Portsmith-{version}-Installer-{system}.zip"
 BUNDLES = {
     "Mac with Apple silicon": (MAC_BUNDLES["AppleSilicon"], "`Portsmith.app`"),
@@ -37,7 +37,7 @@ NOTES = "release-notes.md"
 
 
 class Platform(NamedTuple):
-    """The files and desktop instructions for one downloadable installer."""
+    """the files and desktop instructions for one downloadable installer."""
 
     entry: str
     opens_from: str
@@ -59,19 +59,19 @@ PLATFORMS = {
 
 
 def platform_name():
-    """Name the download for the current host."""
+    """name the download for this host."""
     return {"darwin": "macOS", "win32": "Windows", "linux": "Linux"}[sys.platform]
 
 
 def public_file(name):
-    """Admit distributable source and reject workspace, credential, and cache names."""
+    """let in shareable source, keep out workspace, sign-in and cache names."""
     path = PurePosixPath(name)
     if not path.parts or path.parts[0] not in INCLUDE or path.as_posix() != name:
         return False
     for part in path.parts:
         lower = part.lower()
         if part == ".github":
-            # The package includes the reviewed worker workflow as source data.
+            # the package includes the reviewed worker workflow as source data.
             if not name.startswith("src/mission_control_next/github/worker_template/.github/workflows/"):
                 return False
             continue
@@ -86,7 +86,7 @@ def public_file(name):
 
 
 def release_version(tree):
-    """Read the version the committed source gives itself."""
+    """read the version the committed source gives itself."""
     with tarfile.open(fileobj=io.BytesIO(tree)) as files:
         version_file = files.extractfile("src/mission_control_next/__init__.py")
         if version_file is None:
@@ -98,7 +98,7 @@ def release_version(tree):
 
 
 def release_assets(folder, version):
-    """List everything one release carries, and stop if a file is missing or one is there that should not be."""
+    """list everything one release carries, and stop if a file is missing or one's there that shouldn't be."""
     expected = {INSTALLER.format(version=version, system=system) for system in PLATFORMS}
     expected.update(name for name, _ in BUNDLES.values())
     expected.update(ONLINE)
@@ -112,7 +112,7 @@ def release_assets(folder, version):
 
 
 def write_downloads(output, tree):
-    """Write one installer ZIP per system, each with the same bytes for the same source."""
+    """write one installer ZIP per system, each with the same bytes for the same source."""
     version = release_version(tree)
     with tarfile.open(fileobj=io.BytesIO(tree)) as files:
         members = {m.name: m for m in files if m.isfile() and public_file(m.name)}
@@ -137,7 +137,7 @@ def write_downloads(output, tree):
 
 
 def release_files(downloads, tree):
-    """Make the release notes and bind both online installers to the right ZIPs."""
+    """make the release notes and tie both online installers to the right ZIPs."""
     output = downloads["macOS"].parent
     version = release_version(tree)
     with tarfile.open(fileobj=io.BytesIO(tree)) as files:
@@ -201,7 +201,7 @@ def release_files(downloads, tree):
 
 
 def main():
-    """Export the committed files only, following the checked-in distribution allowlist."""
+    """export only the committed files, following the checked-in list of what can ship."""
     command = argparse.ArgumentParser(description=__doc__)
     command.add_argument("--output-dir", type=Path, default=Path.cwd(), help="where to write the new ZIP")
     command.add_argument(

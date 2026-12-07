@@ -1,4 +1,4 @@
-# Install or upgrade Portsmith for the current user.
+# install or upgrade Portsmith for this user.
 param([ValidateSet('install', 'uninstall')][string]$Action = 'install', [switch]$NoBootstrap)
 . ([IO.Path]::Combine($PSScriptRoot, 'bootstrap.ps1'))
 try {

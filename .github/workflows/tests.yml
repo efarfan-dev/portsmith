@@ -1,5 +1,5 @@
-# Runs every developer check on each push and pull request, once this project is on GitHub.
-# The same checks run on your own computer with:  python3 install/mission_control.py test
+# runs every self-test on each push and pull request.
+# the same self-tests run on your own computer with:  python3 install/mission_control.py test
 name: Tests
 on: [push, pull_request]
 jobs:
@@ -9,7 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The oldest Python Portsmith supports. GitHub's newest Linux no longer offers it.
+          # the oldest Python Portsmith supports. GitHub's newest Linux doesn't offer it anymore.
           - python: "3.9"
             os: ubuntu-24.04
           - python: "3.13"

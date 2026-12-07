@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install or upgrade Portsmith for the current user.
+# install or upgrade Portsmith for this user.
 set -eu
 here=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 . "$here/bootstrap.sh"
