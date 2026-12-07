@@ -1,4 +1,4 @@
-"""Private workspace selections; credentials stay with official clients."""
+"""private workspace choices. sign-ins stay with the official clients."""
 
 from typing import Any
 import json
@@ -10,12 +10,12 @@ from mission_control_next.storage.host_files import is_private, protect
 
 
 def path(workspace: Path) -> Any:
-    """Locate the workspace's private connection settings."""
+    """where the workspace's private connection settings are."""
     return Path(workspace).resolve() / ".local" / "connections.json"
 
 
 def load(workspace: Path) -> Any:
-    """Read the selected connections from the workspace settings."""
+    """read the chosen connections."""
     file = path(workspace)
     if file.is_symlink() or file.parent.is_symlink():
         raise ValueError("Connection configuration must not be linked.")
@@ -30,9 +30,9 @@ def load(workspace: Path) -> Any:
 
 
 def save(workspace: Path, value: dict) -> dict:
-    """Persist the workspace's selected provider connections."""
+    """save the chosen connections."""
     file = path(workspace)
-    load(workspace)  # validate existing path/permissions before replacing
+    load(workspace)  # check the old file and its permissions before replacing it
     file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as out:
         temporary = Path(out.name)
@@ -45,7 +45,7 @@ def save(workspace: Path, value: dict) -> dict:
 
 
 def credential_home(value: Any, workspace: Path) -> Any:
-    """Validate a local credential directory before using it for sign-in."""
+    """check a local sign-in folder before using it."""
     home = Path(value).expanduser()
     if not home.is_absolute() or any(p.is_symlink() for p in (home, *home.parents)):
         raise ValueError("Choose an absolute, unlinked credential directory outside source/projects.")
@@ -63,7 +63,7 @@ def credential_home(value: Any, workspace: Path) -> Any:
 
 
 def disconnect(workspace: Path, provider: Any) -> Any:
-    """Clear the workspace's provider selection while keeping its local credentials."""
+    """forget the chosen provider, keep the local sign-in."""
     value = load(workspace)
     if value.get(provider):
         value[provider]["active"] = False

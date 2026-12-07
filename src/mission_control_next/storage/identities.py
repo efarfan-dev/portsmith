@@ -1,4 +1,4 @@
-"""Versioned application identities; separate from a future worker wire format."""
+"""app record identities, with versions. not the worker's wire format."""
 
 from typing import Any, Union
 import hashlib
@@ -6,27 +6,27 @@ import json
 
 
 def encoded(value: dict) -> Any:
-    """Represent a record consistently so saved digests are reproducible."""
+    """a record as bytes, the same way every time, so saved digests match."""
     return (
         json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n"
     ).encode("utf-8")
 
 
 def sha256(raw: bytes) -> Any:
-    """Compute the digest used to verify saved bytes."""
+    """the digest that checks saved bytes."""
     return hashlib.sha256(raw).hexdigest()
 
 
 def identity(value: Any) -> Any:
-    """Give a structured record a reproducible content identity."""
+    """content identity of a record."""
     return sha256(encoded(value))
 
 
 def source_manifest(files: Any) -> Any:
-    """Describe project files by path, size, and content digest."""
+    """project files by path, size and digest."""
     return [{"path": name, "size": len(raw), "sha256": sha256(raw)} for name, raw in sorted(files.items())]
 
 
 def source_tree(files: Any, directories: Union[list, tuple]) -> Any:
-    """Identify both the project files and its explicit directories for revision tracking."""
+    """project files plus its folders, for revisions."""
     return {"format": "source-tree-v1", "files": source_manifest(files), "directories": sorted(directories)}

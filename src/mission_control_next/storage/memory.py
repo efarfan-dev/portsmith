@@ -1,8 +1,7 @@
-"""Read-only, project-scoped lexical retrieval over the immutable SQLite journal.
+"""read-only word search over one project's saved journal.
 
-No embedding service, vector database, model call, index migration or new truth
-store. Snapshots replay against an immutable journal cutoff and never confer
-approval or verification on the revision receiving the context.
+no embeddings, no vector store, no model call, no new source of truth. snapshots replay up to a
+fixed point in the journal and never approve or verify the revision they feed.
 """
 
 from typing import Any, Iterator
@@ -116,7 +115,7 @@ def _candidates(workspace: Path, project: str, records: list) -> Iterator[Any]:
     for record in records:
         doc, kind = record["document"], record["kind"]
         revision = record["revision_id"]
-        # Immutable parent links are verified and confined to this same revision.
+        # parent links are checked and kept to this same revision.
         plan = None
         parent = record
         chain: list[Any] = []
@@ -227,7 +226,7 @@ def _candidates(workspace: Path, project: str, records: list) -> Iterator[Any]:
                         {},
                     )
                 )
-            # Do not retrieve raw stdout/reference outputs as baseline oracles.
+            # never hand back raw stdout or reference output as a baseline answer.
             for finding in summary.get("findings", []):
                 ref = deepcopy(finding.get("evidence") or {})
                 member = ref.get("member")
@@ -305,7 +304,7 @@ def retrieve(
     max_bytes: Any = MAX_BYTES,
     _cutoff: Any = None,
 ) -> Any:
-    """Select relevant records only from the requested project's memory."""
+    """pick relevant records from this project's memory only."""
     if (
         type(max_items) is not int
         or not 1 <= max_items <= MAX_ITEMS
@@ -341,8 +340,8 @@ def retrieve(
         item.update(score=score, matched_terms=matched[:16])
         candidates.append(item)
     candidates.sort(key=lambda x: (-x["score"], -x["sequence"], x["record_id"], x["selector"]))
-    # Default history balances evidence types; explicit queries rank solely by
-    # token overlap. Sequence and IDs provide stable tie breaks across restarts.
+    # default history mixes kinds of evidence; a query ranks by shared words only.
+    # sequence and ids break ties the same way after a restart.
     if query is None:
         first: list[Any]
         rest: list[Any]
@@ -393,7 +392,7 @@ def retrieve(
 
 
 def validate_snapshot(workspace: Path, project: str, revision: str, snapshot: dict) -> dict:
-    """Check that a memory snapshot still belongs to its approved project revision."""
+    """is this memory snapshot still tied to its approved revision?"""
     if (
         not isinstance(snapshot, dict)
         or snapshot.get("version") != VERSION
@@ -421,13 +420,13 @@ def validate_snapshot(workspace: Path, project: str, revision: str, snapshot: di
 
 
 def source(workspace: Path, project: str, revision: Any, record: Any) -> Any:
-    """Show the saved evidence underlying a memory entry for its owning project."""
+    """the saved evidence behind a memory entry, for its own project."""
     view = project_store.open_project(workspace, project, revision)
     found = journal.get(workspace, record)
     if found["kind"] not in KINDS or found["revision_id"] != view["revision"]["id"]:
         raise ValueError("Memory source record does not belong to this exact project revision.")
-    # Exact evidence links remain available even if later history exceeds the
-    # scan limit. Full immutable source is separate from bounded excerpts.
+    # exact evidence links stay reachable even past the scan limit.
+    # full source is kept apart from the short excerpts.
     return dict(
         project_id=project,
         revision_id=revision,
