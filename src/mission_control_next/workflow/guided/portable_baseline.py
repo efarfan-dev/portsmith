@@ -1,4 +1,4 @@
-"""Exchange an original capture without granting execution or provider access."""
+"""swap an original capture without giving run or provider access."""
 
 from typing import Any
 import json
@@ -16,7 +16,7 @@ from mission_control_next.workflow.records import journal
 
 
 def binding(value: Any) -> Any:
-    """Identify the source, original platform, and checks that a portable baseline must match."""
+    """the source, original platform and checks a portable baseline must match."""
     p = value["plan"]
     if p["original"] not in wire.PLATFORMS:
         raise ValueError("Choose the original OS and CPU before capturing a baseline.")
@@ -30,8 +30,8 @@ def binding(value: Any) -> Any:
 
 
 def capture_name(value: dict) -> str:
-    """Choose a recognizable download name for a project's baseline evidence."""
-    # ASCII names keep the single command safe to paste into any supported shell.
+    """a recognizable download name for a project's baseline evidence."""
+    # ASCII names keep the one command safe to paste into any supported shell.
     name = (
         Path(value["plan"].get("build_root") or "").name
         or (value["plan"].get("configuration") or {}).get("build", {}).get("executable")
@@ -41,7 +41,7 @@ def capture_name(value: dict) -> str:
 
 
 def kit(workspace: Path, value: Any, *, source_archive: bool = False) -> Any:
-    """Package the approved original-platform plan for portable evidence capture."""
+    """pack the approved original plan for portable capture."""
     p = value["plan"]
     envelope = binding(value)
     if p["missing_configuration"] or not p["configuration"] or not p["commands"]:
@@ -98,7 +98,7 @@ def kit(workspace: Path, value: Any, *, source_archive: bool = False) -> Any:
 
 
 def observed(report: Any) -> Any:
-    """Project captured stages into comparable original-platform observations."""
+    """captured stages -> comparable original observations."""
     p = report["request"]["capture_plan"]
     runner = p["runner"]
     return fmt.observations(
@@ -111,7 +111,7 @@ def observed(report: Any) -> Any:
 
 
 def receipt(workspace: Path, record: Any) -> Any:
-    """Recover the comparison receipt from saved build evidence."""
+    """the comparison receipt from saved build evidence."""
     from mission_control_next.workflow.guided.journey_execution import evidence
 
     _, raw = evidence(workspace, record["id"])
@@ -119,8 +119,8 @@ def receipt(workspace: Path, record: Any) -> Any:
 
 
 def download(workspace: Path, value: Any) -> Any:
-    """Download the completed or imported original-platform evidence as a baseline file."""
-    # The latest original run that passed: the one a target run is compared with (journey_execution.prepare).
+    """download the finished or imported original evidence as a baseline file."""
+    # the latest original run that passed: the one a target run is compared with (journey_execution.prepare).
     original = next(
         (
             r
@@ -150,7 +150,7 @@ def download(workspace: Path, value: Any) -> Any:
 
 
 def validate(value: Any, raw: Any) -> Any:
-    """Verify a portable baseline against the approved source and original check conditions."""
+    """check a portable baseline against the approved source and original check conditions."""
     if not isinstance(raw, str) or len(raw.encode()) > fmt.MAX_BYTES:
         raise ValueError("Choose a Portsmith baseline JSON file smaller than 2 MiB.")
 
@@ -255,7 +255,7 @@ def validate(value: Any, raw: Any) -> Any:
 
 
 def import_file(identifier: str, decision_hash: str, content: Any, workspace: Path) -> dict[str, Any]:
-    """Save accepted portable baseline evidence against the current guided check."""
+    """save accepted portable baseline evidence against the current guided check."""
     from mission_control_next.workflow.guided.journey import status
 
     value = status(workspace, identifier)
@@ -291,7 +291,7 @@ def import_file(identifier: str, decision_hash: str, content: Any, workspace: Pa
 
 
 def selected(workspace: Path, value: Any, entry_id: Any) -> Any:
-    """Recover the selected imported baseline and the observations it carries."""
+    """the picked imported baseline and its observations."""
     if not isinstance(entry_id, str):
         raise ValueError("Choose and validate a baseline file first.")
     entry = journal.get(workspace, entry_id, "journey-baseline-file")
@@ -304,7 +304,7 @@ def selected(workspace: Path, value: Any, entry_id: Any) -> Any:
 
 
 def case_results(rows: Any) -> Any:
-    """Present the recorded portable observations as original-platform check results."""
+    """recorded portable observations as original check results."""
     cases = []
     for row in rows:
         if "suite" in row:
@@ -327,7 +327,7 @@ def case_results(rows: Any) -> Any:
 
 
 def compare_target(original: Any, report: Any, summary: Any) -> Any:
-    """Compare target observations with the frozen portable baseline."""
+    """compare target observations with the frozen portable baseline."""
     try:
         comparison = fmt.compare_rows(original, observed(report))
     except ValueError as error:
@@ -343,7 +343,7 @@ def compare_target(original: Any, report: Any, summary: Any) -> Any:
 
 
 def compare_saved(identifier: str, decision_hash: str, baseline: Any, workspace: Path) -> dict[str, Any]:
-    """Compare a saved guided result with portable baseline evidence and preserve it."""
+    """compare a saved guided result with portable baseline evidence, and keep it."""
     from mission_control_next.workflow.guided.journey import status
 
     v = status(workspace, identifier)

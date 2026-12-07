@@ -1,21 +1,17 @@
-"""Why a run that did not pass stopped a check, for the cases that used to say only that it failed.
+"""why a run that didn't pass stopped a check, for cases that used to just say it failed.
 
-On 5 December 2026 we checked 16 real libraries from Linux x64 to Windows x64. Eight checks stopped. Two
-named a sanitizer's report. The other six said "The target failed", "Original baseline did not pass" or
-"GitHub finished without a final worker receipt", and the reason had to be dug out of the run's records
-each time:
+checking 16 real libraries from Linux x64 to Windows x64, six stops said only "The target failed",
+"Original baseline did not pass" or "GitHub finished without a final worker receipt", and the reason
+had to be dug out each time:
 
-- optional-lite, span-lite: the plan named a test (test-cpplatest) the project adds only on Windows, so
-  CTest on Linux had 4 of the 5 tests the plan asked for. All 4 passed.
-- xml.c: 2 of its 6 tests need valgrind, which the Linux machine does not have. CTest did not run them.
-- magic_enum: the project built on Windows. Our own step after the build, which compiles each file again to
-  keep its LLVM, then stopped at a file the project never compiles (a test that must fail to compile).
-- cxxopts: every test passed on Windows and printed the same. The two lists of tests differ in the .exe
-  and in where our own helper installed CMake, which one test names.
+- optional-lite, span-lite: the plan named a Windows-only test, so Linux CTest had 4 of 5. all passed.
+- xml.c: 2 of 6 tests need valgrind, which the Linux machine lacked.
+- magic_enum: built on Windows, then our LLVM step stopped at a file the project never compiles.
+- cxxopts: all passed and matched; the test lists differed in .exe and our CMake's folder.
 - tinyxml2: the build helper itself stopped with an error on Windows.
 
-Each function here reads one finished run and returns a sentence, or None when the run is not such a case.
-They only say what the run's own records say. None of them changes what passes.
+each function reads one finished run and returns a sentence, or None when it isn't that case. they
+only say what the run's records say, and change nothing about what passes.
 """
 
 from typing import Any, Optional
@@ -51,26 +47,26 @@ HELPER_STOPPED = (
     " Portsmith's build helper stopped with an error of its own: “{error}”. That is a fault in the helper,"
     " not in the project."
 )
-# Since helper v28 a byte that is not UTF-8 is kept as its number (\\x81). A program can print those four
-# characters too, so two outputs can read the same and not be the same bytes. The comparison holds them apart;
-# without these words the check would say only "The target failed" and show no line that differs.
+# since v28 a non-UTF-8 byte is kept as its number (\\x81). a program can print those four chars too,
+# so two outputs can read the same and not be the same bytes. the comparison keeps them apart; without
+# these words the check would just say "The target failed" with no differing line.
 OTHER_BYTES = (
     "{checks} printed text that reads the same on both machines, but not the same bytes. At least one machine"
     " printed bytes that are not UTF-8; they are shown as their numbers, such as \\x81."
 )
-# xml.c to Windows (6 December 2026): its tests include <alloca.h>, which Windows does not have, and the build
-# stopped there. That is exactly what a check is for, and the check said only "The target failed". A build that
-# fails now quotes the first error the compiler or CMake printed.
+# xml.c to Windows: its tests include <alloca.h>, which Windows lacks, and the build stopped there.
+# exactly what a check is for, and it only said "The target failed". a failed build now quotes the
+# first error the compiler or CMake printed.
 BUILD_FAILED = "The project did not build {where}. The first error: “{error}”."
 CONFIGURE_FAILED = "CMake could not set the project up {where}. Its first error: “{error}”."
-# A compiler's or a linker's error, as Clang, GCC and Microsoft's tools write one.
+# a compiler or linker error, as Clang, GCC and Microsoft's tools write one.
 _COMPILER_ERROR = re.compile(r"(?:^|[\s:)\]])error(?: [A-Z]{1,4}[0-9]{3,5})?: \S")
 MOST_ERROR = 300
 MOST_NAMES = 8
 
 
 def _named(names: list) -> str:
-    """Up to eight names, then how many more."""
+    """up to eight names, then how many more."""
     shown = ", ".join(str(n) for n in names[:MOST_NAMES])
     return shown + (" and %d more" % (len(names) - MOST_NAMES) if len(names) > MOST_NAMES else "")
 
@@ -80,14 +76,13 @@ def _stage(result: Any, name: str) -> Any:
 
 
 def _one_line(text: str) -> str:
-    """One line a person can read: its spaces closed up, nothing that cannot be printed, and not too long."""
+    """one readable line: spaces closed up, nothing unprintable, not too long."""
     plain = " ".join("".join(c if c.isprintable() else " " for c in text).split())
     return plain if len(plain) <= MOST_ERROR else plain[: MOST_ERROR - 1] + "…"
 
 
 def _is_an_error(line: str) -> bool:
-    """True for a line in which a compiler or linker reports an error, and not for a warning that only has the
-    word in it."""
+    """true for a line where a compiler or linker reports an error, not a warning that just has the word."""
     found = _COMPILER_ERROR.search(line)
     if not found:
         return False
@@ -96,9 +91,9 @@ def _is_an_error(line: str) -> bool:
 
 
 def build_that_failed(result: Any, where: str) -> Optional[str]:
-    """The first error of the step that builds the project, or of the step that sets it up, when that step
-    failed by itself (it was not stopped for time or for what it printed). None when it printed no error
-    line we know."""
+    """the first error of the build step, or the setup step, when it failed on its own (not stopped for time
+    or output). None when it printed no error line we know.
+    """
     for stage in (result or {}).get("stages") or []:
         if stage.get("phase") != "build" or stage.get("state") != "failed":
             continue
@@ -117,7 +112,7 @@ def build_that_failed(result: Any, where: str) -> Optional[str]:
 
 
 def step_after_the_build(result: Any) -> Optional[str]:
-    """A step that is neither the build nor a check stopped after the project had built."""
+    """a step that's neither the build nor a check stopped after the project built."""
     stages = (result or {}).get("stages") or []
     built = any(s.get("name") == "build" and s.get("state") == "passed" and s.get("exit_code") == 0 for s in stages)
     stopped = next((s for s in stages if s.get("state") == "failed" or s.get("reason")), None)
@@ -131,7 +126,7 @@ def step_after_the_build(result: Any) -> Optional[str]:
 
 
 def _file_the_replay_stopped_at(printed: str) -> Optional[str]:
-    """The source file of the first compile that failed, among the records the LLVM step prints one by one."""
+    """the source file of the first failed compile, among the records the LLVM step prints one by one."""
     decoder, remaining = json.JSONDecoder(), printed.lstrip()
     while remaining:
         try:
@@ -146,7 +141,7 @@ def _file_the_replay_stopped_at(printed: str) -> Optional[str]:
 
 
 def _suites(result: Any, checks: Any) -> list:
-    """(the tests the plan names, the suite as the run recorded it, its step) for each CTest check."""
+    """(tests the plan names, the suite as recorded, its step) for each CTest check."""
     found = []
     for check in checks or []:
         command = check.get("command") or []
@@ -157,7 +152,7 @@ def _suites(result: Any, checks: Any) -> list:
 
 
 def _statuses(step: Any) -> Optional[dict]:
-    """Each test's name and whether it "passed", "failed" or did "not run", from CTest's own results."""
+    """each test's name and "passed", "failed" or "not run", from CTest's own results."""
     try:
         cases = ET.fromstring((step or {}).get("ctest_junit") or "").iter("testcase")
     except ET.ParseError:
@@ -174,7 +169,7 @@ def _statuses(step: Any) -> Optional[dict]:
 
 
 def planned_tests_not_listed(result: Any, checks: Any, where: str) -> Optional[str]:
-    """The plan names tests that CTest does not have on this machine, and has every test CTest lists."""
+    """the plan names tests CTest doesn't have on this machine, and has every test CTest lists."""
     for wanted, suite, step in _suites(result, checks):
         names = suite.get("names") or []
         missing = [name for name in wanted if name not in names]
@@ -188,8 +183,9 @@ def planned_tests_not_listed(result: Any, checks: Any, where: str) -> Optional[s
 
 
 def tests_the_machine_lacks(result: Any, checks: Any) -> list:
-    """The tests the plan names that CTest does not have on this machine, when that is all that is wrong
-    with the run: CTest lists no test the plan lacks, and every test it lists ran and passed. [] otherwise."""
+    """tests the plan names that CTest lacks here, when that's all that's wrong: CTest lists no test the
+    plan lacks, and every test it lists ran and passed. [] otherwise.
+    """
     for wanted, suite, step in _suites(result, checks):
         names = suite.get("names") or []
         missing = [name for name in wanted if name not in names]
@@ -202,13 +198,14 @@ def tests_the_machine_lacks(result: Any, checks: Any) -> list:
     return []
 
 
-# A program a test is started with and that the machine is expected to have: a bare name, found by its PATH.
+# a program a test starts with that the machine should have: a bare name, found on PATH.
 _PROGRAM_BY_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.+-]{0,63}")
 
 
 def _programs_not_found(step: Any) -> dict:
-    """For each test CTest could not start because it found no such program: that program, as CTest's own
-    results name it ("Unable to find executable: valgrind")."""
+    """for each test CTest couldn't start because it found no such program: that program, as CTest names
+    it ("Unable to find executable: valgrind").
+    """
     try:
         cases = list(ET.fromstring((step or {}).get("ctest_junit") or "").iter("testcase"))
     except ET.ParseError:
@@ -224,12 +221,12 @@ def _programs_not_found(step: Any) -> dict:
 
 
 def tests_whose_program_is_missing(result: Any, checks: Any, own: Any = ()) -> tuple:
-    """(the tests, the program) when the only thing wrong with a run is that CTest could not start some
-    tests because the machine has no such program, such as valgrind. ([], None) otherwise.
+    """(tests, program) when the only problem is CTest couldn't start some tests for want of a program,
+    like valgrind. ([], None) otherwise.
 
-    Every planned test is listed and no other. The tests that did not run are exactly those CTest says it
-    found no program for, all the same program, named by a bare name that is not one of the project's own
-    (`own`). Every other test ran and passed, and at least one did.
+    every planned test is listed and no other. the ones that didn't run are exactly those CTest found no
+    program for, all the same program, a bare name that isn't one of the project's own (`own`). every
+    other test ran and passed, and at least one did.
     """
     for wanted, suite, step in _suites(result, checks):
         names = suite.get("names") or []
@@ -255,7 +252,7 @@ def tests_whose_program_is_missing(result: Any, checks: Any, own: Any = ()) -> t
 
 
 def tests_that_did_not_pass(result: Any, checks: Any, where: str) -> Optional[str]:
-    """Which of the tests CTest ran did not run or failed, when the run recorded each of them."""
+    """which CTest tests didn't run or failed, when the run recorded each."""
     for _wanted, suite, step in _suites(result, checks):
         statuses = _statuses(step)
         if not statuses or sorted(statuses) != sorted(suite.get("names") or []):
@@ -280,7 +277,7 @@ def _without_exe(word: Any) -> Any:
 
 
 def tests_listed_differently(target: Any) -> Optional[str]:
-    """Every test passed and nothing printed differs, and the two lists of tests are still not the same."""
+    """every test passed and no output differs, yet the two test lists still differ."""
     output = (target or {}).get("output_comparison") or {}
     rows = [row for row in ((target or {}).get("comparison") or {}).get("checks", []) if not row.get("matched")]
     if not rows or output.get("different") or output.get("missing") or not output.get("complete"):
@@ -327,7 +324,7 @@ def tests_listed_differently(target: Any) -> Optional[str]:
 
 
 def of_the_original(result: Any, checks: Any) -> Optional[str]:
-    """Why an original run that did not pass stopped, or None when its records do not say."""
+    """why an original run that didn't pass stopped, or None when its records don't say."""
     where = "on the original"
     return (
         build_that_failed(result, where)
@@ -338,8 +335,9 @@ def of_the_original(result: Any, checks: Any) -> Optional[str]:
 
 
 def same_text_other_bytes(target: Any) -> Optional[str]:
-    """Every check that did not match printed the same text as the original and ended the same way: what
-    differs is bytes that are not UTF-8. None for any other run."""
+    """every unmatched check printed the same text as the original and ended the same way: what differs is
+    non-UTF-8 bytes. None for any other run.
+    """
     rows = [row for row in ((target or {}).get("comparison") or {}).get("checks", []) if not row.get("matched")]
     for row in rows:
         expected, actual, fields = row.get("expected") or {}, row.get("actual") or {}, row.get("fields") or {}
@@ -353,7 +351,7 @@ def same_text_other_bytes(target: Any) -> Optional[str]:
 
 
 def of_the_target(result: Any, checks: Any) -> Optional[str]:
-    """Why a target run that did not pass stopped, or None when its records do not say."""
+    """why a target run that didn't pass stopped, or None when its records don't say."""
     where = "on the target"
     return (
         build_that_failed(result, where)
@@ -366,15 +364,16 @@ def of_the_target(result: Any, checks: Any) -> Optional[str]:
 
 
 def helper_error(log: bytes) -> str:
-    """What the build helper's own Python error said, when a run's log has one ("" otherwise): the last
-    line that names an error after Python's "Traceback"."""
+    """what the helper's own Python error said, when the log has one ("" otherwise): the last line naming
+    an error after Python's "Traceback".
+    """
     text = log.decode("utf-8", "replace")
     start = text.find("Traceback (most recent call last):")
     if start < 0:
         return ""
     last = ""
     for line in text[start:].splitlines()[1:]:
-        # GitHub puts a time before each line of a log.
+        # GitHub puts a time in front of every log line.
         line = re.sub(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ", "", line)
         if re.match(r"[A-Za-z_][\w.]*(Error|Exception|Exit|Interrupt)\b", line):
             last = line.strip()

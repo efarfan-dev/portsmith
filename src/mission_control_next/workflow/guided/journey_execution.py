@@ -1,4 +1,4 @@
-"""One bounded original capture or combined target build/test/collection scope."""
+"""one bounded original capture, or one combined target build/test/collect."""
 
 from typing import Any
 from pathlib import Path
@@ -145,8 +145,8 @@ def prepare(workspace: Path, root: dict, value: dict) -> Any:
     )
     capture["runner"] = protocol.describe(files, plan["checks"], platform, capture["nonce"], config)
     if not baseline:
-        # The latest original run that passed. There is more than one when a person went on without a test
-        # the target lacks: the original was then tested again without it, and that run is the one to compare.
+        # the latest original run that passed. more than one when a person went on without a test the target
+        # lacks: the original was tested again without it, and that run is the one to compare.
         previous = next(
             (
                 r
@@ -218,7 +218,7 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
             raise ValueError("The comparison baseline plans differ; no shared execution was inferred.")
         original = next((r for r in shared["executions"] if r["document"]["label"] == "Original baseline"), None)
         if not original and journey.baseline_choice(workspace, parent) == "baseline_capture":
-            # The parent owns its dispatch claim. A sibling only observes the receipt.
+            # the parent owns its dispatch claim. a sibling only watches the receipt.
             journey.schedule(workspace, parent["id"])
             while not token.is_set():
                 shared = journey.status(workspace, parent["id"])
@@ -259,7 +259,7 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
     client = github or GitHub(workspace, doc["binding"])
     claim = journal.child(workspace, plan, "journey-execution-claim")
     if not claim:
-        # Verify exact current producer, then reserve before the only dispatch.
+        # check the exact current producer, then reserve before the only dispatch.
         claim = _claim_and_send(client, protocol, request, workspace, root, plan, value)
     started = time.monotonic()
     while not token.is_set() and time.monotonic() - started < 1500:
@@ -302,8 +302,8 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
                 changed=value["state"].get("changed", False),
                 collection_only=value["state"].get("collection_only", False),
             )
-            # Publish the acknowledged ID and lifecycle before the optional job-steps read.
-            # An unavailable jobs endpoint must never hold up this observation.
+            # publish the acknowledged id and lifecycle before the optional job-steps read.
+            # a jobs endpoint that's down must never hold this up.
             visible = previous
             if (previous.get("id"), previous.get("status")) != (remote["id"], remote["status"]):
                 _event(workspace, root, value["state"]["stage"], message, run=remote, **context)
@@ -315,7 +315,7 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
             token.wait(6)
             continue
         evidence = client.collect(request, remote)
-        client.release(request)  # an uploaded request is no longer needed once its run is collected
+        client.release(request)  # an uploaded request isn't needed once its run is collected
         if evidence is None:
             return _record_missing_results(client, remote, root, workspace, plan, value)
         return _verify_and_record(evidence, protocol, request, value, workspace, doc, root, remote, plan)
@@ -327,7 +327,7 @@ def run(workspace: Any, root: Any, value: Any, *, token: Any, github: Any = None
 
 
 def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Path, plan: dict, value: dict) -> Any:
-    """A finished run that left no results package: keep its logs as evidence and stop. It never counts as a result."""
+    """a finished run that left no results package: keep its logs as evidence and stop. never a result."""
     from mission_control_next.workflow.guided.journey import _event
 
     reason = client.not_started(remote)
@@ -381,18 +381,19 @@ def _record_missing_results(client: Any, remote: dict, root: dict, workspace: Pa
 
 
 def _helper_folder(report: Any) -> Any:
-    """The folder the build helper worked in for a run, as that run's request names it (None when a request
-    made for one of the first helpers does not say)."""
+    """the folder the helper worked in for a run, as its request names it (None when a request for one of
+    the first helpers doesn't say).
+    """
     plan = (report.get("request") or {}).get("capture_plan") if isinstance(report, dict) else None
     folder = ((plan or {}).get("runner") or {}).get("workspace")
     return folder if isinstance(folder, str) else None
 
 
 def _helper_folders(doc: dict, original_report: Any, report: Any) -> Any:
-    """The folder the build helper worked in for the original and for the target of this run.
+    """the helper's folder for the original and for the target of this run.
 
-    None for an original that came from a capture kit: it ran in a folder of its owner's that we do not
-    know, so what it printed is compared as it is.
+    None for an original from a capture kit: it ran in its owner's folder, which we don't know, so its
+    output is compared as is.
     """
     if doc.get("imported_baseline"):
         return None
@@ -410,7 +411,9 @@ def _verify_and_record(
     remote: dict,
     plan: dict,
 ) -> Any:
-    """Verify a finished run's results package, compare it with the baseline, and save the result. Nothing is saved unless every check on the package holds."""
+    """check a finished run's results package, compare with the baseline, save the result. nothing saved
+    unless every check on the package holds.
+    """
     files = read_archive(evidence["archive"])
     report = evidence["report"]
     protocol.verify_response(request, report, files)
@@ -426,7 +429,7 @@ def _verify_and_record(
         ]
         try:
             if value["plan"].get("own_tests_only"):
-                # A library's checks are its own tests, up to its plan's limit, and nothing else ran.
+                # a library's checks are its own tests, up to the plan's limit, and nothing else ran.
                 reviewed = sorted(case["name"] for case in value["plan"]["baseline_cases"])
                 if not 1 <= len(names) <= guided_checks.most(value["plan"]) or sorted(names) != reviewed:
                     raise ValueError("The project's tests that ran differ from the reviewed checks.")
@@ -488,16 +491,15 @@ def _verify_and_record(
         right = case_outputs(summary["stages"], OUTPUT_RULES, partly, by_ctest)
         names = [n for suite in summary["suites"].values() for n in suite["names"]]
         names.extend(s["name"] for s in summary["stages"] if s.get("phase") == "check" and not s.get("ctest_junit"))
-        # What the original printed differently on its own second run (helper v24) is set aside, and listed.
-        # So are the times Google Test prints for a test that CTest ran, and the name of the folder the build
-        # helper worked in on each machine.
+        # what the original printed differently on its own second run (v24) is set aside and listed. so are
+        # Google Test's times for a test CTest ran, and the helper's folder name on each machine.
         again = None if doc.get("imported_baseline") else second_outputs(original["document"]["stages"], OUTPUT_RULES)
         folders = _helper_folders(doc, original_report, report)
         output_proof = compare_outputs(
             left, right, names, partly, rules=OUTPUT_RULES, again=again, by_ctest=by_ctest, folders=folders
         )
-    # A capture made by an older kit may have check status but no original program output.
-    # Record target success in that case, with its original comparison unconfirmed.
+    # a capture from an older kit may have check status but no program output. record target success,
+    # with the original comparison unconfirmed.
     unavailable = bool(
         doc.get("imported_baseline")
         and comparison
@@ -523,8 +525,8 @@ def _verify_and_record(
         comparison=comparison,
         output_comparison=output_proof,
         stages=summary["stages"],
-        # Each test inside a CTest suite counts once; the suite's own line does not. A suite that
-        # never ran (the build failed first) contributes nothing, not minus one.
+        # each test in a CTest suite counts once; the suite's own line doesn't. a suite that never ran
+        # (build failed first) adds nothing, not minus one.
         test_count=sum(1 for seen in summary["observations"] if seen["name"] not in summary["suites"])
         + sum(suite["count"] for suite in summary["suites"].values()),
         suites=summary["suites"],
@@ -566,10 +568,10 @@ def _verify_and_record(
 def _claim_and_send(
     client: Any, protocol: Any, request: dict, workspace: Path, root: dict, plan: dict, value: dict
 ) -> Any:
-    """Reserve this exact run, then send it to GitHub once. A run that already exists there is never sent again."""
+    """reserve this exact run, then send it to GitHub once. a run already there is never sent again."""
     from mission_control_next.workflow.guided.journey import _event
 
-    # Verify exact current producer, then reserve before the only dispatch.
+    # check the exact current producer, then reserve before the only dispatch.
     client.published()
     protocol.validate(request, historical=False)
     existing = client.observe(request)
@@ -603,7 +605,7 @@ def _claim_and_send(
 
 
 def evidence(workspace: Path, identifier: Any) -> Any:
-    """Validate and download the retained source/binary/receipt archive offline."""
+    """check and download the kept source, binary and receipt zip, offline."""
     record = journal.get(workspace, identifier)
     doc = record["document"]
     if record["kind"] == "journey-infrastructure-failure" and doc.get("partial_archive_sha256"):
