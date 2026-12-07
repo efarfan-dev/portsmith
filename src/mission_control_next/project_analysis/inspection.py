@@ -1,4 +1,4 @@
-"""Static project inspection as data. No compiler, script, import or shell runs."""
+"""look at a project as data. no compiler, script, import or shell runs."""
 
 from typing import Any, Iterator, Union
 import json
@@ -14,7 +14,7 @@ TEXT_LIMIT = 1024 * 1024
 
 
 def mask_non_code(text: str, cmake: bool = False) -> str:
-    """Preserve offsets/newlines while hiding comments and literal contents."""
+    """hide comments and literal contents, keep offsets and line breaks."""
     result = list(text)
     i = 0
     while i < len(text):
@@ -42,7 +42,7 @@ def mask_non_code(text: str, cmake: bool = False) -> str:
                 stop = text.find(close, i + raw.end())
                 end = len(text) if stop < 0 else stop + len(close)
         if end is None and text[i] in ('"', "'"):
-            # A C++ numeric separator is not the start of a character literal.
+            # a C++ digit separator isn't the start of a char literal.
             separator = (
                 text[i] == "'" and i > 0 and i + 1 < len(text) and text[i - 1].isalnum() and text[i + 1].isalnum()
             )
@@ -69,12 +69,12 @@ def mask_non_code(text: str, cmake: bool = False) -> str:
 
 
 def line_at(text: str, offset: int) -> int:
-    """Convert a source offset to the line shown with an inspection finding."""
+    """source offset -> the line shown with a finding."""
     return text.count("\n", 0, offset) + 1
 
 
 def cmake_commands(text: str) -> Iterator[Any]:
-    """Locate supported CMake declarations without treating comments as commands."""
+    """find supported CMake declarations, never reading comments as commands."""
     masked = mask_non_code(text, cmake=True)
     pattern = (
         r"\b(project|add_executable|add_library|add_test|find_package|set|target_compile_features|enable_testing)\s*\("
@@ -91,13 +91,13 @@ def cmake_commands(text: str) -> Iterator[Any]:
 
 
 class Quoted(str):
-    """A CMake argument written in double quotes. CMake passes it as one argument, semicolons and all."""
+    """a CMake argument in double quotes. CMake passes it as one argument, semicolons and all."""
 
 
 def cmake_tokens(body: str, quoted: bool = False) -> list:
-    """Read the arguments of a CMake declaration for source inspection.
+    """the arguments of a CMake declaration.
 
-    With `quoted`, an argument written in double quotes comes back as a `Quoted`, which is still a str.
+    with `quoted`, a double-quoted argument comes back as `Quoted` (still a str).
     """
     result, i = [], 0
     while i < len(body):
@@ -124,7 +124,7 @@ def cmake_tokens(body: str, quoted: bool = False) -> list:
 
 
 def strict_json(text: str) -> dict:
-    """Reject ambiguous JSON so dependency manifests have one interpretation."""
+    """refuse ambiguous JSON, so a manifest means one thing."""
 
     def unique(pairs: list) -> dict:
         result = {}
@@ -138,12 +138,12 @@ def strict_json(text: str) -> dict:
         raise ValueError("Non-JSON numeric constant: " + value)
 
     value = json.loads(text, object_pairs_hook=unique, parse_constant=invalid_constant)
-    json.dumps(value, allow_nan=False)  # Reject numeric overflow before report encoding.
+    json.dumps(value, allow_nan=False)  # refuse number overflow before encoding the report.
     return value
 
 
 def conan_sections(text: Any) -> Any:
-    """Retain INI-like section lines; '=' inside version ranges is not a delimiter."""
+    """keep INI-like section lines; '=' inside a version range isn't a separator."""
     result: dict[Any, Any]
     result, section = {}, None
     for raw in text.splitlines():
@@ -164,7 +164,7 @@ def conan_sections(text: Any) -> Any:
 
 
 def inspect_project(upload: Any) -> Any:
-    """Summarize accepted files, build declarations, dependencies, and tests for review."""
+    """sum up accepted files, build declarations, dependencies and tests, for review."""
     files = {row["path"]: dict(row, **policy.classify(row["path"])) for row in source_manifest(upload.files)}
     texts: dict[Any, Any]
     issues, texts = [], {}
@@ -248,8 +248,9 @@ def inspect_project(upload: Any) -> Any:
 
 
 def _what_is_kept(upload: Any) -> str:
-    """Said as it always was, unless source arrived in an older encoding, or the upload held links: then what
-    is kept is not, file for file, the bytes sent."""
+    """same words as always, unless source came in an older encoding or the upload had links: then what's
+    kept isn't, file for file, the bytes sent.
+    """
     converted = getattr(upload, "converted", None) or {}
     if not converted:
         kept = "All accepted file bytes and the original upload are retained unchanged."
@@ -273,8 +274,9 @@ def _named(names: list, most: int = 5) -> str:
 
 
 def _what_links_became(upload: Any) -> str:
-    """One or two sentences, each with a space before it, for an upload that held links ("" for any other, so
-    every other project reads as it did)."""
+    """one or two sentences, each with a leading space, for an upload with links ("" otherwise, so other
+    projects read the same).
+    """
     followed = getattr(upload, "links", None) or {}
     left_out = getattr(upload, "links_left_out", None) or {}
     said = ""
@@ -303,8 +305,8 @@ def _what_links_became(upload: Any) -> str:
 
 
 def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -> Any:
-    """Record each file's encoding, keep the text of the readable ones, and flag what cannot be built."""
-    # A source file that arrived in an older encoding is kept as a UTF-8 copy; the row says what it was.
+    """each file's encoding, the text of readable ones, and a flag on what can't be built."""
+    # a file in an older encoding is kept as a UTF-8 copy; the row says what it was.
     converted = getattr(upload, "converted", None) or {}
     for name, raw in upload.files.items():
         row = files[name]
@@ -312,7 +314,7 @@ def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -
             row["converted_from"] = converted[name]["from"]
             row["prints_converted_text"] = bool(converted[name]["prints"])
         if name in (getattr(upload, "links", None) or {}):
-            # A link in the upload, kept as a copy of the file it points at.
+            # a link in the upload, kept as a copy of the file it points at.
             row["link_to"] = upload.links[name]
         try:
             text = raw.decode("utf-8-sig")
@@ -349,7 +351,7 @@ def _note_what_each_file_is(upload: Any, files: dict, texts: dict, issue: Any) -
 
 
 def _code_facts(files: dict, texts: dict, issue: Any) -> Any:
-    """What the source itself says: where programs start, what each file includes, and any modules."""
+    """what the source says: where programs start, what each file includes, any modules."""
     entry_points, includes, modules = [], [], []
     for name, row in files.items():
         if row["kind"] not in ("source", "header", "module", "included_implementation") or name not in texts:
@@ -446,9 +448,9 @@ def _code_facts(files: dict, texts: dict, issue: Any) -> Any:
 
 
 def _build_descriptions(files: dict, texts: dict, issue: Any) -> Any:
-    """What the build files say: targets, settings, declared tests and the libraries they ask for.
+    """what the build files say: targets, settings, declared tests and the libraries they want.
 
-    Build files are only read. Nothing in them is ever run.
+    build files are only read, never run.
     """
     build_files, targets, settings, test_declarations, package_requests = [], [], [], [], []
     for name, row in files.items():
@@ -584,7 +586,7 @@ def _build_descriptions(files: dict, texts: dict, issue: Any) -> Any:
 
 
 def _dependency_manifests(files: dict, texts: dict, issue: Any) -> Any:
-    """The vcpkg and Conan files in the project, and what each one declares."""
+    """the vcpkg and Conan files in the project, and what each declares."""
     manifests = []
     for name, row in files.items():
         if row["kind"] != "dependency_manifest":
@@ -665,7 +667,7 @@ def _project_level_findings(
     package_requests: list,
     test_declarations: list,
 ) -> Any:
-    """Findings about the project as a whole: what kind of project it is and what needs a person's decision."""
+    """findings about the whole project: what kind it is and what needs a person's call."""
     if cmake_projects and make_projects:
         project_type = "mixed_build_project"
         issue(
