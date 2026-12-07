@@ -35,6 +35,7 @@ from mission_control_next.github import wire, worker
 from mission_control_next.workflow.guided import journey
 
 V32 = "native-c90-v32"
+worker_bundle = worker.bundle
 V31 = "native-linux-32-bit-v31"
 LINUX, ARM = (wire.PLATFORMS[key] for key in ("linux-x64", "linux-arm64"))
 NAMES = ["t1", "t2", "t3"]
@@ -184,6 +185,50 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
         self.assertEqual(report["environment"]["worker_release"], V32)
         self.assertEqual(report["request"]["capture_plan"]["runner"]["config"]["build"]["c_standard"], "c90")
         self.assertTrue(report["response"]["stages"], "the steps ran")
+
+
+class ABaselineFromAnEarlierHelper(unittest.TestCase):
+    """a target run checks its original's request again. on 7 Dec 2026 cargs' rebuild on Windows, after a
+    model's fix, stopped there: its baseline was from v26, and v31 only knew v18, v19 and v23."""
+
+    EARLIER = (
+        "native-tests-run-twice-v24",
+        "native-microsoft-compiler-v25",
+        "native-windows-library-path-v26",
+        "native-results-as-written-v27",
+        "native-cmake-one-place-v28",
+        "native-mac-folder-one-place-v29",
+        "native-linux-tools-v30",
+        V31,
+    )
+
+    def test_the_helper_checks_a_baseline_any_of_them_made(self):
+        files, config = LIKE_CWALK, config_for(LIKE_CWALK)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            for release in self.EARLIER:
+                with self.subTest(release):
+                    request = a_request(released(release), files, config, SUITE + RUN, LINUX)
+                    self.assertEqual(wire.validate(request), files, "the app knows it")
+                    self.assertEqual(module.ci.validate(request), files, "and now the helper does too")
+
+    def test_the_helper_still_runs_only_its_own_requests(self):
+        files, config = LIKE_CWALK, config_for(LIKE_CWALK)
+        with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+            for release in self.EARLIER:
+                with self.subTest(release):
+                    request = a_request(released(release), files, config, SUITE + RUN, LINUX)
+                    with self.assertRaisesRegex(ValueError, "earlier build helper"):
+                        module.ci.validate(request, historical=False)
+
+    def test_v31_itself_refused_such_a_baseline(self):
+        """so the self-test above can fail: what the real run met."""
+        files, config = LIKE_CWALK, config_for(LIKE_CWALK)
+        request = a_request(released("native-windows-library-path-v26"), files, config, SUITE + RUN, LINUX)
+        with patch.object(worker, "bundle", lambda repository: worker_bundle(repository, release=V31)):
+            with github._worker(github.REPOSITORY["full_name"]) as (module, _):
+                self.assertEqual(module.ci.WORKER_RELEASE, V31)
+                with self.assertRaisesRegex(ValueError, "Commands, dependencies, configuration or platform changed"):
+                    module.ci.validate(request)
 
 
 class ThePlanReadsTheTopFilesStandard(unittest.TestCase):

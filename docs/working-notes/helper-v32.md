@@ -28,6 +28,13 @@ Two things were in the way:
   standard.
 - **Nothing else.** `c89`, `c23`, `gnu90` and the rest are still refused, by both sides.
 
+**A second fix, found by a real run the same night.** After a model's fix for cargs on Windows was accepted,
+the rebuild stopped inside the helper: "Commands, dependencies, configuration or platform changed." A target
+run checks its original's request again, and cargs' original was made on 5 December for v26. Up to v31 the
+helper knew only v18's, v19's and v23's limits as earlier ones; the app has always known them all. So a check
+started under v24 to v30 couldn't run another target build once the helper was upgraded. v32 knows v24 to v31
+too. It still runs only requests made for itself.
+
 ## The release
 
 - The helper is `native-c90-v32`.
@@ -55,15 +62,18 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
 
 ## What is proven
 
-- **21 new self-tests** (`tests/test_helper_v32.py`): the release (v32 new, v31 an archive, one limit new,
+- **24 new self-tests** (`tests/test_helper_v32.py`): the release (v32 new, v31 an archive, one limit new,
   the helper's tables the same as the app's, no command changed anywhere, one file changed, a v31 request
   still reads and the new helper doesn't run it); the standards (v31 refuses `c90`, both sides of v32 take
   it, ten other spellings refused by both, a request with v31's limits can't be for C90, a CMake project is
   never told its standard, a direct build gets `-std=c90` and the helper makes the same commands); the
   helper's own code runs a C90 request; the plan (zip's shape, no top setting, top wins, last top setting
   wins, C++ the same, C23 still refused in words); who has to update (C90 on v31 is told to update and
-  can't start; nobody updates for another standard or for picked tests; on v32 nothing is asked).
-- **16 faults planted, one at a time; all 16 made a self-test fail.** The two in the helper itself (its
+  can't start; nobody updates for another standard or for picked tests; on v32 nothing is asked); a baseline
+  from each of v24 to v31 is checked by the new helper, which still won't run such a request, and v31 itself
+  refused one, as the real run showed.
+- **17 faults planted, one at a time; all 17 made a self-test fail** (the 17th: the helper's old list of
+  earlier limits). The two in the helper itself (its
   list without `c90`, its gate gone) are caught by the fingerprint check, since the helper accepts only
   requests with its own limits and such a request never reaches its gate.
 
@@ -71,4 +81,6 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
 
 - **No real build yet.** zip has not been built on GitHub's machines with v32. Until it is, "zip plans" is
   all we can say, not "zip checks".
-- **Saved checks, full self-tests, Python 3.9:** to be run before the pull request.
+- **The cargs rebuild itself** has not been run again with v32 yet (it needs v32 installed; 1 build).
+
+Full self-tests, saved checks and Python 3.9 are in the pull request.

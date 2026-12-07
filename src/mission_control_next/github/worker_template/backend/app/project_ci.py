@@ -851,7 +851,10 @@ def validate(value,*,historical=True):
     # v18 and v18b had smaller limits and the same commands, so only their limits differ here. v19 to v22 let
     # CTest keep 1,024 bytes of what a passing test prints: only their limits and that one argument differ.
     # v23 ran each check of the original once: only its limits and the second runs differ.
-    before=r.get('limits') in (_V18,_V19,_V23)
+    # v24 to v31 build and test as this one does. a baseline one of them made is checked again when a later
+    # target runs here: up to v31 only v18, v19 and v23 were known, so cargs' rebuild on 7 Dec 2026 stopped on
+    # its baseline from v26. the app has always known them all (wire.EARLIER_LIMITS).
+    before=r.get('limits') in (_V18,_V19,_V23,_V24,_V25,_V26,_V28,_V29,_V30,_V31)
     require(historical or not (earlier or before),'This request was reviewed for an earlier build helper; review it again.')
     expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'],earlier=earlier)
     if earlier:expected=dict(expected,limits=_UP_TO_V17)
