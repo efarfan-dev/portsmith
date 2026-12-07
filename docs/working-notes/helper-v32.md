@@ -77,10 +77,18 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
   list without `c90`, its gate gone) are caught by the fingerprint check, since the helper accepts only
   requests with its own limits and such a request never reaches its gate.
 
+## Real runs (7 December 2026, after v32 was installed)
+
+- **cargs, Linux x64 to Windows x64, with a model's fix:** all 23 checks matched. The run that found the
+  baseline bug, and the run that proved the fix, are in `docs/real-projects.md`.
+- **zip, Linux x64 to Linux ARM64:** the C90 setting was accepted and the build ran; CMake stopped at
+  `add_sanitizers`, a command from a git submodule the upload doesn't have. So C90 is accepted on a real machine;
+  zip itself doesn't check yet.
+
 ## What is not proven
 
-- **No real build yet.** zip has not been built on GitHub's machines with v32. Until it is, "zip plans" is
-  all we can say, not "zip checks".
-- **The cargs rebuild itself** has not been run again with v32 yet (it needs v32 installed; 1 build).
+- **zip doesn't check** (see above). No C90 project has finished a real check yet.
+- **The stuck check isn't fixed.** A check whose target run hit a helper fault can't be run again; we proved the
+  baseline fix on a fresh check instead.
 
 Full self-tests, saved checks and Python 3.9 are in the pull request.
