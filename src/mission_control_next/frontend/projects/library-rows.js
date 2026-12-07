@@ -53,17 +53,13 @@ export function projectRow(row, section, rows, profiles) {
 }
 
 export const ACCEPTED_MARK = " · accepted";
-/*
- * who accepted a finished check's difference, in the result's own words ("" when nobody did, and for
- * results saved before run history kept them).
- */
+/* who accepted a finished check's difference, in the result's own words ("" when nobody did, and for
+   results saved before run history kept them). */
 export function acceptedNote(row) {
   return row.recorded_outcome?.accepted_difference?.said || "";
 }
-/*
- * top of a finished check's page in Run history: what it came to, who ran it when, and who accepted
- * what, where someone did.
- */
+/* top of a finished check's page in Run history: what it came to, who ran it when, and who accepted
+   what, where someone did. */
 export function resultHeading(row) {
   const provider = {codex:"Codex",claude:"Claude"}[row.provider] || row.provider || "Provider unspecified";
   const lines = [el("h2",(row.recorded_outcome?.heading || row.outcome)),el("p",provider+" · "+new Date(row.date).toLocaleString())];

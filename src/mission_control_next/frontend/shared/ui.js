@@ -38,11 +38,9 @@ export function notice(message, error = false, { keep = error } = {}) {
   box.setAttribute("role", error ? "alert" : "status");
   box.setAttribute("aria-live", error ? "assertive" : "polite");
   box.textContent = message;
-  /*
-   * a confirmation leaves after a few seconds, but not while the pointer or keyboard is on it, so it can
-   * be read to the end. a failure, or a warning given `keep`, stays until closed or replaced. fades out
-   * unless the computer asks for reduced motion.
-   */
+  /* a confirmation leaves after a few seconds, but not while the pointer or keyboard is on it, so it can
+     be read to the end. a failure, or a warning given `keep`, stays until closed or replaced. fades out
+     unless the computer asks for reduced motion. */
   if (!keep) {
     const leave = () => {
       if (box.hidden || box.textContent !== message) return;

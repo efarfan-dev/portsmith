@@ -1,8 +1,8 @@
-/* Styles Workbench's saved evidence lists, shelves, and case outputs. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench: saved evidence lists, shelves, case outputs. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* One shared frame and reading surface for each lane's evidence. */
+/* one frame and reading surface for each lane's evidence. */
 #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell > .glass-shelf {
   --shelf-floor:var(--board-console);
   --shelf-bar:color-mix(in srgb,var(--board-metal) 6%,var(--board-base));

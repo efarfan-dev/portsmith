@@ -1,13 +1,11 @@
 /* the star field shared by the chat and page backdrops. */
-/*
- * what the app shares with the chat. the chat is set in deep space with a particle sphere at its heart;
- * these two carry that into every page, so app and chat are one place:
- * - mountSpace: the same star field, drifting slowly toward you, behind every page
- * - mountOrb:   the particle sphere, small and live, as the button that opens the chat
- * both are light: they draw on the shared beat (pace.js), about 30 a second, plain resolution. they stop
- * while the chat is open, the tab is hidden or nobody's using the page, and hold still for anyone who
- * asked for less motion. display only.
- */
+/* what the app shares with the chat. the chat is set in deep space with a particle sphere at its heart;
+   these two carry that into every page, so app and chat are one place:
+   - mountSpace: the same star field, drifting slowly toward you, behind every page
+   - mountOrb:   the particle sphere, small and live, as the button that opens the chat
+   both are light: they draw on the shared beat (pace.js), about 30 a second, plain resolution. they stop
+   while the chat is open, the tab is hidden or nobody's using the page, and hold still for anyone who
+   asked for less motion. display only. */
 import { beat, idle } from "./pace.js";
 const TAU = Math.PI * 2;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
@@ -15,11 +13,9 @@ const root = document.documentElement;
 const resting = () => root.classList.contains("up-chat-open") || document.hidden || idle();
 /* background off in Settings (background-setting.js) draws like reduced motion: once, still. */
 const still = () => reduce.matches || root.dataset.backgroundAnimation === "off";
-/*
- * the sky is the same on every page and carries across page changes: everything is placed by fixed
- * numbers and the clock, never chance, so a new page draws exactly the frame the last one would have
- * drawn next.
- */
+/* the sky is the same on every page and carries across page changes: everything is placed by fixed
+   numbers and the clock, never chance, so a new page draws exactly the frame the last one would have
+   drawn next. */
 const seeded = seed => () => {seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296;};
 const place = (i, cycle, salt) => {let v = Math.imul(i * 2 + salt + 1, 2654435761) ^ Math.imul(cycle + 7, 40503); v ^= v >>> 15; v = Math.imul(v, 2246822519); v ^= v >>> 13; return ((v >>> 0) / 4294967296) * 2 - 1;};
 

@@ -23,16 +23,12 @@ export function drawDeepSpace({ R, TAU, bokeh, boot, burst, ctx, cx, cy, deep, d
     ctx.globalAlpha = 1;
   }
 
-  /*
-   * no floor and no flat rings at the base: this is open space, and a floor is seen from a different height
-   * than the core, which breaks the depth.
-   */
+  /* no floor and no flat rings at the base: this is open space, and a floor is seen from a different height
+     than the core, which breaks the depth. */
   ctx.lineWidth = 1;
 
-  /*
-   * nothing shines up at the sphere from below: the flat wedge of light that used to stand under it was a
-   * 2D shape under a 3D object and gave the trick away. the sphere hangs in open space, lit like the rest.
-   */
+  /* nothing shines up at the sphere from below: the flat wedge of light that used to stand under it was a
+     2D shape under a 3D object and gave the trick away. the sphere hangs in open space, lit like the rest. */
   if (boot < .5) {                             // opening: a line of light runs out along the base
     const run = ease(boot * 4), half = w * .5 * run, base = ctx.createLinearGradient(ex - half, 0, ex + half, 0);
     base.addColorStop(0, pale(0)); base.addColorStop(.5, pale(.9 * (1 - boot * 2))); base.addColorStop(1, pale(0));
@@ -49,10 +45,8 @@ export function drawDeepSpace({ R, TAU, bokeh, boot, burst, ctx, cx, cy, deep, d
   /* stars: drifting, gathered round the core while thinking, pulled into the voice wave while speaking */
   const fx = w / 2 + px * 30, fy = h * .46 + py * 18, shell = R * 1.32, rot = t * .5;
   const near = [];
-  /*
-   * you're moving: stars come slowly toward you out of the distance and pass on every side, near ones
-   * faster and stretched into short streaks.
-   */
+  /* you're moving: stars come slowly toward you out of the distance and pass on every side, near ones
+     faster and stretched into short streaks. */
   const glide = .04 + mixT * .05, free = mixT < .01 && mixS < .01;
   ctx.strokeStyle = "rgb(214,244,228)"; ctx.lineWidth = 1.2; ctx.lineCap = "round";
   ctx.fillStyle = "rgb(200,238,219)";

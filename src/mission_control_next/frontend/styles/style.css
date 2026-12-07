@@ -1,8 +1,8 @@
-/* Defines shared fonts, page defaults, forms, and accessibility patterns. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* shared fonts, page defaults, forms and accessibility patterns. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Portsmith · restrained engineering workspace */
+/* Portsmith · a calm engineering workspace */
 :root {
   color-scheme: dark;
   --bg: #141613;
@@ -1135,13 +1135,13 @@ footer {
   }
 }
 
-/* Initialization is independent of the intro; do not flash uninitialized forms. */
+/* setup doesn't wait for the intro; never flash half-ready forms. */
 .workflow-view[data-loading="true"] .workflow-content,
 .workflow-view[data-loading="true"] .workflow-progress {
   display: none;
 }
 
-/* Work, recorded results and account settings share one reading vocabulary. */
+/* work, recorded results and account settings share one reading style. */
 .workspace-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
@@ -1452,7 +1452,7 @@ footer {
   }
 }
 
-/* Compact interactive Operations details; ambient motion is not task progress. */
+/* compact Operations details; background motion isn't task progress. */
 
 .platform-pair select:not([hidden]) {
   appearance: none;
@@ -1467,7 +1467,7 @@ footer {
 @media (forced-colors: active) { .platform-pair select:not([hidden]) { appearance: auto; } }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 @media (prefers-reduced-motion: reduce) {
   *,

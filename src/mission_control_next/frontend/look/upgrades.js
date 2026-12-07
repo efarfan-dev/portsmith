@@ -7,14 +7,10 @@ import { setupChatLook } from "./look-chat.js";
 import { setupSurfaces } from "./look-surfaces.js";
 import { watchPreviewLook } from "./look-preview.js";
 import { setupPace } from "./pace.js";
-/*
- * Portsmith's look, the part styles alone can't do. display only: edge light on panels, stacked Access
- * plates, the 3D chip and its floor, the dot-matrix titles, the particle field behind the chat. always on.
- */
-/*
- * loaded up front (not on demand) so the board, floors and dot titles are there on first paint instead
- * of popping in.
- */
+/* Portsmith's look, the part styles alone can't do. display only: edge light on panels, stacked Access
+   plates, the 3D chip and its floor, the dot-matrix titles, the particle field behind the chat. always on. */
+/* loaded up front (not on demand) so the board, floors and dot titles are there on first paint instead
+   of popping in. */
 import * as floorStatic from "/__up/cpu3d.js";
 import * as matrixStatic from "/__up/matrix.js";
 import * as space from "/__up/space.js";
@@ -55,29 +51,21 @@ if (on) {
     const dialog = document.querySelector("dialog.explanation-chat");
     if (dialog) {field(dialog); topic(dialog);}
   }
-  /*
-   * the app folds the action row into an "Actions" menu below 1050px by making it a popover. keep it as the
-   * normal row, so the wide layout holds in a narrow window.
-   */
+  /* the app folds the action row into an "Actions" menu below 1050px by making it a popover. keep it as the
+     normal row, so the wide layout holds in a narrow window. */
   const keepRow = node => {if (node.matches?.(".lane-identity .header-choices[popover]")) node.removeAttribute("popover");};
   new MutationObserver(list => list.forEach(m => keepRow(m.target))).observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ["popover"]});
 
   let queued = false;
-  /*
-   * changes are picked up next frame, or after a short wait if no frame comes (a background tab draws none),
-   * so the page is fully dressed even when opened in the background.
-   */
+  /* changes are picked up next frame, or after a short wait if no frame comes (a background tab draws none),
+     so the page is fully dressed even when opened in the background. */
   const flush = () => {if (!queued) return; queued = false; scan();};
   const later = () => {if (!queued) {queued = true; requestAnimationFrame(flush); setTimeout(flush, 250);}};
   new MutationObserver(later).observe(document.documentElement, {childList: true, subtree: true});
-  /*
-   * the app shows and hides some things by flipping "hidden" (Pause and Cancel while a step runs). that adds
-   * or removes nothing, so watch it separately.
-   */
-  /*
-   * writing "hidden" again with the same value changes nothing on screen but still arrives as a change (the
-   * app used to do it every refresh). only a real flip counts.
-   */
+  /* the app shows and hides some things by flipping "hidden" (Pause and Cancel while a step runs). that adds
+     or removes nothing, so watch it separately. */
+  /* writing "hidden" again with the same value changes nothing on screen but still arrives as a change (the
+     app used to do it every refresh). only a real flip counts. */
   new MutationObserver(list => {if (list.some(m => (m.oldValue !== null) !== m.target.hasAttribute("hidden"))) later();})
     .observe(document.documentElement, {attributes: true, subtree: true, attributeFilter: ["hidden"], attributeOldValue: true});
   addEventListener("portsmith-chat", later);   // the chat turned on or off in Settings

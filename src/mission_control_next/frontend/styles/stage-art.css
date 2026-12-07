@@ -1,9 +1,9 @@
-/* Styles the stage diagrams and animated signals in Workbench. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench stage diagrams and animated signals. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* The stage is a single board. The DOM readout provides the source contacts;
-   the die, traces and evidence contact are drawn in its responsive SVG. */
+/* the stage is one board. the DOM readout gives the source contacts; die, traces and evidence
+   contact are drawn in its responsive SVG. */
 #main-content.workbench-workspace #journey-layout .branch-shell {
   container-type:inline-size;container-name:run-lane;
   .run-circuit-board .panel-processor {display:block;color:#adc3b7;}
@@ -19,7 +19,7 @@
   .stage-packet {stroke:#e7fff3;stroke-width:2.4;stroke-dasharray:5 101;opacity:0;}
   .circuit-return {stroke:var(--lane-number);opacity:.65;}
   &[data-signal-scene=review] .circuit-return-flow {stroke:#def9ea;stroke-dasharray:5 101;}
-  /* The grid placeholder sizes the die. Its readable name is engraved in the SVG. */
+  /* the grid placeholder sizes the die; its readable name is engraved in the SVG. */
   .step-workbench .processor-engraving {visibility:hidden;}
   .step-workbench:has(.build-platform) .decision-scroll h2 {
     font:620 clamp(1.25rem,2.25vw,2rem)/1.13 var(--console-sans);
@@ -78,7 +78,7 @@
   }
 }
 
-/* Give the processor room on both sides for the input bank and return lead. */
+/* room on both sides of the processor for the input bank and return lead. */
 @container run-lane (min-width:760px) {
   #main-content #journey-layout .branch-shell[data-compact-stage] .step-workbench > .processor .processor-face {
     right:clamp(18px,7cqw,120px);

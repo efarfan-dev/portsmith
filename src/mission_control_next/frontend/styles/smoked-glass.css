@@ -1,8 +1,8 @@
-/* Styles shared panels, surfaces, and status chrome across pages. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* shared panels, surfaces and status chrome. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* The rim and its reflection are painted on the surface. Children keep their native contrast. */
+/* rim and reflection are painted on the surface; children keep their own contrast. */
 :root {
   --workspace-ground: #030605;
   background-color: var(--workspace-ground);
@@ -100,7 +100,7 @@ body.source-workspace :is(.terminal-output, .patch-lines, .source-lines, pre.cod
 body.guided-app .working-area .patch-line[data-change=add] {background: #1b3025;}
 body.guided-app .working-area .patch-line[data-change=remove] {background: #342824;}
 
-/* Numeric columns share a right edge all the way through each table. */
+/* number columns share one right edge through each table. */
 body.guided-app #comparison-overview .comparison-panel {padding: clamp(16px, 1.8vw, 26px);}
 body.guided-app #comparison-overview table :is(th, td) {
   padding: 11px clamp(6px, .8vw, 12px); color: var(--glass-ink); font-variant-numeric: tabular-nums;
@@ -128,7 +128,7 @@ body[data-page] :is(a, button, input, select, summary, textarea):focus-visible {
   outline: 2px solid var(--glass-action); outline-offset: 2px;
 }
 
-/* Keep control states and their text on the same smoked-glass surface. */
+/* control states and their text stay on the same smoked glass. */
 body[data-page] dialog.mc-dialog :is(.quiet,.secondary,.dialog-close,[role=tab]):enabled:is(:hover,:focus-visible) {
   background:#21362d;color:#effbf4;border-color:#60796b;
 }
@@ -195,7 +195,7 @@ body.guided-app .working-area .workbench-sync-error:not([hidden]) {
   body.guided-app .working-area .console-strip .console-distribution {display:none;}
 }
 
-/* The backdrop dims the workbench once. Each part of the modal borrows the same pane. */
+/* the backdrop dims the workbench once; each part of the modal borrows that pane. */
 body[data-page] dialog.mc-dialog {--glass-fill:var(--glass-popup-fill);}
 body[data-page] dialog.mc-dialog::backdrop {
   background:rgb(2 7 5 / .44);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
@@ -257,7 +257,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   body[data-page] {--glass-fill: Canvas; --glass-dialog-fill: Canvas; --glass-popup-fill:Canvas; --glass-filter: none; --glass-rule: CanvasText; --glass-action: Highlight;}
 }
 
-/* Preserve the labelled top navigation wherever the original sidebar collapses. */
+/* keep the labeled top nav wherever the old sidebar collapses. */
 #app-shell nav .folder-lid, #app-shell nav :is(.slider-top,.slider-bottom) {fill:#13231e;}
 }
 
@@ -335,7 +335,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   #app-shell nav a[aria-current]::before {background:Highlight;}
 }
 
-/* The shared masthead dial is decorative. Its engraved face stays still under one moving arc. */
+/* the masthead dial is decoration: engraved face still, one moving arc. */
 :is(.project-masthead .mast-identity, .archive-header .section-identity, .settings-heading .section-identity) .console-core {
   background: repeating-conic-gradient(from -1deg, #9cbcaf 0 1deg, transparent 1deg 30deg),
     radial-gradient(circle, #10241e 63%, #29453a 64%, #10211b 71%);
@@ -363,7 +363,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   :is(.project-masthead .mast-identity, .archive-header .section-identity, .settings-heading .section-identity) .console-core::after {animation: workbench-dial-light 5s ease-in-out infinite;}
 }
 
-/* Every Workbench view shares one masthead. Visible runs share one reader layout. */
+/* every Workbench view shares one masthead; visible runs share one reader layout. */
 .stage-disclosure, .split-run-picker, .panel-processor {display:none;}
 #main-content.workbench-workspace {
   .board-wires {display:block;opacity:.48;}
@@ -589,7 +589,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   }
 }
 
-/* The comparison report uses recorded outcomes as the light on the glass. */
+/* the comparison report uses recorded outcomes as the light on the glass. */
 #main-content.workbench-workspace #comparison-overview {
   .comparison-sheet {padding:0 0 12px;scrollbar-gutter:auto;}
   .comparison-verdict {
@@ -671,7 +671,7 @@ body[data-page] dialog.target-build-review .target-footer button.primary {
   width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
 }
 
-/* Controls carry the same material as the Workbench navigation into the other screens. */
+/* controls carry the Workbench nav's material into the other screens. */
 body:is([data-page=setup], [data-page=projects], [data-page=settings]) {
   --interface-type: var(--console-sans);
   --phosphor: #9bdcc2;
@@ -708,7 +708,7 @@ body[data-page] dialog.mc-dialog > .dialog-heading .dialog-close {
 body[data-page] dialog.mc-dialog > .dialog-heading .dialog-close:is(:hover,:focus-visible) {
   color: #effff5; border-color: #688574; background: #243a2e;
 }
-/* Simple choices, forms and confirmations use one compact, scrollable dialog. */
+/* simple choices, forms and confirmations use one compact scrolling dialog. */
 body[data-page] dialog.mc-dialog.utility-dialog[open] {
   display: flex; flex-direction: column; box-sizing: border-box;
   width: min(var(--dialog-width, 490px), calc(100% - 24px)); max-height: calc(100dvh - 24px);
@@ -743,7 +743,7 @@ body[data-page] dialog.utility-dialog {
   }
 }
 
-/* Evidence windows share the tinted Workbench rim around an opaque reading surface. */
+/* evidence windows share the tinted Workbench rim round a solid reading surface. */
 body[data-page] .run-readouts .run-duration dd {
   font:560 var(--console-time)/1.4 var(--console-sans);font-variant-numeric:tabular-nums;
 }
@@ -881,7 +881,7 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
 .usage-cost-calculations dt {color:#cddecf;font:560 .76rem/1.4 var(--console-sans);}
 .usage-cost-calculations dd {margin:0;color:#e3f3e7;font:480 .73rem/1.55 var(--console-mono);overflow-wrap:anywhere;}
 
-/* The horizontal navigation is the product header until it becomes a compact rail. */
+/* the horizontal nav is the product header until it turns into a compact rail. */
 .product-masthead {display:none;}
 #app-shell .brand picture, #app-shell .brand img {display:block;}
 #app-shell .brand img {width:clamp(98px,12vw,146px);height:auto;}
@@ -923,20 +923,20 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
 
 @media (min-width:1280px) {
 @layer base {
-  /* The P's bowl gives the mark a left-heavy optical center. */
+  /* the P's bowl gives the mark a left-heavy optical center. */
   body[data-page] #app-shell .app-rail .brand picture {justify-self:center;translate:2px 0;}
 }
 }
 
-/* The rail owns the whole wordmark. Its initial sits inside the rail. */
+/* the rail owns the whole wordmark; its initial sits inside the rail. */
 @media (min-width:1280px) {
 @layer base {
   body[data-page] #app-shell .app-rail .brand {
     justify-self:start;align-self:flex-start;margin-inline-start:12px;
     width:179px;max-width:none;display:flex;justify-content:flex-start;
   }
-  /* The letters overlap horizontally in the original artwork. Split along the
-     clear space between the two glyphs so both keep their original contours. */
+  /* the letters overlap in the original artwork. split along the clear space between them so both
+     keep their shapes. */
   body[data-page] #app-shell .app-rail .brand::before {
     content:""; position:absolute; inset-inline-start:0; width:157px; aspect-ratio:1888 / 295;
     background:url("/images/portsmith-wordmark.png") left center / 100% 100% no-repeat;
@@ -953,7 +953,7 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
 }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 #main-content.workbench-workspace {
   #journey-layout[data-reader-layout] {

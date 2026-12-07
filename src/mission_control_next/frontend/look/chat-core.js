@@ -3,11 +3,9 @@
 export function drawCore({ HEART, INNER, Q, R, Rfull, TAU, aqua, boot, clamp, ctx, cx, cy, dt, ease, edges, energy, heartP,
   innerP, jade, live0, lvl, mint, mixS, mixT, motes, pad3, pale, proj, quality, reduce, ring, show, spin,
   sweep, t, text, turnList, verts, view }, state) {
-  /*
-   * the rings round the core lie in its equator's plane, seen from the same angle as the ball. far halves
-   * are drawn here, before the ball, so the ball hides them behind it; near halves after, across its face.
-   * that's what makes ball and rings one solid thing.
-   */
+  /* the rings round the core lie in its equator's plane, seen from the same angle as the ball. far halves
+     are drawn here, before the ball, so the ball hides them behind it; near halves after, across its face.
+     that's what makes ball and rings one solid thing. */
   const orbit = front2 => {
     const dimB = front2 ? 1 : .42, from = -Math.PI / 2;                     // rings draw themselves in from the point nearest you
     const run = (r, a0, a1, style, wdt, lift = 0) => {                        // the part of a ring, a0 to a1, on this side of the ball
@@ -95,10 +93,8 @@ export function drawCore({ HEART, INNER, Q, R, Rfull, TAU, aqua, boot, clamp, ct
   ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R * 1.25, 0, TAU); ctx.fill();
 
   if (quality) {
-    /*
-     * inside the globe: two slow swirls of light turning against each other, and thin interference lines
-     * drifting up, like a projected image
-     */
+    /* inside the globe: two slow swirls of light turning against each other, and thin interference lines
+       drifting up, like a projected image */
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R * .97, 0, TAU); ctx.clip();
     for (const [speed, start, strength] of [[.42, 0, .075], [-.29, 2.1, .055]]) {
       const swirl = ctx.createConicGradient(t * speed + start, cx, cy), a = strength * show * (1 + live0 * .4) * (1 - mixT * .9);     // gone while it's a ring: no ball for the light to turn inside

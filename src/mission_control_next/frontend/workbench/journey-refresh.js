@@ -24,11 +24,9 @@ export function createJourneyRefresh(journeyContext) {
     timing.textContent = Math.floor(seconds/60)+"m "+seconds%60+"s elapsed · Last update "
       +new Date(timing.dataset.updated).toLocaleTimeString();
   }
-  /*
-   * asked again while an answer is coming (a choice was just saved, say): that answer may predate the
-   * change, so one more update follows. it used to be dropped, and the panel kept the old state and old
-   * review code until its next poll.
-   */
+  /* asked again while an answer is coming (a choice was just saved, say): that answer may predate the
+     change, so one more update follows. it used to be dropped, and the panel kept the old state and old
+     review code until its next poll. */
   let current = null, following = null;
   function refresh(snapshot) {
     if (!current) {

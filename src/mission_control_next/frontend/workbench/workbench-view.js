@@ -31,11 +31,9 @@ export function progressFor(value) {
   });
 }
 
-/*
- * this computer has no system headers of the target, so reading as the target stops at the first one.
- * not a project fault. the two-computer comparison reads on, so when it read the file, a command that
- * only stopped there isn't a failure. analyses from before that check show as they always did.
- */
+/* this computer has no system headers of the target, so reading as the target stops at the first one.
+   not a project fault. the two-computer comparison reads on, so when it read the file, a command that
+   only stopped there isn't a failure. analyses from before that check show as they always did. */
 function onlyStoppedAtASystemHeader(analysis, stage) {
   const compared = analysis?.platform_differences;
   const path = stage.name?.startsWith("Syntax inspection: ") && stage.name.slice("Syntax inspection: ".length);

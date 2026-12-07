@@ -3,12 +3,10 @@
 export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, clamp, colW, cx, cy, dpr, dt, ease, fpsHist, h, hist, jade,
   lvl, main, mint, netGlow, nowS, opened, pad2, page, pale, panelC, power, pt, pulses, px, py, quality,
   sky, speaking, t, tag, text, thinking, took, twelve, voiceOn, w, wx, wxDemoAt, zone }, state) {
-  /*
-   * six live instruments down the sides, each showing something real and moving with it: the sky
-   * outside, this project's run, the voice, the time, the model at work, this Mac. one plan for all six
-   * so they read as a set: a framed plate, name on top, one instrument in the middle, two figures at the
-   * foot, each pointing at the core. they need room beside the conversation.
-   */
+  /* six live instruments down the sides, each showing something real and moving with it: the sky
+     outside, this project's run, the voice, the time, the model at work, this Mac. one plan for all six
+     so they read as a set: a framed plate, name on top, one instrument in the middle, two figures at the
+     foot, each pointing at the core. they need room beside the conversation. */
   const gutter = (w - colW) / 2, iw = Math.min(204, gutter - 72), topY = 112, room = h - 54 - 16 - topY;
   if (took > 0 && took < 400) {state.fpsSum += 1000 / took; state.fpsN++;}
   if (t - state.fpsAt > .25 && state.fpsN) {state.fpsAt = t; if (!fpsHist[fpsHist.length - 1]) fpsHist.fill(state.fpsSum / state.fpsN); fpsHist.push(state.fpsSum / state.fpsN); fpsHist.shift(); state.fpsSum = 0; state.fpsN = 0;}
@@ -22,11 +20,9 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       let k = s.length; while (k > 1 && state.ctx.measureText(s.slice(0, k) + "…").width > max) k--;
       return s.slice(0, k) + "…";
     };
-    /*
-     * the plate every instrument sits on. draw(bx, by, bw, bh) fills the middle and returns the foot's two
-     * figures as [label, value, label, value]. plates stand upright and level so everything reads straight;
-     * the sphere carries the depth.
-     */
+    /* the plate every instrument sits on. draw(bx, by, bw, bh) fills the middle and returns the foot's two
+       figures as [label, value, label, value]. plates stand upright and level so everything reads straight;
+       the sphere carries the depth. */
     const ph = Math.round(each - 18), Wf = iw + 4, Hf = ph + 4;
     const ps = quality === 2 ? dpr * 1.25 : dpr, every = quality === 2 ? 1 / 30 : quality === 1 ? 1 / 20 : 1 / 10;
     if (state.wxDemo >= 0 && nowS - wxDemoAt > 14) state.wxDemo = -1;
@@ -102,11 +98,9 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.fillStyle = pale(.95 * g * Math.sin(q * Math.PI)); state.ctx.fillRect(inn + dirIn * 4 + Math.cos(ang) * len * q - 1.5, sy0 + Math.sin(ang) * len * q - 1.5, 3, 3);
       }
     };
-    /*
-     * a window on the sky, drawn for every kind of weather: clear by day and night, part cloud, overcast,
-     * fog, drizzle, rain, heavy rain, snow, thunder, hail. the weather name sets how hard it comes down;
-     * wind sets the slant and how fast clouds move.
-     */
+    /* a window on the sky, drawn for every kind of weather: clear by day and night, part cloud, overcast,
+       fog, drizzle, rain, heavy rain, snow, thunder, hail. the weather name sets how hard it comes down;
+       wind sets the slant and how fast clouds move. */
     const skyScene = (bx, y0, bw, hS, kind, label, wind, day, u) => {
       const lab = String(label).toLowerCase(), power = /light|grains|mostly/.test(lab) ? .55 : /heavy|hail/.test(lab) ? 1.6 : 1;
       const drizzle = /drizzle/.test(lab), hail = /hail/.test(lab), partly = /partly|mostly/.test(lab), wet = kind === "rain" || kind === "storm";
@@ -225,14 +219,12 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       if (sky.error) {text(fit(String(sky.name).toUpperCase(), bw, 10), bx, by + 8, 10, KEY); text("NO SIGNAL", bx, by + 30, 12, "#dff7ec"); return null;}
       const demo = state.wxDemo >= 0 ? DEMOS[state.wxDemo] : null, hr = now2.getHours() + now2.getMinutes() / 60, dayNow = hr >= 6 && hr < 18;
       const kind = demo ? demo[0] : sky.kind, label = demo ? demo[1] : sky.label, wind = +sky.wind || 0, day = demo ? demo[2] : dayNow;
-      /*
-       * the number and the words share the width, each sized from what the other needs (the words used to
-       * get a fixed 58%, and "Thunderstorm, hail" or a three-digit temperature ran into the number):
-       * - the number keeps full size whenever the words fit, and only gives way (down to 20) as far as the
-       * longest single word needs;
-       * - a name too long for one line breaks at the space nearest its middle;
-       * - "…" is the last resort.
-       */
+      /* the number and the words share the width, each sized from what the other needs (the words used to
+         get a fixed 58%, and "Thunderstorm, hail" or a three-digit temperature ran into the number):
+         - the number keeps full size whenever the words fit, and only gives way (down to 20) as far as the
+         longest single word needs;
+         - a name too long for one line breaks at the space nearest its middle;
+         - "…" is the last resort. */
       const temp = Math.round(sky.temp) + "°";
       const wide = (s, size, weight = 600) => {state.ctx.font = `${weight} ${pt(size)}px ${MONO}`; return state.ctx.measureText(s).width;};
       const name = String(label).toUpperCase(), under = demo ? "DEMO " + (state.wxDemo + 1) + "/" + DEMOS.length : String(sky.name).toUpperCase();

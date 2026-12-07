@@ -206,10 +206,8 @@ function render(){
       remove.title = "Delete " + row.name;
       remove.append(icon("trash"));
       entry.append(remove);
-      /*
-       * saved projects and drafts can be renamed. only the name changes: everything else points at it by id,
-       * so its runs and reports still open. a run in Run history keeps the name it had.
-       */
+      /* saved projects and drafts can be renamed. only the name changes: everything else points at it by id,
+         so its runs and reports still open. a run in Run history keeps the name it had. */
       if (section !== "history") {
         const rename = button("", opener => renameProject(section, row, opener), "rename-project");
         rename.setAttribute("aria-label", "Rename " + row.name);

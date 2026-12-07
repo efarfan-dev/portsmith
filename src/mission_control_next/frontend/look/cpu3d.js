@@ -1,16 +1,12 @@
 /* the interactive processor on New Check, and processor floors in the Workbench. */
-/*
- * 3D processor for New check, where the flat print sits. the pointer tilts it, dragging spins it, a click
- * (or Enter) splits its layers, and it powers up when a target is picked. the label mirrors the app's own
- * engraving, so it always shows the real target.
- */
+/* 3D processor for New check, where the flat print sits. the pointer tilts it, dragging spins it, a click
+   (or Enter) splits its layers, and it powers up when a target is picked. the label mirrors the app's own
+   engraving, so it always shows the real target. */
 import { beat, idle } from "./pace.js";
 const h = (tag, cls) => {const n = document.createElement(tag); if (cls) n.className = cls; return n;};
 
-/*
- * a panel-wide circuit board: traces fan out from the panel's focal object, jog at 45°, end in vias and
- * carry points of light. clipped to the panel and fading with distance, so each panel is one scene.
- */
+/* a panel-wide circuit board: traces fan out from the panel's focal object, jog at 45°, end in vias and
+   carry points of light. clipped to the panel and fading with distance, so each panel is one scene. */
 const NS = "http://www.w3.org/2000/svg";
 function seeded(text) {
   let a = 2166136261;
@@ -61,18 +57,14 @@ function board(seedText, {inner = 92, perSide = 13, pitch = 10.6} = {}) {
   }
   return svg;
 }
-/*
- * a flat board of lanes: full-width traces with 45° shifts, some ending in a contact. panels in one row
- * are windows onto one field, so lanes line up across the gaps and the row reads as one board.
- */
+/* a flat board of lanes: full-width traces with 45° shifts, some ending in a contact. panels in one row
+   are windows onto one field, so lanes line up across the gaps and the row reads as one board. */
 const G = 26, FIELD = {w: 2600, h: 1508};
 const fields = new Map();
 function lanesField(key) {
   if (fields.has(key)) return fields.get(key);
-  /*
-   * every lane sits on a row of the page's 26px dot grid, three or four rows apart. long straight runs, a
-   * 45° step over and later back, and where it breaks both ends finish in a contact right on a dot.
-   */
+  /* every lane sits on a row of the page's 26px dot grid, three or four rows apart. long straight runs, a
+     45° step over and later back, and where it breaks both ends finish in a contact right on a dot. */
   const rand = seeded(key), cols = Math.ceil(FIELD.w / G), rows = Math.floor(FIELD.h / G), at = n => n * G + G / 2;
   let d = ""; const vias = [], lit = [];
   for (let row = 1; row < rows; row += 3 + (rand() < .35 ? 1 : 0)) {
@@ -93,10 +85,8 @@ function lanesField(key) {
   fields.set(key, field);
   return field;
 }
-/*
- * one board behind the whole page. glass panels sit over it: sharp in the gaps, softened through the
- * glass, so no line ever runs through a panel's content.
- */
+/* one board behind the whole page. glass panels sit over it: sharp in the gaps, softened through the
+   glass, so no line ever runs through a panel's content. */
 export function ensurePageBoard() {
   let layer = document.querySelector("body > .up-pageboard");
   if (layer) return layer;
@@ -172,10 +162,8 @@ export function mountCpu(figure) {
   }
   const label = h("span", "up-label"); die.top.append(h("i", "up-grid"), cores, label);
   for (let i = 0; i < 4; i++) pack.top.append(h("i", "up-corner p" + i));
-  /*
-   * around it: lights running round the pins, a scan plane passing up through the layers, four target
-   * brackets over the lid, and sparks rising once a target is set.
-   */
+  /* around it: lights running round the pins, a scan plane passing up through the layers, four target
+     brackets over the lid, and sparks rising once a target is set. */
   const chase = h("i", "up-pin-chase"), scan = h("div", "up-scan"), lock = h("div", "up-lock"), sparks = h("div", "up-sparks");
   for (let i = 0; i < 4; i++) lock.append(h("i", "c" + i));
   for (let i = 0; i < 9; i++) {
@@ -232,10 +220,8 @@ export function mountCpu(figure) {
   const rest = {x: 34, y: -22};
   let rx = rest.x, ry = rest.y, vx = 0, vy = 0, tiltX = 0, tiltY = 0, tx = 0, ty = 0;
   let dragging = false, moved = 0, lastX = 0, lastY = 0, released = 0, t0 = performance.now(), ticks = 0;
-  /*
-   * reduced motion, or background off in Settings (background-setting.js): no turning or floating by
-   * itself, but it still follows a drag and the pointer.
-   */
+  /* reduced motion, or background off in Settings (background-setting.js): no turning or floating by
+     itself, but it still follows a drag and the pointer. */
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   const reduce = {get matches() {return motion.matches || document.documentElement.dataset.backgroundAnimation === "off";}};
   const hero = figure.closest(".intake-hero") || face;
@@ -307,12 +293,10 @@ export function mountCpu(figure) {
     }
     tiltX += (ty * -10 - tiltX) * .08; tiltY += (tx * 14 - tiltY) * .08;
     const float = reduce.matches ? 0 : Math.sin((now - t0) / 1400) * 3;
-    /*
-     * the turn is written to the chip and its floor, the only two that use it. it used to go on the whole
-     * panel, and since everything inside inherits it, the browser redid the styles of the entire run panel
-     * every frame, forever, even idle. the slow drift is also written on the shared beat (pace.js), not at
-     * full screen rate; dragging, a flick or pointer tilt still get every frame.
-     */
+    /* the turn is written to the chip and its floor, the only two that use it. it used to go on the whole
+       panel, and since everything inside inherits it, the browser redid the styles of the entire run panel
+       every frame, forever, even idle. the slow drift is also written on the shared beat (pace.js), not at
+       full screen rate; dragging, a flick or pointer tilt still get every frame. */
     const urgent = dragging || Math.abs(vx) + Math.abs(vy) > .02 || now - released < 600
       || Math.abs(ty * -10 - tiltX) + Math.abs(tx * 14 - tiltY) > .3;
     if (beat(now) || urgent) {

@@ -1,13 +1,11 @@
 /* inline connection help and account artwork on Settings. */
 
 export function setupConnectionHelp({ h, scan }) {
-  /*
-   * ---------- Connections: how to connect, inside each account's own section ----------
-   * new users met four mostly empty account cards with no word on what to do. each section now uses its
-   * space for a short "How to connect": what the account is for, three numbered steps with done ones
-   * ticked, and where to go next. the steps describe the app's own buttons; pressing them is still the
-   * user's call, and every approval is still asked. reads saved state; changes nothing.
-   */
+  /* ---------- Connections: how to connect, inside each account's own section ----------
+     new users met four mostly empty account cards with no word on what to do. each section now uses its
+     space for a short "How to connect": what the account is for, three numbered steps with done ones
+     ticked, and where to go next. the steps describe the app's own buttons; pressing them is still the
+     user's call, and every approval is still asked. reads saved state; changes nothing. */
   const CARDS = {
     codex: {link: "#codex-connection", name: "Codex", tag: "Needed for repairs", why: "Portsmith asks this account to suggest tests, propose repairs and explain results.",
       steps: ["Press Sign in to Codex, below.", "Continue with the account already on this computer, or sign in with ChatGPT in the browser.", "The account then shows here. Check connection confirms it still works, any time."]},

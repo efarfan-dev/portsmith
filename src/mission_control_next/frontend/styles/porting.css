@@ -1,8 +1,8 @@
-/* Styles shared project and porting workflow elements across pages. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* shared project and porting workflow pieces. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* The work area follows the available window. Each branch owns its scrollable evidence. */
+/* the work area follows the window. each branch owns its scrolling evidence. */
 :root, body {
   --bg:#0a0c0b; --panel:#121613; --inset:#0c0f0d; --line:#303730; --hair:#262c27;
   --text:#f0f3ed; --muted:#bac3b9; --green:#baf97f; --accent:#baf97f;
@@ -135,7 +135,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 .guided-app .working-area[data-view=Checks] .journey-details-nav [data-view=Checks] {display:inline-flex;}
 .guided-app .journey-details-nav {flex:none;width:auto;}
 
-/* Decision controls share an action row. */
+/* decision controls share one action row. */
 .guided-app .terminal-output .terminal-command {color:#c7edad;}
 .terminal-output .terminal-diagnostic {color:#f1b39a;}
 .terminal-output .log-clock {color:#a2afa0;}
@@ -144,7 +144,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
   .guided-app .project-header {min-height:60px;padding-block:6px;}
 }
 
-/* The route and its evidence stay together above the active branch. */
+/* route and evidence stay together above the active branch. */
 .guided-app .project-header {position:relative;z-index:3;min-height:104px;padding:13px 0;gap:12px 22px;}
 .guided-app #journey-name {font:625 clamp(27px,2.4vw,42px)/1.13 var(--heading);letter-spacing:-.064em;}
 .guided-app #journey-environments {font:12px/1.5 var(--mono);margin:0;}
@@ -223,7 +223,7 @@ body[data-page=setup] .setup-main,body[data-page=settings] .settings-main,.libra
 .guided-app .keep-reason {margin:.25rem 0 .45rem;color:var(--muted)}
 .guided-app .keep-reason summary {cursor:pointer;width:fit-content}
 
-/* Keep decisions in document flow. Only evidence readers own a scroll position. */
+/* decisions stay in flow. only evidence readers own a scroll position. */
 body.guided-app, body.guided-app:has(.journey-layout-compare) {
   height:auto; min-height:100dvh; overflow:visible;
 }
@@ -332,7 +332,7 @@ body.guided-app, body.guided-app:has(.journey-layout-compare) {
 @media(prefers-reduced-motion:no-preference) {
 }
 
-/* One header and content boundary for the installed app. */
+/* one header and content edge for the installed app. */
 body { --page-width: 1550px; --page-inset: clamp(16px, 3.5vw, 54px); }
 body #app-shell { background:#111511; border-bottom:1px solid var(--hair); }
 body #app-shell .app-rail { max-width:var(--page-width); margin-inline:auto; padding-inline:var(--page-inset); border:0; }
@@ -418,7 +418,7 @@ body .app-main:is(.library-main,.settings-main,.setup-main) h1 { margin:0; font:
   .record-list .record-stage { grid-column:1/-1; }
 }
 
-/* Instrument controls share one input vocabulary across the workbench and library. */
+/* instrument controls share one input style across workbench and library. */
 body[data-page] {
   --action-hover:#263324;
   --action-edge:#8fae7b;
@@ -461,7 +461,7 @@ body[data-page] :focus-visible,.source-actions .file-picker:focus-within {
   @keyframes console-backdrop {from {opacity:.4;}to {opacity:1;}}
 }
 
-/* Graphite console chrome. Wide screens give navigation its own column. */
+/* graphite console chrome. wide screens give nav its own column. */
 body[data-page] {
   --bg:#09110f; --panel:#101c19; --inset:#091410; --hair:#253c33; --line:#3f574d;
   --text:#edf8ef; --muted:#b3c6bb; --signal:#c4fa78; --phosphor:#8ef4d2; --green:var(--signal); --accent:var(--signal);
@@ -527,7 +527,7 @@ body[data-page] :is(.primary:not(:disabled),.primary-download,.file-picker):acti
   body[data-page] :is(button,select,summary,.primary-download,.file-picker,.library-nav a,.app-rail a) {transition:none;}
 }
 
-/* Make keyboard and pointer engagement visible against either console surface. */
+/* make keyboard and pointer focus visible on either console surface. */
 body[data-page] :where(.primary,.primary-download,.file-picker) {box-shadow:inset 0 -2px transparent;}
 body[data-page] :is(.primary:not(:disabled),.primary-download,.file-picker):focus-visible,
 body[data-page] .file-picker:focus-within {--action-fill:#a6f9de;--action-line:#d1ffec;}
@@ -542,7 +542,7 @@ body[data-page] :is(pre,.patch-lines,.check-scroll,.source-lines) {scrollbar-col
 }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 .primary,.primary-download,.file-picker.primary,button.primary {color:#14200d;}
 .guided-app #journey-layout:not(.journey-layout-compare):not(.dock-expanded),.guided-app #journey-layout.dock-expanded:not(.journey-layout-compare) {grid-template:"left" minmax(0,1fr) / minmax(0,1fr);}
@@ -562,7 +562,7 @@ body[data-page] :is(pre,.patch-lines,.check-scroll,.source-lines) {scrollbar-col
 .guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled {color:#aab5a7;}
 }
 
-/* Borders and text shadows that need precedence over the app's base styles. */
+/* borders and text shadows that must beat the app's base styles. */
 @layer look-edges {
   .primary,.primary-download,.file-picker.primary,button.primary {border: 1px solid var(--action-line,#beef86);}
   .guided-setup .inspect-actions button:disabled, .guided-app .import-open .primary:disabled {border-color: #394239;}

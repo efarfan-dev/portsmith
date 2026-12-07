@@ -1,8 +1,8 @@
-/* Styles the Workbench workflow and activity readouts. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench workflow and activity readouts. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* The run workbench uses the shared instrument shell, panel surfaces and lane colors. */
+/* the run workbench uses the shared shell, panel surfaces and lane colors. */
 body.guided-app {
   --heading:var(--console-sans); --hair:var(--console-rule); --raised:var(--console-base);
 }
@@ -32,7 +32,7 @@ body.guided-app #comparison-overview[data-view=split]:not([data-both-complete]):
   body.guided-app:has(#journey-layout[data-active-run=split]) .board-wires {display:none;}
 }
 
-/* Keep approval controls accessible while the command list scrolls. */
+/* keep approval controls reachable while the command list scrolls. */
 body.guided-app dialog.target-build-review[open] {display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 16px);}
 body.guided-app dialog.target-build-review .dialog-body {flex:1 1 auto;min-height:0;overflow:auto;}
 body.guided-app dialog.target-build-review .target-footer {flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(14px,2vw,24px);background:var(--console-base);border-color:var(--console-rule);}
@@ -86,29 +86,29 @@ body.guided-app #main-content .working-area:has(.patch-lines) .patch-lines {font
   body.guided-app #main-content #journey-layout .patch-source strong {font:500 .76rem/1.4 var(--console-mono);overflow-wrap:anywhere;}
   body.guided-app #main-content #journey-layout .patch-source .helper {font-size:.7rem;}
 }
-/* How many repair attempts are left, shown on the button that spends one. */
+/* repair attempts left, on the button that spends one. */
 body.guided-app button .attempts-left {display:inline-block;margin-inline-start:2px;padding:1px 7px;border-radius:999px;background:rgba(127,127,127,.25);background:color-mix(in srgb,currentColor 16%,transparent);font:600 .7rem/1.5 var(--console-mono,ui-monospace,monospace);letter-spacing:.03em;white-space:nowrap;vertical-align:middle;}
-/* Why a run stopped: one line under the stage heading. */
+/* why a run stopped: one line under the stage heading. */
 body.guided-app #journey-layout .step-workbench .stage-reason {flex:1 1 100%;min-width:0;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3c5a4;font:500 .8rem/1.35 var(--console-sans,system-ui,sans-serif);}
 body.guided-app #journey-layout .step-workbench .stage-reason[data-tone=note] {color:#b9d3c6;}
-/* A short yes-or-no pop-up before a step that cannot be taken back cheaply. */
+/* a short yes/no pop-up before a step that's hard to undo. */
 body.guided-app dialog.confirm-step {width:min(520px,calc(100vw - 32px));}
 body.guided-app dialog.confirm-step .dialog-body {padding:16px 20px 6px;}
 body.guided-app dialog.confirm-step .dialog-body p {margin:0 0 10px;max-width:60ch;}
 body.guided-app dialog.confirm-step .baseline-footer {display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;}
-/* Shown in place of the run when it cannot be opened at all. */
+/* shown instead of the run when it can't be opened at all. */
 body.guided-app .open-failure {margin:24px auto;max-width:560px;padding:22px 24px;border:1px solid #3c4b3e;border-radius:8px;background:#151d18;}
 body.guided-app .open-failure h2 {margin:0 0 8px;font-size:1.25rem;}
 body.guided-app .open-failure p {margin:0 0 16px;color:#cfdcd3;max-width:60ch;}
 body.guided-app .open-failure-actions {display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
-/* The instructions box inside the "Request a new proposal" pop-up. */
+/* the instructions box in the "Request a new proposal" pop-up. */
 body.guided-app dialog.proposal-request .proposal-request-field {display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px 10px;margin:4px 0 14px;}
 body.guided-app dialog.proposal-request .proposal-request-field span {font-weight:600;}
 body.guided-app dialog.proposal-request .proposal-request-field small {color:#9fb3a6;}
 body.guided-app dialog.proposal-request .proposal-request-field textarea {grid-column:1 / -1;width:100%;min-height:96px;margin:0;resize:vertical;box-sizing:border-box;}
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 @media(prefers-reduced-motion:reduce) {
   body[data-page] .processor-trace,body[data-page] .lane-trace::after {animation:none;}

@@ -1,17 +1,15 @@
 /* the short opening, the first time the desktop app opens New check. */
-/*
- * the desktop app opens New check at /#opening. this browser remembers it played, so it plays once.
- * /#intro plays it again anytime; any other address never does. the page loads underneath and is never
- * held back by it.
- *
- * what it shows: a laser engraves x64 on a titanium processor. its light lights the P and goes on to a
- * second processor, where the laser engraves ARM64. the light runs back into the P, which carries it to
- * its spot in the side panel as the page appears behind.
- *
- * runs before first paint, so the page isn't seen then covered. doesn't play when less motion is asked.
- * any click or key skips it, and that click or key does nothing else. if anything goes wrong it's
- * removed and the page is as usual.
- */
+/* the desktop app opens New check at /#opening. this browser remembers it played, so it plays once.
+   /#intro plays it again anytime; any other address never does. the page loads underneath and is never
+   held back by it.
+
+   what it shows: a laser engraves x64 on a titanium processor. its light lights the P and goes on to a
+   second processor, where the laser engraves ARM64. the light runs back into the P, which carries it to
+   its spot in the side panel as the page appears behind.
+
+   runs before first paint, so the page isn't seen then covered. doesn't play when less motion is asked.
+   any click or key skips it, and that click or key does nothing else. if anything goes wrong it's
+   removed and the page is as usual. */
 (function () {
   const FIRST = "#opening", AGAIN = "#intro", SEEN = "portsmith-opening";
   const SOFT = "cubic-bezier(.16,1,.3,1)", TRAVEL = "cubic-bezier(.45,0,.3,1)", EVEN = "cubic-bezier(.4,0,.6,1)", DRAW = "cubic-bezier(.42,0,.35,1)";
@@ -45,10 +43,8 @@
       for (const [cx, cy, r] of [[603, 405, 7], [553, 353, 5], [553, 457, 5], [501, 327, 5], [501, 483, 5]]) shape(side, "circle", {cx, cy, r});
     }
   }
-  /*
-   * grooves cut in the metal from one processor to the other, over and under the P, evenly spaced all the
-   * way. each has a lit line; the middle ones a brighter end.
-   */
+  /* grooves cut in the metal from one processor to the other, over and under the P, evenly spaced all the
+     way. each has a lit line; the middle ones a brighter end. */
   function grooves(parent) {
     const svg = drawing(parent, "opening-grooves"), lit = [], heads = [];
     for (const down of [1, -1]) for (let i = 0; i < 3; i++) {
@@ -155,10 +151,8 @@
       event.preventDefault();
       event.stopImmediatePropagation();
     }
-    /*
-     * the page clicks some of its own controls while loading. those aren't a person's, so only a click on
-     * the opening itself, or a key a person pressed, can skip it.
-     */
+    /* the page clicks some of its own controls while loading. those aren't a person's, so only a click on
+       the opening itself, or a key a person pressed, can skip it. */
     function skip(event) {
       if (!event.isTrusted) return;
       swallow(event);
@@ -183,12 +177,10 @@
       if (over) stopKeys();
     }
 
-    /*
-     * the light runs back into the P, and the P carries its glow to its spot in the side panel. the dark
-     * behind it is drawn off to the left after the P, with a wide soft edge, so the screen is never empty and
-     * the P doesn't cross the page's words. sideways starts a bit later than up, bending the path slightly.
-     * no P to land on -> the P fades instead.
-     */
+    /* the light runs back into the P, and the P carries its glow to its spot in the side panel. the dark
+       behind it is drawn off to the left after the P, with a wide soft edge, so the screen is never empty and
+       the P doesn't cross the page's words. sideways starts a bit later than up, bending the path slightly.
+       no P to land on -> the P fades instead. */
     function land() {
       if (over || cover.classList.contains("opening-skipped")) return;
       const place = document.querySelector("#app-shell .app-rail .brand")?.getBoundingClientRect();
@@ -247,10 +239,8 @@
     addEventListener("keyup", keyUp, true);
     document.addEventListener("visibilitychange", remove);
     root.append(cover);
-    /*
-     * starts once the page is built and the lettering has arrived, so that work doesn't make it stutter.
-     * doesn't wait long for either.
-     */
+    /* starts once the page is built and the lettering has arrived, so that work doesn't make it stutter.
+       doesn't wait long for either. */
     const built = new Promise(done => document.readyState === "loading" ? addEventListener("DOMContentLoaded", done, {once: true}) : done());
     const ready = built.then(() => Promise.all([
       document.fonts.load('800 40px "Zalando Sans Expanded"', "PORTSMITH x64 ARM64"), document.fonts.load('500 11px "Martian Mono"', "ORIGINAL TARGET")

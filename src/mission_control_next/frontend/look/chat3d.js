@@ -6,14 +6,12 @@ import { drawConversation, finishProjection } from "./chat-readouts.js";
 import { drawInstruments } from "./chat-instruments.js";
 import { follow, idle } from "./pace.js";
 import { weatherOn } from "/shared/weather-setting.js";
-/*
- * the chat's projection as one picture, like a film hologram. the conversation sits mid-field; behind
- * it hangs the core: a globe of points with a glowing nucleus, gyroscope rings and a ring of instruments.
- * the message box is the projector's base, a cone of light rising from it. down each side, small
- * instruments showing real things about this session. it all assembles when the chat opens. reads
- * the dialog's real state (ready / thinking / speaking) and real voice level. display only: never
- * changes the conversation.
- */
+/* the chat's projection as one picture, like a film hologram. the conversation sits mid-field; behind
+   it hangs the core: a globe of points with a glowing nucleus, gyroscope rings and a ring of instruments.
+   the message box is the projector's base, a cone of light rising from it. down each side, small
+   instruments showing real things about this session. it all assembles when the chat opens. reads
+   the dialog's real state (ready / thinking / speaking) and real voice level. display only: never
+   changes the conversation. */
 const TAU = Math.PI * 2;
 const mint = a => `rgba(200,238,219,${a})`, pale = a => `rgba(237,253,244,${a})`, jade = a => `rgba(101,198,163,${a})`, aqua = a => `rgba(120,255,235,${a})`;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -24,16 +22,12 @@ export function mountChat(dialog) {
   const c = document.createElement("canvas");
   c.className = "up-field"; c.setAttribute("aria-hidden", "true");
   dialog.prepend(c);
-  /*
-   * one sheet over the whole chat, words and picture alike: scan lines, the drifting weak band, brightness
-   * dips. covering both makes them read as one projection.
-   */
+  /* one sheet over the whole chat, words and picture alike: scan lines, the drifting weak band, brightness
+     dips. covering both makes them read as one projection. */
   const veil = document.createElement("div");
   veil.className = "up-veil"; veil.setAttribute("aria-hidden", "true");
-  /*
-   * a second sparse layer in front of the words: soft lights and dust near the eye. with light behind and
-   * in front of the conversation, it sits inside the projection.
-   */
+  /* a second sparse layer in front of the words: soft lights and dust near the eye. with light behind and
+     in front of the conversation, it sits inside the projection. */
   const f = document.createElement("canvas");
   f.className = "up-field-front"; f.setAttribute("aria-hidden", "true");
   const front = f.getContext("2d");
@@ -48,26 +42,20 @@ export function mountChat(dialog) {
   const stars = Array.from({length: 1000}, (_, i) => ({x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * .9 + .1,
     th: Math.random() * TAU, ph: Math.acos(Math.random() * 2 - 1), band: i % 5 < 2, u: Math.random()}));
   const N = 1100, core = [];
-  /*
-   * the core is a sphere of particles, spread evenly by stepping round a golden-angle spiral (sunflower
-   * seeds), so no rows, clumps or poles. each remembers how far it's pushed out and eases there, so the
-   * surface ripples instead of jumping. a second, smaller sphere turns the other way inside.
-   */
+  /* the core is a sphere of particles, spread evenly by stepping round a golden-angle spiral (sunflower
+     seeds), so no rows, clumps or poles. each remembers how far it's pushed out and eases there, so the
+     surface ripples instead of jumping. a second, smaller sphere turns the other way inside. */
   const ORB = 2800, orb = new Float32Array(ORB * 4), orbD = new Float32Array(ORB), orbS = new Float32Array(ORB * 3);
   for (let i = 0; i < ORB; i++) {const y = 1 - (i + .5) / ORB * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963229728653; orb[i * 4] = Math.cos(th) * r; orb[i * 4 + 1] = y; orb[i * 4 + 2] = Math.sin(th) * r; orb[i * 4 + 3] = Math.random();}
-  /*
-   * what the particles flow into while thinking: a ring. each has its own spot on the ring, worked out once
-   * from where it sits, so the poles sink, the waist swells, and it becomes a ring without tearing.
-   */
+  /* what the particles flow into while thinking: a ring. each has its own spot on the ring, worked out once
+     from where it sits, so the poles sink, the waist swells, and it becomes a ring without tearing. */
   const ringP = new Float32Array(ORB * 3);
   for (let i = 0; i < ORB; i++) {
     const lon = Math.atan2(orb[i * 4 + 2], orb[i * 4]), v = Math.asin(orb[i * 4 + 1]) * 2, tube = .8 + .33 * Math.cos(v);
     ringP[i * 3] = Math.cos(lon) * tube; ringP[i * 3 + 1] = .33 * Math.sin(v); ringP[i * 3 + 2] = Math.sin(lon) * tube;
   }
-  /*
-   * a thin haze just outside the sphere drifting the other way, and a knot of bright particles swirling at
-   * its heart: three depths, each moving against the next, so the eye can judge the space between.
-   */
+  /* a thin haze just outside the sphere drifting the other way, and a knot of bright particles swirling at
+     its heart: three depths, each moving against the next, so the eye can judge the space between. */
   const HAZE = 460, hazeP = new Float32Array(HAZE * 4);
   for (let i = 0; i < HAZE; i++) {const y = Math.random() * 2 - 1, r = Math.sqrt(1 - y * y), th = Math.random() * TAU, far4 = 1.1 + Math.pow(Math.random(), 1.6) * .3; hazeP[i * 4] = Math.cos(th) * r * far4; hazeP[i * 4 + 1] = y * far4; hazeP[i * 4 + 2] = Math.sin(th) * r * far4; hazeP[i * 4 + 3] = Math.random();}
   const HEART = 240, heartP = new Float32Array(HEART * 4);
@@ -90,10 +78,8 @@ export function mountChat(dialog) {
       for (const b of [b1, b2]) {const key = a < b ? a * 4096 + b : b * 4096 + a; if (b >= 0 && !seen.has(key)) {seen.add(key); webE.push(a, b);}}
     }
   }
-  /*
-   * which way the sphere is turned. it turns slowly by itself; dragging any empty part of the chat turns it
-   * by hand, and it coasts a bit after you let go.
-   */
+  /* which way the sphere is turned. it turns slowly by itself; dragging any empty part of the chat turns it
+     by hand, and it coasts a bit after you let go. */
   const rotM = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   let dragVX = 0, dragVY = 0, dragging = false, dragX = 0, dragY = 0;
   const glowPts = new Float32Array(300);
@@ -134,10 +120,8 @@ export function mountChat(dialog) {
   }
   /* soft out-of-focus lights drifting near the eye, for depth */
   const bokeh = Array.from({length: 12}, (_, i) => ({x: Math.random(), y: Math.random(), r: 22 + Math.random() * 46, vx: (Math.random() - .5) * .006, vy: (Math.random() - .5) * .004, a: .025 + Math.random() * .035}));
-  /*
-   * endless space. the core sits in a wide slow-turning spiral of stars running past the frame's edges;
-   * behind that, faint color clouds and two sheets of far stars at their own speeds, so depth never ends.
-   */
+  /* endless space. the core sits in a wide slow-turning spiral of stars running past the frame's edges;
+     behind that, faint color clouds and two sheets of far stars at their own speeds, so depth never ends. */
   const GAL = 1900, galaxy = [], nearBuf = new Float32Array(GAL * 4);
   for (let i = 0; i < GAL; i++) {
     const u = Math.pow(Math.random(), .8), r = 2.35 + u * 2.6;
@@ -169,10 +153,8 @@ export function mountChat(dialog) {
   let deepFill = null, shootAt = 5, shoot = null, lx = 0, ly = 0;
   /* for the six instruments: weather particles, the model's signal paths, and this picture's frame rate */
   const wx = Array.from({length: 72}, () => ({u: Math.random(), v: Math.random(), s: Math.random()}));
-  /*
-   * every sky the weather panel can show. clicking the panel steps through them as a preview; it returns
-   * to the real sky by itself. [kind, name, daytime, wind]
-   */
+  /* every sky the weather panel can show. clicking the panel steps through them as a preview; it returns
+     to the real sky by itself. [kind, name, daytime, wind] */
   const DEMOS = [["clear", "Clear", true, 6], ["clear", "Clear night", false, 4], ["cloud", "Partly cloudy", true, 10], ["cloud", "Overcast", true, 12], ["fog", "Fog", true, 3],
     ["rain", "Light drizzle", true, 8], ["rain", "Rain", true, 14], ["rain", "Heavy rain", true, 26], ["snow", "Light snow", true, 5], ["snow", "Heavy snow", true, 16],
     ["storm", "Thunderstorm", false, 22], ["storm", "Thunderstorm, hail", false, 28]];
@@ -208,10 +190,8 @@ export function mountChat(dialog) {
   let t = 0, last = performance.now(), spin = 0, gyro = 0, mixT = 0, mixS = 0, lvl = 0, px = 0, py = 0, tx = 0, ty = 0, mx = .5;
   let glitchAt = 4, glitchEnd = 0, energy = 0, burst = -9, opened = 0, wasOpen = false, turns = 0, tick = 0, histAt = 0;
   const sparks = [], hist = new Array(64).fill(0);
-  /*
-   * how much is drawn adapts to the machine: 2 = everything, 1 = no glow passes, 0 = fewer points and a
-   * plain-res picture. steps down when frames run slow, back up when they run fast.
-   */
+  /* how much is drawn adapts to the machine: 2 = everything, 1 = no glow passes, 0 = fewer points and a
+     plain-res picture. steps down when frames run slow, back up when they run fast. */
   let quality = 2, slowFrames = 0, calm = 0, locked = false, lastCost = 0, costSum = 0, costN = 0, running = true, settleAt = performance.now(), pace = 16, trial = null, heldPace = 0;
   document.addEventListener("visibilitychange", () => {settleAt = performance.now();});
   try {                            // start where this machine settled last time; else guess from its CPU and memory
@@ -219,10 +199,8 @@ export function mountChat(dialog) {
     quality = saved !== null && saved !== "" && +saved >= 0 && +saved <= 2 ? +saved : ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 ? 1 : 2);
   } catch {}
   const keep = () => {try {localStorage.setItem("portsmith-chat-quality", String(quality));} catch {}};
-  /*
-   * each side panel is drawn on its own small plate a few times a second, then wrapped into the picture
-   * every frame. redrawing six panels of text and lines every frame was a big cost for nothing visible.
-   */
+  /* each side panel is drawn on its own small plate a few times a second, then wrapped into the picture
+     every frame. redrawing six panels of text and lines every frame was a big cost for nothing visible. */
   const panelC = Array.from({length: 6}, () => {const cv = document.createElement("canvas"); return {cv, k: cv.getContext("2d"), at: -1};});
   let composerEl = null, boxC = null, frameC = null;
   const disc = document.createElement("canvas"); disc.width = disc.height = 128;       // one soft light, drawn once and reused
@@ -231,10 +209,8 @@ export function mountChat(dialog) {
     g.addColorStop(0, "rgba(101,198,163,1)"); g.addColorStop(.6, "rgba(101,198,163,.5)"); g.addColorStop(1, "rgba(101,198,163,0)");
     d.fillStyle = g; d.fillRect(0, 0, 128, 128);
   }
-  /*
-   * real things for the side panels: this project's run and model (from the page behind the chat), this
-   * Mac's battery and connection, and the weather for this connection's city (or weather.json's place).
-   */
+  /* real things for the side panels: this project's run and model (from the page behind the chat), this
+     Mac's battery and connection, and the weather for this connection's city (or weather.json's place). */
   let page = {}, power = null, sky = null, skyAt = -1e9;
   const readPage = () => {
     const shell = [...document.querySelectorAll(".branch-shell")].find(s => s.getClientRects().length) || document;
@@ -253,10 +229,8 @@ export function mountChat(dialog) {
   let zone = "", twelve = false;
   try {twelve = new Intl.DateTimeFormat(undefined, {hour: "numeric"}).resolvedOptions().hour12 === true;} catch {}
   try {zone = new Intl.DateTimeFormat(undefined, {timeZoneName: "short"}).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value || "";} catch {}
-  /*
-   * the side panels are a picture. run, model and clock repeat what the page says in words; the weather
-   * is only in the picture, so it's also written here for screen readers.
-   */
+  /* the side panels are a picture. run, model and clock repeat what the page says in words; the weather
+     is only in the picture, so it's also written here for screen readers. */
   const skyWords = document.createElement("p");
   skyWords.className = "up-sr"; skyWords.dataset.role = "weather-in-words";
   dialog.append(skyWords);
@@ -267,10 +241,8 @@ export function mountChat(dialog) {
       : "Weather in " + sky.name + ": " + deg(sky.temp) + ", " + String(sky.label).toLowerCase() + ". Feels like " + deg(sky.feels)
         + ". Wind " + Math.round(sky.wind) + " " + String(sky.wind_unit).toLowerCase() + ". Today " + deg(sky.low) + " to " + deg(sky.high) + ".";
   };
-  /*
-   * turned off in Settings, the chat never asks, so neither service is contacted. an answer arriving after
-   * it was turned off is dropped. on or off, here or in another tab, it's read again.
-   */
+  /* turned off in Settings, the chat never asks, so neither service is contacted. an answer arriving after
+     it was turned off is dropped. on or off, here or in another tab, it's read again. */
   const readSky = () => {
     skyAt = performance.now();
     if (!weatherOn()) {sky = {set: false, off: true, settings: true}; saySky(); return;}
@@ -282,10 +254,8 @@ export function mountChat(dialog) {
   for (const kind of ["pointermove", "pointerdown", "keydown", "input", "wheel"]) dialog.addEventListener(kind, () => {activeAt = performance.now();}, {passive: true, capture: true});
   let dimUntil = 0;
   const motes = [];          // sparks thrown off the globe by the voice
-  /*
-   * where the messages are on screen, so the picture can join onto them. read again only when something
-   * moves: a new message, a scroll, a resize.
-   */
+  /* where the messages are on screen, so the picture can join onto them. read again only when something
+     moves: a new message, a scroll, a resize. */
   let turnList = [], threadBox = null, turnsDirty = true, dimmed = false, tearing = false, focusMix = 0, coverMix = 0, threadEl = null, leanX = 0, leanY = 0;
   dialog.addEventListener("scroll", () => {turnsDirty = true;}, true);
   let links = [];            // pairs of points on the globe that light together while it thinks
@@ -339,18 +309,14 @@ export function mountChat(dialog) {
       if (dimmed) {dimmed = false; veil.classList.remove("dim");}
       return;
     }
-    /*
-     * 60 fps is plenty for motion this slow, and half the work of 120; a struggling machine gets a steady
-     * 30. so does the chat at rest: nothing said, thought, typed, dragged or pointed at for a few seconds ->
-     * the slow drift draws at 30, half the work, same picture. any movement brings 60 straight back. while
-     * frames are late it doesn't rest until that's dealt with.
-     */
+    /* 60 fps is plenty for motion this slow, and half the work of 120; a struggling machine gets a steady
+       30. so does the chat at rest: nothing said, thought, typed, dragged or pointed at for a few seconds ->
+       the slow drift draws at 30, half the work, same picture. any movement brings 60 straight back. while
+       frames are late it doesn't rest until that's dealt with. */
     const judging = trial || (slowFrames > 0 && quality > 0 && !locked);
     const resting = restful && !judging && now - activeAt > 3000;
-    /*
-     * nobody using the page for two minutes -> the picture holds still and draws once a second, which keeps
-     * its clock right. it carries on from the same place when they're back.
-     */
+    /* nobody using the page for two minutes -> the picture holds still and draws once a second, which keeps
+       its clock right. it carries on from the same place when they're back. */
     const asleep = restful && !judging && idle();
     const gap = asleep ? 1000 : quality === 0 || resting ? 31 : 15;
     if (now - last < gap) {requestAnimationFrame(frame); return;}
@@ -361,12 +327,10 @@ export function mountChat(dialog) {
     pace += (Math.min(took, 100) - pace) * .06;                   // the usual gap between frames, smoothed
     if (took > 150 || now - settleAt < 2500) {slowFrames = 0; trial = null;}     // a hitch isn't a slow machine: opening, resizing and coming back from another tab are ignored
     else {
-      /*
-       * step down only when frames stay late for seconds on end. late frames don't always mean slow: a laptop
-       * saving power holds every page to about 30 fps whatever it draws. so a step down is a trial: if frames
-       * come no faster at the lower level, the picture was never the cause, and the full picture comes back
-       * for good. a resting chat is drawn slowly on purpose, so it never counts as slow, or as fast enough.
-       */
+      /* step down only when frames stay late for seconds on end. late frames don't always mean slow: a laptop
+         saving power holds every page to about 30 fps whatever it draws. so a step down is a trial: if frames
+         come no faster at the lower level, the picture was never the cause, and the full picture comes back
+         for good. a resting chat is drawn slowly on purpose, so it never counts as slow, or as fast enough. */
       const limit = quality === 0 ? 55 : Math.max(26, heldPace * 1.35);     // once the display is known to be held back, "late" is judged against the pace it allows
       if (!resting) {
         slowFrames = took > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);

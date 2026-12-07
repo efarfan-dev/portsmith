@@ -1,8 +1,8 @@
-/* Styles Projects library rows and saved-run history. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Projects: library rows and saved-run history. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Keep the collection controls close to the records they affect. */
+/* collection controls stay close to the records they affect. */
 body[data-page=projects] main.library-main .archive-header {
   grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
   min-height: 0;
@@ -53,8 +53,8 @@ body[data-page=projects] .library-main .archive-header img {
   background: var(--station-surface);
 }
 .library-empty p {margin: 0 0 8px;}
-/* The label column is one fixed width, so the two lines of a run line up; the result gets the
-   larger share, so "Skipped · changes accepted, tests not run" takes two lines, not three. */
+/* the label column has one fixed width so a run's two lines align; the result gets the bigger share,
+   so "Skipped · changes accepted, tests not run" takes two lines, not three. */
 .library-main .record-list .outcome-track {grid-template-columns: 8ch minmax(0, .7fr) minmax(0, 1.3fr);}
 .library-main .record-list .track-label {min-width: 7ch; white-space: nowrap;}
 .library-main .run-detail {
@@ -155,8 +155,8 @@ body[data-page=projects] .library-nav .collection-count {
 .library-main .delete-project svg {
   width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;
 }
-/* Rename: a quiet pencil on the name's line, brighter when pointed at or focused. A long name is
-   shortened rather than pushing the pencil onto a line of its own; a reference stays below. */
+/* rename: a quiet pencil on the name's line, brighter on hover or focus. a long name gets shortened
+   instead of pushing the pencil to its own line; a reference stays below. */
 .library-main .record-list .record-identity:has(> .rename-project) {
   display:grid;grid-template-columns:minmax(0,max-content) auto;align-items:center;column-gap:6px;
 }
@@ -186,7 +186,7 @@ body[data-page=projects] .library-nav .collection-count {
   .library-main .library-empty .secondary {grid-column: 2; justify-self: start;}
 }
 
-/* Shown when the Projects page cannot load its list at all. */
+/* shown when Projects can't load its list at all. */
 body[data-page="projects"] .open-failure {margin:24px auto;max-width:560px;padding:22px 24px;border:1px solid #3c4b3e;border-radius:8px;background:#151d18;}
 body[data-page="projects"] .open-failure h2 {margin:0 0 8px;font-size:1.25rem;}
 body[data-page="projects"] .open-failure p {margin:0 0 16px;color:#cfdcd3;max-width:60ch;}

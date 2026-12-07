@@ -6,11 +6,9 @@ import { animationOn, chatOn, setAnimationOn, setChatOn } from "../shared/chat-s
 import { setWeatherOn, weatherOn } from "../shared/weather-setting.js";
 import { backgroundOn, setBackgroundOn } from "../shared/background-setting.js";
 
-/*
- * App: the chat, its animation, its weather and the moving background, each on or off, kept in this
- * browser. the animation only matters with the chat on, the weather only with the animation on (it's
- * drawn in the scene), so a switch that would change nothing is greyed out.
- */
+/* App: the chat, its animation, its weather and the moving background, each on or off, kept in this
+   browser. the animation only matters with the chat on, the weather only with the animation on (it's
+   drawn in the scene), so a switch that would change nothing is greyed out. */
 const chatSwitch = document.getElementById("chat-switch");
 const animationSwitch = document.getElementById("animation-switch");
 const weatherSwitch = document.getElementById("weather-switch");

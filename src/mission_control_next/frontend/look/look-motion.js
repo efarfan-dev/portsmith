@@ -1,14 +1,12 @@
 /* tab and page transitions across pages. */
 
 export function setupTabs({ h, scan }) {
-  /*
-   * ---------- switching tabs ----------
-   * every tab set switches the same way: panels fade out (a tenth of a second), the app switches, new
-   * panels fade in (about a fifth). short, nothing sliding, nothing shown through anything, as usual
-   * guidance says. each glass panel fades on its own: "view transitions" made the glass lose its blur and
-   * go see-through mid-switch. fading the panels keeps the glass whole and works everywhere.
-   * tab sets: Terminal/Files/Changes/Checks, the comparison views, the Projects lists, the Connections accounts.
-   */
+  /* ---------- switching tabs ----------
+     every tab set switches the same way: panels fade out (a tenth of a second), the app switches, new
+     panels fade in (about a fifth). short, nothing sliding, nothing shown through anything, as usual
+     guidance says. each glass panel fades on its own: "view transitions" made the glass lose its blur and
+     go see-through mid-switch. fading the panels keeps the glass whole and works everywhere.
+     tab sets: Terminal/Files/Changes/Checks, the comparison views, the Projects lists, the Connections accounts. */
   const TABSETS = [
     {tab: ".working-bar .journey-details-nav > button", parts: tab => [tab.closest(".working-area")?.querySelector(".shelf-panel")]},
     {tab: ".comparison-toolbar button:not(.replay-launch)", parts: () => [...document.querySelectorAll("#comparison-overview :is(.comparison-verdict, .comparison-panel), #journey-layout > .branch-shell > :is(.step-workbench, .lane-identity, .working-area)")]},
@@ -47,10 +45,8 @@ export function setupTabs({ h, scan }) {
       switching = false;
     }, OUT);
   }, true);
-  /*
-   * once a page has arrived, panels that show up later (tab switches) don't get the page's slower entrance
-   * again: the switch above is the one transition.
-   */
+  /* once a page has arrived, panels that show up later (tab switches) don't get the page's slower entrance
+     again: the switch above is the one transition. */
   setTimeout(() => document.documentElement.classList.add("up-settled"), 1400);
 
   /* the lit marker under the Workbench tabs: one marker gliding to the picked tab. */
@@ -63,10 +59,8 @@ export function setupTabs({ h, scan }) {
       const tabs = [...nav.querySelectorAll(":scope > button")], on = tabs.find(tab => tab.getAttribute("aria-selected") === "true");
       jobs.push([ink, on, on ? on.offsetWidth : 0, on ? on.offsetLeft : 0]);
     }
-    /*
-     * measure every tab bar first, then move the underlines, writing only what changed: measuring after a
-     * write makes the browser lay out the page again each time.
-     */
+    /* measure every tab bar first, then move the underlines, writing only what changed: measuring after a
+       write makes the browser lay out the page again each time. */
     for (const [ink, on, width, left] of jobs) {
       if (!on) {setStyle(ink, "opacity", "0"); continue;}
       if (!width) continue;
@@ -89,15 +83,11 @@ export function setupTabs({ h, scan }) {
 
 export function setupNavigationFade() {
 
-  /*
-   * tabs inside a page fade in with CSS alone ("Tabs inside a page" in upgrades.css), so a click is never
-   * held or lost mid-fade.
-   */
+  /* tabs inside a page fade in with CSS alone ("Tabs inside a page" in upgrades.css), so a click is never
+     held or lost mid-fade. */
 
-  /*
-   * to another page: panels fade out, the browser goes, the new page's panels fade in (CSS). nothing holds
-   * input: a second link clicked mid-fade just becomes the destination. links the app handles are left alone.
-   */
+  /* to another page: panels fade out, the browser goes, the new page's panels fade in (CSS). nothing holds
+     input: a second link clicked mid-fade just becomes the destination. links the app handles are left alone. */
   let leavingTo = null;
   document.addEventListener("click", e => {
    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

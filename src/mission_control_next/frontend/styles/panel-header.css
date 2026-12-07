@@ -1,8 +1,8 @@
-/* Styles panel headings and route labels on Settings, Projects, and Workbench. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* panel headings and route labels, Settings, Projects, Workbench. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Shared instrument glass. The narrow reflection stays on the rim, away from controls. */
+/* shared instrument glass. the thin reflection stays on the rim, away from controls. */
 #main-content :is(#workbench-header, #connections-header, #projects-header) {
   --rim: rgb(141 229 201 / .25);
   display: grid; align-items: center; box-sizing: border-box; min-width: 0;
@@ -199,7 +199,7 @@
   .connection-signals a[data-state=checking]::before {animation:provider-check 1s ease-in-out infinite alternate;}
   @keyframes provider-check {to {background:var(--light); box-shadow:0 0 8px var(--light);}}
 }
-/* On a short screen, let the header scroll away so the active reader has room. */
+/* short screen: let the header scroll away so the reader has room. */
 @media(max-height:500px), (max-width:600px) and (max-height:700px) {
   body.guided-app #main-content.workbench-workspace {overflow-y:auto;}
   #main-content.workbench-workspace #journey-layout[data-reader-layout],

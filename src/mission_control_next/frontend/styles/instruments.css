@@ -1,8 +1,8 @@
-/* Styles shared processor, telemetry, and status instruments. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* shared processor, telemetry and status instruments. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Instrument panels share the CPU's registration marks, bus lines and contact points. */
+/* instrument panels share the CPU's registration marks, bus lines and contacts. */
 body[data-page] {
   --signal:#3dff8b;
   --green:var(--signal);
@@ -113,7 +113,7 @@ body[data-page] dialog {background:#101e17;border-color:var(--trace-line);}
 body[data-page] dialog .dialog-heading {position:relative;background:var(--instrument-surface);border-bottom:1px solid var(--trace-line);}
 body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 var(--display);}
 
-/* Two equal stations share the same title rule, inset, footer and physical edge. */
+/* two equal stations: same title rule, inset, footer and edge. */
 .guided-setup .intake-grid {
   --station-pad:clamp(16px,1.6vw,24px);
   grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;
@@ -197,7 +197,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
   .guided-setup .intake-grid .platform-pair {gap:9px;margin-bottom:10px;}
   .guided-setup .intake-grid #recent-work .draft-record {padding:6px 0;}
 }
-/* Library counts are navigation and always describe the current user's collection. */
+/* library counts are navigation, always about the current user's collection. */
 .library-main .library-nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-width:none;margin:0 0 16px;border:0;}
 .library-main .library-nav a {
   display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:13px 16px;
@@ -239,7 +239,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
 .library-receipt h3 {margin:0 0 7px;font:700 16px/1.35 var(--heading);}
 .library-receipt .library-row {display:flex;justify-content:space-between;gap:8px;border-bottom-color:#2b4334;}
 .library-receipt .library-row code {min-width:0;overflow-wrap:anywhere;}
-/* Connected accounts and their execution destination form a single station. */
+/* connected accounts and where runs go form one station. */
 .connections-layout {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(295px,1fr);align-items:start;gap:18px;}
 .settings-main .connections-layout :is(#connection-settings,#repository-settings) {max-width:none;min-width:0;margin:0;padding:0;background:none;border:0;}
 .settings-main #connection-settings .connection-row,#repository-settings {
@@ -250,7 +250,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
   border-top-color:var(--station-rim);border-radius:var(--station-radius);padding:16px 20px;background:var(--station-surface);
 }
 .settings-main #connection-settings .connection-row + .connection-row {margin-top:9px;}
-/* Provider marks preserve their own silhouettes inside the same size socket. */
+/* provider marks keep their own shapes in a same-size socket. */
 .settings-main .provider-mark {
   box-sizing:border-box;width:39px;height:39px;padding:7px;flex:0 0 auto;
   fill:currentColor;stroke:none;border:1px solid #456353;border-radius:7px;background:#111e18;
@@ -271,7 +271,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
 #repository-settings .section-heading {display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;}
 #repository-settings .repository-name {color:#e0f6dc;}
 #repository-settings form :is(input,select) {max-width:100%;}
-/* The source inspector originally reserved a second column for the removed agent bay. */
+/* the source inspector used to keep a second column for the removed agent bay. */
 .source-workspace .workspace-columns {grid-template-columns:minmax(0,1fr);}
 .source-workspace .workflow-view {min-width:0;}
 .source-workspace #workflow-host .provider-context {margin:16px 0 8px;}
@@ -344,7 +344,7 @@ body[data-page] dialog .dialog-heading h2 {font:700 clamp(16px,2vw,23px)/1.25 va
     to {opacity:1;transform:none;}
   }
 }
-/* Printed copper in the lower instruments continues the CPU's angled traces. */
+/* printed copper in the lower instruments carries on the CPU's angled traces. */
 body[data-page] {
   --foil-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 22' fill='none' stroke='white' stroke-linejoin='round'%3E%3Cpath d='M0 11h55l8-8h32l4 4h51l4 4h18M33 15h29l8-8h23l4 4h46l5 5h17M71 19h31l4-4h27l4 4h15'/%3E%3Cg fill='white' stroke='none'%3E%3Ccircle cx='174' cy='11' r='2.5'/%3E%3Ccircle cx='166' cy='16' r='1.7'/%3E%3Ccircle cx='154' cy='19' r='1.35'/%3E%3C/g%3E%3C/svg%3E");
 }
@@ -376,7 +376,7 @@ body[data-page] main.app-main .instrument-header h1 {color:var(--readout);}
 .guided-app .terminal-output .log-clock {color:#92b79f;}
 .guided-app .terminal-output .log-source {color:#9bddae;}
 
-/* One inverse-video treatment for reading links, including wrapped project names. */
+/* one inverse-video look for reading links, wrapped project names too. */
 :is(main.app-main,dialog,#recent-work,#latest-result) a[href]:not(:where(.library-nav a,.primary-download,.primary,.secondary,.quiet)) {
   color:var(--readout);text-decoration:underline;text-decoration-color:#65a97b;text-underline-offset:.2em;
   text-decoration-thickness:1px;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone;
@@ -401,7 +401,7 @@ body[data-page] main.app-main .instrument-header h1 {color:var(--readout);}
   .library-main .library-nav a[aria-current=page] {outline:2px solid Highlight;outline-offset:-3px;}
 }
 
-/* A single instrument height keeps the reader stationary as the run advances. */
+/* one instrument height keeps the reader still as the run moves on. */
 .guided-app #journey-layout :is(#codex-workbench,#claude-workbench) {
   box-sizing:border-box; display:grid; position:relative; overflow:hidden;
   height:172px; min-height:0; max-height:none; padding:12px 18px;
@@ -465,7 +465,7 @@ body[data-page] ::selection {color:#07170d;background:#86ffc0;}
 .guided-app .history-reader :is(.history-downloads,.history-links) {display:flex;flex-wrap:wrap;gap:8px 20px;}
 .guided-app .history-reader .history-run {border-top:1px solid var(--station-edge);margin-top:14px;padding-top:12px;}
 .guided-app .history-reader .history-run h3 {margin:0;}
-/* The intake and the stage card are two sizes of the same instrument. */
+/* intake and stage card are two sizes of one instrument. */
 .guided-setup .intake-hero,
 .guided-app #journey-layout :is(#codex-workbench,#claude-workbench) {
   background:var(--panel-face);border:1px solid #365a49;isolation:isolate;
@@ -534,7 +534,7 @@ body[data-page] ::selection {color:#07170d;background:#86ffc0;}
   body[data-page] :is(main,dialog) select:not([multiple]):not([size]) {appearance:auto;background:Canvas;color:CanvasText;border-color:ButtonText;}
 }
 
-/* Each connection occupies one socket on the same board. */
+/* each connection takes one socket on the same board. */
 .settings-main .connections-layout {
   grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;align-items:stretch;gap:16px;
 }
@@ -596,7 +596,7 @@ body:is([data-page=settings],[data-page=projects]) .instrument-header h1 {width:
   width:min(100%,calc(clamp(190px,22vh,236px) * 1.5 - 75px));max-height:none;aspect-ratio:3/2;
 }
 .guided-app #journey-layout .step-workbench .processor figcaption {align-self:flex-end;position:relative;z-index:2;}
-/* The console header maps the density and diagnostics of the visible transcript. */
+/* the console header maps the visible transcript's density and diagnostics. */
 .guided-app .terminal-pane {container:terminal / inline-size;--console-ink:#a6ffe2;background:#081511;}
 .guided-app .terminal-pane[data-signal=error] {--console-ink:#ffb398;}
 .guided-app .terminal-pane[data-signal=live] {--console-ink:#79ffb1;}
@@ -682,7 +682,7 @@ body:is([data-page=settings],[data-page=projects]) .instrument-header h1 {width:
   .console-prompt,.compare-lock {stroke:CanvasText;}
 }
 
-/* Use the console lettering for panel titles and keep technical identifiers literal. */
+/* console lettering for panel titles; technical ids stay literal. */
 body[data-page] dialog .dialog-heading h2,
 .guided-app .checks-pane h3,.baseline-run-scope h3,.settings-main .connection-title h2 {
   font:700 clamp(22px,2.1vw,31px)/1.03 "Barlow Condensed",sans-serif;
@@ -783,7 +783,7 @@ body[data-page] .check-manager-tools strong {font:600 1.4rem/1.1 "Barlow Condens
 .guided-app .project-header .comparison-switch .provider-mark.claude {color:#e6a180;}
 .guided-app #select-primary-model .provider-mark {margin-inline-end:6px;}
 
-/* One instrument rail ties the decision to the evidence dock. */
+/* one instrument rail ties the decision to the evidence dock. */
 .guided-app #journey-layout .branch-shell:has(>.run-usage),
 .guided-app #journey-layout.journey-layout-compare .branch-shell:has(>.run-usage) {
   grid-template: "track" max-content "decision" max-content "usage" auto "dock" minmax(225px,1fr) / minmax(0,1fr);
@@ -828,7 +828,7 @@ body[data-page] .check-manager-tools strong {font:600 1.4rem/1.1 "Barlow Condens
   .run-readouts .unreported dd {font-size:.74rem;line-height:1.25;}
 }
 
-/* Each run owns its stage navigation, even when both runs use the same model. */
+/* each run owns its stage nav, even when both use the same model. */
 .workflow-track {grid-area:track;min-width:0;}
 .guided-app .workflow-track .step-link {
   display:flex;flex:1;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:35px;
@@ -854,7 +854,7 @@ body[data-page] .check-manager-tools strong {font:600 1.4rem/1.1 "Barlow Condens
 @container branch (max-width:520px) {
   .guided-app .workflow-track .step-link {flex-direction:column;justify-content:space-around;gap:3px;min-height:42px;font-size:.72rem;padding:4px 0;}
 }
-/* Cool surfaces separate navigation and evidence from the green CPU signal. */
+/* cool surfaces keep nav and evidence apart from the green CPU signal. */
 body[data-page] #app-shell,body[data-page] #app-shell .app-rail {background:#0a1014;border-color:#25323a;}
 body[data-page] #app-shell .app-rail nav a {color:#b6c6ce;font:520 .9rem/1.35 "Onest",system-ui,sans-serif;}
 body[data-page] #app-shell .app-rail nav a:is(:hover,[aria-current]) {color:#edf8f6;background:#17272b;border-color:#33494c;box-shadow:none;}
@@ -921,7 +921,7 @@ body.guided-app .project-header {margin-bottom:10px;}
 }
 
 .guided-app .workflow-track button[aria-current=location] {color:#d6f8ff;border-color:#79bdcd;background:#1a3c47;}
-/* Reading a completed run */
+/* reading a finished run */
 body.guided-app dialog.check-report {width:min(750px,calc(100vw - 24px));color:#e7f7f6;background:#0c2029;border-color:#49707a;}
 body.guided-app .check-report .dialog-heading {padding:17px clamp(12px,3vw,25px);background:#133039;border-color:#375b66;}
 body.guided-app .check-report .dialog-heading h2 {color:#e3fff6;letter-spacing:.015em;}
@@ -1033,7 +1033,7 @@ body.guided-app dialog .report-empty {margin:0;text-align:center;padding:24px 14
   .report-outputs {grid-template-columns:1fr;}
 }
 
-/* Keep the reading in place while the scanner acknowledges a fresh sample. */
+/* keep the reading in place while the scanner takes a fresh sample. */
 .run-readouts .local-ram:has(.ram-scan:hover) {background:#183841;}
 .ram-scan-mark {position:relative;width:14px;height:14px;flex:none;}
 .ram-scan-mark svg {position:absolute;inset:0;width:100%;height:100%;transition:opacity 150ms ease-out,transform 180ms ease-out;}
@@ -1045,7 +1045,7 @@ body.guided-app dialog .report-empty {margin:0;text-align:center;padding:24px 14
   .guided-app .run-readouts button.ram-scan,.run-readouts .local-ram,.ram-scan-mark svg {transition:none;}
 }
 
-/* Run records and account-wide allowances have separate reading surfaces. */
+/* run records and account-wide allowances get separate reading surfaces. */
 body[data-page] dialog.usage-dialog,body[data-page] dialog.account-dialog {
   --usage-edge:clamp(16px,3.5vw,26px);
   width:min(584px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
@@ -1135,7 +1135,7 @@ body[data-page] .usage-account-heading .usage-refresh {display:flex;align-items:
   .request-counts tbody td {font-size:.79rem;}
 }
 
-/* The same etched surface frames the route, decisions and evidence. Reading surfaces stay solid. */
+/* one etched surface frames route, decisions and evidence. reading surfaces stay solid. */
 body[data-page] {
   --primary-trace:#86e8c6;--peer-trace:#f4b786;
   --board-chrome:radial-gradient(ellipse at 92% 68%,#15403d 0,transparent 48%),linear-gradient(110deg,#15323a,#0b2129 72%);

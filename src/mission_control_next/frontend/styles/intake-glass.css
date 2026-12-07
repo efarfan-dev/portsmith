@@ -1,8 +1,8 @@
-/* Styles the upload and intake panels on New Check. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* New Check: upload and intake panels. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Reflections point toward the processor. Reading surfaces stay dark. */
+/* reflections point at the processor. reading surfaces stay dark. */
 body.guided-setup #main-content #upload-form .intake-hero {
   background:
     linear-gradient(100deg,transparent,#d2fff3aa 13%,#87e6c629 46%,transparent 88%) top / 100% 1px no-repeat,
@@ -20,7 +20,7 @@ body.guided-setup #main-content .intake-grid > :is(.route-controls,#recent-work,
 }
 }
 
-/* The wordmark occupies the upper margin of the original upload plate. */
+/* the wordmark sits in the upload plate's top margin. */
 @media (min-width:1280px) {
 @layer base {
   .guided-setup .intake-hero > .product-masthead {
@@ -45,7 +45,7 @@ body.guided-setup #main-content #intake-title em {
   font:800 clamp(3.25rem,6.1vw,5.75rem)/1.01 "Zalando Sans Expanded",var(--console-sans);
   letter-spacing:-.04em;color:#c0f8de;
   transform:skewX(-6deg);transform-origin:18% 72%;
-  /* A hairline cut follows the baseline, like the etched leads on the board. */
+  /* a hairline cut along the baseline, like the board's etched leads. */
   mask-image:linear-gradient(to right,#000 40%,transparent 74%),
     linear-gradient(to bottom,#000 74%,transparent 74%,transparent calc(74% + 1px),#000 calc(74% + 1px));
 }
@@ -106,7 +106,7 @@ body.guided-setup #source-drop.source-ready #example-source:is(:hover,:focus-vis
 @media(forced-colors:active) {
   .source-document path {stroke:CanvasText; fill:none;}
 }
-/* Measure the resting copy at the current width, including its natural line breaks. */
+/* measure the resting copy at the current width, natural line breaks included. */
 .guided-setup #inspect-hint[data-resting-text] {
   display:grid; grid-template-columns:minmax(0,1fr);
 }
@@ -132,7 +132,7 @@ body.guided-setup .board-wires :is(.input,.lead,.return) {stroke:#70b8a2;}
 body.guided-setup .board-wires .board-signal {stroke:#a2ffe2; filter:drop-shadow(0 0 2px #39f5bf);}
 body.guided-setup .board-wires .board-contact {stroke:#69b09a;}
 body.guided-setup #intake-processor figcaption {background:linear-gradient(145deg,#243e36f2,#0c1816eb); border-color:#92cbb65a;}
-/* Overlay the original copper print in its own image coordinates. */
+/* lay the copper print over in its own image coordinates. */
 #intake-processor .intake-signals {
   grid-area:1/1;display:block;width:100%;height:auto;pointer-events:none;
   color:#87eaca;overflow:visible;
@@ -182,7 +182,7 @@ body.guided-setup #intake-processor figcaption {background:linear-gradient(145de
   body.guided-setup #main-content #intake-title em {mask:none;}
 }
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  /* A short packet followed by a long rest. Pointer and keyboard activity drive the other traces. */
+  /* a short packet, then a long rest. pointer and keyboard drive the other traces. */
   body.guided-setup:not(:has(dialog[open])) .board-wires [data-signal=input] .board-signal {animation:intake-current 7.5s linear 1.5s 2;}
   @keyframes intake-current {
     0% {stroke-dashoffset:5; opacity:0;}

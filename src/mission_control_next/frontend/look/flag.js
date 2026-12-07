@@ -1,19 +1,15 @@
 /* applies the shared look before any page paints. */
-/*
- * runs before the app's own scripts. turns the look on before first paint, and routes the chat's
- * "Read aloud" voice through the on-device neural voice when there is one.
- */
+/* runs before the app's own scripts. turns the look on before first paint, and routes the chat's
+   "Read aloud" voice through the on-device neural voice when there is one. */
 (function () {
   // the look is always on. while designs were compared it was a choice (Original, Upgraded, Clean) kept in
   // the browser; a choice saved back then is ignored and cleared.
   var on = true, mode = "on";
   try { localStorage.removeItem("portsmith-upgrades"); localStorage.removeItem("portsmith-titles"); } catch (e) {}
   document.documentElement.dataset.upgrades = "on";
-  /*
-   * the chat, its animation, and the moving background can each go off in Settings (chat-setting.js,
-   * background-setting.js). read here, before first paint, so the chat's button never flashes and the
-   * background's first frame is already still. a change in another tab applies here too.
-   */
+  /* the chat, its animation, and the moving background can each go off in Settings (chat-setting.js,
+     background-setting.js). read here, before first paint, so the chat's button never flashes and the
+     background's first frame is already still. a change in another tab applies here too. */
   var off = function (key) { try { return localStorage.getItem(key) === "off"; } catch (e) { return false; } };
   var mark = function () {
     var root = document.documentElement;
@@ -32,15 +28,11 @@
   });
   // a page restored by Back or Forward must not come back faded out.
   addEventListener("pageshow", function (e) { if (e.persisted) document.documentElement.classList.remove("up-leaving"); });
-  /*
-   * page to page (New check, Projects, Connections, a draft): where the browser can carry one page into the
-   * next, it does ("Page to page" in upgrades.css). others keep the simpler fade in upgrades.js. Upgraded
-   * look only, never when the person asked for less motion.
-   */
-  /*
-   * turned off: frozen midway, the browser's blend showed both pages over each other (ghosting). pages now
-   * hand over like tabs do (upgrades.js). left here, off, with the test aid below, in case browsers get better.
-   */
+  /* page to page (New check, Projects, Connections, a draft): where the browser can carry one page into the
+     next, it does ("Page to page" in upgrades.css). others keep the simpler fade in upgrades.js. Upgraded
+     look only, never when the person asked for less motion. */
+  /* turned off: frozen midway, the browser's blend showed both pages over each other (ghosting). pages now
+     hand over like tabs do (upgrades.js). left here, off, with the test aid below, in case browsers get better. */
   var carry = false;
   window.__upCarry = carry && on && mode !== "clean";
   var still = function () { return !window.__upCarry || matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -56,10 +48,8 @@
     root.classList.add("up-nav");
     e.viewTransition.ready.catch(function () {});
     e.viewTransition.finished.then(done, done);
-    /*
-     * test aid: with "up-vt-hold" set to a time in ms in this tab's session storage, the handover stops at
-     * that moment for a look. never set in normal use.
-     */
+    /* test aid: with "up-vt-hold" set to a time in ms in this tab's session storage, the handover stops at
+       that moment for a look. never set in normal use. */
     var hold = null;
     try { hold = sessionStorage.getItem("up-vt-hold"); } catch (err) {}
     if (hold !== null) e.viewTransition.ready.then(function () {
@@ -72,10 +62,8 @@
   if (!on || !real || !window.SpeechSynthesisUtterance || !window.AudioContext) return;
 
   var ctx, analyser, polish, playing = [], token = 0, raf = 0;
-  /*
-   * light studio polish for the tuned voices only: rumble out, a bit of presence and air, gentle leveling.
-   * plain voices play untouched, so the two can be compared.
-   */
+  /* light studio polish for the tuned voices only: rumble out, a bit of presence and air, gentle leveling.
+     plain voices play untouched, so the two can be compared. */
   function studio() {
     if (polish) return polish;
     var low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 78; low.Q.value = 0.7;
@@ -110,10 +98,8 @@
     cancelAnimationFrame(raf);
     window.__upVoice.level = 0; window.__upVoice.speaking = false;
   }
-  /*
-   * the natural voice is optional (web_api/voice.py). an empty answer means there's none here, so stop
-   * asking. asking needs this session's key, like every action.
-   */
+  /* the natural voice is optional (web_api/voice.py). an empty answer means there's none here, so stop
+     asking. asking needs this session's key, like every action. */
   var natural = true, key = "";
   async function clip(v, text) {
     for (var again = false; ; again = true) {
@@ -130,12 +116,10 @@
       return r.arrayBuffer();
     }
   }
-  /*
-   * a voice starts its tone fresh in every recording, so one-by-one sentences sound like a list. join them
-   * into passages: the first is short so speech starts soon, the next are made while it plays. the voice
-   * pauses between sentences and each recording ends with a bit of silence, so the gap between passages
-   * is short.
-   */
+  /* a voice starts its tone fresh in every recording, so one-by-one sentences sound like a list. join them
+     into passages: the first is short so speech starts soon, the next are made while it plays. the voice
+     pauses between sentences and each recording ends with a bit of silence, so the gap between passages
+     is short. */
   function passages(text) {
     var found = [], now = "", sentence = "", from = 0;
     function enough() { return now.trim().length >= 50; }

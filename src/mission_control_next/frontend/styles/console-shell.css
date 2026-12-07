@@ -1,8 +1,8 @@
-/* Styles the shared navigation rail and shell across Portsmith pages. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* the shared navigation rail and shell on every page. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Shared instrument frame. The matte surface also underlies scrollable reading areas. */
+/* shared instrument frame. the matte surface sits under scrolling reading areas too. */
 body[data-page] {
   --dial-face: conic-gradient(from -35deg,#98edcf 0 59deg,#255764 59deg 70deg,#518d94 70deg 148deg,#eab48b 148deg 163deg,#285562 163deg 248deg,#73b6b3 248deg 328deg,#204352 328deg);
   --console-base: #0c2028;
@@ -119,7 +119,7 @@ body[data-page=workspace] .project-masthead .mast-actions :is(button,.comparison
 body[data-page=workspace] .project-masthead #retention-actions {gap: 4px;}
 body[data-page=workspace] .project-masthead #retention-actions:empty {display: none;}
 
-/* The same rim and reading surface follow the user into secondary workflows. */
+/* the same rim and reading surface carry into secondary workflows. */
 body[data-page] dialog.mc-dialog {
   color: var(--console-ink); background-color: var(--console-base);
   border: 1px solid #426774; border-radius: 5px 14px 5px 5px;
@@ -268,7 +268,7 @@ body[data-page] .baseline-footer .primary {display: inline-flex; align-items: ce
   .project-masthead .route-bus {border-top: 1px solid CanvasText;}
 }
 
-/* The local machine is shared by both runs. Its readout stays outside the run switcher. */
+/* both runs share the local machine; its readout stays outside the run switcher. */
 body.guided-app main.app-main .project-masthead:has(.mast-hardware) {
   grid-template: "identity route hardware" auto "actions actions actions" auto / minmax(0,1fr) auto auto;
 }
@@ -290,7 +290,7 @@ body.guided-app .run-readouts.run-metrics-only {grid-template-columns: repeat(3,
 body.guided-app .run-metrics-only>div:nth-child(3) {border-top: 0;}
 body.guided-app .run-metrics-only>div:nth-child(3)::before {display: block;}
 
-/* Reuse the masthead dial at reading size. Color and text identify the active lane. */
+/* the masthead dial at reading size. color and text mark the active lane. */
 body[data-page] dialog[data-lane=comparison] {--console-rim: linear-gradient(90deg,#efb78b 0 44px,#776052 44px 78%,#98d9c9 78% 81%,#345461 81%);}
 body[data-page] dialog.mc-dialog > .dialog-heading h2 {
   display: flex; align-items: center; gap: 11px; min-width: 0; overflow-wrap: anywhere;
@@ -385,7 +385,7 @@ body[data-page] .workflow-view .provider-context, body[data-page] .workflow-view
   body[data-page] dialog.model-picker[open] {height: min(495px,calc(100dvh - 18px));}
 }
 
-/* The last open project sits beside the page title on both navigation stops. */
+/* the last open project sits beside the page title on both nav stops. */
 body[data-page] .instrument-header:has(.return-project:not([hidden])) {
   grid-template-columns: auto minmax(0,auto) minmax(0,1fr);
   justify-content:start; column-gap:clamp(12px,2vw,26px);
@@ -405,7 +405,7 @@ body[data-page] .instrument-header .return-project:hover {background:#1b4449;bor
   body[data-page] .instrument-header .return-project:not([hidden]) {max-width:43vw;padding:5px 8px;}
 }
 
-/* The chip is printed on the same board as its stage. */
+/* the chip is printed on the same board as its stage. */
 body[data-page] .processor-face .processor-dial {opacity:.56;}
 body[data-page] .processor-face .processor-engraving {font-family:var(--console-mono);letter-spacing:-.04em;}
 }

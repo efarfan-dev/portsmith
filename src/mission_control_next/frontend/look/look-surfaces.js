@@ -101,10 +101,8 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     if (host instanceof Element && host.matches(".up-floor-host, .up-host")) host.style.setProperty("--sy", host.scrollTop + "px");
   }, {capture: true, passive: true});
 
-  /*
-   * the side panel: a fine scale down its inner edge and its "Local workspace" name set vertically, like
-   * an instrument. no circuit lines.
-   */
+  /* the side panel: a fine scale down its inner edge and its "Local workspace" name set vertically, like
+     an instrument. no circuit lines. */
   function rail() {
     const panel = document.querySelector("#app-shell .app-rail");
     if (!panel || panel.querySelector(":scope > .up-rail-hud")) return;
@@ -114,11 +112,9 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     panel.append(hud);
   }
 
-  /*
-   * the chat's own button, at the foot of the side panel instead of the terminal mark. opens the app's chat,
-   * which exists wherever a project is open (the Workbench). on pages with no project there's no chat to
-   * open, so the button rests and says so.
-   */
+  /* the chat's own button, at the foot of the side panel instead of the terminal mark. opens the app's chat,
+     which exists wherever a project is open (the Workbench). on pages with no project there's no chat to
+     open, so the button rests and says so. */
   function coreButton() {
     const panel = document.querySelector("#app-shell .app-rail");
     if (!panel) return;
@@ -135,11 +131,9 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       add("ellipse", {class: "orbit", cx: 12, cy: 12, rx: 8.4, ry: 3.2});
       add("circle", {class: "heart", cx: 12, cy: 12, r: 2.6});
       button.append(icon);
-      /*
-       * the app has two chat entries: one about a specific change (only valid with a change on screen) and one
-       * about the stage (always valid). use one the app is showing; else the stage one, on the Terminal tab.
-       * never press a hidden "explain change".
-       */
+      /* the app has two chat entries: one about a specific change (only valid with a change on screen) and one
+         about the stage (always valid). use one the app is showing; else the stage one, on the Terminal tab.
+         never press a hidden "explain change". */
       const stageWide = t => !/change/i.test(t.textContent);      // anything but the change-specific entry
       const open = () => {
         const all = [...document.querySelectorAll(".explanation-trigger")];
@@ -159,10 +153,8 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       };
       panel.append(button);
     }
-    /*
-     * the chat's particle sphere, small and live, instead of the drawn icon. animation off in Settings -> the
-     * drawn icon stays, still. a removed sphere stops drawing (space.js).
-     */
+    /* the chat's particle sphere, small and live, instead of the drawn icon. animation off in Settings -> the
+       drawn icon stays, still. a removed sphere stops drawing (space.js). */
     if (animationOn()) space.mountOrb(button);
     else if (button.classList.contains("has-orb")) {button.querySelector(":scope > .up-orb-live")?.remove(); button.classList.remove("has-orb");}
     const ready =!!document.querySelector('.journey-details-nav button[id$="-workbench-tab-Output"]');
@@ -205,12 +197,10 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
   addEventListener("resize", scenes);
   addEventListener("click", () => setTimeout(scenes, 60));
 
-  /*
-   * ---------- New check titles: one system for the top panel and the two below ----------
-   * the app's own headings stay in the page (for screen readers and the app's code); each gets a sibling
-   * showing the chosen name in the chosen style. a heading not among the three known titles shows as the
-   * app wrote it, only restyled.
-   */
+  /* ---------- New check titles: one system for the top panel and the two below ----------
+     the app's own headings stay in the page (for screen readers and the app's code); each gets a sibling
+     showing the chosen name in the chosen style. a heading not among the three known titles shows as the
+     app wrote it, only restyled. */
   const SOURCE = ["Upload your project", "Platform route", "Resume check", "Latest recorded run"];
   const NAME_SETS = [
     ["commands", ["Load project", "Set route", "Resume", "Last run"]],
@@ -226,10 +216,8 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     ["body[data-page=setup] #recent-work .up-first-label", "panel"],
     ["body[data-page=setup] #latest-result > h2", "side"],
   ];
-  /*
-   * the titles and lettering are fixed: the command names, in dot matrix. picked with a preview control
-   * that's gone now.
-   */
+  /* the titles and lettering are fixed: the command names, in dot matrix. picked with a preview control
+     that's gone now. */
   function titlePrefs() {
     return {names: "commands", custom: ["", "", "", ""], style: "matrix"};
   }

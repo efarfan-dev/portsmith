@@ -20,10 +20,8 @@ export function drawFarSphere({ GAL, HAZE, ORB, R, TAU, boot, burst, clamp, come
     const disc2 = ctx.createRadialGradient(0, 0, R * .8, 0, 0, R * 4.6);
     disc2.addColorStop(0, jade(.085 * gal)); disc2.addColorStop(.5, jade(.035 * gal)); disc2.addColorStop(1, jade(0));
     ctx.fillStyle = disc2; ctx.beginPath(); ctx.arc(0, 0, R * 4.6, 0, TAU); ctx.fill(); ctx.restore();
-    /*
-     * galaxy depth: far side small, dim, a bit cooler; near side big and bright; stars nearest the eye go
-     * out of focus and pass in front of the words.
-     */
+    /* galaxy depth: far side small, dim, a bit cooler; near side big and bright; stars nearest the eye go
+       out of focus and pass in front of the words. */
     ctx.fillStyle = "rgb(168,214,204)";
     for (let gi = 0; gi < GAL; gi += quality === 2 ? 1 : quality ? 2 : 3) {
       const sg = galaxy[gi]; sg.a += dt * sg.sp * hurry;
@@ -44,12 +42,10 @@ export function drawFarSphere({ GAL, HAZE, ORB, R, TAU, boot, burst, clamp, come
   }
   const scan = (t * 2.4) % TAU - Math.PI, band = 1.3 - ((t * .18) % 1) * 2.6, breathe = 1 + Math.sin(t * .9) * .012;
   const live0 = clamp(mixT * .8 + mixS * (.3 + lvl) + energy * .6);
-  /*
-   * the particle sphere. each particle turns with it, gets pushed in or out from the surface, then is drawn
-   * by nearness: near = big, bright, white; far = small, dim, green; the lit side brighter. what pushes
-   * out: a slow swell so the surface breathes; the voice, as waves from equator to poles; thinking, as
-   * ripples; the pointer, a bulge under it. far half here, near half after everything inside.
-   */
+  /* the particle sphere. each particle turns with it, gets pushed in or out from the surface, then is drawn
+     by nearness: near = big, bright, white; far = small, dim, green; the lit side brighter. what pushes
+     out: a slow swell so the surface breathes; the voice, as waves from equator to poles; thinking, as
+     ripples; the pointer, a bulge under it. far half here, near half after everything inside. */
   {
     const ay2 = (reduce.matches ? 0 : dt * (.11 + mixT * .6 + mixS * .1)) + state.dragVX, ax2 = state.dragVY, c1 = Math.cos(ay2), s1 = Math.sin(ay2), c2 = Math.cos(ax2), s2 = Math.sin(ax2);
     for (let k = 0; k < 3; k++) {const a0 = rotM[k], a2 = rotM[6 + k]; rotM[k] = a0 * c1 + a2 * s1; rotM[6 + k] = -a0 * s1 + a2 * c1;}
@@ -153,10 +149,8 @@ export function drawNearSphere({ B, Q, R, TAU, boot, burst, cometsOn, coverMix, 
   glowPts, gyro, halo, hazeNear, hotP, jade, lvl, mint, mixS, mixT, nearA, nearB, nearBuf, nearC,
   nearCount, nearQ, orbS, orbit, pale, quality, ring, shards, show, soft, speaking, t, thinking, view,
   webE }, state) {
-  /*
-   * the near half, over everything inside: a web between neighbors, then particles dim to bright, then the
-   * ones standing proud in white, a few with a soft glow.
-   */
+  /* the near half, over everything inside: a web between neighbors, then particles dim to bright, then the
+     ones standing proud in white, a few with a soft glow. */
   if (quality === 2) {
     ctx.strokeStyle = mint((.12 + mixT * .22 + mixS * lvl * .2) * show); ctx.lineWidth = 1; ctx.beginPath();
     for (let k = 0; k < webE.length; k += 2) {

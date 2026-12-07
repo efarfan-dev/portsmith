@@ -1,13 +1,13 @@
-/* Styles provider comparison panels and verdicts on Projects and Workbench. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* provider comparison panels and verdicts, Projects and Workbench. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* A host reading belongs to the workspace. Its value stays in place during refresh. */
+/* a host reading belongs to the workspace; its value stays put during refresh. */
 .local-ram .ram-value {font-variant-numeric:tabular-nums;white-space:nowrap;}
 .local-ram dt svg,.local-ram .ram-scan-mark svg {fill:none;stroke:currentColor;stroke-width:1.6;}
 .local-ram dt svg {width:14px;height:14px;flex:none;}
 body[data-page] .run-readouts .local-ram {align-content:center;}
-/* Comparison report, model setup and individual run identities. */
+/* comparison report, model setup, each run's identity. */
 body.guided-app:has(.journey-layout-compare:not([data-active-run=split])) .board-wires {display:none;}
 body.guided-app:has(.journey-layout-compare) .app-main {background:transparent;}
 body.guided-app:has(.journey-layout-compare) .project-header {background:var(--board-chrome);border:1px solid var(--station-edge);border-radius:5px;padding:12px clamp(12px,1.4vw,22px);box-shadow:none;}
@@ -61,7 +61,7 @@ td:last-child .duration-track i {background:var(--peer-trace);}
 #comparison-overview .comparison-note {margin:auto 0 0;padding-top:12px;border-top:1px solid #2b414c;color:#adc4cd;font:450 .78rem/1.5 "Onest",sans-serif;}
 .guided-app #comparison-setup:not([hidden]) {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;min-height:49px;padding:6px 15px;border:1px solid #365966;border-radius:7px;background:#142d37;color:#c7dce3;font:500 .88rem/1.4 "Onest",sans-serif;}
 
-/* The stage card uses intrinsic text and action rows. */
+/* the stage card sizes to its text and action rows. */
 body.guided-app #journey-layout.journey-layout-compare {display:grid!important;align-items:stretch;column-gap:var(--workbench-gap,12px);}
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=overview],
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=primary] #claude-shell,
@@ -115,7 +115,7 @@ body.guided-app #journey-layout.journey-layout-compare .journey-provider {min-wi
   .model-picker .model-options-state {min-block-size:8.4rem;}
 }
 
-/* Each run is a separate instrument. Its identity, stage strip and current decision share a frame. */
+/* each run is its own instrument: identity, stage strip and current decision in one frame. */
 .lane-identity {display:none;}
 .journey-layout-compare .branch-shell {
   --lane-ink:var(--primary-trace);--lane-edge:#386962;--lane-surface:#18352f;
@@ -183,7 +183,7 @@ body[data-page] .comparison-panes button[aria-controls=claude-shell][aria-presse
   .journey-layout-compare .lane-identity {border-color:CanvasText;}
 }
 
-/* Configure the comparison over the current Workbench. The run labels follow its lane colors. */
+/* set up the comparison over the current Workbench. run labels follow lane colors. */
 body.guided-app dialog.mc-dialog.evidence-dialog:is(.comparison-picker,.comparison-review)[open] {
   --evidence-accent:#efba91;
   box-sizing:border-box;height:fit-content;width:min(32rem,calc(100% - 20px));max-height:calc(100dvh - 20px);
@@ -227,7 +227,7 @@ body.guided-app dialog.mc-dialog.evidence-dialog:is(.comparison-picker,.comparis
 }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 body.guided-app #journey-layout.journey-layout-compare {grid-template:none / minmax(0,1fr);}
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr));}

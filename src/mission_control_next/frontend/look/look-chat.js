@@ -8,20 +8,16 @@ export function setupChatLook({ h }) {
   (window.requestIdleCallback || (run => setTimeout(run, 1500)))(() => {if (chatOn() && animationOn()) import("/__up/chat3d.js").catch(() => {});}, {timeout: 4000});
   function field(dialog) {
     if (!chatOn() || dialog.querySelector(".up-field") || chatLoading) return;
-    /*
-     * animation off in Settings -> the chat opens without the scene (and without the weather, which is drawn
-     * in it). everything else is the same.
-     */
+    /* animation off in Settings -> the chat opens without the scene (and without the weather, which is drawn
+       in it). everything else is the same. */
     if (animationOn()) {
       chatLoading = true;
       import("/__up/chat3d.js").then(m => {m.mountChat(dialog); chatLoading = false;});
     }
     speakByDefault(dialog);
     voiceToggle(dialog);
-    /*
-     * while the chat is open the page behind stops animating. it sits blurred under the chat, and re-blurring
-     * a moving page every frame was a big part of why the chat felt slow.
-     */
+    /* while the chat is open the page behind stops animating. it sits blurred under the chat, and re-blurring
+       a moving page every frame was a big part of why the chat felt slow. */
     if (!dialog.dataset.upHold) {
       dialog.dataset.upHold = "1";
       const hold = () => document.documentElement.classList.toggle("up-chat-open", dialog.open && dialog.isConnected);
@@ -30,13 +26,11 @@ export function setupChatLook({ h }) {
       new MutationObserver(hold).observe(dialog, {attributes: true, attributeFilter: ["open"]});
     }
   }
-  /*
-   * ---------- Chat: it says what you asked about ----------
-   * "Explain" beside a check (or a change, an output, a step) opens the chat, which used to greet you
-   * without saying which one. now a line above the message box names it and asks whether to explain it.
-   * "Yes, explain it" writes that question into the app's own box and sends it with the app's own Send,
-   * just like typing. nothing is sent until that button or Send is pressed.
-   */
+  /* ---------- Chat: it says what you asked about ----------
+     "Explain" beside a check (or a change, an output, a step) opens the chat, which used to greet you
+     without saying which one. now a line above the message box names it and asks whether to explain it.
+     "Yes, explain it" writes that question into the app's own box and sends it with the app's own Send,
+     just like typing. nothing is sent until that button or Send is pressed. */
   let explainFrom = null;
   addEventListener("click", event => {
     const button = event.target.closest?.("button");
@@ -60,10 +54,8 @@ export function setupChatLook({ h }) {
     let kind, name = "", phrase, question;
     if (TOPICS[label]) [kind, phrase, question] = TOPICS[label];
     else {
-      /*
-       * the app names a check by name, a change by file, an output by its run, and the current step by a full
-       * status sentence.
-       */
+      /* the app names a check by name, a change by file, an output by its run, and the current step by a full
+         status sentence. */
       const from = explainFrom && Date.now() - explainFrom.at < 15000 ? explainFrom : {};
       const words = label.split(/\s+/).length, file = words === 1 && (/\.[A-Za-z0-9+]{1,5}$/.test(label) || label.includes("/")), short = label.split("/").pop();
       if (from.check || (!from.output && !file && words === 1)) {name = label; [kind, phrase, question] = ["Check", "the check " + label, "Explain the check " + label + ": what it tests, and what it would mean if it failed."];}
@@ -97,10 +89,8 @@ export function setupChatLook({ h }) {
     if (dialog.querySelector(".chat-turn.from-user")) settle();   // a conversation about it already exists
   }
 
-  /*
-   * the chat talks by default. the app's "Speak new replies" box starts ticked; the user's own choice is
-   * remembered in this browser and always wins.
-   */
+  /* the chat talks by default. the app's "Speak new replies" box starts ticked; the user's own choice is
+     remembered in this browser and always wins. */
   function speakByDefault(dialog) {
     const auto = dialog.querySelector(".voice-auto input[type=checkbox]");
     if (!auto || auto.dataset.up) return;
@@ -110,11 +100,9 @@ export function setupChatLook({ h }) {
     if (!auto.disabled) auto.checked = want;
     auto.addEventListener("change", () => {try {localStorage.setItem("portsmith-speak", auto.checked ? "1" : "0");} catch {}});
   }
-/*
- * one voice control: a button at the top of the chat. it drives the app's (now hidden) "Speak new
- * replies" box: on = replies spoken, off = silent. turning on reads the latest message; turning off stops
- * mid-sentence.
- */
+/* one voice control: a button at the top of the chat. it drives the app's (now hidden) "Speak new
+   replies" box: on = replies spoken, off = silent. turning on reads the latest message; turning off stops
+   mid-sentence. */
   function voiceToggle(dialog) {
     const heading = dialog.querySelector(".dialog-heading"), auto = dialog.querySelector(".voice-auto input[type=checkbox]"), read = dialog.querySelector(".voice-read");
     if (!heading || !auto || heading.querySelector(".up-voice-toggle")) return;

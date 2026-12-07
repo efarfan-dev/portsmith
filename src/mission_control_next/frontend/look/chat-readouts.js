@@ -1,10 +1,8 @@
 /* conversation and session readouts in the chat. */
 
 export function drawConversation({ based, boot, box, clamp, ctx, ease, frameRect, h, mint, mx, pale, reduce, t, threadBox, turnList, w }) {
-  /*
-   * the conversation hangs on two lines of light rising from the base: replies on the left, yours on the
-   * right. each message is a node on its line. light runs up the left line and down the right one.
-   */
+  /* the conversation hangs on two lines of light rising from the base: replies on the left, yours on the
+     right. each message is a node on its line. light runs up the left line and down the right one. */
   if (threadBox && boot > .3) {
     const g = ease(boot * 2 - .6), yT = threadBox.t + 4, yB = (based ? box.top - frameRect.top : threadBox.b) - 3;
     for (const dir of [-1, 1]) {
@@ -63,11 +61,9 @@ export function finishProjection({ HERE, R, bloom, bloomC, boot, c, ctx, cx, cy,
     ctx.globalAlpha = 1;
   }
 
-  /*
-   * glow: a small soft copy of the whole picture laid back over it. copied once at half size; the glow and
-   * the doubled image below both come from that copy. (each used to copy the full picture onto itself,
-   * three full copies a frame, the heaviest thing we asked of the graphics card.)
-   */
+  /* glow: a small soft copy of the whole picture laid back over it. copied once at half size; the glow and
+     the doubled image below both come from that copy. (each used to copy the full picture onto itself,
+     three full copies a frame, the heaviest thing we asked of the graphics card.) */
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (quality === 2) {
     const hw = Math.max(2, c.width >> 1), hh = Math.max(2, c.height >> 1);
@@ -80,24 +76,18 @@ export function finishProjection({ HERE, R, bloom, bloomC, boot, c, ctx, cx, cy,
     ctx.drawImage(bloomC, 0, 0, c.width, c.height); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
   }
 
-  /*
-   * what makes it read as projected light, not a drawing: a faint doubled image each side, dark raster
-   * lines, a weaker band drifting down, and an occasional brightness dip.
-   */
+  /* what makes it read as projected light, not a drawing: a faint doubled image each side, dark raster
+     lines, a weaker band drifting down, and an occasional brightness dip. */
   if (quality === 2 && !reduce.matches) {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = .13; ctx.drawImage(halfC, Math.round(2.4 * dpr), 0, c.width, c.height);
     ctx.globalAlpha = .08; ctx.drawImage(halfC, -Math.round(2.4 * dpr), 0, c.width, c.height);
     ctx.globalAlpha = 1;
   }
-  /*
-   * scan lines, the drifting band and brightness dips are on the sheet over the whole chat, so they cross
-   * the words as well as the picture.
-   */
-  /*
-   * (it used to dip in brightness at random and tear sideways every few seconds. both read as flashes and
-   * were hard on the eyes, so neither happens anymore.)
-   */
+  /* scan lines, the drifting band and brightness dips are on the sheet over the whole chat, so they cross
+     the words as well as the picture. */
+  /* (it used to dip in brightness at random and tear sideways every few seconds. both read as flashes and
+     were hard on the eyes, so neither happens anymore.) */
   if ((t < dimUntil) !== state.dimmed) {state.dimmed = t < dimUntil; veil.classList.toggle("dim", state.dimmed);}
   ctx.globalCompositeOperation = "source-over";
 
