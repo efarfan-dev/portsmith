@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 
 import mission_control_next.github.wire as wire
-from mission_control_next.ai.codex.client import CodexConnection, MODEL, CLI_VERSION
+from mission_control_next.ai.codex.client import MODEL, CLI_VERSION
 from mission_control_next.ai.shared.context_memory import attach, request_bytes, same_source
 from mission_control_next.llvm_clang.translation_tokens import tokens, comment_editable, KEYWORDS
 from mission_control_next.llvm_clang.translation_symbols import catalogue, validate_renames, SOURCE_SUFFIXES
@@ -363,20 +363,6 @@ def _edits_from_reply(context: Any, comments: Any, complete_comments: Any, renam
         for span in symbol["occurrences"]:
             add(span["path"], span["start"], span["end"], new.encode())
     return edits
-
-
-class Translator(CodexConnection):
-    """model adapter for a bounded translation proposal."""
-
-    def propose(self, document: Any) -> Any:
-        """ask for a translation proposal we can audit, from the approved request."""
-        return self.request(
-            document,
-            instructions=document["context"]["instructions"],
-            response_schema=schema(),
-            prompt_version=VERSION,
-            retain_events=True,
-        )
 
 
 def _result(saved: Any, response: Any, *, version: Any, validation: Any = None) -> Any:

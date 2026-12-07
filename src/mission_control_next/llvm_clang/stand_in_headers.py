@@ -20,7 +20,6 @@ TEXT_MODE = "PORTSMITH_TEXT_MODE"
 ONE_SLASH = "PORTSMITH_ONE_SLASH"
 OWN_WORDS = (UNIX_PATH, TEXT_MODE, ONE_SLASH)  # what our own declarations say, through Clang
 
-_PATH = "const char *"
 # `fwrite(p, ...)` is read as `fwrite((<compare p with a type of ours>, p), ...)`. Clang then names
 # p's type, which is how we learn what's saved as raw bytes. works in `std::fwrite(...)` too.
 _RAW = "#define {0}(p, s, n, f) {0}(((void)((const struct %s *)0 == (p)), (p)), s, n, f)\n" % SAVED
