@@ -1,6 +1,6 @@
 # The before-build check reads files it refused for a `##`
 
-Branch `claude/pasted-probe-pieces`, from `main` on 6 December 2026. It follows
+Branch `pasted-probe-pieces`, from `main` on 6 December 2026. It follows
 [The before-build check reads more files](read-more-files.md) and rests on
 [The compiler sees only the project](only-these-folders.md).
 
@@ -91,7 +91,7 @@ one by one. On 6 December, of 23 reports of this check that we did read closely,
 
 ## 7 December: only names that can reach an `#if`
 
-Branch `claude/names-an-if-can-reach`, from `main` on 7 December 2026.
+Branch `names-an-if-can-reach`, from `main` on 7 December 2026.
 
 The rule above counted every name in the project's code as something `##` could join. That is more than
 can happen. **A file probe only works inside an `#if` or an `#elif`.** We asked this computer's Clang

@@ -4,7 +4,7 @@ This page is for anyone who wants to work on Portsmith's own code. If you just w
 
 **What it's made with:** Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
 
-If you use an AI coding tool, have it read [AGENTS.md](../AGENTS.md) first.
+Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 ## Start it from source
 

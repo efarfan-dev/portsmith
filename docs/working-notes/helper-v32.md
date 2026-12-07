@@ -1,6 +1,6 @@
 # Build helper v32: C90 code
 
-Branch `claude/helper-v32`, on top of [build helper v31](helper-v31.md), the short-comments branch and the
+Branch `helper-v32`, on top of [build helper v31](helper-v31.md), the short-comments branch and the
 cleanup branch (7 December 2026).
 
 ## Why

@@ -1,6 +1,6 @@
 # Build helper v23
 
-Branch `claude/helper-v23`, from `main` on 4 December 2026.
+Branch `helper-v23`, from `main` on 4 December 2026.
 
 **v23 was never installed by itself.** v24 holds everything v23 does, and v24 was installed on the build
 repository on 4 December 2026 with the owner's yes. See [Build helper v24](helper-v24.md) for its one real

@@ -383,7 +383,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 - Change an account or repository selection in [`account.py`](../src/mission_control_next/github/account.py), [`repository.py`](../src/mission_control_next/github/repository.py).
 - Trace dispatch, status, or downloaded artifacts in [`jobs.py`](../src/mission_control_next/github/jobs.py), [`artifacts.py`](../src/mission_control_next/github/artifacts.py).
-- Change a build-helper contract only through the release procedure in [`AGENTS.md`](../AGENTS.md), [`wire.py`](../src/mission_control_next/github/wire.py), [`project_ci.py`](../src/mission_control_next/github/worker_template/backend/app/project_ci.py).
+- Change a build-helper contract only through the release procedure in [`CONTRIBUTING.md`](../CONTRIBUTING.md), [`wire.py`](../src/mission_control_next/github/wire.py), [`project_ci.py`](../src/mission_control_next/github/worker_template/backend/app/project_ci.py).
 
 ### `src/mission_control_next/github`
 
@@ -608,7 +608,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ### `.`
 
-- Records the local safety rules and commands for completing a change. [`AGENTS.md`](../AGENTS.md)
+- Records the local safety rules and commands for completing a change. [`CONTRIBUTING.md`](../CONTRIBUTING.md)
 
 ### `.github/workflows`
 

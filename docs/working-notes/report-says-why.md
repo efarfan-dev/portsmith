@@ -1,6 +1,6 @@
 # A report says what stopped each run
 
-Branch `claude/report-says-why`, from `main` on 6 December 2026. It follows
+Branch `report-says-why`, from `main` on 6 December 2026. It follows
 [a report that says the answer first](answer-first-report.md).
 
 ## Why
@@ -80,7 +80,7 @@ on 6 December 2026. Its report says "What stopped the check on the way" and give
 of 6 tests did not run on the original: xml-test-c-valgrind, xml-test-cpp-valgrind. CTest could not find the
 program “valgrind”."
 
-That report showed two faults, fixed on the branch `claude/report-says-the-choice` the same day:
+That report showed two faults, fixed on the branch `report-says-the-choice` the same day:
 
 - **It quoted one line that says nothing**: "The following tests FAILED:", CTest's heading, alone. Where the
   check's own words are used, that heading is no longer quoted.

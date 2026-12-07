@@ -1,6 +1,6 @@
 # The repair form says what the app requires
 
-Branch `claude/form-says-what-is-required`, from `main` on 4 December 2026.
+Branch `form-says-what-is-required`, from `main` on 4 December 2026.
 
 ## What happened
 

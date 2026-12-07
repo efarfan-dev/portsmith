@@ -1,6 +1,6 @@
 # A test that cannot find its library says so
 
-Branch `claude/missing-dll-said`, 4 December 2026, on top of build helper v25.
+Branch `missing-dll-said`, 4 December 2026, on top of build helper v25.
 
 ## Why
 

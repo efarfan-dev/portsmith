@@ -1,6 +1,6 @@
 # A shorter front page
 
-Branch `claude/tidy-front-page`, from `main` at the launcher fix (3 December 2026).
+Branch `tidy-front-page`, from `main` at the launcher fix (3 December 2026).
 
 The project's front page on GitHub showed 18 entries. Five of them did not have to be at the top, and are
 now inside folders that were already there. The page shows 13: six folders and seven files.

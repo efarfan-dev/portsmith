@@ -1,6 +1,6 @@
 # The compiler sees only the project
 
-Branch `claude/compiler-sees-only-the-project`, from `main` on 4 December 2026.
+Branch `compiler-sees-only-the-project`, from `main` on 4 December 2026.
 
 **Kept on one computer until 6 December 2026.** The repository is public, and this note says how the
 released app (0.7.0) can be asked a question it should not answer. The owner decided when the note and the

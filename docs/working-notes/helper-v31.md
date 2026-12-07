@@ -1,6 +1,6 @@
 # Build helper v31: a check to 32-bit Linux
 
-Branch `claude/helper-v31`, from `main` on 6 December 2026, on top of [build helper v30](helper-v30.md).
+Branch `helper-v31`, from `main` on 6 December 2026, on top of [build helper v30](helper-v30.md).
 
 ## Why
 

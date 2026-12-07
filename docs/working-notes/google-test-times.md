@@ -1,6 +1,6 @@
 # Google Test's times are not compared
 
-Branch `claude/google-test-times`, from `main` on 4 December 2026.
+Branch `google-test-times`, from `main` on 4 December 2026.
 
 ## Why
 

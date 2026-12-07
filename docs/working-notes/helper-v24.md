@@ -1,6 +1,6 @@
 # Build helper v24
 
-Branch `claude/helper-v24`, on top of `claude/helper-v23` (pull request 7), 4 December 2026.
+Branch `helper-v24`, on top of `helper-v23` (pull request 7), 4 December 2026.
 
 **v24 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
 v23 does, so one install was enough. Two real checks have run with it that day, SPSCQueue and fmt: see

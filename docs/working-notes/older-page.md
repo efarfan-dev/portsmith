@@ -55,4 +55,4 @@ Run the new self-tests with
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_older_page_execution test_older_page_target test_older_page_comparison
 ```
 
-All four checks in `AGENTS.md` passed. The full suite ran 297 self-tests.
+All four checks in `CONTRIBUTING.md` passed. The full suite ran 297 self-tests.

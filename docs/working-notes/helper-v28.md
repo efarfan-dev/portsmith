@@ -1,6 +1,6 @@
 # Build helper v28: our CMake is one place, and a step may print any bytes
 
-Branch `claude/helper-v28`, from `main` on 5 December 2026, on top of [build helper v27](helper-v27.md).
+Branch `helper-v28`, from `main` on 5 December 2026, on top of [build helper v27](helper-v27.md).
 Installed in our build repository the same evening, with the owner's yes, and run on a real machine.
 
 ## Why

@@ -1,6 +1,6 @@
 # A link inside the project is read as the file it points at
 
-Branch `claude/links-inside-the-project`, from `main` on 6 December 2026.
+Branch `links-inside-the-project`, from `main` on 6 December 2026.
 
 ## What we measured first
 

@@ -1,6 +1,6 @@
 # A check may go on without a test the original does not have
 
-Branch `claude/tests-the-original-lacks`, from `main` on 5 December 2026.
+Branch `tests-the-original-lacks`, from `main` on 5 December 2026.
 
 ## Why
 
@@ -52,7 +52,7 @@ button for it.
 
 ## The same choice for tests that need a program the original lacks
 
-Added on its own branch, `claude/tests-whose-program-is-missing`, the same night.
+Added on its own branch, `tests-whose-program-is-missing`, the same night.
 
 xml.c runs two of its six tests under valgrind. Our build machines do not have valgrind. CTest could not
 start those two, the other four passed, and on 5 December the check stopped at its original run:
@@ -79,7 +79,7 @@ run on both machines, and say so.
 
 ## When it is the target that lacks a test
 
-Added on its own branch, `claude/tests-the-target-lacks`, on 6 December 2026, after the first real run.
+Added on its own branch, `tests-the-target-lacks`, on 6 December 2026, after the first real run.
 
 optional-lite took the choice above on real machines: `test-cpplatest` was left out, and the original then
 passed its four tests. The Windows run stopped:

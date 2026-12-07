@@ -1,6 +1,6 @@
 # The build folder's name is not compared
 
-Branch `claude/source-folder-one-place`, 5 December 2026, on top of [build helper v26](helper-v26.md).
+Branch `source-folder-one-place`, 5 December 2026, on top of [build helper v26](helper-v26.md).
 
 ## Why
 

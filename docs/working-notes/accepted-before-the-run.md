@@ -1,6 +1,6 @@
 # Line endings and the .exe can be accepted when a run is approved
 
-Branch `claude/chosen-once`, from `main` on 5 December 2026.
+Branch `chosen-once`, from `main` on 5 December 2026.
 
 ## Why
 

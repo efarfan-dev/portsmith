@@ -1,6 +1,6 @@
 # Reading large files without slowing down
 
-Branch `claude/large-file-reading`, from released 0.7.0. This work was written on 30 November and never
+Branch `large-file-reading`, from released 0.7.0. This work was written on 30 November and never
 saved: it sat as unsaved edits in a work folder (`lanes/together`) while the rest of that folder reached
 `main` another way. We found it on 3 December while cleaning up, and carried it over as it was.
 

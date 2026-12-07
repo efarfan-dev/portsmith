@@ -1,4 +1,4 @@
-# Working on Portsmith with an AI coding tool
+# Working on Portsmith
 
 Read this before changing anything. It is short on purpose. The README says what Portsmith is;
 this says how to work on it without breaking what people rely on.
@@ -13,7 +13,7 @@ this says how to work on it without breaking what people rely on.
    stand-ins (`tests/standin_github.py`, `StandInModel`) and need no permission.
 3. **Commit only when the owner says "commit". Push only when they say so, and only `main` or
    your own work branch.** Never push the local `history/` branches or `backup/` branches, and
-   never use `--all` or `--mirror`. The owner decides when it is public, and no tool makes it public.
+   never use `--all` or `--mirror`. The owner decides when it is public.
 4. **Saved runs must still open.** People have months of saved checks. A change that makes an
    earlier run, report or plan read differently is a bug, however good the reason.
 5. **Never weaken a check to make it pass.** No deleted assertions, no skipped tests, no widened
@@ -48,11 +48,11 @@ The running app reads it from disk and checks its fingerprints, so:
   regenerate the fingerprints, and add the old release to `worker.ARCHIVES` and to the allowed
   list in `workflow/journey_execution.py`. Changing a limit also needs the old limits added to
   `wire.EARLIER_LIMITS`.
-- Only one person or tool changes the helper at a time.
+- Only one person changes the helper at a time.
 
-## Working alongside another tool
+## Working alongside someone else
 
-- Work on your own branch. Two tools never edit the same file at the same time.
+- Work on your own branch. Two people never edit the same file at the same time.
 - Leave a note with each branch: what changed, how to run it, what is proven and what is not.
 - Tests you add should try to break the thing, not only confirm it. Plant a fault and watch your
   test fail before you trust it.

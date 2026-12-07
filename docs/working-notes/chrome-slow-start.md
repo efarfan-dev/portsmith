@@ -1,6 +1,6 @@
 # A slow start of Chrome no longer fails a page self-test
 
-Branch `claude/chrome-slow-start`, from `main` on 4 December 2026.
+Branch `chrome-slow-start`, from `main` on 4 December 2026.
 
 ## What happened
 

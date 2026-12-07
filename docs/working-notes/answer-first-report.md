@@ -1,6 +1,6 @@
 # A report that says the answer first
 
-Branch `claude/clearer-report`, from `main` on 3 December 2026.
+Branch `clearer-report`, from `main` on 3 December 2026.
 
 ## Why
 

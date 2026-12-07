@@ -1,6 +1,6 @@
 # A check that stops says why
 
-Branch `claude/says-why-it-stopped`, from `main` on 5 December 2026.
+Branch `says-why-it-stopped`, from `main` on 5 December 2026.
 
 ## Why
 
@@ -135,7 +135,7 @@ The rest ran on one computer with stand-ins.
 
 ## A build that fails says its first error
 
-Added on its own branch, `claude/a-failed-build-says-why`, on 6 December 2026.
+Added on its own branch, `a-failed-build-says-why`, on 6 December 2026.
 
 That night we checked xml.c from Linux x64 to Windows x64. Its tests include `<alloca.h>`, which Windows does
 not have, and the Windows build stopped there. That is exactly what a check is for. The check said only "The

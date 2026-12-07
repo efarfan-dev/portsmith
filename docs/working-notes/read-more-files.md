@@ -1,6 +1,6 @@
 # The before-build check reads more files
 
-Branch `claude/read-more-files`, 4 December 2026, on top of `claude/compiler-sees-only-the-project`.
+Branch `read-more-files`, 4 December 2026, on top of `compiler-sees-only-the-project`.
 
 **Kept on one computer until 6 December 2026**, with the branch under it: see
 [The compiler sees only the project](only-these-folders.md). It needs that branch, and says why below.

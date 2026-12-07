@@ -1,6 +1,6 @@
 # The run history says when a difference was accepted
 
-Branch `claude/history-says-accepted`, from `main` on 5 December 2026.
+Branch `history-says-accepted`, from `main` on 5 December 2026.
 
 ## Why
 

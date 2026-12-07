@@ -1,6 +1,6 @@
 # When GitHub does not answer, Portsmith asks again
 
-Branch `claude/github-read-again`, from `main` on 5 December 2026.
+Branch `github-read-again`, from `main` on 5 December 2026.
 
 ## Why
 
@@ -103,7 +103,7 @@ All of it ran on one computer, with the stand-in GitHub made to fail.
 
 ## The questions just before a build is sent
 
-Added on its own branch, `claude/asked-again-before-a-send`, on 6 December 2026.
+Added on its own branch, `asked-again-before-a-send`, on 6 December 2026.
 
 That night a real check (span-lite) stopped with nothing sent: "GitHub API retrieval failed: GitHub's
 servers had an error (HTTP 502)". Taken up again by hand, the app sent the build once and the check went on.

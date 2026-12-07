@@ -1,6 +1,6 @@
 # Build helper v25
 
-Branch `claude/helper-v25`, from `main` on 4 December 2026.
+Branch `helper-v25`, from `main` on 4 December 2026.
 
 **v25 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds
 everything v24 does. Three real checks ran with it that day: see "What the real runs showed".

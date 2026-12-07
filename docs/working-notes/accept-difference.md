@@ -1,6 +1,6 @@
 # Accepting a harmless difference
 
-Branch `claude/accept-named-difference`, from `main` on 3 December 2026.
+Branch `accept-named-difference`, from `main` on 3 December 2026.
 
 ## Why
 

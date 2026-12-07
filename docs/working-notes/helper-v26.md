@@ -1,6 +1,6 @@
 # Build helper v26
 
-Branch `claude/helper-v26`, 4 December 2026, on top of [a test that cannot find its library](missing-library.md).
+Branch `helper-v26`, 4 December 2026, on top of [a test that cannot find its library](missing-library.md).
 
 **v26 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
 v25 does. One real check ran with it that night: see "What the real run showed".

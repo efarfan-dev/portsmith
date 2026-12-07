@@ -1,6 +1,6 @@
 # Valgrind's own lines are not compared
 
-Branch `claude/valgrinds-own-lines`, from `main` on 6 December 2026. It follows
+Branch `valgrinds-own-lines`, from `main` on 6 December 2026. It follows
 [build helper v30](helper-v30.md), which can install valgrind on the Linux build machines.
 
 ## Why

@@ -1,6 +1,6 @@
 # Build helper v29: on a Mac our folder is one folder by either of its names
 
-Branch `claude/helper-v29`, from `main` on 5 December 2026, on top of [build helper v28](helper-v28.md).
+Branch `helper-v29`, from `main` on 5 December 2026, on top of [build helper v28](helper-v28.md).
 Installed in our build repository the same night, with the owner's yes, and run on real machines.
 
 ## Why

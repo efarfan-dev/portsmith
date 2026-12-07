@@ -393,7 +393,7 @@ checks could not work. These are the faults we found and fixed:
   start command. Uninstall removes it, and neither ever touches one it did not write.
 - Portsmith installs with one command (`install/`), checked from a clean start on Ubuntu, macOS
   and Windows by a run on GitHub.
-- `AGENTS.md` holds the rules for anyone working on Portsmith with an AI coding tool.
+- `CONTRIBUTING.md` holds the rules for anyone working on Portsmith.
 - The self-tests' coverage is measured (49% of the Python code) and printed by the run on GitHub.
 - The chat's weather is also written in words for screen readers.
 

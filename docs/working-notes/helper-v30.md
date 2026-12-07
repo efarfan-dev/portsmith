@@ -1,6 +1,6 @@
 # Build helper v30: valgrind on the Linux build machines, when a person chooses it
 
-Branch `claude/helper-v30`, from `main` on 6 December 2026, on top of [build helper v29](helper-v29.md) and
+Branch `helper-v30`, from `main` on 6 December 2026, on top of [build helper v29](helper-v29.md) and
 of [going on without a test the original lacks](tests-the-original-lacks.md).
 
 ## Why

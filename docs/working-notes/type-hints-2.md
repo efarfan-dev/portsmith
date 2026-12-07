@@ -13,4 +13,4 @@ We annotated existing callback and pipe guarantees, platform-specific attributes
 
 Both `mypy` and `mypy --python-version 3.9` pass for all 98 configured files. The Python 3.9 result checks the type target on this host. We did not run the suite on a separate Python 3.9 or Windows installation, build a real project, or send a model request.
 
-All four checks listed in `AGENTS.md` passed. The full suite ran 270 self-tests.
+All four checks listed in `CONTRIBUTING.md` passed. The full suite ran 270 self-tests.

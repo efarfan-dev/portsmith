@@ -1,6 +1,6 @@
 # jsoncpp: one test program, and two tests a script runs
 
-Branch `claude/one-test-program`, from `main` on 6 December 2026.
+Branch `one-test-program`, from `main` on 6 December 2026.
 
 ## What we measured first
 
@@ -99,7 +99,7 @@ The cause: the list of checks decides by itself whether the program is the proje
 reading each test's command, and it still took the emulator word for the program. Our self-tests had read
 the plan and never the list.
 
-Fixed on branch `claude/jsoncpp-own-tests`: a test's command is now read in one place
+Fixed on branch `jsoncpp-own-tests`: a test's command is now read in one place
 (`cmake_reading.command_of`), and the plan and the list of checks both ask there. With it, jsoncpp's list
 holds its one test and nothing else.
 
