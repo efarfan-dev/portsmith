@@ -1,13 +1,14 @@
-/* Draws the six live instruments in the shared explanation chat. */
+/* the six live instruments in the chat. */
 
 export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, clamp, colW, cx, cy, dpr, dt, ease, fpsHist, h, hist, jade,
   lvl, main, mint, netGlow, nowS, opened, pad2, page, pale, panelC, power, pt, pulses, px, py, quality,
   sky, speaking, t, tag, text, thinking, took, twelve, voiceOn, w, wx, wxDemoAt, zone }, state) {
-  /* Six live instruments down the sides. Each shows something real and moves with it: the sky
-     outside, this project's run, the voice, the time, the model at work, and this Mac.
-     All six are built on one plan, so they read as a set: a framed plate with its name at the
-     top, one drawn instrument filling the middle, and two figures along the foot. Each points
-     at the core. They need room beside the conversation. */
+  /*
+   * six live instruments down the sides, each showing something real and moving with it: the sky
+   * outside, this project's run, the voice, the time, the model at work, this Mac. one plan for all six
+   * so they read as a set: a framed plate, name on top, one instrument in the middle, two figures at the
+   * foot, each pointing at the core. they need room beside the conversation.
+   */
   const gutter = (w - colW) / 2, iw = Math.min(204, gutter - 72), topY = 112, room = h - 54 - 16 - topY;
   if (took > 0 && took < 400) {state.fpsSum += 1000 / took; state.fpsN++;}
   if (t - state.fpsAt > .25 && state.fpsN) {state.fpsAt = t; if (!fpsHist[fpsHist.length - 1]) fpsHist.fill(state.fpsSum / state.fpsN); fpsHist.push(state.fpsSum / state.fpsN); fpsHist.shift(); state.fpsSum = 0; state.fpsN = 0;}
@@ -21,10 +22,11 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       let k = s.length; while (k > 1 && state.ctx.measureText(s.slice(0, k) + "…").width > max) k--;
       return s.slice(0, k) + "…";
     };
-    /* The plate every instrument sits on. draw(bx, by, bw, bh) fills the middle and returns the
-       two figures for the foot as [label, value, label, value].
-       The plates stand upright and level, so everything on them reads straight; the sphere in
-       the middle carries the depth. */
+    /*
+     * the plate every instrument sits on. draw(bx, by, bw, bh) fills the middle and returns the foot's two
+     * figures as [label, value, label, value]. plates stand upright and level so everything reads straight;
+     * the sphere carries the depth.
+     */
     const ph = Math.round(each - 18), Wf = iw + 4, Hf = ph + 4;
     const ps = quality === 2 ? dpr * 1.25 : dpr, every = quality === 2 ? 1 / 30 : quality === 1 ? 1 / 20 : 1 / 10;
     if (state.wxDemo >= 0 && nowS - wxDemoAt > 14) state.wxDemo = -1;
@@ -45,7 +47,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.moveTo(x + 16, y + ph - .5); state.ctx.lineTo(x + .5, y + ph - .5); state.ctx.lineTo(x + .5, y + ph - 16);
         state.ctx.stroke(); state.ctx.lineWidth = 1;
         tag(title, x + 13, y + 15, "left", true, 9.5);
-        state.ctx.fillStyle = pale(.3 + .65 * Math.abs(Math.sin(t * 1.5 + slot * 1.3 + side * 2)));   // it is live: a mark that beats
+        state.ctx.fillStyle = pale(.3 + .65 * Math.abs(Math.sin(t * 1.5 + slot * 1.3 + side * 2)));   // it's live: a mark that beats
         state.ctx.fillRect(x + iw - 19, y + 12, 5, 5);
         const rule = state.ctx.createLinearGradient(x, 0, x + iw, 0);
         rule.addColorStop(0, pale(.7)); rule.addColorStop(.3, mint(.3)); rule.addColorStop(1, mint(.1));
@@ -53,7 +55,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         const bx = x + 14, bw = iw - 28, foot = draw(bx, y + 37, bw, ph - 37 - 46);
         if (foot) {
           state.ctx.strokeStyle = mint(.2); state.ctx.setLineDash([2, 3]); state.ctx.beginPath(); state.ctx.moveTo(bx, y + ph - 38.5); state.ctx.lineTo(bx + bw, y + ph - 38.5); state.ctx.stroke(); state.ctx.setLineDash([]);
-          let size = 11.5;                                                     // the two figures share the width: the type steps down before anything is cut short
+          let size = 11.5;                                                     // the two figures share the width: type shrinks before anything gets cut
           for (const tryS of [11.5, 10.5, 9.5, 8.8, 8.2]) {size = tryS; state.ctx.font = `600 ${pt(tryS)}px ${MONO}`; if (state.ctx.measureText(String(foot[1])).width + state.ctx.measureText(String(foot[3])).width <= bw - 12) break;}
           state.ctx.font = `600 ${pt(size)}px ${MONO}`;
           const w1 = state.ctx.measureText(String(foot[1])).width, w3 = state.ctx.measureText(String(foot[3])).width, over = w1 + w3 > bw - 12, share = over ? (bw - 12) * w1 / (w1 + w3) : w1 + 1;
@@ -65,14 +67,14 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       const rise = (1 - g) * 12, flatX = (side ? w - 44 - iw : 44) - px * 13 - 2, flatY = topY + slot * each - py * 8 - 2 + rise;
       const at = (u, v) => [flatX + u, flatY + v];
       state.ctx.save(); state.ctx.globalAlpha = g;
-      {                                                                     // the glass itself, in one piece, following the plate's cut corners
+      {                                                                     // the glass itself, one piece, following the plate's cut corners
         const cut = 12, edge = [];
         for (let i = 0; i <= 6; i++) edge.push(at(cut + (Wf - cut) * i / 6, 0));
         for (let i = 1; i <= 6; i++) edge.push(at(Wf, (Hf - cut) * i / 6));
         for (let i = 0; i <= 6; i++) edge.push(at(Wf - cut - (Wf - cut) * i / 6, Hf));
         for (let i = 1; i <= 6; i++) edge.push(at(0, Hf - (Hf - cut) * i / 6));
         const a0 = at(Wf / 2, 0), a1 = at(Wf / 2, Hf), glass = state.ctx.createLinearGradient(a0[0], a0[1], a1[0], a1[1]);
-        glass.addColorStop(0, "rgba(150,255,215,.075)"); glass.addColorStop(.22, "rgba(4,15,11,.5)"); glass.addColorStop(1, "rgba(2,9,7,.64)");     // darker glass, so the figures stand out from the stars behind
+        glass.addColorStop(0, "rgba(150,255,215,.075)"); glass.addColorStop(.22, "rgba(4,15,11,.5)"); glass.addColorStop(1, "rgba(2,9,7,.64)");     // darker glass, so figures stand out from the stars behind
         state.ctx.beginPath(); edge.forEach((pt, i) => i ? state.ctx.lineTo(pt[0], pt[1]) : state.ctx.moveTo(pt[0], pt[1])); state.ctx.closePath(); state.ctx.fillStyle = glass; state.ctx.fill();
       }
       const nU = 1, nV = 1, sw = pc.cv.width / nU, sh = pc.cv.height / nV;
@@ -83,7 +85,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         for (let i = 0; i <= nU; i++) below.push(at(Wf * i / nU, Hf * (j + 1) / nV));
         for (let i = 0; i < nU; i++) {
           const p0 = row[i], p1 = row[i + 1], p2 = below[i], p3 = below[i + 1];
-          /* each tile is set by three of its corners, nudged toward the fourth so neighbours meet */
+          /* each tile is set by three corners, nudged toward the fourth so neighbors meet */
           const ax = (p1[0] - p0[0] + p3[0] - p2[0]) / 2, ay = (p1[1] - p0[1] + p3[1] - p2[1]) / 2, bx2 = (p2[0] - p0[0] + p3[0] - p1[0]) / 2, by2 = (p2[1] - p0[1] + p3[1] - p1[1]) / 2;
           const ox = (p0[0] + p1[0] + p2[0] + p3[0]) / 4 - (ax + bx2) / 2, oy = (p0[1] + p1[1] + p2[1] + p3[1]) / 4 - (ay + by2) / 2;
           state.ctx.setTransform(ax * dpr, ay * dpr, bx2 * dpr, by2 * dpr, ox * dpr, oy * dpr);
@@ -100,9 +102,11 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.fillStyle = pale(.95 * g * Math.sin(q * Math.PI)); state.ctx.fillRect(inn + dirIn * 4 + Math.cos(ang) * len * q - 1.5, sy0 + Math.sin(ang) * len * q - 1.5, 3, 3);
       }
     };
-    /* A window on the sky. It is drawn for every kind of weather: clear by day and by night,
-       part cloud, overcast, fog, drizzle, rain, heavy rain, snow, thunder and hail. The name of
-       the weather sets how hard it comes down, the wind sets its slant and how fast the cloud moves. */
+    /*
+     * a window on the sky, drawn for every kind of weather: clear by day and night, part cloud, overcast,
+     * fog, drizzle, rain, heavy rain, snow, thunder, hail. the weather name sets how hard it comes down;
+     * wind sets the slant and how fast clouds move.
+     */
     const skyScene = (bx, y0, bw, hS, kind, label, wind, day, u) => {
       const lab = String(label).toLowerCase(), power = /light|grains|mostly/.test(lab) ? .55 : /heavy|hail/.test(lab) ? 1.6 : 1;
       const drizzle = /drizzle/.test(lab), hail = /hail/.test(lab), partly = /partly|mostly/.test(lab), wet = kind === "rain" || kind === "storm";
@@ -116,7 +120,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.fillStyle = pale(.2 + .75 * Math.abs(Math.sin(t * (.5 + p.s) + p.s * 20))); state.ctx.fillRect(bx + p.u * bw, y0 + p.v * (hS - 18), sz, sz);
       }
       const sunX = bx + 10 + u * (bw - 20), sunY = ground - 3 - Math.sin(u * Math.PI) * (hS - 24), shine = kind === "fog" ? .5 : heavy ? .22 : 1;
-      state.ctx.strokeStyle = mint(.26 * shine + .06); state.ctx.lineWidth = 1; state.ctx.setLineDash([2, 4]); state.ctx.beginPath();     // the path the sun or moon takes across the sky
+      state.ctx.strokeStyle = mint(.26 * shine + .06); state.ctx.lineWidth = 1; state.ctx.setLineDash([2, 4]); state.ctx.beginPath();     // the sun's or moon's path across the sky
       for (let i = 0; i <= 24; i++) {const k = i / 24, xx = bx + 10 + k * (bw - 20), yy = ground - 3 - Math.sin(k * Math.PI) * (hS - 24); i ? state.ctx.lineTo(xx, yy) : state.ctx.moveTo(xx, yy);}
       state.ctx.stroke(); state.ctx.setLineDash([]);
       const halo2 = state.ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, 20);
@@ -129,7 +133,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.stroke(); state.ctx.lineWidth = 1;
       } else {
         state.ctx.fillStyle = pale(.95 * Math.max(.4, shine)); state.ctx.beginPath(); state.ctx.arc(sunX, sunY, 6, 0, TAU); state.ctx.fill();
-        state.ctx.fillStyle = "rgb(3,12,9)"; state.ctx.beginPath(); state.ctx.arc(sunX + 3, sunY - 1.5, 5.2, 0, TAU); state.ctx.fill();          // the bite that makes it a crescent
+        state.ctx.fillStyle = "rgb(3,12,9)"; state.ctx.beginPath(); state.ctx.arc(sunX + 3, sunY - 1.5, 5.2, 0, TAU); state.ctx.fill();          // the bite that makes a crescent
       }
       const puff = (ox, oy, sz, a, dark) => {
         state.ctx.beginPath();
@@ -139,7 +143,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.ctx.strokeStyle = pale(a); state.ctx.lineWidth = 1.2; state.ctx.stroke(); state.ctx.lineWidth = 1;
       };
       const lit = kind === "storm" && state.boltPts && nowS < state.boltPts.until;
-      if (kind === "storm" && nowS > state.boltNext) {                              // a strike: a forked path from the cloud to the ground
+      if (kind === "storm" && nowS > state.boltNext) {                              // a strike: forked path from cloud to ground
         state.boltNext = nowS + 2.2 + Math.random() * 3.5;
         const pts = [[bx + bw * (.25 + Math.random() * .5), y0 + 20]];
         while (pts[pts.length - 1][1] < ground - 4) {const l = pts[pts.length - 1]; pts.push([l[0] + (Math.random() - .5) * 16, Math.min(ground - 2, l[1] + 6 + Math.random() * 9)]);}
@@ -147,7 +151,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.boltPts = {until: nowS + .26, pts, fork: [from, [from[0] + 12, from[1] + 9], [from[0] + 15, from[1] + 20]]};
       }
       if (lit) {state.ctx.fillStyle = mint(.3 * (state.boltPts.until - nowS) / .26); state.ctx.fillRect(bx, y0, bw, hS);}
-      state.ctx.beginPath(); state.ctx.moveTo(bx - 2, y0 + hS + 2);                        // the land along the foot of the window
+      state.ctx.beginPath(); state.ctx.moveTo(bx - 2, y0 + hS + 2);                        // the land along the window's foot
       for (let i = 0; i <= 28; i++) {const k = i / 28; state.ctx.lineTo(bx + k * bw, ground - 3 - Math.sin(k * 5.1 + 1) * 3 - Math.sin(k * 11.3) * 1.6);}
       state.ctx.lineTo(bx + bw + 2, y0 + hS + 2); state.ctx.closePath(); state.ctx.fillStyle = "rgba(3,13,10,.95)"; state.ctx.fill();
       state.ctx.strokeStyle = kind === "snow" ? pale(.95) : mint(.45); state.ctx.lineWidth = kind === "snow" ? 2 : 1; state.ctx.stroke(); state.ctx.lineWidth = 1;
@@ -172,7 +176,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
           if (f2 > .9) {const gx = xx - slant; state.ctx.moveTo(gx - 2, ground - 4); state.ctx.lineTo(gx - 5, ground - 8); state.ctx.moveTo(gx + 2, ground - 4); state.ctx.lineTo(gx + 5, ground - 8);}
         }
         state.ctx.stroke(); state.ctx.lineWidth = 1;
-        if (hail) {                                                          // hail: stones that fall fast and bounce
+        if (hail) {                                                          // hail: fast stones that bounce
           state.ctx.fillStyle = "#effcf5";
           for (let i = 0; i < 12; i++) {
             const p = wx[26 + i], f2 = (p.v + t * 1.8 * (.8 + p.s * .4)) % 1, hop = f2 > .8 ? Math.sin((f2 - .8) / .2 * Math.PI) * 8 : 0;
@@ -182,14 +186,14 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       } else if (kind === "snow") {
         state.ctx.fillStyle = pale(.55);
         for (let i = 0; i < Math.min(40, Math.round(26 * power)); i++) {const p = wx[i], f2 = (p.v + t * (.1 + p.s * .07)) % 1; state.ctx.fillRect(bx + ((p.u + 1 - f2 * slant * .01) % 1) * bw + Math.sin(t * .8 + p.s * 30) * 4, top - 6 + f2 * (fall + 4), 1.5, 1.5);}
-        state.ctx.strokeStyle = pale(.95); state.ctx.lineWidth = 1.1; state.ctx.beginPath();     // near flakes: little crosses that turn as they fall
+        state.ctx.strokeStyle = pale(.95); state.ctx.lineWidth = 1.1; state.ctx.beginPath();     // near flakes: little crosses turning as they fall
         for (let i = 0; i < Math.min(24, Math.round(13 * power)); i++) {
           const p = wx[40 + i], f2 = (p.v + t * (.16 + p.s * .1)) % 1, xx = bx + ((p.u + 1 - f2 * slant * .014) % 1) * bw + Math.sin(t + p.s * 30) * 6, yy = top - 6 + f2 * (fall + 4), a2 = t * (.6 + p.s) + p.s * 9;
           for (let arm = 0; arm < 3; arm++) {const aa = a2 + arm * Math.PI / 3; state.ctx.moveTo(xx - Math.cos(aa) * 2.6, yy - Math.sin(aa) * 2.6); state.ctx.lineTo(xx + Math.cos(aa) * 2.6, yy + Math.sin(aa) * 2.6);}
         }
         state.ctx.stroke(); state.ctx.lineWidth = 1;
       } else if (kind === "fog") {
-        for (let k = 0; k < 6; k++) {                                         // fog: soft banks sliding past at different speeds, hiding the land
+        for (let k = 0; k < 6; k++) {                                         // fog: soft banks sliding by at different speeds, hiding the land
           const off = ((t * (.022 + k * .007) + k * .37) % 1.7) - .5, yy = y0 + 12 + k * (hS - 18) / 5, len = bw * (.6 + (k % 2) * .3), bank = state.ctx.createLinearGradient(bx + off * bw, 0, bx + off * bw + len, 0);
           bank.addColorStop(0, mint(0)); bank.addColorStop(.5, mint(.34 - k * .025)); bank.addColorStop(1, mint(0));
           state.ctx.fillStyle = bank; state.ctx.fillRect(bx + off * bw, yy - 4, len, 8);
@@ -201,7 +205,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
         state.boltPts.fork.forEach((pt, i) => i ? state.ctx.lineTo(pt[0], pt[1]) : state.ctx.moveTo(pt[0], pt[1]));
         state.ctx.stroke(); state.ctx.lineWidth = 1; state.ctx.lineJoin = "miter";
       }
-      if (wind >= 16 && kind !== "fog") {                                     // a strong wind shows as gusts crossing the window
+      if (wind >= 16 && kind !== "fog") {                                     // strong wind shows as gusts crossing the window
         state.ctx.lineWidth = 1.1;
         for (let k = 0; k < 3; k++) {
           const off = (t * (.16 + wind / 120) + k * .37) % 1.3, gx = bx + bw * (1.1 - off * 1.2), gy = y0 + hS * (.3 + k * .2);
@@ -213,7 +217,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       state.ctx.strokeStyle = mint(.32); state.ctx.strokeRect(bx + .5, y0 + .5, bw - 1, hS - 1);
     };
 
-    /* WEATHER: the temperature, a window on the sky that behaves like the sky outside, and where today's temperature sits between its low and its high */
+    /* WEATHER: the temperature, a sky window that behaves like outside, and where today sits between its low and high */
     panel(0, 0, "WEATHER", (bx, by, bw, bh) => {
       if (!sky) {text("FINDING YOUR PLACE", bx, by + 8, 10, "#dff7ec"); return null;}
       if (sky.off) {text("WEATHER IS OFF", bx, by + 8, 10, "#dff7ec"); text(sky.settings ? "OFF IN SETTINGS" : "PORTSMITH_WEATHER=OFF", bx, by + 26, 9, DIM, "left", 500); return null;}
@@ -221,17 +225,18 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       if (sky.error) {text(fit(String(sky.name).toUpperCase(), bw, 10), bx, by + 8, 10, KEY); text("NO SIGNAL", bx, by + 30, 12, "#dff7ec"); return null;}
       const demo = state.wxDemo >= 0 ? DEMOS[state.wxDemo] : null, hr = now2.getHours() + now2.getMinutes() / 60, dayNow = hr >= 6 && hr < 18;
       const kind = demo ? demo[0] : sky.kind, label = demo ? demo[1] : sky.label, wind = +sky.wind || 0, day = demo ? demo[2] : dayNow;
-      /* The number and the words share the panel's width, so each is sized from what the other
-         needs (the words used to get a fixed 58%, and a long name such as "Thunderstorm, hail"
-         or a three-figure temperature ran into the number):
-         - the number keeps its full size whenever the words fit beside it, and gives way (down
-           to 20) only as far as the longest single word needs;
-         - a name too long for one line breaks into two at the space nearest its middle;
-         - "…" is the last resort. */
+      /*
+       * the number and the words share the width, each sized from what the other needs (the words used to
+       * get a fixed 58%, and "Thunderstorm, hail" or a three-digit temperature ran into the number):
+       * - the number keeps full size whenever the words fit, and only gives way (down to 20) as far as the
+       * longest single word needs;
+       * - a name too long for one line breaks at the space nearest its middle;
+       * - "…" is the last resort.
+       */
       const temp = Math.round(sky.temp) + "°";
       const wide = (s, size, weight = 600) => {state.ctx.font = `${weight} ${pt(size)}px ${MONO}`; return state.ctx.measureText(s).width;};
       const name = String(label).toUpperCase(), under = demo ? "DEMO " + (state.wxDemo + 1) + "/" + DEMOS.length : String(sky.name).toUpperCase();
-      /* a very long place name is shortened with "…" rather than allowed to shrink the number */
+      /* a very long place name gets "…" instead of shrinking the number */
       const need = Math.max(Math.min(wide(under, 8.5, 500), bw * .45), ...name.split(" ").map(word => wide(word.replace(/[,;]$/, ""), 9)));
       let big = clamp(bh * .25, 22, 36);
       while (big > 20 && bw - wide(temp, big) - 8 < need) big -= 1;
@@ -256,11 +261,11 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       return ["WIND", Math.round(wind) + " " + String(sky.wind_unit).toUpperCase(), "FEELS LIKE", Math.round(sky.feels) + "°"];
     });
 
-    /* RUN: the steps as a dial, the one in hand beating */
+    /* RUN: the steps as a dial, the current one beating */
     panel(0, 1, "RUN", (bx, by, bw, bh) => {
       if (!page.steps) {text("NO RUN OPEN", bx, by + 8, 10.5, DIM); return null;}
       const n = page.steps, r = clamp(Math.min(bw / 2 - 26, (bh - 22) / 2 - 5), 18, 58), ox = bx + bw / 2, oy = by + r + 6, gap = .1;
-      state.ctx.strokeStyle = mint(.3); state.ctx.lineWidth = 1; state.ctx.beginPath();                      // an outer ring of marks that turns slowly
+      state.ctx.strokeStyle = mint(.3); state.ctx.lineWidth = 1; state.ctx.beginPath();                      // an outer ring of marks turning slowly
       for (let i = 0; i < 48; i++) {const a2 = i / 48 * TAU + t * .05, long = i % 4 ? 2 : 4; state.ctx.moveTo(ox + Math.cos(a2) * (r + 6), oy + Math.sin(a2) * (r + 6)); state.ctx.lineTo(ox + Math.cos(a2) * (r + 6 + long), oy + Math.sin(a2) * (r + 6 + long));}
       state.ctx.stroke();
       for (let i = 0; i < n; i++) {
@@ -270,16 +275,16 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       arc(ox, oy, r - 10, 0, TAU, mint(.14));
       arc(ox, oy, r - 10, t * .8, t * .8 + .9, mint(.7), 1.5); arc(ox, oy, r - 10, t * .8 + Math.PI, t * .8 + Math.PI + .4, mint(.4), 1.5);
       text(pad2(page.step), ox, oy - r * .08, r * .6, LIT, "center"); if (r > 26) text("OF " + pad2(n), ox, oy + r * .44, 8.5, KEY, "center", 500);
-      for (const sgn of [-1, 1]) {                                           // wings either side, so the dial sits in the full width
+      for (const sgn of [-1, 1]) {                                           // wings each side, so the dial fills the width
         const xe = sgn < 0 ? bx : bx + bw;
         state.ctx.strokeStyle = mint(.28); state.ctx.beginPath(); state.ctx.moveTo(ox + sgn * (r + 15), oy + .5); state.ctx.lineTo(xe, oy + .5); state.ctx.stroke();
         state.ctx.fillStyle = pale(.8); state.ctx.fillRect(xe - (sgn < 0 ? 0 : 3), oy - 1, 3, 3);
       }
-      if (page.status) text(fit(page.status.toUpperCase(), bw, 9.5, 500), ox, by + bh - 4, 9.5, KEY, "center", 500);      // the state gets the full width under the dial, so it is never cut short
+      if (page.status) text(fit(page.status.toUpperCase(), bw, 9.5, 500), ox, by + bh - 4, 9.5, KEY, "center", 500);      // the state gets the full width under the dial, so it's never cut
       return ["STEP", page.step + " OF " + n, "STAGE", String(page.stage || "—").toUpperCase()];
     });
 
-    /* VOICE: what is being said, as it is said, on a scope */
+    /* VOICE: what's being said, as it's said, on a scope */
     panel(0, 2, "VOICE", (bx, by, bw, bh) => {
       const mid = Math.round(by + bh / 2) + .5, amp = bh / 2 - 5, n = Math.floor(bw / 5), live2 = lvl > .03 || speaking;
       state.ctx.strokeStyle = mint(.09); state.ctx.lineWidth = 1; state.ctx.beginPath();                      // the scope's grid
@@ -290,13 +295,13 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       const head = bx + ((t * .22) % 1) * bw, trace = state.ctx.createLinearGradient(head - 46, 0, head, 0);   // the scope's sweep
       trace.addColorStop(0, mint(0)); trace.addColorStop(1, mint(.09));
       state.ctx.fillStyle = trace; state.ctx.fillRect(Math.max(bx, head - 46), by, Math.min(46, head - bx), bh);
-      if (!live2) {                                                          // silent: three slow ribbons, so it is never dead
+      if (!live2) {                                                          // silent: three slow ribbons, so it's never dead
         for (let k = 2; k >= 0; k--) {
           state.ctx.strokeStyle = k ? mint(.6 - k * .18) : pale(.9); state.ctx.lineWidth = 1.5 - k * .25; state.ctx.beginPath();
           for (let i = 0; i <= 48; i++) {const u = i / 48, yy = mid + Math.sin(u * (7 + k * 2) + t * (1.1 + k * .5) + k) * amp * (.62 - k * .14) * Math.sin(u * Math.PI); i ? state.ctx.lineTo(bx + u * bw, yy) : state.ctx.moveTo(bx + u * bw, yy);}
           state.ctx.stroke();
         }
-      } else for (let i = 0; i < n; i++) {                                    // speaking: the newest sound in the middle, running out to both sides
+      } else for (let i = 0; i < n; i++) {                                    // speaking: newest sound in the middle, running out both sides
         const age = Math.round(Math.abs(i - (n - 1) / 2)), v = hist[hist.length - 1 - age] || 0, bar = 1.5 + v * amp * (.75 + .25 * Math.sin(i * 2.1 + t * 9));
         state.ctx.fillStyle = v > .02 ? pale(.5 + v * .5) : mint(.3); state.ctx.fillRect(bx + i * (bw / n), mid - bar, Math.max(1.6, bw / n - 1.8), bar * 2);
       }
@@ -304,7 +309,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       return ["STATE", thinking ? "THINKING" : speaking ? "SPEAKING" : "READY", "VOICE", voiceOn ? "ON · " + HERE : "OFF", voiceOn ? KEY : DIM];
     });
 
-    /* CLOCK: a dial with a sweeping second hand, and the figures under it */
+    /* CLOCK: a dial with a sweeping second hand, figures under it */
     panel(1, 0, "CLOCK", (bx, by, bw, bh) => {
       const hrs = now2.getHours(), mins = now2.getMinutes(), secs = now2.getSeconds() + now2.getMilliseconds() / 1000;
       const r = clamp(Math.min(bw / 2 - 10, (bh - 22) / 2 - 6), 16, 60), ox = bx + bw / 2, oy = by + r + 7, up0 = -Math.PI / 2;
@@ -332,7 +337,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       return [now2.toLocaleDateString(undefined, {weekday: "short"}).toUpperCase() + " · " + (zone || "LOCAL"), now2.toLocaleDateString(undefined, {day: "numeric", month: "short"}).toUpperCase(), "CHAT OPEN", pad2(up / 60) + ":" + pad2(up % 60), KEY];
     });
 
-    /* MODEL: its name, and signals passing through it, faster while it is thinking */
+    /* MODEL: its name, and signals passing through, faster while thinking */
     panel(1, 1, "MODEL", (bx, by, bw, bh) => {
       if (!page.model) {text("NO MODEL CHOSEN", bx, by + 8, 10.5, DIM); return null;}
       text(fit(page.model, bw, 13), bx, by + 6, 13, LIT);
@@ -365,7 +370,7 @@ export function drawInstruments({ DEMOS, HERE, LAYERS, MONO, TAU, arc, boot, cla
       return ["WORK TIME", page.work || "0s", "REPLIES", pad2(page.replies || 0)];
     });
 
-    /* THIS MAC: the battery as a gauge, the machine's figures, and how smoothly this picture is being drawn */
+    /* THIS MAC: battery as a gauge, the machine's figures, and how smoothly this picture draws */
     panel(1, 2, HERE, (bx, by, bw, bh) => {
       const level = power ? Math.round(power.level * 100) : null, r = clamp(Math.min(bh * .34, bw * .17), 18, 30), ox = bx + r + 4, oy = by + r + 5, a0 = Math.PI * .75, span = Math.PI * 1.5;
       arc(ox, oy, r, a0, a0 + span, mint(.2), 5);
