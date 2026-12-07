@@ -1,1 +1,1 @@
-"""Summarize recorded outcomes and render downloadable assessment PDFs."""
+"""sum up saved outcomes, make the PDF reports."""

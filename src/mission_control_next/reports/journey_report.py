@@ -1,4 +1,4 @@
-"""Automatic outcome-first artifacts; completion and verification are independent."""
+"""outcome-first reports, made on their own. finishing and verifying are separate things."""
 
 from typing import Any, Optional
 from pathlib import Path
@@ -13,7 +13,7 @@ _artifact_lock = RLock()
 
 
 def generator(root: dict, value: Optional[dict] = None) -> str:
-    """Identify the report format appropriate to the recorded guided check."""
+    """the report format for this guided check."""
     from mission_control_next.reports import answer_first
 
     version = (
@@ -33,11 +33,11 @@ from mission_control_next.web_api.public_data import external
 
 
 def outcome(value: dict) -> str:
-    """Describe the final result supported by the guided check's saved evidence."""
+    """the final result the saved evidence supports."""
     if value["state"].get("stage") == "complete" and value["state"].get("outcome"):
         return value["state"]["outcome"]
-    # A person accepted the one harmless kind of difference in the target run (journey.ACCEPTABLE). The run
-    # did not match and is not said to: the words name the difference and who accepted it.
+    # a person accepted the one harmless kind of difference in the target run (journey.ACCEPTABLE). the run
+    # didn't match and isn't said to: the words name the difference and who accepted it.
     display = value.get("recorded_outcome") or {}
     if display.get("accepted_difference"):
         return display["heading"]
@@ -48,14 +48,14 @@ def outcome(value: dict) -> str:
         return ("Changes applied" if value["state"].get("changed") else "Original unchanged") + " · tests unconfirmed"
     partly = ((tested or {}).get("output_comparison") or {}).get("not_kept") or []
     if tested and tested.get("matched") and partly:
-        # Whether each test passed was compared. What these printed was kept only in part, so it was not.
+        # pass or fail was compared. their output was only kept in part, so output wasn't.
         return (
             "Recorded baseline and target checks matched · what %s printed was kept only in part and not compared"
             % ("1 test" if len(partly) == 1 else "%d tests" % len(partly))
         )
     by_itself = ((tested or {}).get("output_comparison") or {}).get("changes_by_itself") or {}
     if tested and tested.get("matched") and by_itself:
-        # Part of what these printed changes from one run to the next on the original itself (helper v24).
+        # part of what these print changes between runs on the original itself (v24).
         return (
             "Recorded baseline and target checks matched · part of what %s printed changes by itself and was not compared"
             % ("1 check" if len(by_itself) == 1 else "%d checks" % len(by_itself))
@@ -63,7 +63,7 @@ def outcome(value: dict) -> str:
     timed = ((tested or {}).get("output_comparison") or {}).get("test_times") or []
     foldered = ((tested or {}).get("output_comparison") or {}).get("source_folder") or []
     if tested and tested.get("matched") and foldered:
-        # The build helper's own folder has a different name on each machine (comparison rules v7).
+        # the helper's own folder has a different name on each machine (rules v7).
         both = sorted(set(timed) | set(foldered))
         return "Recorded baseline and target checks matched · %s not compared in %s" % (
             (
@@ -74,7 +74,7 @@ def outcome(value: dict) -> str:
             "1 check" if len(both) == 1 else "%d checks" % len(both),
         )
     if tested and tested.get("matched") and timed:
-        # Google Test prints how long each test took. Those times were left out (comparison rules v6).
+        # Google Test prints how long each test took. those times were left out (rules v6).
         return "Recorded baseline and target checks matched · the times Google Test prints were not compared in %s" % (
             "1 check" if len(timed) == 1 else "%d checks" % len(timed)
         )
@@ -98,7 +98,7 @@ def outcome(value: dict) -> str:
 
 
 def logs(value: dict) -> str:
-    """Collect labeled analysis and execution logs for the report."""
+    """labeled analysis and run logs for the report."""
     output = []
     stages = [
         ("Local syntax inspection · not target execution", row["analysis"].get("stages", []))
@@ -122,7 +122,7 @@ def logs(value: dict) -> str:
 
 
 def generate(workspace: Path, root: dict, value: dict) -> dict:
-    """Save the requested report or evidence artifact for a guided check."""
+    """save the asked-for report or evidence file of a guided check."""
     with _artifact_lock:
         return _generate(workspace, root, value)
 
@@ -135,8 +135,8 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
 
     revision = value["candidate_revision"]
     view, files, _ = project_store._load(workspace, root["document"]["project_id"], revision)
-    # A check started under the answer-first format says more, and says it first (reports/answer_first.py).
-    # Every other check is written exactly as it always was.
+    # a check started under answer-first says more, and says it first (answer_first.py).
+    # every other check is written as it always was.
     from mission_control_next.reports import answer_first
 
     answers_first = answer_first.applies(root)
@@ -170,7 +170,7 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
     )
     if value.get("imported_baseline"):
         metadata["imported_baseline"] = value["imported_baseline"]
-    # The checks each run was sent with, for a report that says what stopped each run (the second format).
+    # checks each run was sent with, for a report that says what stopped each run (second format).
     planned = _planned_checks(workspace, value) if answers_first and answer_first.says_why(root) else None
     if answers_first:
         metadata["report"] = external(answer_first.summary(value, root, planned, display))
@@ -306,7 +306,7 @@ def _generate(workspace: Path, root: dict, value: dict, *, download_kind: Any = 
 
 
 def _planned_checks(workspace: Path, value: dict) -> dict:
-    """{a run's record: the checks it was sent with}, read from each run's own saved plan."""
+    """{run record: checks it was sent with}, from each run's own saved plan."""
     planned = {}
     for record in value.get("executions", []):
         plan = journal.get(workspace, record["document"].get("plan_id"), "journey-execution-plan")
@@ -315,8 +315,9 @@ def _planned_checks(workspace: Path, value: dict) -> dict:
 
 
 def _answers(workspace: Path, value: dict) -> dict:
-    """{a request to a model: what its answer was}, from the answer's own record: a change, a question, or
-    that no change is needed. A request whose answer was not used, or has not come, is not in it."""
+    """{model request: what its answer was}, from the answer's record: a change, a question, or no change
+    needed. a request whose answer wasn't used or hasn't come isn't in it.
+    """
     answers = {}
     for attempt in value.get("attempts", []):
         result = journal.child(workspace, journal.get(workspace, attempt["request_id"]), "repair-result")
@@ -443,7 +444,7 @@ def _write_baseline_and_limits(value: Any, p: Any, tested: Any, heading: Any, ma
     p("Recorded local inspection limitations, before final GitHub execution:")
     for limitation in (value.get("analysis") or {}).get("limitations", []):
         if limitation.startswith("No program was compiled, linked or executed;"):
-            continue  # Redundant local-only state; actual execution is described above.
+            continue  # extra local-only state; the real run is described above.
         p(limitation)
     if not matched:
         p(
@@ -461,7 +462,7 @@ def _write_baseline_and_limits(value: Any, p: Any, tested: Any, heading: Any, ma
 
 
 def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) -> Any:
-    """Return the saved artifact metadata and the bytes it identifies."""
+    """saved file details and the bytes they point at."""
     record = journal.get(workspace, identifier, "journey-artifact")
     doc = record["document"]
     root = journal.get(workspace, doc["journey_id"], "journey")
@@ -486,7 +487,7 @@ def read(workspace: Path, identifier: Any, *, current_assessment: bool = False) 
 
 
 def refresh_downloads(workspace: Path, root: dict, value: dict) -> dict:
-    """Append a current local assessment version; retain every older artifact."""
+    """add a current local report version; keep every older one."""
     from copy import deepcopy
     from mission_control_next.workflow.guided.journey import _event, status
 
