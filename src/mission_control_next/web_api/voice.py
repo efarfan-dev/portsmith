@@ -1,20 +1,18 @@
-"""Portsmith's natural voice for the chat, made on this computer.
+"""the chat's natural voice, made on this computer.
 
-The voice is optional. It needs a folder with two files (`model.onnx` and `voices.npz`) and three
-Python packages (kokoro-onnx, onnxruntime and numpy). Portsmith comes with none of them, and never
-downloads them. PORTSMITH_VOICE names the folder. Without it, or without the packages, the page
-reads aloud with the computer's own voice.
+optional. needs a folder with `model.onnx` and `voices.npz` and three packages (kokoro-onnx,
+onnxruntime, numpy). we ship none of them and never download them. PORTSMITH_VOICE names the
+folder; without it the page uses the computer's own voice.
 
-What is kept small, and why:
+kept small, on purpose:
 
-* Nothing is sent anywhere. onnxruntime reports its use to Microsoft unless it is told not to, so
-  that is switched off before it is loaded (`QUIET`), and the voice refuses to start without it.
-* No words or speech are saved to disk. A few recent clips are kept in memory, so hearing a
-  reply again does not make the same speech twice.
-* Speech is made in a separate process (`voice_process`). If it runs out of memory, crashes or
-  stops answering, only the voice is lost. A check that is running goes on.
-* A reply can repeat words from someone else's project, so only ordinary writing reaches the
-  voice. The page cannot choose a file, a voice or any other setting.
+* nothing is sent anywhere. onnxruntime reports to Microsoft unless told not to, so that's
+  switched off before it loads (`QUIET`), and the voice won't start without it.
+* no words or speech saved to disk. a few recent clips stay in memory.
+* speech is made in its own process (`voice_process`). if it crashes or hangs, only the voice
+  is lost; a running check goes on.
+* a reply can repeat words from someone's project, so only ordinary writing reaches the voice.
+  the page can't pick a file, a voice or any setting.
 """
 
 from collections import OrderedDict
@@ -35,35 +33,35 @@ from mission_control_next.web_api.voice_process import QUIET
 
 FILES = ("model.onnx", "voices.npz")
 PACKAGES = ("kokoro_onnx", "onnxruntime", "numpy")
-MAX_REQUEST = 16384  # the largest request to speak, in bytes
-MAX_TEXT = 1600  # the most characters read aloud at once
-MAX_WORD = 60  # a longer run without a space is read as several words
-MAX_SOUND = 16 * 1024 * 1024  # the largest clip accepted, and the most kept in memory, in bytes
-MAX_WAITING = 4  # requests that may be speaking or waiting at once
-SECONDS = 60  # how long one request may take, with loading the voice the first time
-MAX_CRASHES = 3  # crashes in a row before the voice is left off until Portsmith starts again
+MAX_REQUEST = 16384  # biggest request to speak, in bytes
+MAX_TEXT = 1600  # most characters read aloud at once
+MAX_WORD = 60  # longer run with no space -> read as several words
+MAX_SOUND = 16 * 1024 * 1024  # biggest clip accepted, and most kept in memory, in bytes
+MAX_WAITING = 4  # requests speaking or waiting at once
+SECONDS = 60  # how long one request may take, first load included
+MAX_CRASHES = 3  # crashes in a row before the voice stays off until restart
 MARKS = "‘’“”–—…•→"
 
 
 class Speech(BaseModel):
-    """What a page may ask to hear. Anything else it sends is ignored."""
+    """what a page may ask to hear. anything else is ignored."""
 
     model_config = ConfigDict(extra="ignore", strict=True)
     text: str = Field(min_length=1, max_length=MAX_TEXT)
 
 
 class NotNow(Exception):
-    """The voice is set up, but did not speak this time."""
+    """the voice is set up but didn't speak this time."""
 
 
 def speakable(text: str) -> str:
-    """Keep ordinary Latin writing, and split anything too long to be a word."""
+    """keep ordinary Latin writing, split anything too long to be a word."""
     kept = "".join(c if c == "\n" or c in MARKS or (ord(c) < 0x250 and c.isprintable()) else " " for c in text)
     return re.sub(r"(\S{%d})(?=\S)" % MAX_WORD, r"\1 ", kept)
 
 
 def installed() -> Optional[list[str]]:
-    """The command that starts the voice, or None when it is off or not set up. Loads nothing."""
+    """the command that starts the voice, or None when it's off. loads nothing."""
     chosen = os.environ.get("PORTSMITH_VOICE", "").strip()
     folder = Path(chosen)
     if not folder.is_absolute() or not all((folder / name).is_file() for name in FILES):
@@ -74,7 +72,7 @@ def installed() -> Optional[list[str]]:
 
 
 class Voice:
-    """Starts the voice the first time it is needed, and asks it for one clip at a time."""
+    """starts the voice the first time it's needed, one clip at a time."""
 
     def __init__(self, command: Optional[Sequence[str]], seconds: float = SECONDS) -> None:
         self.command = command
@@ -87,7 +85,7 @@ class Voice:
         self._kept: "OrderedDict[str, bytes]" = OrderedDict()
 
     def say(self, text: str) -> Optional[bytes]:
-        """Return a WAV clip, or None when there is no voice here. Raises NotNow after a failure."""
+        """a WAV clip, or None when there's no voice. raises NotNow after a failure."""
         words = speakable(text)
         if not self._places.acquire(blocking=False):
             raise NotNow
@@ -103,7 +101,7 @@ class Voice:
             self._places.release()
 
     def close(self) -> None:
-        """Stop the voice for good, even in the middle of a clip."""
+        """stop the voice for good, even mid-clip."""
         self._closed = True
         process = self._process
         if process is not None:
@@ -115,7 +113,7 @@ class Voice:
             self._kept.popitem(last=False)
 
     def _ask(self, words: str) -> bytes:
-        """Send one line of text to the voice, and read back the clip and its length."""
+        """send one line of text, read back the clip and its length."""
         process = timer = None
         try:
             process = self._started()
@@ -129,7 +127,7 @@ class Voice:
                 raise EOFError
             sound = self._read(process, length)
         except (OSError, ValueError, EOFError) as error:
-            # The words are never written to the log.
+            # words never go to the log.
             self.crashes += 1
             LOGGER.warning("The voice stopped (%s, %d in a row).", type(error).__name__, self.crashes)
             self._process = None
@@ -169,7 +167,7 @@ class Voice:
 
     @staticmethod
     def _end(process: Any) -> None:
-        """Let the voice finish on its own, which also clears its temporary files, or stop it."""
+        """let the voice finish (which clears its temp files), or stop it."""
         try:
             process.stdin.close()
         except (OSError, ValueError):

@@ -1,1 +1,1 @@
-"""Serve Portsmith's browser pages and local HTTP contract."""
+"""serves the browser pages and the local HTTP API."""
