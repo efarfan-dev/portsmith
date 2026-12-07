@@ -1,4 +1,4 @@
-/* Shows save, discard, and download actions for completed Workbench checks. */
+/* save, discard and download actions for finished checks. */
 import { sourceDownload } from "../shared/english-source.js";
 import * as api from "../shared/api-client.js";
 import { button, dialog, el, link } from "../shared/ui.js";

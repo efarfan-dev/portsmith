@@ -1,4 +1,4 @@
-/* Opens a shared evidence panel for Workbench and explanation views. */
+/* shared evidence panel for Workbench and explanation views. */
 import { dialog, el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 
@@ -22,7 +22,7 @@ export function evidenceDialog(label, opener, className, glyph, context) {
   close.setAttribute("aria-label", "Close");
   close.title = "Close";
   close.replaceChildren(icon("close"));
-  // A resize can collapse the opener's lane while the evidence window is open.
+  // a resize can collapse the opener's lane while the evidence window is open.
   const lane = opener?.closest(".branch-shell");
   if (lane) modal.dialog.addEventListener("close", () => {
     if (document.activeElement !== document.body || opener.getClientRects().length) return;

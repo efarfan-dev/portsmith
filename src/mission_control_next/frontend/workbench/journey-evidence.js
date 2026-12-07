@@ -1,4 +1,4 @@
-/* Mounts the Workbench evidence shelf, terminal, and reading position. */
+/* mounts the evidence shelf, terminal and reading position. */
 import * as api from "../shared/api-client.js";
 import { button, el, link, notice } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
@@ -172,8 +172,8 @@ export function createJourneyEvidence(journeyContext) {
         group?.local ? "Local analysis" : receipt?.label || modelActivity || (remote ? "Runner activity" : "Command output"),
       commands:visibleStages.length, failed:visibleStages.filter(s => !group?.unread?.has(s) && (s.reason || s.exit_code !== 0)).length
     });
-    // Only a refresh supplies a previous snapshot. Source selection, search and
-    // returning to a tab can render history without announcing it as new output.
+    // only a refresh gives a previous snapshot. picking source, searching or coming back to a tab can
+    // render history without calling it new output.
     if (!previous || !text) return;
     const newReceipt = receipt && !previous.executions.some(record => record.id === group.id);
     const newAnalysis = group?.local && !previous.analyses?.some(item => item.record_id === group.id);
@@ -222,7 +222,7 @@ export function createJourneyEvidence(journeyContext) {
     document.append(top,patchLines(item));
     container.replaceChildren(edits.element,document);
   }
-  // A narrow comparison mounts both readers. Position the hunk when its lane first has a size.
+  // a narrow comparison mounts both readers. place the hunk once its lane has a size.
   let pendingReveal;
   function revealFirstEdit() {
     pendingReveal?.disconnect();
@@ -291,7 +291,7 @@ export function createJourneyEvidence(journeyContext) {
   function chooseView(tab) {
     journeyContext.showSurface("evidence", true);
     journeyContext.userChoseView=true;
-    // A reviewer can choose a different tab while the current proposal's hunks are loading.
+    // a reviewer can switch tabs while the current proposal's hunks load.
     if (currentReview()) journeyContext.openedProposal = currentReview();
     showView(tab).catch(error=>notice(error.message,true));
   }
@@ -334,7 +334,7 @@ export function createJourneyEvidence(journeyContext) {
     journeyContext.nav.append(b);
   }
   const historyButton = journeyContext.nav.querySelector('[data-view="History"]');
-  // Keep reading positions in this tab and restore only the same decision on reload or Back.
+  // keep reading positions in this tab; restore only the same decision on reload or Back.
   const readers = {Files: ".source-lines", Changes: ".patch-lines", Output: ".terminal-output", Checks: ".check-scroll", History: ".history-records"};
   const positions = new Map();
   const positionKey = tab => [tab,journeyContext.value.candidate_revision,tab==="Files" ? journeyContext.sourceReader?.path :
@@ -344,7 +344,7 @@ export function createJourneyEvidence(journeyContext) {
   try {
     const navigation = performance.getEntriesByType("navigation")[0]?.type;
     if (journeyContext.params.get("resume") === "1" || ["reload", "back_forward"].includes(navigation)) savedReading = JSON.parse(sessionStorage.getItem(readingKey));
-  } catch { /* Storage may be unavailable in a private browser. */ }
+  } catch { /* storage may be off in a private browser. */ }
   function rememberReading() {
     if (!journeyContext.value || journeyContext.host.parentElement.hidden || !journeyContext.currentView) return;
     const reader = journeyContext.area.querySelector(readers[journeyContext.currentView]);
@@ -355,7 +355,7 @@ export function createJourneyEvidence(journeyContext) {
       top: reader?.scrollTop || 0, left: reader?.scrollLeft || 0, decisionTop: journeyContext.decision.scrollTop,
       runTop: journeyContext.host.parentElement.scrollTop,
     };
-    try { sessionStorage.setItem(readingKey, JSON.stringify(reading)); } catch { /* Browsing remains available. */ }
+    try { sessionStorage.setItem(readingKey, JSON.stringify(reading)); } catch { /* browsing still works. */ }
   }
   async function restoreReading(saved) {
     if (saved.decision !== journeyContext.value.decision_hash || !Object.hasOwn(readers, saved.view)) return;

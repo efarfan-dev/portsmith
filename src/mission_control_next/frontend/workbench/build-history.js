@@ -1,10 +1,10 @@
-/* Lets Workbench readers switch between saved build attempts. */
+/* switch between saved build attempts. */
 import { button, el } from "../shared/ui.js";
 import { createBuildBoard, recordedReadings } from "./build-board.js";
 import { createWorkflowReadout } from "./workflow-readout.js";
 
-// Replay command order from a collected build log. The fixed interval is for
-// reading each command and does not represent the original compile duration.
+// replay command order from a collected build log. the fixed interval is for reading each command,
+// not the real compile time.
 export function buildHistory({record,value,environment,step,stages,slot,split,chip,back,box}) {
   const build = record?.document.stages?.find(stage=>stage.name==="build");
   const frames = recordedReadings(value.plan,build);

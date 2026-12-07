@@ -1,4 +1,4 @@
-/* Opens model selection and provider comparison setup in Workbench. */
+/* model picking and provider comparison setup. */
 import * as api from "../shared/api-client.js";
 import {button, dialog, el, link} from "../shared/ui.js";
 import {icon} from "../shared/icons.js";
@@ -83,7 +83,7 @@ export function pickPrimaryModel(opener, current, saveSelection) {
   modal.body.append(fields.section);footer.append(save);modal.dialog.append(footer);fields.load();
 }
 
-// The resolved run is a prepared comparison. Starting work is a separate Workbench decision.
+// the resolved run is a prepared comparison. starting work is a separate decision.
 export function setupComparison(opener, {loadChoices, createPeer, preferredPeer, projectName}) {
   const modal=evidenceDialog("Compare models",opener,"model-picker","settings",projectName);
   modal.dialog.classList.add("comparison-picker");

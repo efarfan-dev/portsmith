@@ -1,4 +1,4 @@
-/* Renders the current Workbench decision and previously recorded stages. */
+/* the current decision and earlier recorded stages. */
 import { openCheckReport } from "./check-report.js";
 import { evidenceDialog } from "./evidence-dialog.js";
 import { buildHistory } from "./build-history.js";
@@ -262,7 +262,7 @@ export function createJourneyDecisions(journeyContext) {
           const pause = el("input"), choice = el("label",null,"review-failure-choice");
           pause.type="checkbox";
           choice.append(pause,el("span","Review a failed run before sending it to the provider."));
-          // What may be accepted now, before the run: nothing is ticked unless the person ticks it.
+          // what may be accepted now, before the run: nothing ticked unless the person ticks it.
           const ahead = aheadKinds(journeyContext.value, journeyContext.profiles).map(([kind, words]) => {
             const tick = el("input"), row = el("label", null, "review-failure-choice");
             tick.type = "checkbox";
@@ -345,14 +345,14 @@ export function createJourneyDecisions(journeyContext) {
     } else if (state === "attention" && journeyContext.value.state.resume_stage === "provider_selection") {
       const issue = localDiagnostic(journeyContext.value);
       const controls = el("div",null,"decision-actions");
-      // Every difference in the failed target run is one harmless kind: the heading says which, where
+      // every difference in the failed target run is one harmless kind: the heading says which, where
       // "checks failed" would read as the code behaving differently.
       const harmless = journeyContext.value.acceptable_difference;
       const onlyThis = {line_endings:"Only line endings differ on ", program_suffix:"Only the .exe on test programs differs on ", numbers:"Only printed numbers differ on "};
       if (journeyContext.value.execution_scope?.retained_failure) {
-        // A failed target run with "review a failed run" ticked stops here too: say what happened, not what step this is.
-        // It comes first: what the target machine found is the news, also when this computer's own
-        // inspection stopped at a header it does not have (mio on Windows: <windows.h>).
+        // a failed target run with "review a failed run" ticked stops here too: say what happened, not which
+        // step this is. it comes first: what the target found is the news, also when this computer's own
+        // inspection stopped at a header it lacks (mio on Windows: <windows.h>).
         box.append(el("h2",(harmless ? onlyThis[harmless.kind] : "Target checks failed on ") + journeyContext.envName(journeyContext.value.root.document.target)), el("p",journeyContext.value.state.message));
         if (issue) controls.append(button("View diagnostic",() => journeyContext.openDiagnostic(issue),"primary"));
       } else if (issue) {
@@ -371,26 +371,25 @@ export function createJourneyDecisions(journeyContext) {
           controls.append(journeyContext.rowLink("Open Settings","/settings.html?" + new URLSearchParams({journey:journeyContext.id})));
         }
       } else {
-        // The heading says it finished, so what was found takes that sentence's place. Both fit on one line.
+        // the heading says it finished, so what was found takes that sentence's place. both fit on one line.
         const found = foundSentence(journeyContext.value.analysis), message = journeyContext.value.state.message;
         box.append(el("h2","Local inspection complete"),
           el("p",found ? found + " " + message.replace(/^Local inspection finished\. /,"") : message));
       }
-      // Accepting it comes first, and is the one main button, since asking for a repair of line
-      // endings is seldom what is wanted.
+      // accepting comes first and is the one main button: asking for a repair of line endings is rarely wanted.
       if (harmless) {
         const reviewed = journeyContext.value.decision_hash;
         const accept = button("Accept difference", opener => journeyContext.acceptDifference(opener, reviewed), "primary");
         accept.dataset.decision = "accept_difference";
         controls.append(journeyContext.tip(accept, "Accept that the target differs only in " + harmless.what + ". The result will say so."));
       }
-      // A Windows build that Clang's reading of the project's -Wall stopped can be made again with
-      // Microsoft's own compiler (build helper v25). A person asks for it; it is the one main button here.
+      // a Windows build stopped by Clang's reading of the project's -Wall can be redone with Microsoft's
+      // compiler (v25). a person asks; it's the one main button here.
       if (journeyContext.value.microsoft_compiler)
         controls.append(journeyContext.tip(journeyContext.action("Build with Microsoft's compiler", "build_with_microsoft_compiler", true),
           "Build on Windows again with Microsoft's compiler, as the project's own Windows users do. That build has no sanitizer, and the result will say so."));
-      // Windows checks that could not start for a library of the build's own can be run again with the
-      // build's library folders on their path (build helper v26). A person asks for it.
+      // Windows checks that couldn't start for the build's own library can rerun with its library folders on
+      // their path (v26). a person asks.
       if (journeyContext.value.build_libraries)
         controls.append(journeyContext.tip(journeyContext.action("Run with the build's libraries", "run_with_build_libraries", true),
           "Run the Windows checks again with the build's own library folders on their path, as a Linux build does for its programs. The result will say so."));
@@ -401,8 +400,8 @@ export function createJourneyDecisions(journeyContext) {
       controls.append(journeyContext.action("Review target build","keep_after_analysis",!issue && !journeyContext.value.provider_selected && !harmless));
       box.append(controls);
     } else if (state === "attention") {
-      // The sanitizer stopped the original tests: said as such, with a way forward in place of
-      // collecting a run that has already finished, so the row of buttons keeps its length.
+      // the sanitizer stopped the original tests: said as such, with a way forward instead of collecting a
+      // run that's already done, so the button row keeps its length.
       const sanitizer = journeyContext.value.sanitizer_stop;
       box.append(
         el("h2", journeyContext.value.state.resume_stage === "proposing" ? "Repair request stopped" : sanitizer ? "Sanitizer stopped the run" : "Run needs attention"),
@@ -418,8 +417,8 @@ export function createJourneyDecisions(journeyContext) {
         const reviewed = journeyContext.value.decision_hash;
         recovery.prepend(journeyContext.tip(journeyContext.attemptsLeft(button("New proposal", opener => journeyContext.requestProposal(opener, reviewed), "primary")), "Request a new repair proposal"));
       }
-      // The plan names tests the original does not have, and every test it has passed: a person may go on
-      // without them. Offered only where the state that stopped the check recorded it.
+      // the plan names tests the original lacks, and every test it has passed: a person may go on without
+      // them. only offered where the stopping state recorded it.
       const lacking = journeyContext.value.tests_not_there;
       if (sanitizer)
         box.append(journeyContext.tip(journeyContext.action("Skip sanitizer", "baseline_without_sanitizer", true),
@@ -428,7 +427,7 @@ export function createJourneyDecisions(journeyContext) {
         box.append(journeyContext.tip(
           journeyContext.action(lacking.tests.length === 1 ? "Go on without it" : "Go on without them", "baseline_without_missing_tests", true),
           "Leave " + lacking.tests.join(", ") + " out of the checks and test the original again. The result will say so."),
-          // Both machines are Linux and the tests need valgrind: it can be installed for this check instead.
+          // both machines Linux and the tests need valgrind: it can be installed for this check instead.
           ...(lacking.install === "valgrind" ? [journeyContext.tip(
             journeyContext.action("Install valgrind", "baseline_with_valgrind", false),
             "Install valgrind on the build machines for this check, from Ubuntu's own packages, and test the original again. The result will say so.")] : []));
@@ -474,15 +473,15 @@ export function createJourneyDecisions(journeyContext) {
             "primary",
           ),
         );
-      // A cancelled run cannot be resumed (by design), which used to leave this panel with no
-      // way forward at all. It now always offers somewhere to go.
+      // a canceled run can't be resumed (on purpose), which used to leave this panel with no way forward.
+      // now it always offers somewhere to go.
       if (state === "canceled") {
         const again = link("Start a new check", "/"), all = link("All projects", "/projects.html#drafts");
         again.className = "secondary"; all.className = "quiet";
         box.append(again, all);
       }
     } else if (["baseline_running","testing"].includes(state)) {
-      // The board is the visible heading. Keep the full stage description for assistive technology.
+      // the board is the visible heading. keep the full stage description for screen readers.
       box.append(el("h2", copy?.heading || journeyContext.value.state.message, "sr-only build-description"));
     } else {
       const heading = el("h2", copy?.heading || journeyContext.value.state.message);
@@ -530,10 +529,9 @@ export function createJourneyDecisions(journeyContext) {
     for (const note of box.querySelectorAll(".baseline-copy > p")) box.append(note);
     const supplemental = [...box.children].filter(node =>
       !controls.includes(node) && node.matches("p,ul,label,details") && node.textContent.trim());
-    // The compact stage shows the heading and its actions only; the longer notes are not shown.
-    // One exception: when a run has stopped (needs attention, paused or cancelled), the reason
-    // stays on the panel as a single line under the heading, because nothing else on the page
-    // says why or what happens to work already sent off.
+    // the compact stage shows the heading and its actions only. one exception: when a run has stopped
+    // (needs attention, paused, canceled), the reason stays as one line under the heading, since nothing
+    // else says why or what happens to work already sent.
     const reason = ["attention","paused","canceled"].includes(state) ? supplemental.find(node => node.matches("p")) : null;
     supplemental.forEach(node => node.remove());
     journeyContext.host.parentElement.toggleAttribute("data-compact-stage", true);

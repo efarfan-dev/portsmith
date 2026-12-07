@@ -1,4 +1,4 @@
-/* Polls saved Workbench state and updates its current view. */
+/* polls saved run state and updates the view. */
 import { usageReadings } from "./run-usage.js";
 import * as api from "../shared/api-client.js";
 import { button, el, notice } from "../shared/ui.js";
@@ -24,9 +24,11 @@ export function createJourneyRefresh(journeyContext) {
     timing.textContent = Math.floor(seconds/60)+"m "+seconds%60+"s elapsed · Last update "
       +new Date(timing.dataset.updated).toLocaleTimeString();
   }
-  /* Asked again while an answer is on its way (a choice was just saved, say): that answer may have
-     been read before the change, so one more update follows it. It used to be dropped, and the
-     panel kept the older state, and the older review code, until it next asked by itself. */
+  /*
+   * asked again while an answer is coming (a choice was just saved, say): that answer may predate the
+   * change, so one more update follows. it used to be dropped, and the panel kept the old state and old
+   * review code until its next poll.
+   */
   let current = null, following = null;
   function refresh(snapshot) {
     if (!current) {
@@ -54,9 +56,8 @@ export function createJourneyRefresh(journeyContext) {
         const got = await api.getIfChanged("/api/journey?id=" + journeyContext.id, journeyContext.value ? stateMark : null);
         if (journeyContext.stopped) return;
         if (got.unchanged) {
-          // Nothing is different, so nothing is redrawn. Clocks only run while work is in
-          // progress; rewriting them for an idle run would make the browser lay the page out
-          // again for no visible change.
+          // nothing changed, nothing redrawn. clocks only run while work's in progress; rewriting them for an
+          // idle run would make the browser lay out the page again for nothing.
           if (!isQuiet()) {
             journeyContext.usage.update(journeyContext.value.run_metrics,journeyContext.value.selected_provider);
             tickPhaseClock();
@@ -84,7 +85,7 @@ export function createJourneyRefresh(journeyContext) {
         journeyContext.providerName((journeyContext.value.selected_provider || journeyContext.value.root.document.provider)) +
         (journeyContext.value.attempts?.length ? " · " + (journeyContext.value.provider_model || "Model unconfirmed") : journeyContext.value.selected_model ? " · " + journeyContext.value.selected_model : "");
       journeyContext.provider.dataset.provider=journeyContext.value.selected_provider || journeyContext.value.root.document.provider;
-      // The tab bar names the model only; the effort level is on the run panel, under the model.
+      // the tab bar names only the model; the effort level is on the run panel, under the model.
       journeyContext.branchTag.textContent=journeyContext.value.selected_model || journeyContext.providerName(journeyContext.provider.dataset.provider);
       journeyContext.branchTag.title=[journeyContext.branchTag.textContent,journeyContext.value.selected_effort && journeyContext.value.selected_effort+" effort"].filter(Boolean).join(" · ");
       if (journeyContext.laneMark.dataset.provider !== journeyContext.provider.dataset.provider) {
@@ -93,7 +94,7 @@ export function createJourneyRefresh(journeyContext) {
       }
       const reported = journeyContext.value.provider_model;
       journeyContext.laneModel.textContent = reported || journeyContext.value.selected_model || "Model pending";
-      // Nothing has been requested until there is an attempt: until then this is only what would be used.
+      // nothing's been asked until there's an attempt: until then it's just what would be used.
       const asked = Boolean(journeyContext.value.attempts?.length);
       journeyContext.laneModel.title = reported ? "Reported model" : !journeyContext.value.selected_model ? "Awaiting model selection"
         : asked ? "Requested model" : "The model the first request would use";
@@ -204,15 +205,13 @@ export function createJourneyRefresh(journeyContext) {
       if (syncMessage.textContent !== message) syncMessage.textContent = message;
     }
   }
-  // How often to ask the server for this run. Each answer is about half a megabyte and costs
-  // the server real work, so the page only keeps up closely (every 2.2 s) while something is
-  // running. A run that is waiting for a decision, or finished, cannot change by itself: it is
-  // asked about every 8.8 s, enough to notice a change made in another window. A hidden tab
-  // does not ask at all and catches up the moment it is shown again.
+  // how often to ask the server about this run. each answer is about half a megabyte and real work for
+  // the server, so poll closely (every 2.2 s) only while something runs. a run waiting for a decision,
+  // or finished, can't change by itself: every 8.8 s is enough to catch another window's change. a hidden
+  // tab doesn't ask at all and catches up when shown.
   const QUIET_STAGES = new Set(["baseline","changes","tests","complete","attention","paused","canceled"]);
   const QUIET_GAP = 8800;
-  // "Quiet" means nothing is being worked on here or on a remote runner: the run is waiting for
-  // a decision, stopped, or finished.
+  // "quiet" = nothing being worked on here or on a remote runner: waiting for a decision, stopped, or done.
   const isQuiet = () => !!journeyContext.value && !journeyContext.value.active && (journeyContext.value.completed || QUIET_STAGES.has(journeyContext.value.state?.stage));
   const due = () => {
     if (document.hidden) return false;

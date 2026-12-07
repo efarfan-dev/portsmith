@@ -1,4 +1,4 @@
-/* Opens a replay of saved terminal evidence in Workbench. */
+/* replay of saved terminal evidence. */
 import { el, button } from "../shared/ui.js";
 import { evidenceDialog } from "./evidence-dialog.js";
 

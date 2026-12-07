@@ -1,4 +1,4 @@
-/* Sends reviewed Workbench decisions and shows the request controls. */
+/* sends reviewed decisions and shows the request controls. */
 import * as api from "../shared/api-client.js";
 import { button, dialog, el, link, notice } from "../shared/ui.js";
 
@@ -40,7 +40,7 @@ export function createJourneyActions(journeyContext) {
       }
       journeyContext.lastDecision = "";
       await journeyContext.refresh();
-      // A decision here can start work in the run shown beside this one; tell it to look now.
+      // a decision here can start work in the run next to this one; tell it to look now.
       dispatchEvent(new Event("portsmith:run-changed"));
       const heading = journeyContext.decision.querySelector("h2");
       if (heading?.getClientRects().length && !document.querySelector("dialog[open]")) {
@@ -67,9 +67,9 @@ export function createJourneyActions(journeyContext) {
     if (["revise","retry_proposal","authorize_provider"].includes(kind)) attemptsLeft(b);
     return b;
   }
-  // After a repair has been accepted, this is the way back: the run points at the original
-  // source again. Nothing is deleted (the accepted change stays in the history), but it cannot
-  // be picked up again without a new repair request, so it asks once first.
+  // after a repair is accepted, this is the way back: the run points at the original source again.
+  // nothing's deleted (the change stays in history), but it can't be picked up again without a new
+  // repair request, so ask once first.
   function undoChanges(opener, reviewed) {
     const model = journeyContext.providerName(journeyContext.value.selected_provider || journeyContext.value.root.document.provider);
     const modal = dialog("Undo the repair?", {returnFocus:opener});
@@ -86,10 +86,10 @@ export function createJourneyActions(journeyContext) {
     modal.dialog.append(footer);
     keep.focus();
   }
-  // Asking for another proposal sends the source to the model and uses one repair attempt, so
-  // it opens one small pop-up first. The box in it is where someone says what the next attempt
-  // must fix; left empty, the model is asked to try again from the recorded failure alone. The
-  // pop-up keeps this off the run panel, which never changes size.
+  // asking for another proposal sends the source to the model and uses a repair attempt, so open one
+  // small pop-up first. its box is where someone says what the next try must fix; empty -> the model
+  // retries from the recorded failure alone. the pop-up keeps this off the run panel, which never
+  // changes size.
   function requestProposal(opener, reviewed) {
     const model = journeyContext.providerName(journeyContext.value.selected_provider || journeyContext.value.root.document.provider);
     const left = journeyContext.value.attempts_remaining;
@@ -119,10 +119,10 @@ export function createJourneyActions(journeyContext) {
     modal.dialog.append(footer);
     correction.focus();
   }
-  // A target run whose every difference is one harmless kind (line endings, the .exe on a test
-  // program, numbers it printed) can be accepted by a person. It asks once first, in one small
-  // pop-up: the choice is written into the result with who made it. Numbers need a reason, because
-  // a wrong answer can be a number too; for the other two the reason is optional.
+  // a target run whose every difference is one harmless kind (line endings, .exe on a test program,
+  // printed numbers) can be accepted. ask once first in a small pop-up: the choice goes into the result
+  // with who made it. numbers need a reason, since a wrong answer can be a number; for the other two
+  // it's optional.
   function acceptDifference(opener, reviewed) {
     const offered = journeyContext.value.acceptable_difference;
     if (!offered) return;
@@ -155,21 +155,20 @@ export function createJourneyActions(journeyContext) {
     modal.dialog.append(footer);
     (numbers ? reason : keep).focus();
   }
-  // A link that sits in the row of panel buttons looks like the buttons beside it.
+  // a link in the row of panel buttons looks like the buttons beside it.
   function rowLink(text, url) {
     const a = link(text, url);
     a.className = "secondary";
     return a;
   }
-  // Panel buttons use two or three plain words so a full row fits beside another run; the
-  // longer wording is kept as the tooltip and the screen-reader description.
+  // panel buttons use two or three plain words so a full row fits beside another run; the longer
+  // wording becomes the tooltip and screen-reader text.
   function tip(b, full) {
     b.title = full;
     b.setAttribute("aria-description", full);
     return b;
   }
-  // A button that spends a repair attempt says how many are left, so the count is on screen
-  // where the choice is made.
+  // a button that spends a repair attempt says how many are left, right where the choice is made.
   function attemptsLeft(b) {
     const left = journeyContext.value.attempts_remaining;
     if (typeof left !== "number") return b;

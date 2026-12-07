@@ -1,11 +1,11 @@
-/* Pairs original and target checks for Workbench outcome displays. */
+/* pairs original and target checks for outcome displays. */
 import {observedCases} from './check-observations.js';
 import {shelfList} from './evidence-shelf.js';
 import {el} from '../shared/ui.js';
 import {namedChecks, targetRuns} from './workbench-view.js';
 
-// A queued attempt may have the same source as an older receipt. Only the
-// selected attempt may close a target mark. Shared original receipts keep their identity.
+// a queued attempt may share source with an older receipt. only the picked attempt may close a target
+// mark. shared original receipts keep their identity.
 export function checkPairs(value, readCases=namedChecks) {
   const records=value.executions || [], state=value.state;
   const originals=records.filter(r=>r.document.label==='Original baseline' && r.document.authenticated &&
@@ -27,11 +27,11 @@ export function checkPairs(value, readCases=namedChecks) {
   const actual=readCases(target), decisions=new Map(), suites=new Map();
   for(const run of [base?.document,target]) for(const [name,suite] of Object.entries(run?.suites || {}))
     suites.set(name,suite.names);
-  // Suites of this run whose only difference is the .exe on a test's own program (recorded by the run itself,
-  // so a check saved before that was said reads as it did), and the tests in them that it is true of.
+  // suites of this run whose only difference is .exe on a test's own program (recorded by the run, so
+  // older checks read the same), and the tests that's true of.
   const suffixSuites=new Set(value.program_suffix?.[targetRecord?.id] || []), onlySuffix=new Set();
-  // The program is the first word of a test's command, or a program in the build folder that a later word
-  // names: the whole word, or what follows its first "=" (as the run itself reads it, journey.py).
+  // the program is the first word of a test's command, or a build-folder program a later word names: the
+  // whole word, or what follows its first "=" (as journey.py reads it).
   const built='{workspace}/build/';
   const builtWithoutExe=word=>{
     if(typeof word!=='string' || !word.endsWith('.exe'))return word;
@@ -64,8 +64,8 @@ export function checkPairs(value, readCases=namedChecks) {
       else if(left==='Passed' && right==='Passed')decisions.set(name,'matched');
     }
     for(const name of observed.names)if(!expected.names.includes(name))decisions.set(name,'different');
-    // Preserve suite-level differences, such as an abnormal CTest exit with
-    // five passing named tests; attribution to a particular case would be false.
+    // keep suite-level differences, like an odd CTest exit with five passing named tests; pinning it on one
+    // case would be false.
     if(check.matched===false && ![...expected.names,...observed.names].some(n=>decisions.get(n)==='different'))
       decisions.set(check.name,'different');
   }
@@ -92,15 +92,15 @@ export function checkPairs(value, readCases=namedChecks) {
   for(const list of [original.keys(),actual.keys(),decisions.keys()])for(const name of list)names.add(name);
   const a=observedCases(base?.document),b=observedCases(target);
   for(const c of file?.cases || [])if(c.stdout || c.stderr)a.set(c.name,{text:c.stdout || c.stderr,input:""});
-  // Checks whose output differed from the original only in its line endings (\r\n against \n).
+  // checks whose output differed from the original only in line endings (\r\n vs \n).
   const endings=new Set(value.line_endings?.[targetRecord?.id] || []);
-  // Checks whose output differs only where the original's own second run does (helper v24): [[first, second, target]].
+  // checks whose output differs only where the original's own second run does (v24): [[first, second, target]].
   const byItself=outputProof?.changes_by_itself || {};
-  // Checks in which the times Google Test prints for each test differed, and were not compared.
+  // checks where Google Test's per-test times differed and weren't compared.
   const testTimes=new Set(outputProof?.test_times || []);
-  // Checks that printed the name of the folder the build ran in, which differs by machine and was not compared.
+  // checks that printed the build folder's name, which differs by machine and wasn't compared.
   const sourceFolder=new Set(outputProof?.source_folder || []);
-  // Checks that ran under valgrind, whose own report names the machine and was not compared but for its count of errors.
+  // checks that ran under valgrind, whose report names the machine; not compared except its error count.
   const valgrindLines=new Set(outputProof?.valgrind_lines || []);
   return [...names].map(name=>({name,original:original.get(name)||null,target:actual.get(name)||null,
     status:decisions.get(name)||'open',
@@ -122,21 +122,21 @@ export const SOURCE_FOLDER_LABEL = "Matched · folder name not compared";
 export const VALGRIND_LINES_LABEL = "Matched · valgrind's report not compared";
 const VALGRIND_LINES = "This check ran under valgrind, which prints its own report beside what the program prints. That report names the machine it ran on (the process, the kernel, the processor), so it was not compared, but for its count of errors, which is the same on both machines.";
 export const VALGRIND_LINES_NOTE = VALGRIND_LINES + " Everything the program itself printed was compared, and is the same.";
-// For a check that counts as different for another reason: valgrind's report is not that reason.
+// for a check different for another reason: valgrind's report isn't that reason.
 export const VALGRIND_LINES_ASIDE = VALGRIND_LINES + " It is not why this check counts as different.";
 export function valgrindLinesNote(row) {
   return row.status === "different" ? VALGRIND_LINES_ASIDE : VALGRIND_LINES_NOTE;
 }
 const SOURCE_FOLDER = "This check printed the name of the folder the build ran in. That folder is Portsmith's and has a different name on each machine, such as “/tmp/mission-control-project” and “C:\\mission-control-project”, so its name was not compared.";
 export const SOURCE_FOLDER_NOTE = SOURCE_FOLDER + " Everything else this check printed was compared, and is the same.";
-// For a check that counts as different for another reason: the folder's name is not that reason.
+// for a check different for another reason: the folder name isn't that reason.
 export const SOURCE_FOLDER_ASIDE = SOURCE_FOLDER + " It is not why this check counts as different.";
 export function sourceFolderNote(row) {
   return row.status === "different" ? SOURCE_FOLDER_ASIDE : SOURCE_FOLDER_NOTE;
 }
 export const PROGRAM_SUFFIX_LABEL = "Only the .exe differs";
 export const PROGRAM_SUFFIX_NOTE = "Windows adds .exe to the name of this test's own program, so the list of tests is not the same on the two machines. Nothing else about this check differs: it passed on both. The comparison is exact, so it still counts as different.";
-// The words beside a check's name. A check that counts as different says why where the run recorded why.
+// the words beside a check's name. a check that counts as different says why, where the run recorded why.
 export function comparisonWords(row) {
   if (row?.lineEndings) return LINE_ENDINGS_LABEL;
   if (row?.programSuffix) return PROGRAM_SUFFIX_LABEL;
@@ -186,7 +186,7 @@ export function runCopy(v,envName,rows) {
   if(v.completed || s.stage==='packaging'){
     if (v.recorded_outcome) {
       const outcome = {...v.recorded_outcome};
-      // Saved reports can put the archive sentence before or after the check evidence.
+      // saved reports can put the archive sentence before or after the check evidence.
       outcome.detail = outcome.detail?.replace(/(?:^| )The ZIP contains (?:Claude|Codex)[’']s changes\.(?= |$)/u, '').trim();
       if (v.completed && s.changed && v.target_decision === "skip_tests" && v.recorded_outcome.target_status === "Skipped") {
         const {original_count: total, original_passed: passed} = v.recorded_outcome;

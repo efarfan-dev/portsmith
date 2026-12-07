@@ -1,4 +1,4 @@
-/* Derives display state and safe controls from the saved Workbench run. */
+/* display state and safe controls from the saved run. */
 import { el } from "../shared/ui.js";
 
 export const stages = ["Upload", "Baseline", "Analyze", "Repair", "Review", "Build", "Verify"];
@@ -31,10 +31,11 @@ export function progressFor(value) {
   });
 }
 
-/* This computer has no system headers of the target, so reading as the target stops at the first one.
-   That is not a fault in the project. The comparison of the two computers reads on, so when it read
-   the file, a command that only stopped there is not a failure. Analyses made before that check are
-   shown as they always were. */
+/*
+ * this computer has no system headers of the target, so reading as the target stops at the first one.
+ * not a project fault. the two-computer comparison reads on, so when it read the file, a command that
+ * only stopped there isn't a failure. analyses from before that check show as they always did.
+ */
 function onlyStoppedAtASystemHeader(analysis, stage) {
   const compared = analysis?.platform_differences;
   const path = stage.name?.startsWith("Syntax inspection: ") && stage.name.slice("Syntax inspection: ".length);
@@ -44,14 +45,14 @@ function onlyStoppedAtASystemHeader(analysis, stage) {
     (analysis.not_checked || []).some(row => row.path === path && row.stage === "syntax" && row.cause === "target-system-header");
 }
 
-// What the analysis found, in one sentence. Empty for an analysis made before the two computers were compared.
+// what the analysis found, in one sentence. empty for analyses from before the two-computer comparison.
 export function foundSentence(analysis) {
   if (!analysis?.platform_differences) return "";
   const count = analysis.findings.length;
   return count ? "Found " + count + (count === 1 ? " possible problem." : " possible problems.") : "Found nothing to report.";
 }
 
-// Only a diagnostic from the current source can describe the current inspection.
+// only a diagnostic from the current source can describe the current inspection.
 export function localDiagnostic(value) {
   const inspection = (value.analyses || []).filter(a => a.source_revision === value.candidate_revision).at(-1);
   if (!inspection) return null;
@@ -69,7 +70,7 @@ export function canInterrupt(value) {
   return value.active && ["baseline_running","analyzing","proposing","inspecting_candidate","testing","packaging"].includes(value.state.stage);
 }
 
-// Display argv as a copyable shell command without losing argument boundaries.
+// argv as a copyable shell command, argument edges kept.
 export function formatCommand(argv) {
   return argv.map(part => /^[A-Za-z0-9_@%+=:,./{}-]+$/.test(part) ? part : "'" + part.replaceAll("'", "'\\''") + "'").join(" ");
 }
@@ -87,13 +88,13 @@ export function outputGroups(value, document) {
   const groups = [];
   for (const item of value.analyses || []) {
     const found = foundSentence(item.analysis);
-    // The bug checker does not know either computer, so what it reports is not about the move.
+    // the bug checker knows neither computer, so what it reports isn't about the move.
     const general = f => f.id?.startsWith("bugcheck-");
     const findings = item.analysis.findings || [], line = f => "• " + (f.message || f.summary || f.path);
     const others = findings.filter(general).map(line);
     const list = [...findings.filter(f => !general(f)).map(line), ...(others.length ? ["Not about the move:", ...others] : [])];
-    // What was found comes last, because the terminal opens at its newest line. A list that
-    // does not fit opens where it starts, so the first problem is not out of sight.
+    // what was found comes last, since the terminal opens at its newest line. a list that doesn't fit
+    // opens where it starts, so the first problem isn't out of sight.
     const rest = list.length ? list : ["That does not mean there is nothing to find."];
     const note = [item.analysis.limitations.join("\n"), ...(found ? [[found, ...rest].join("\n")] : [])].join("\n\n");
     groups.push({id:item.record_id, label:"Local compiler inspection", stages:item.analysis.stages, note, local:true,

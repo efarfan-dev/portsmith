@@ -1,4 +1,4 @@
-/* Builds Workbench's lists and links for saved run evidence. */
+/* lists and links for saved run evidence. */
 import { el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 
@@ -53,7 +53,7 @@ export function shelfFooter() {
     previous = signature;
     const matched = states.filter(s => s === "matched").length;
     label.textContent = skipped || (states.some(s => s !== "open") ? matched + "/" + rows.length + " matched" : "Awaiting comparison");
-    // In large suites the written count takes the place of individual lamps.
+    // in big suites the written count takes the place of single lamps.
     meter.replaceChildren(...(states.length <= 40 ? states : []).map(state => {
       const tick = el("i"); tick.dataset.state = state; return tick;
     }));

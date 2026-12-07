@@ -1,4 +1,4 @@
-/* Shows build stages and recorded runner measurements in Workbench. */
+/* build stages and recorded runner measurements in the Workbench. */
 import { el } from "../shared/ui.js";
 import { reviewEdit } from "./patch-readout.js";
 import { objectStack } from "./board-art.js";
@@ -7,7 +7,7 @@ import { targetRuns } from "./workbench-view.js";
 
 const fileName = path => path.split(/[\\/]/).at(-1);
 
-// A plan describes possible inputs. Only the matching execution can report a built object.
+// a plan describes possible inputs. only the matching run can report a built object.
 function declaredTarget(plan) {
   const build = plan.inspection?.build;
   const candidates = (build?.targets || []).filter(t => t.kind === "add_executable" || t.kind === "add_library");
@@ -45,8 +45,8 @@ export function runnerPhase(run) {
   return "Executing";
 }
 
-// Keep object and link events scoped to this target. CMake commonly builds test
-// helpers in the same command, so a successful build alone cannot imply a count.
+// keep object and link events scoped to this target. CMake often builds test helpers in the same
+// command, so a good build alone can't imply a count.
 function buildEvents(stage, target) {
   if (!stage || stage.reason || stage.exit_code !== 0) return [];
   const events = [], objects = new Set();

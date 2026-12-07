@@ -1,4 +1,4 @@
-/* Fits and animates the Workbench decisions rail. */
+/* fits and animates the decisions rail. */
 import { el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 
