@@ -1,4 +1,4 @@
-/* Saves settings and dispatches reviewed actions in the older Workspace. */
+/* saves settings and sends reviewed actions in the older Workspace. */
 import { sourceConsentGate } from "../shared/consent.js";
 import { actorInput, approvalInput, button, details, dialog, el, json } from "../shared/ui.js";
 
@@ -25,7 +25,7 @@ export function createWorkspaceActions(workspaceContext) {
       try {
         sessionStorage.removeItem(workspaceContext.formDraftKey);
       } catch {
-        /* Optional form draft. */
+        /* optional form draft. */
       }
       workspaceContext.selectedStep = null;
       await workspaceContext.reload();

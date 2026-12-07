@@ -1,4 +1,4 @@
-/* Presents plans, captured output, and execution controls in the older Workspace. */
+/* plans, captured output and run controls in the older Workspace. */
 import { openEvidence } from "./evidence.js";
 import { capturedStages } from "../shared/readable.js";
 import { changedSection } from "../shared/view-tools.js";

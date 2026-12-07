@@ -1,9 +1,9 @@
-/* Shows saved source translations and their review on the older Workspace page. */
-// Source translations accepted in the past, shown as they were saved.
+/* saved source translations and their review, older Workspace page. */
+// source translations accepted in the past, shown as saved.
 //
-// Portsmith used to offer translating a project's source before checking it. That is no longer
-// offered: English is a reading view in a run's Files tab and an option when downloading the
-// finished project (see shared/english-source.js). Nothing here can start or change a translation.
+// we used to offer translating source before a check. not anymore: English is a reading view in a run's
+// Files tab and an option on the final download (shared/english-source.js). nothing here can start or
+// change a translation.
 import * as defaultAPI from "../shared/api-client.js";
 import { $ as find, button, clear, details, dialog, el, json, link } from "../shared/ui.js";
 
