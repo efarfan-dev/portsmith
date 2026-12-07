@@ -139,15 +139,17 @@ def comment_editable(token: dict) -> bool:
 TRIGRAPH = re.compile(r"\?\?[=/'()!<>-]")
 
 
-def _without_comments(raw: bytes) -> str:
+def _without_comments(raw: bytes, read_into: Optional[list] = None) -> str:
     """A file's text with every comment blanked out, line for line. Raises as `includes_safe` does for a file
-    it cannot read this way."""
+    it cannot read this way. `read_into`, when given, gets the file's tokens."""
     text = raw.decode()
     if re.search(r"\\[^\S\r\n]*(?:\r\n|\r|\n)", text) or TRIGRAPH.search(text):
         raise ValueError("Line splices/trigraphs require explicit review; identifier indexing is unavailable.")
     read = tokens(raw, INCLUDE_CHECK_TOKENS)
     if any(t["text"] in ("%:", "%:%:") for t in read):
         raise ValueError("Alternative preprocessing directives require explicit review.")
+    if read_into is not None:
+        read_into.extend(read)
     masked = list(text)
     # Preserve directive strings while removing comments, including # tokens in them.
     at = b = 0  # the same place in bytes and in characters: how far the comments have been found
@@ -179,24 +181,113 @@ _NO_FILE_NAME = ""  # given in place of a name that cannot be judged; the check 
 _WRAPPER = re.compile(r"\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*__has_include\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)")
 
 
+# ---- Words that `##` could join into the name of a file probe ------------------------------------
+# A file that had `##` anywhere and a word such as `__has_cpp_attribute` or `has_include` anywhere was
+# refused: the two together could be `CAT(__has_, include)(<some file>)`. On 39 real libraries that one
+# rule refused 19 files, none of which does that, and with them every file that can open them. robin_hood.h
+# has `#define ROBIN_HOOD(x) ROBIN_HOOD_PRIVATE_DEFINITION_##x()` and asks `__has_cpp_attribute`.
+#
+# `##` joins whole names, and only names that are written somewhere in the project's code. So when no two
+# or more names of the whole project, put end to end, spell a probe's name, no `##` can make one, however
+# the macros are written and in whichever file they are. That is asked of the whole project at once.
+_PROBES = ("__has_include", "__has_include_next", "__has_embed")
+# The same holds for a pragma put together from pieces. A file with `_Pragma` and `##` anywhere was refused:
+# `DO(CAT(include_, alias)(...))`. Seven more files of those libraries, each with a macro that only writes
+# `#pragma GCC diagnostic` and an unrelated `##`. These are the words a pragma needs to load or name a file,
+# or to stop the compiler, and the two names a pragma can be started by.
+_PRAGMA_WORDS = ("include_alias", "__debug", "_Pragma", "__pragma")
+# Clang's own names that stand for a name. On a Mac `__USER_LABEL_PREFIX__` is `_`. The others we know of
+# stand for types and number endings (`long`, `UL`), which are part of no probe's name.
+_STANDS_FOR = {"__USER_LABEL_PREFIX__": "_"}
+_RUN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+class ProjectText(dict):
+    """What `project_macros` gives back: the dictionary of names, and what the project's names could be
+    joined into. Each is True when they could, and whenever that is not known."""
+
+    probe_pieces = True  # the name of a file probe
+    pragma_pieces = True  # a word a pragma needs to load a file or stop the compiler, or `_Pragma` itself
+
+
+def _code_names(read: list) -> set:
+    """The names in a file's code, from its tokens: what a macro can be handed, or can hold.
+
+    Left out: the word after a line's `#` (`include`, `define`), which no macro can reach, and what is in
+    comments and strings. Our reading of where a comment or a string ends can differ from Clang's in ways
+    we know: a string left open at the end of a line, and a comment that seems to open on a `#` line or on
+    a line with a quote in it (`#error x /*`, `__has_include(<a/*b>)`, `0'0'/*'`). So every word of a
+    literal that runs over a line end, and of a comment that opens on such a line, is counted as a name
+    too. That can only count too many.
+    """
+    names: set = set()
+    start = 0
+    while start < len(read):
+        end = start
+        while end < len(read) and read[end]["line"] == read[start]["line"]:
+            end += 1
+        row = read[start:end]  # the tokens that begin on one line
+        start = end
+        directive = row[0]["text"] == "#"
+        quoted = any("'" in token["text"] or '"' in token["text"] for token in row)
+        for place, token in enumerate(row):
+            if token["kind"] == "identifier":
+                if not (directive and place == 1):
+                    names.add(token["text"])
+            elif token["kind"] == "literal" and _LINE_END.search(token["text"]):
+                names.update(_RUN.findall(token["text"]))
+            elif token["kind"] == "comment" and token["text"].startswith("/*") and (directive or quoted):
+                names.update(_RUN.findall(token["text"]))
+    return names
+
+
+def _spells(word: str, names: set, alone: bool) -> bool:
+    """Whether `word` is some of `names` put end to end: two or more of them, or one when `alone`."""
+    made = [True] + [False] * len(word)  # made[i]: the first i letters are names put end to end
+    for end in range(1, len(word) + 1):
+        made[end] = any(
+            made[start] and word[start:end] in names and (alone or end - start < len(word)) for start in range(end)
+        )
+    return made[-1]
+
+
+def could_paste(names: set, words: tuple) -> bool:
+    """Whether these names could be joined by `##` into one of `words`.
+
+    A name written with a `\\u` number could be any letters, so one of those is a yes. Names that come from
+    the computer's own headers are not counted; Clang's list of folders is what guards those.
+    """
+    if any("\\" in name for name in names):
+        return True
+    names = set(names)
+    names.update(stands for name, stands in _STANDS_FOR.items() if _spells(name, names, True))
+    return any(_spells(word, names, False) for word in words)
+
+
 def project_macros(files: dict) -> Optional[dict]:
     """{name: [what each #define of that name in the project says]}, read from every file with its comments
     blanked out. None when any file cannot be read that way: then nothing is known, and no name is let through.
 
-    A function-like macro's text starts with its "(".
+    A function-like macro's text starts with its "(". The dictionary also says whether names in the project
+    could be joined into a probe's name (`probe_pieces`, see above).
     """
-    found: dict = {}
+    found = ProjectText()
+    names: set = set()
     for raw in files.values():
+        read: list = []
         try:
-            visible = _without_comments(raw)
+            visible = _without_comments(raw, read)
         except (ValueError, UnicodeError):
             return None
+        names |= _code_names(read)
         if "\0" in visible:
             return None  # Clang reads a NUL as a space, so a "#define" after one is a line we would not see
         for line in _LINE_BREAK.split(visible):
             define = _DEFINE.match(line)
             if define:
                 found.setdefault(define[1], []).append(define[2] + define[3].strip())
+    found.probe_pieces = could_paste(names, _PROBES)
+    found.pragma_pieces = could_paste(names, _PRAGMA_WORDS)
     return found
 
 
@@ -280,11 +371,21 @@ def includes_safe(files: dict, macros: Optional[dict] = None) -> Any:
             raise ValueError(
                 "File probing through a renamed __has_include requires explicit review; no host file was parsed."
             )
-        if "##" in visible and re.search(r"__has_|has_include|has_embed|_include\b|\binclude_", visible):
+        # With the whole project's names known (`macros`), and none of them pieces of a probe's name, no
+        # `##` in any file can make one, and this file is not refused for the two being near each other.
+        if (
+            "##" in visible
+            and re.search(r"__has_|has_include|has_embed|_include\b|\binclude_", visible)
+            and getattr(macros, "probe_pieces", True)
+        ):
             raise ValueError(
                 "A file probe assembled from pasted tokens requires explicit review; no host file was parsed."
             )
-        if re.search(r"\b(?:_Pragma|__pragma)\b", visible) and "##" in visible:
+        if (
+            re.search(r"\b(?:_Pragma|__pragma)\b", visible)
+            and "##" in visible
+            and getattr(macros, "pragma_pieces", True)
+        ):
             raise ValueError("A pragma assembled from pasted tokens requires explicit review; no host file was parsed.")
         for line in visible.splitlines():
             if re.match(r"^\s*#\s*pragma\s+(?:include_alias|GCC\s+dependency|clang\s+(?:module|__debug))\b", line):
