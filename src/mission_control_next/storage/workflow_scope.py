@@ -173,14 +173,3 @@ def decorate_context(context: Any) -> Any:
             independence="Same frozen starting evidence; other branch proposals excluded",
         ),
     )
-
-
-@contextmanager
-def historical_reads() -> Iterator[Any]:
-    """briefly allow the saved history needed to reopen a workflow."""
-    scope = active()
-    if not scope:
-        yield
-    else:
-        with use(dict(scope, allow_history=True)):
-            yield

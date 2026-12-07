@@ -278,11 +278,6 @@ def read_file(workspace: Path, project_id: str, path: str, revision_id: Optional
     return files[path]
 
 
-def original_upload(workspace: Path, project_id: str) -> bytes:
-    """the original upload kept for the project."""
-    return _load(workspace, project_id)[2]
-
-
 def list_projects(workspace: Path) -> list[dict[str, Any]]:
     """projects in the workspace database."""
     state = inspect_database(workspace)
