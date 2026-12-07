@@ -1,23 +1,25 @@
-/* Draws the star field shared by the explanation chat and page backdrops. */
-/* What the rest of the app shares with the chat.
-   The chat is set in deep space with a sphere of particles at its heart. These two pieces carry
-   that into every page, so the app and the chat are one place:
-     - mountSpace: the same field of stars, drifting slowly toward you, behind every page
-     - mountOrb:   the particle sphere itself, small and live, as the button that opens the chat
-   Both are light: they draw on the shared beat (pace.js), about 30 times a second, at plain
-   resolution. They stop while the chat is open, the tab is hidden or nobody is using the page,
-   and hold still for anyone who has asked for less motion.
-   Presentation only. */
+/* the star field shared by the chat and page backdrops. */
+/*
+ * what the app shares with the chat. the chat is set in deep space with a particle sphere at its heart;
+ * these two carry that into every page, so app and chat are one place:
+ * - mountSpace: the same star field, drifting slowly toward you, behind every page
+ * - mountOrb:   the particle sphere, small and live, as the button that opens the chat
+ * both are light: they draw on the shared beat (pace.js), about 30 a second, plain resolution. they stop
+ * while the chat is open, the tab is hidden or nobody's using the page, and hold still for anyone who
+ * asked for less motion. display only.
+ */
 import { beat, idle } from "./pace.js";
 const TAU = Math.PI * 2;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const root = document.documentElement;
 const resting = () => root.classList.contains("up-chat-open") || document.hidden || idle();
-/* The background turned off in Settings (shared/background-setting.js) is drawn as for reduced motion: once, and still. */
+/* background off in Settings (background-setting.js) draws like reduced motion: once, still. */
 const still = () => reduce.matches || root.dataset.backgroundAnimation === "off";
-/* The sky is the same on every page and carries on across a change of page: everything in it is
-   placed by fixed numbers and by the clock, never by chance, so a new page draws exactly the frame
-   the last one would have drawn next. */
+/*
+ * the sky is the same on every page and carries across page changes: everything is placed by fixed
+ * numbers and the clock, never chance, so a new page draws exactly the frame the last one would have
+ * drawn next.
+ */
 const seeded = seed => () => {seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296;};
 const place = (i, cycle, salt) => {let v = Math.imul(i * 2 + salt + 1, 2654435761) ^ Math.imul(cycle + 7, 40503); v ^= v >>> 15; v = Math.imul(v, 2246822519); v ^= v >>> 13; return ((v >>> 0) / 4294967296) * 2 - 1;};
 
@@ -29,7 +31,7 @@ export function mountSpace(layer) {
   const ctx = c.getContext("2d");
   const rnd = seeded(20261126);
   const stars = Array.from({length: 460}, () => ({phase: rnd() * .93, n: rnd()}));
-  /* Faint clouds of colour, drawn once and reused */
+  /* faint color clouds, drawn once and reused */
   const cloud = document.createElement("canvas"); cloud.width = cloud.height = 256;
   {
     const n = cloud.getContext("2d"), tints = ["101,198,163", "120,255,235", "44,132,120", "74,150,186"];
@@ -44,14 +46,14 @@ export function mountSpace(layer) {
     const e = n.createRadialGradient(128, 128, 30, 128, 128, 128); e.addColorStop(0, "#000"); e.addColorStop(1, "rgba(0,0,0,0)");
     n.fillStyle = e; n.fillRect(0, 0, 256, 256);
   }
-  /* A sheet of far, still stars */
+  /* a sheet of far, still stars */
   const far = document.createElement("canvas"); far.width = far.height = 512;
   {
     const k = far.getContext("2d");
     for (let i = 0; i < 380; i++) {k.fillStyle = `rgba(200,238,219,${.1 + Math.pow(rnd(), 2.4) * .6})`; const s = rnd() > .93 ? 1.6 : 1; k.fillRect(rnd() * 512, rnd() * 512, s, s);}
   }
   let farFill = null, t = 0, mx = 0, my = 0, tx = 0, ty = 0, drawn = false;
-  let away = 0, since = 0;                                // time spent holding still because nobody was here: the sky's clock leaves it out, so the stars go on from where they were
+  let away = 0, since = 0;                                // time spent holding still with nobody here: the sky's clock leaves it out, so stars carry on where they were
   try {const kept = JSON.parse(sessionStorage.getItem("up-sky") || "null"); if (kept) {mx = tx = +kept[0] || 0; my = ty = +kept[1] || 0; away = +kept[2] || 0;}} catch {}     // where the view was leaning on the last page
   addEventListener("pointermove", e => {tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1;}, {passive: true});
   addEventListener("pagehide", () => {try {sessionStorage.setItem("up-sky", JSON.stringify([mx, my, away + (since && Date.now() - since)]));} catch {}});
@@ -71,7 +73,7 @@ export function mountSpace(layer) {
     ctx.globalAlpha = .85; ctx.fillStyle = farFill; ctx.fillRect(0, 0, w, h);
     const fx = w / 2 + mx * 22, fy = h * .46 + my * 14;
     ctx.fillStyle = "rgb(214,244,228)";
-    for (let i = 0; i < stars.length; i++) {                // the nearer stars come slowly toward you and pass by, as they do in the chat
+    for (let i = 0; i < stars.length; i++) {                // nearer stars come slowly toward you and pass by, like in the chat
       const s = stars[i], gone = t * .016 * (.5 + s.n) + s.phase, cycle = Math.floor(gone / .93);
       s.z = 1 - (gone - cycle * .93);
       const x = place(i, cycle, 0), y = place(i, cycle, 1);

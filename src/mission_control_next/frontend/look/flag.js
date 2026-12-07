@@ -1,18 +1,19 @@
-/* Applies the shared look before any Portsmith page paints. */
-/* Runs before the app's own scripts.
-   Switches the look on before the first paint, and routes the chat's existing
-   "Read aloud" voice through the on-device neural voice when one is available. */
+/* applies the shared look before any page paints. */
+/*
+ * runs before the app's own scripts. turns the look on before first paint, and routes the chat's
+ * "Read aloud" voice through the on-device neural voice when there is one.
+ */
 (function () {
-  // The look is always on. While designs were being compared it was a choice (Original, Upgraded
-  // or Clean) kept in the browser; a choice saved back then is ignored and cleared.
+  // the look is always on. while designs were compared it was a choice (Original, Upgraded, Clean) kept in
+  // the browser; a choice saved back then is ignored and cleared.
   var on = true, mode = "on";
   try { localStorage.removeItem("portsmith-upgrades"); localStorage.removeItem("portsmith-titles"); } catch (e) {}
   document.documentElement.dataset.upgrades = "on";
-  /* The Portsmith chat, and separately its animation, can be turned off in Settings
-     (shared/chat-setting.js), and so can the moving background behind every page
-     (shared/background-setting.js). Read here, before the first paint, so the chat's button never
-     shows for a moment and the background's first frame is already still. A change made in another
-     tab of this browser applies here too. */
+  /*
+   * the chat, its animation, and the moving background can each go off in Settings (chat-setting.js,
+   * background-setting.js). read here, before first paint, so the chat's button never flashes and the
+   * background's first frame is already still. a change in another tab applies here too.
+   */
   var off = function (key) { try { return localStorage.getItem(key) === "off"; } catch (e) { return false; } };
   var mark = function () {
     var root = document.documentElement;
@@ -29,15 +30,17 @@
     if (chat) dispatchEvent(new Event("portsmith-chat"));
     if (background) dispatchEvent(new Event("portsmith-background"));
   });
-  // A page restored by Back or Forward must not come back in its faded-out state.
+  // a page restored by Back or Forward must not come back faded out.
   addEventListener("pageshow", function (e) { if (e.persisted) document.documentElement.classList.remove("up-leaving"); });
-  /* Going from one page to another (New check, Projects, Connections, a draft): where the browser
-     can carry one page into the next, it does (see "Page to page" in upgrades.css). Browsers that
-     cannot keep the simpler fade in upgrades.js. Only in the Upgraded look, and never when the
-     person has asked for less motion. */
-  /* Turned off: frozen mid-way, the browser's blend showed both pages laid over each other
-     (ghosting). Pages now hand over the same way tabs do (upgrades.js). Left here, switched off,
-     with the test aid below, in case a browser offers a better way later. */
+  /*
+   * page to page (New check, Projects, Connections, a draft): where the browser can carry one page into the
+   * next, it does ("Page to page" in upgrades.css). others keep the simpler fade in upgrades.js. Upgraded
+   * look only, never when the person asked for less motion.
+   */
+  /*
+   * turned off: frozen midway, the browser's blend showed both pages over each other (ghosting). pages now
+   * hand over like tabs do (upgrades.js). left here, off, with the test aid below, in case browsers get better.
+   */
   var carry = false;
   window.__upCarry = carry && on && mode !== "clean";
   var still = function () { return !window.__upCarry || matchMedia("(prefers-reduced-motion: reduce)").matches; };
@@ -53,8 +56,10 @@
     root.classList.add("up-nav");
     e.viewTransition.ready.catch(function () {});
     e.viewTransition.finished.then(done, done);
-    /* Test aid: with "up-vt-hold" set to a time in milliseconds in this tab's session storage, the
-       handover stops at that moment so it can be looked at. Never set in normal use. */
+    /*
+     * test aid: with "up-vt-hold" set to a time in ms in this tab's session storage, the handover stops at
+     * that moment for a look. never set in normal use.
+     */
     var hold = null;
     try { hold = sessionStorage.getItem("up-vt-hold"); } catch (err) {}
     if (hold !== null) e.viewTransition.ready.then(function () {
@@ -67,8 +72,10 @@
   if (!on || !real || !window.SpeechSynthesisUtterance || !window.AudioContext) return;
 
   var ctx, analyser, polish, playing = [], token = 0, raf = 0;
-  /* Light studio polish for the tuned voices only: rumble removed, a little presence and air,
-     gentle levelling. The plain voices play untouched, so the two can be compared. */
+  /*
+   * light studio polish for the tuned voices only: rumble out, a bit of presence and air, gentle leveling.
+   * plain voices play untouched, so the two can be compared.
+   */
   function studio() {
     if (polish) return polish;
     var low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 78; low.Q.value = 0.7;
@@ -103,8 +110,10 @@
     cancelAnimationFrame(raf);
     window.__upVoice.level = 0; window.__upVoice.speaking = false;
   }
-  /* The natural voice is optional (web_api/voice.py). An empty answer means that there is none
-     here, so this page stops asking. Asking needs this session's key, like every other action. */
+  /*
+   * the natural voice is optional (web_api/voice.py). an empty answer means there's none here, so stop
+   * asking. asking needs this session's key, like every action.
+   */
   var natural = true, key = "";
   async function clip(v, text) {
     for (var again = false; ; again = true) {
@@ -115,16 +124,18 @@
       var r = await fetch("/tts", {method: "POST", signal: AbortSignal.timeout(30000),
         headers: {"Content-Type": "application/json", "X-Mission-Control-Session": key},
         body: JSON.stringify({engine: v.engine, voice: v.id, speed: v.speed, text: text})});
-      if (r.status === 403 && !again) { key = ""; continue; }  // Portsmith was started again: get its new key
+      if (r.status === 403 && !again) { key = ""; continue; }  // Portsmith restarted: get its new key
       if (r.status === 204) natural = false;
       if (r.status !== 200) throw new Error("voice");
       return r.arrayBuffer();
     }
   }
-  /* A voice starts its tone afresh in every recording, so sentences made one by one sound like a
-     list. Sentences are joined into passages. The first is short, so that speech starts soon, and
-     the next ones are made while it is heard. The voice itself pauses between sentences, and
-     each recording ends with a little silence, so the pause added between passages is short. */
+  /*
+   * a voice starts its tone fresh in every recording, so one-by-one sentences sound like a list. join them
+   * into passages: the first is short so speech starts soon, the next are made while it plays. the voice
+   * pauses between sentences and each recording ends with a bit of silence, so the gap between passages
+   * is short.
+   */
   function passages(text) {
     var found = [], now = "", sentence = "", from = 0;
     function enough() { return now.trim().length >= 50; }
@@ -147,7 +158,7 @@
       now += sentence; sentence = "";
     }
     join();
-    /* A few words on their own sound abrupt, so they go with the passage before them. */
+    /* a few words alone sound abrupt, so they go with the passage before. */
     var before = found[found.length - 1], few = now.trim();
     if (before && few && few.length < 50 && before.text.length + few.length < (found.length > 1 ? 340 : 160)) {
       before.text += (before.pause > 0.1 ? "\n\n" : " ") + few; now = "";
@@ -185,7 +196,7 @@
       fire(u, "end");
     } catch (e) {
       if (mine !== token) return;
-      /* What is ready is heard to its end. Then the chat gives the rest to the browser's voice. */
+      /* what's ready plays to the end. then the chat hands the rest to the browser's voice. */
       await ended;
       if (mine !== token) return;
       silence();

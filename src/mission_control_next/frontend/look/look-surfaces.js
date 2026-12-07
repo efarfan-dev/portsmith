@@ -1,14 +1,14 @@
-/* Mounts lights, titles, processor surfaces, and board art across app pages. */
+/* lights, titles, processor surfaces and board art across pages. */
 import { animationOn, chatOn } from "/shared/chat-setting.js";
 
 export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
-  /* ---------- 9 · Light follows the pointer across the glass ---------- */
+  /* ---------- 9 · light follows the pointer across the glass ---------- */
   let pointer = null;
   addEventListener("pointermove", e => {
     if (pointer) {pointer = e; return;}
     pointer = e;
     requestAnimationFrame(() => {
-      // The lights behind the glass lean gently toward the pointer.
+      // lights behind the glass lean gently toward the pointer.
       document.documentElement.style.setProperty("--up-mx", (pointer.clientX / innerWidth * 2 - 1).toFixed(3));
       document.documentElement.style.setProperty("--up-my", (pointer.clientY / innerHeight * 2 - 1).toFixed(3));
       for (const host of document.querySelectorAll(".up-host")) {
@@ -22,7 +22,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     });
   }, {passive: true});
 
-  /* ---------- 9 · Titles scan in. Presentation only: the text itself is never changed. ---------- */
+  /* ---------- 9 · titles scan in. display only: the text itself never changes. ---------- */
   const seen = new WeakSet();
   function titles() {
     for (const node of document.querySelectorAll("#main-content h1, #main-content h2, dialog[open] h2")) {
@@ -35,7 +35,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
 
   let cpuLoading = false;
   function cpu() {
-    // The 3D processor is the one object on New check and in the Workbench's step board.
+    // the 3D processor is the one object on New check and in the Workbench step board.
     const figures = [...document.querySelectorAll("#intake-processor figure.processor, .board-die figure.processor")]
       .filter(f => !f.querySelector(".up-cpu"));
     if (!figures.length || cpuLoading) return;
@@ -74,7 +74,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       route.addEventListener("change", paint);
       new MutationObserver(paint).observe(route.querySelector(".platform-pair"), {childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"]});
       paint();
-      setInterval(paint, 1500);   // selections can also be set by the app when a draft is opened
+      setInterval(paint, 1500);   // the app can also set selections when a draft opens
     }
     for (const stage of document.querySelectorAll(".project-record .record-stage:not([data-up])")) {
       stage.dataset.up = "1";
@@ -86,7 +86,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     }
   }
 
-  /* One board behind the whole page; the panels are glass over it. */
+  /* one board behind the whole page; panels are glass over it. */
   function pageBoard() {
     if (document.querySelector("body > .up-pageboard")) return;
     if (!floorMod) {
@@ -95,14 +95,16 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     }
     space.mountSpace(floorMod.ensurePageBoard());       // the same deep star field as the chat, behind every page
   }
-  /* A panel that scrolls keeps its board and edge light in place while its content moves. */
+  /* a scrolling panel keeps its board and edge light in place while content moves. */
   addEventListener("scroll", e => {
     const host = e.target;
     if (host instanceof Element && host.matches(".up-floor-host, .up-host")) host.style.setProperty("--sy", host.scrollTop + "px");
   }, {capture: true, passive: true});
 
-  /* The side panel: a fine scale down its inner edge and its own "Local workspace" name set
-     vertically, like an instrument. No circuit lines. */
+  /*
+   * the side panel: a fine scale down its inner edge and its "Local workspace" name set vertically, like
+   * an instrument. no circuit lines.
+   */
   function rail() {
     const panel = document.querySelector("#app-shell .app-rail");
     if (!panel || panel.querySelector(":scope > .up-rail-hud")) return;
@@ -112,14 +114,16 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     panel.append(hud);
   }
 
-  /* The chat's own button, at the foot of the side panel in place of the terminal mark.
-     It opens the app's chat, which exists wherever a project is open (the Workbench). On pages
-     with no project there is no chat in the app to open, so the button rests and says so. */
+  /*
+   * the chat's own button, at the foot of the side panel instead of the terminal mark. opens the app's chat,
+   * which exists wherever a project is open (the Workbench). on pages with no project there's no chat to
+   * open, so the button rests and says so.
+   */
   function coreButton() {
     const panel = document.querySelector("#app-shell .app-rail");
     if (!panel) return;
     let button = panel.querySelector(":scope > .up-core-button");
-    /* Turned off in Settings: no button, so its live sphere is not drawn either. */
+    /* off in Settings: no button, so its live sphere isn't drawn either. */
     if (!chatOn()) {button?.remove(); return;}
     if (!button) {
       button = h("button", "up-core-button"); button.type = "button";
@@ -131,10 +135,12 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       add("ellipse", {class: "orbit", cx: 12, cy: 12, rx: 8.4, ry: 3.2});
       add("circle", {class: "heart", cx: 12, cy: 12, r: 2.6});
       button.append(icon);
-      /* The app has two chat entries: one about a specific change (only valid when a change is on
-         screen) and one about the stage (always valid). Use one the app is showing; otherwise the
-         stage one, which lives on the Terminal tab. Never press a hidden "explain change". */
-      const stageWide = t => !/change/i.test(t.textContent);      // anything except the change-specific entry
+      /*
+       * the app has two chat entries: one about a specific change (only valid with a change on screen) and one
+       * about the stage (always valid). use one the app is showing; else the stage one, on the Terminal tab.
+       * never press a hidden "explain change".
+       */
+      const stageWide = t => !/change/i.test(t.textContent);      // anything but the change-specific entry
       const open = () => {
         const all = [...document.querySelectorAll(".explanation-trigger")];
         const shown = all.find(t => !t.hidden && t.getClientRects().length), t = shown || all.find(stageWide);
@@ -153,9 +159,10 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       };
       panel.append(button);
     }
-    /* The chat's particle sphere, small and live, in place of the drawn icon. With the chat's
-       animation turned off in Settings, the drawn icon stays and holds still. A removed sphere
-       stops drawing (space.js). */
+    /*
+     * the chat's particle sphere, small and live, instead of the drawn icon. animation off in Settings -> the
+     * drawn icon stays, still. a removed sphere stops drawing (space.js).
+     */
     if (animationOn()) space.mountOrb(button);
     else if (button.classList.contains("has-orb")) {button.querySelector(":scope > .up-orb-live")?.remove(); button.classList.remove("has-orb");}
     const ready =!!document.querySelector('.journey-details-nav button[id$="-workbench-tab-Output"]');
@@ -164,7 +171,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     if (button.getAttribute("aria-disabled") !== String(!ready)) button.setAttribute("aria-disabled", String(!ready));
   }
 
-  /* ---------- One scene per panel: a still floor from each panel's focal object ---------- */
+  /* ---------- one scene per panel: a still floor from each panel's focal object ---------- */
   const SCENES = [
     ["#projects-header", ".console-core"],
     ["body[data-page=projects] .library-empty", "svg"],
@@ -198,10 +205,12 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
   addEventListener("resize", scenes);
   addEventListener("click", () => setTimeout(scenes, 60));
 
-  /* ---------- New check titles: one system for the top panel and the two panels below ----------
-     The app's own headings stay in the page (for screen readers and for the app's code);
-     each gets a sibling that shows the chosen name in the chosen style. A heading whose text
-     is not one of the three known titles is shown as the app wrote it, only restyled. */
+  /*
+   * ---------- New check titles: one system for the top panel and the two below ----------
+   * the app's own headings stay in the page (for screen readers and the app's code); each gets a sibling
+   * showing the chosen name in the chosen style. a heading not among the three known titles shows as the
+   * app wrote it, only restyled.
+   */
   const SOURCE = ["Upload your project", "Platform route", "Resume check", "Latest recorded run"];
   const NAME_SETS = [
     ["commands", ["Load project", "Set route", "Resume", "Last run"]],
@@ -217,8 +226,10 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     ["body[data-page=setup] #recent-work .up-first-label", "panel"],
     ["body[data-page=setup] #latest-result > h2", "side"],
   ];
-  /* The titles and their lettering are fixed: the command names, in dot matrix. They were chosen
-     with a preview control that no longer exists. */
+  /*
+   * the titles and lettering are fixed: the command names, in dot matrix. picked with a preview control
+   * that's gone now.
+   */
   function titlePrefs() {
     return {names: "commands", custom: ["", "", "", ""], style: "matrix"};
   }
@@ -259,7 +270,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
           const svg = matrixMod.buildMatrix(lines);
           svg.style.setProperty("--cols", svg.getAttribute("viewBox").split(" ")[2]);
           box.append(svg);
-        } else style = "wide";                 // a character the matrix cannot draw
+        } else style = "wide";                 // a char the matrix can't draw
       }
       if (style !== "matrix") box.append(h("span", "up-t-name", text));
       box.dataset.style = style;

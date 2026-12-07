@@ -1,4 +1,4 @@
-/* Adds page chrome and New Check intake details. */
+/* page chrome and New Check intake details. */
 
 export function setupIntake({ h, scan }) {
   /* ---------- 1 · Edge light on the app's existing panels ---------- */
@@ -12,15 +12,16 @@ export function setupIntake({ h, scan }) {
       const edge = h("span", "up-edge"); edge.setAttribute("aria-hidden", "true");
       edge.style.setProperty("--up-delay", (-(index * 5.5) % 22) + "s");
       panel.style.setProperty("--up-order", index++);
-      const corners = h("span", "up-corners"); corners.setAttribute("aria-hidden", "true");      // two lit corners, the mark the chat's panels carry
+      const corners = h("span", "up-corners"); corners.setAttribute("aria-hidden", "true");      // two lit corners, the chat panels' mark
       panel.append(edge, corners);
     }
   }
 
-  /* Long names. Anything a person names (a project, a file, a model, an account) can be far
-     longer than the space it has. The styles shorten it to one line ending in "…"; this adds the
-     full text as a hover label, but only where it has actually been cut short, and takes the label
-     away again if it later fits. */
+  /*
+   * long names: anything a person names (project, file, model, account) can be way longer than its space.
+   * styles cut it to one line with "…"; this adds the full text as a hover label, only where it was
+   * actually cut, and removes it if it fits later.
+   */
   const NAMED = "#journey-name, .record-identity > a, .record-ref, .record-route, .record-stage, .record-time, .lane-name strong, .lane-name small, .model-actions button, " +
     ".step-workbench strong, .step-workbench .board-input h2, #comparison-overview .overview-decision > p, #comparison-overview .pair-baseline > *, #comparison-overview .comparison-panel tbody th, #comparison-overview .comparison-panel tbody td:first-child, #comparison-overview .report-section-head > .report-context, .check-report .report-case > span, .check-report .report-value, .check-report .report-overview span, .check-report thead th small, .baseline-case > strong, .check-source .source-filename, .lane-identity .choice-strip button, .up-run-update b, .up-run-update em, .verdict-model, .board-artifact small, .working-bar .terminal-provider, .up-topic-tag strong, .up-first-choice strong, .repository-name, .account-identity, #selected-file, .file-tree a, .file-tree button, .file-tree p, .account-list strong, .account-list small, .connection-detail dd, .connection-detail h2, .mast-path a, #source-file-name, .source-viewer h3";
   function fullNames() {
@@ -32,21 +33,22 @@ export function setupIntake({ h, scan }) {
   }
   addEventListener("resize", () => {clearTimeout(fullNames.timer); fullNames.timer = setTimeout(fullNames, 200);});
 
-  /* A first-time visitor has nothing to resume, and the app then shows no panel there at all, which
-     leaves half of New check empty. In that case this fills the space with somewhere to begin:
-     the app's own example projects, one click away, and the three steps of a check.
-     The examples are read from the app's own "Try an example" picker (opened unseen for an
-     instant), so they are always exactly what the app offers; choosing one presses the app's own
-     button for it. Nothing is stored or sent by this. */
+  /*
+   * a first-time visitor has nothing to resume, so the app shows no panel there and half of New check is
+   * empty. then fill it with somewhere to begin: the app's own example projects, one click away, and the
+   * three steps of a check. examples are read from the app's own "Try an example" picker (opened unseen
+   * for a moment), so they match what the app offers; picking one presses the app's own button. nothing
+   * stored or sent.
+   */
   let freshState = "unknown", freshExamples = null;      // unknown | asking | empty | has
   function pickExample(index) {
     const opener = document.querySelector("#example-source");
     if (!opener || opener.disabled) return null;
-    document.documentElement.classList.add("up-picking");                     // keeps the app's picker out of sight while it is used
+    document.documentElement.classList.add("up-picking");                     // keeps the app's picker out of sight while it's used
     opener.click();
     const picker = document.querySelector("dialog.example-picker[open]"), choices = picker ? [...picker.querySelectorAll(".example-choice")] : [];
     let found = null;
-    if (index == null && !choices.length) found = null;                       // the app has not finished starting: nothing to read yet
+    if (index == null && !choices.length) found = null;                       // the app hasn't finished starting: nothing to read yet
     else if (index == null) {
       found = choices.map(c => ({name: c.querySelector("strong")?.textContent.trim() || "", about: c.querySelector("small")?.textContent.trim() || "", mark: c.querySelector(".example-mark svg")?.cloneNode(true) || null}));
       picker?.close();
@@ -55,10 +57,11 @@ export function setupIntake({ h, scan }) {
     setTimeout(() => document.documentElement.classList.remove("up-picking"), 400);
     return found;
   }
-  /* New check's lower-right panel is "Start here" for everyone: the ready-made projects to open,
-     then either the three steps (first visit) or the latest unfinished check to carry on with
-     (anyone with drafts). The app's own list of drafts used to fill this panel under the name
-     "Resume"; the full list is still one press away through "All drafts". */
+  /*
+   * New check's lower-right panel is "Start here" for everyone: ready-made projects, then the three steps
+   * (first visit) or the latest unfinished check (anyone with drafts). the full draft list is one press
+   * away through "All drafts".
+   */
   function firstRun() {
     if (document.body.dataset.page !== "setup") return;
     const panel = document.querySelector("#recent-work");
@@ -76,7 +79,7 @@ export function setupIntake({ h, scan }) {
       if (heading && heading.textContent !== "Start here") heading.textContent = "Start here";
       return;
     }
-    if (freshState === "has" && !rows) return;                                // the app has not listed the drafts yet
+    if (freshState === "has" && !rows) return;                                // the app hasn't listed the drafts yet
     if (!freshExamples) freshExamples = pickExample(null);
     if (!freshExamples) {if ((firstRun.tries = (firstRun.tries || 0) + 1) < 25) setTimeout(scan, 300); return;}     // the app is still starting or busy: look again shortly
     const box = h("div", "up-first");
@@ -92,7 +95,7 @@ export function setupIntake({ h, scan }) {
     });
     box.append(list);
     if (rows) {
-      box.append(h("h3", "up-first-label", "Resume"));            // drawn in the same dot-matrix style as the other titles (see TITLE_AT)
+      box.append(h("h3", "up-first-label", "Resume"));            // drawn in the same dot-matrix style as the other titles (TITLE_AT)
       for (const extra of panel.querySelectorAll(":scope > .up-more, :scope > .up-examples")) extra.remove();
       if (heading) heading.textContent = "Start here";
       panel.insertBefore(box, panel.querySelector(":scope > .project-record"));
@@ -106,18 +109,20 @@ export function setupIntake({ h, scan }) {
     panel.classList.add("up-first-run");
   }
 
-  /* New check's Resume panel never scrolls, so its title and frame never move. It shows as many
-     drafts as fit in its height and leaves the rest to the "All drafts" link at its foot. */
+  /*
+   * the Resume panel never scrolls, so its title and frame never move. it shows as many drafts as fit and
+   * leaves the rest to "All drafts" at its foot.
+   */
   function fitResume() {
     const panel = document.querySelector("body[data-page=setup] #recent-work");
     if (!panel) return;
     const rows = [...panel.querySelectorAll(":scope > .project-record")];
-    /* Beside Set route, the pair of panels may grow a little taller than Set route needs on its
-       own (15%), no more: extra drafts must not stretch the page. Measured with every draft put
-       away and with the "Resume" title showing, whatever the last answer was. (It used to be
-       measured with the title as the last answer left it: with the title hidden the row fitted,
-       so the title came back, so the row no longer fitted, and the panel below jumped 40px each
-       time this ran.) */
+    /*
+     * beside Set route the pair of panels may grow up to 15% taller than Set route needs, no more: extra
+     * drafts mustn't stretch the page. measured with every draft away and the "Resume" title showing,
+     * whatever the last answer was. (measuring with the title as last left made it flip: title hidden ->
+     * row fits -> title back -> row doesn't fit -> the panel below jumped 40px each run.)
+     */
     panel.classList.remove("up-no-last");
     for (const row of rows) row.classList.add("up-over");
     const mate = document.querySelector("body[data-page=setup] .route-controls");
@@ -132,16 +137,19 @@ export function setupIntake({ h, scan }) {
   }
   addEventListener("resize", () => {clearTimeout(fitResume.timer); fitResume.timer = setTimeout(fitResume, 120);});
 
-  /* Resume offers more than the app's four most recent drafts: the next ones are added below them,
-     built by the app's own row maker so they look and link exactly alike. fitResume then keeps as
-     many as the panel's height holds. Reads the saved drafts; changes nothing. */
+  /*
+   * Resume shows more than the app's four latest drafts: the next ones go below, built by the app's own row
+   * maker so they look and link alike. fitResume keeps as many as fit. reads drafts; changes nothing.
+   */
   return { dress, firstRun, fitResume, fullNames };
 }
 
 export function setupIntakeLabels({ h, scan }) {
 
-  /* The upload control on New check. Its main word is "Upload" (the app's is "Choose file"), and
-    it carries a second line saying what it takes. The app's own progress wording is left alone. */
+  /*
+   * the upload control: its main word is "Upload" (the app says "Choose file"), with a second line saying
+   * what it takes. the app's own progress wording is left alone.
+   */
   const UPLOAD_WORDS = {"Choose file": "Upload", "Change file": "Upload another"};
   function uploadLabel() {
    if (document.body.dataset.page !== "setup") return;
@@ -152,9 +160,11 @@ export function setupIntakeLabels({ h, scan }) {
    if (!control.querySelector(":scope > .up-upload-hint")) {const hint = h("span", "up-upload-hint", "C, C++ or ZIP · or drop it here"); hint.setAttribute("aria-hidden", "true"); control.append(hint);}
   }
 
-  /* New check has one big button, "Upload". Examples live in the lower-right panel instead:
-    the "Start here" panel offers them to a first-time visitor, and for everyone else a quiet
-    "Try an example" sits at the foot of Resume. It opens the app's own example picker. */
+  /*
+   * New check has one big button, "Upload". examples live in the lower-right panel: "Start here" offers
+   * them to first-timers; everyone else gets a quiet "Try an example" at the foot of Resume, opening the
+   * app's own picker.
+   */
   function exampleLink() {
    if (document.body.dataset.page !== "setup") return;
    const panel = document.querySelector("#recent-work"), opener = document.querySelector("#example-source");
@@ -167,8 +177,10 @@ export function setupIntakeLabels({ h, scan }) {
    panel.append(link);
   }
 
-  /* Dates in the Resume list the way a mail list writes them: the time for today, the day for
-    earlier, the year only when it is not this one. The full date stays on hover. */
+  /*
+   * dates in Resume like a mail list: time for today, day for earlier, year only if not this one. full date
+   * on hover.
+   */
   function shortTimes() {
    const now = new Date();
    for (const time of document.querySelectorAll("body[data-page=setup] #recent-work time.record-time:not([data-up-short])")) {
@@ -179,8 +191,10 @@ export function setupIntakeLabels({ h, scan }) {
        : date.toLocaleDateString(undefined, date.getFullYear() === now.getFullYear() ? {month: "short", day: "numeric"} : {month: "short", day: "numeric", year: "numeric"});
    }
   }
-  /* An empty list in Projects that points somewhere useful: if another list has things in it
-    (drafts in progress, say), offer a button straight to it. It presses the app's own tab. */
+  /*
+   * an empty Projects list that points somewhere useful: if another list has things (drafts in progress),
+   * offer a button straight to it. presses the app's own tab.
+   */
   function emptyGuide() {
    const empty = document.querySelector("#library-content .library-empty");
    if (!empty || empty.querySelector(".up-empty-jump")) return;
@@ -192,7 +206,7 @@ export function setupIntakeLabels({ h, scan }) {
    const tally = h("strong"); tally.textContent = count;
    jump.append(label, tally);
    jump.addEventListener("click", () => target.click());
-   (empty.querySelector(":scope > div:not(.up-floor)") || empty).append(jump);     // under the text, so the panel's own three columns are left as they are
+   (empty.querySelector(":scope > div:not(.up-floor)") || empty).append(jump);     // under the text, so the panel's own three columns stay as they are
   }
   return { emptyGuide, exampleLink, shortTimes, uploadLabel };
 }

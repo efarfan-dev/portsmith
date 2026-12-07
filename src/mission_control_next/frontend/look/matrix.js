@@ -1,5 +1,5 @@
-/* Draws the dot-matrix headlines and labels used across Portsmith pages. */
-/* Dot-matrix headline: text drawn as lit contacts on a faint grid, in the app's own display style. */
+/* dot-matrix headlines and labels across pages. */
+/* dot-matrix headline: text drawn as lit contacts on a faint grid, in the app's display style. */
 const GLYPH = {
   A: "01110 10001 10001 11111 10001 10001 10001", B: "11110 10001 10001 11110 10001 10001 11110", C: "01111 10000 10000 10000 10000 10000 01111",
   D: "11110 10001 10001 10001 10001 10001 11110", E: "11111 10000 10000 11110 10000 10000 11111", F: "11111 10000 10000 11110 10000 10000 10000",

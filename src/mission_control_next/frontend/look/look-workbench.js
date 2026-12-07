@@ -1,11 +1,12 @@
-/* Fits Workbench and decorates its comparison, controls, and terminal. */
+/* fits the Workbench and dresses its comparison, controls and terminal. */
 
 export function setupWorkbenchLook({ h, tabInk }) {
-  /* ---------- Comparison Overview: an update on both runs ----------
-     The Overview's headline speaks for one run (whichever needs a decision first), and the two run
-     cards beside it both just said "Awaiting results". Each card now says where that run is: its
-     step, what it is waiting for, and the next action. Read from each run's own panel; pressing
-     the card still opens that run, as before. */
+  /*
+   * ---------- comparison Overview: an update on both runs ----------
+   * the headline speaks for one run (whichever needs a decision first), and both run cards used to just say
+   * "Awaiting results". each card now says where its run is: step, what it waits for, next action. read
+   * from each run's own panel; pressing the card still opens that run.
+   */
   function overviewBoth() {
     if (document.body.dataset.page !== "workspace") return;
     const shells = [...document.querySelectorAll("#journey-layout .branch-shell")];
@@ -35,9 +36,10 @@ export function setupWorkbenchLook({ h, tabInk }) {
       card.classList.toggle("up-no-count", Boolean(count) && count.textContent.trim() === "Awaiting results");
       card.classList.add("up-run-card");
     }
-    /* The block above the cards is the one thing the comparison needs from you next (or, when it
-       needs nothing, where things stand). It said so nowhere, in very large type. It now carries
-       that label and reads as one line with its button at the end. */
+    /*
+     * the block above the cards is the one thing the comparison needs from you next (or where things stand).
+     * it said so nowhere, in huge type. now it carries that label and reads as one line with its button.
+     */
     const decision = document.querySelector("#comparison-overview .overview-decision");
     if (decision) {
       let label = decision.querySelector(":scope > .up-next-label");
@@ -49,20 +51,21 @@ export function setupWorkbenchLook({ h, tabInk }) {
     }
   }
 
-  /* ---------- Workbench: while a step is running ----------
-     While a step runs, the app shows Pause and Cancel at the panel's top-right corner, where the
-     processor now sits. The owner's call: they stand just to the right of Work time instead, in
-     room that is always kept for them, so nothing moves when a run starts or stops. They belong
-     to Work time and not to the action row, because the app takes that row away while a step
-     runs. (They used to be put in it, so they were missing exactly then.) In a narrow panel they
-     stand where that row was; the styles choose (look-workbench-and-dialogs.css). These are
-     stand-ins: pressing one presses the app's own button, and they copy its wording and whether
-     it can be pressed. If the stand-ins are ever missing, the app's own buttons show as before. */
-  /* Fitting the panels measures the page twice over, which costs tens of milliseconds, and this
-     used to run after every change anywhere on the page. It now runs only when what it depends on
-     has changed: the window size, which runs are shown, and the words and buttons in each run's
-     header (digits are ignored so a ticking clock does not count). A panel that actually changes
-     size is still caught by the size watcher, which fits them on its own. */
+  /*
+   * ---------- Workbench: while a step is running ----------
+   * while a step runs the app shows Pause and Cancel at the panel's top right, where the processor now
+   * sits. the owner's call: they sit just right of Work time, in room always kept for them, so nothing moves
+   * when a run starts or stops. they belong to Work time, not the action row, which the app removes while a
+   * step runs. in a narrow panel they go where that row was (look-workbench-and-dialogs.css). stand-ins:
+   * pressing one presses the app's own button, copying its wording and whether it can be pressed. if the
+   * stand-ins go missing, the app's own buttons show as before.
+   */
+  /*
+   * fitting the panels measures the page twice, tens of ms, and used to run after every change anywhere.
+   * now only when what it depends on changes: window size, which runs show, and the words and buttons in
+   * each run's header (digits ignored so a ticking clock doesn't count). a panel that really resizes is
+   * still caught by the size watcher.
+   */
   let fitSeen = "";
   function fitIfChanged() {
     const layout = document.querySelector("#journey-layout");
@@ -95,18 +98,19 @@ export function setupWorkbenchLook({ h, tabInk }) {
           mine.append(stand);
         });
         clock.after(mine);
-        if (at >= 0) mine.children[at]?.focus({preventScroll: true});      // someone using the keyboard stays where they were
+        if (at >= 0) mine.children[at]?.focus({preventScroll: true});      // keyboard users stay where they were
       }
       shell.classList.add("up-running");
     }
     fitIfChanged();
   }
 
-  /* ---------- Overview: the checks table always shows its ten lines ----------
-     A project has at most ten checks. The room kept for the ones a project does not have was a
-     blank gap; it is now drawn as empty lines, so the table reads as ten lines with some filled.
-     The empty lines are decoration only (hidden from screen readers, not clickable) and are put
-     back whenever the app redraws the table. */
+  /*
+   * ---------- Overview: the checks table always shows ten lines ----------
+   * a project has at most ten checks. the room for missing ones was a blank gap; now it's drawn as empty
+   * lines, so the table reads as ten with some filled. decoration only (hidden from screen readers, not
+   * clickable), put back whenever the app redraws the table.
+   */
   function checkSlots() {
     for (const body of document.querySelectorAll("#comparison-overview .comparison-checks-table tbody")) {
       const slots = [...body.querySelectorAll(":scope > tr.up-slot")], real = body.rows.length - slots.length;
@@ -122,10 +126,11 @@ export function setupWorkbenchLook({ h, tabInk }) {
     }
   }
 
-  /* ---------- Terminal tool row: short forms for what appears while searching ----------
-     Where the row is tight, the match count shows as its number and "Jump to latest" as an arrow
-     (see the CSS). The number is copied out here for that, and the arrow keeps its name as a
-     hover label. */
+  /*
+   * ---------- terminal tool row: short forms while searching ----------
+   * where the row is tight, the match count shows as a number and "Jump to latest" as an arrow (see CSS).
+   * the number is copied out here for that; the arrow keeps its name as a hover label.
+   */
   function toolRow() {
     for (const note of document.querySelectorAll("#journey-layout .terminal-toolbar > .helper")) {
       const count = (note.textContent.trim().match(/^\d[\d,.]*/) || [""])[0];
@@ -135,9 +140,11 @@ export function setupWorkbenchLook({ h, tabInk }) {
     for (const jump of document.querySelectorAll("#journey-layout .terminal-toolbar > .jump-latest:not([title])")) jump.title = jump.textContent.trim();
   }
 
-  /* ---------- Replay pages say that they are replays ----------
-     A page opened with ?replay=<name> shows a run as it was at an earlier point (see the proxy).
-     It carries a plain label saying so, and that its actions are off. */
+  /*
+   * ---------- replay pages say they're replays ----------
+   * ?replay=<name> shows a run as it was earlier (see the proxy). it carries a plain label saying so, and
+   * that its actions are off.
+   */
   function replayLabel() {
     if (!new URLSearchParams(location.search).has("replay") || document.querySelector(".up-replay")) return;
     const tag = h("div", "up-replay", "Replay of an earlier state \u00b7 actions are off");
@@ -145,12 +152,13 @@ export function setupWorkbenchLook({ h, tabInk }) {
     document.body.append(tag);
   }
 
-  /* ---------- "Cannot reach Portsmith", even when its warning is out of sight ----------
-     Each run shows its own warning when the app stops answering, inside that run's panel. On
-     Overview, or when the affected run is on a tab that is not showing, that warning exists but
-     cannot be seen, and the page just sits on old data. In that case the same sentence is shown
-     as a card at the foot of the page, with the same "Refresh status" button (it presses the
-     real one). It goes away by itself when the app answers again. */
+  /*
+   * ---------- "Cannot reach Portsmith", even when its warning is out of sight ----------
+   * each run shows its own warning in its panel when the app stops answering. on Overview, or with the run
+   * on a hidden tab, the warning exists but can't be seen and the page sits on old data. then the same
+   * sentence shows as a card at the foot of the page with the same "Refresh status" button (pressing the
+   * real one). it goes away when the app answers again.
+   */
   function lostContact() {
     const hiddenOnes = [...document.querySelectorAll("#journey-layout .workbench-sync-error")].filter(box => !box.hidden && !box.getClientRects().length);
     const seen = [...document.querySelectorAll("#journey-layout .workbench-sync-error")].some(box => !box.hidden && box.getClientRects().length);
@@ -167,31 +175,33 @@ export function setupWorkbenchLook({ h, tabInk }) {
     } else if (card.firstChild.textContent !== said) card.firstChild.textContent = said;
   }
 
-  /* ---------- A way to put the app's message away ----------
-     The app's message (an error, or a confirmation) had no close button. One is added each time
-     a message is shown; pressing it only hides the message. */
+  /*
+   * ---------- a way to put the app's message away ----------
+   * the app's message (error or confirmation) had no close button. one is added each time; pressing it only
+   * hides the message.
+   */
   function noticeClose() {
     const box = document.querySelector("body[data-page] #notice");
     if (!box || box.hidden || box.querySelector(":scope > .up-notice-close")) return;
-    const close = h("button", "up-notice-close");            // no text of its own: the app compares the message's text when it clears it
+    const close = h("button", "up-notice-close");            // no text of its own: the app compares the message text when clearing it
     close.type = "button"; close.setAttribute("aria-label", "Dismiss this message"); close.title = "Dismiss";
     close.addEventListener("click", () => {box.hidden = true;});
     box.append(close);
   }
 
-  /* ---------- Run panels that fit themselves at any window size ----------
-     The stage panel and the run bar under it used to have heights fixed for a few window sizes,
-     so at sizes in between the words ran over each other, and buttons were cut off. Now nothing
-     has a fixed height: each panel's contents are measured (the stage's readout, the run bar's
-     name, clock and action rows, however many rows the actions wrap to), the panel is made
-     exactly that tall, and in side by side both halves take the taller measure so they stay
-     level. It is measured again whenever the window, the pane or the contents change size
-     (ResizeObserver), so dragging the window edge re-flows the panels as you go. What is measured
-     is the contents, never the panel itself, so the sizes it sets cannot feed back into it. */
-  /* The action row is one row high, always (the panel must not grow when its buttons change).
-     Whatever does not fit on that row is marked to wait behind a "more" button, which opens it as
-     a sheet over the panel below. Nothing is moved in the page: the buttons stay where the app
-     put them and keep working as they are. */
+  /*
+   * ---------- run panels that fit themselves at any window size ----------
+   * the stage panel and the run bar under it had fixed heights for a few window sizes, so in between the
+   * words overlapped and buttons got cut. now nothing has a fixed height: each panel's contents are
+   * measured, the panel is made exactly that tall, and side by side both halves take the taller so they
+   * stay level. remeasured whenever the window, pane or contents resize (ResizeObserver). only the
+   * contents are measured, never the panel, so the sizes it sets can't feed back.
+   */
+  /*
+   * the action row is always one row high (the panel mustn't grow when buttons change). what doesn't fit
+   * waits behind a "more" button that opens it as a sheet over the panel below. nothing moves in the page:
+   * buttons stay where the app put them and keep working.
+   */
   function moreActions() {
     for (const strip of document.querySelectorAll("#journey-layout .lane-identity .choice-strip")) {
       if (!strip.getClientRects().length) continue;
@@ -223,7 +233,7 @@ export function setupWorkbenchLook({ h, tabInk }) {
   const watched = new WeakSet();
   let fitQueued = 0, fitTimer = 0;
   const fitNow = () => {cancelAnimationFrame(fitQueued); clearTimeout(fitTimer); fitQueued = fitTimer = 0; fitPanels();};
-  const fitSoon = () => {                       // on the next frame; the timer covers a tab that is not being drawn
+  const fitSoon = () => {                       // on the next frame; the timer covers a tab that isn't being drawn
     if (!fitQueued) fitQueued = requestAnimationFrame(fitNow);
     if (!fitTimer) fitTimer = setTimeout(fitNow, 90);
   };
@@ -242,22 +252,25 @@ export function setupWorkbenchLook({ h, tabInk }) {
       if (bar && bar.getClientRects().length) bars.push(bar);
       if (panel && panel.getClientRects().length) panels.push(panel);
     }
-    /* Side by side (two runs showing) has its own arrangement; say so before measuring it. */
+    /* side by side (two runs) has its own layout; say so before measuring. */
     const lanes = String(Math.min(bars.length, panels.length));
     if (layout.dataset.upLanes !== lanes) layout.dataset.upLanes = lanes;
     const before = [layout.style.getPropertyValue("--up-lane"), layout.style.getPropertyValue("--up-stage")];
     const tall = list => Math.ceil(Math.max(0, ...list.map(el => el.getBoundingClientRect().height)));
-    /* The panels are measured with every heading at its full size, so they never depend on its fit. */
+    /* panels are measured with every heading at full size, so they never depend on its fit. */
     const titles = panels.flatMap(panel => [...panel.querySelectorAll(".board-input > div > :is(h2, strong)")]);
     for (const title of titles) {title.style.removeProperty("font-size"); title.style.removeProperty("line-height");}
-    /* With the minimums taken off, each part is as tall as its own contents. Read the run bars
-       first, then (with the bars' height in place) the stage panels. All in one go, before the
-       page is drawn again, so nothing is seen to move. */
+    /*
+     * with minimums off, each part is as tall as its contents. read the run bars first, then (with the bars'
+     * height in place) the stage panels. all in one go, before the next draw, so nothing visibly moves.
+     */
     layout.style.setProperty("--up-lane", "0px"); layout.style.setProperty("--up-stage", "0px");
     const lane = tall(bars);
     layout.style.setProperty("--up-lane", lane + "px");
-    /* In the wider arrangement the stage's readout does not push its panel taller by itself, so
-       the readout's own height is taken as well and the larger of the two is used. */
+    /*
+     * in the wider layout the stage's readout doesn't push its panel taller on its own, so its height is
+     * taken too and the larger is used.
+     */
     const readouts = panels.map(panel => {
       const readout = panel.querySelector(":scope > .decision-scroll");
       return readout && readout.getClientRects().length ? readout.getBoundingClientRect().height + parseFloat(getComputedStyle(panel).paddingTop) + 8 : 0;
@@ -265,9 +278,10 @@ export function setupWorkbenchLook({ h, tabInk }) {
     const stage = Math.ceil(Math.max(0, tall(panels) - lane, ...readouts));
     if (lane && stage) layout.style.setProperty("--up-stage", stage + "px");
     else {layout.style.removeProperty("--up-lane"); layout.style.removeProperty("--up-stage");}
-    /* A heading that is cut off on its one line gets smaller until it fits, down to 70%. Its line stays
-       as tall as it was, so nothing around it moves. "6/6 target checks passed on Linux ARM64" ended in
-       "Lin..." in every window from 1100 to 1600 wide. */
+    /*
+     * a heading cut off on its one line shrinks until it fits, down to 70%. its line stays as tall, so nothing
+     * around it moves. "6/6 target checks passed on Linux ARM64" used to end in "Lin..." at 1100-1600 wide.
+     */
     for (const title of titles) {
       const style = getComputedStyle(title);
       if (style.whiteSpace !== "nowrap" || !title.clientWidth || title.scrollWidth <= title.clientWidth) continue;
@@ -281,10 +295,11 @@ export function setupWorkbenchLook({ h, tabInk }) {
   addEventListener("resize", () => {fitSoon(); setTimeout(() => {try {tabInk();} catch {}}, 160);});      // the tab highlight follows its tab when the window changes
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 
-  /* ---------- Terminal: a window bar over the screen ----------
-     The terminal's screen was a bare dark box. It gets the strip a terminal window has: three
-     lamps, where you are (project and step), and whether anything is coming in. Reads the page;
-     adds one decorative strip per terminal. */
+  /*
+   * ---------- terminal: a window bar over the screen ----------
+   * the terminal screen was a bare dark box. it gets a terminal window's strip: three lamps, where you are
+   * (project and step), and whether anything is coming in. reads the page; one decorative strip each.
+   */
   function termBar() {
     if (document.body.dataset.page !== "workspace") return;
     for (const pane of document.querySelectorAll(".terminal-pane")) {

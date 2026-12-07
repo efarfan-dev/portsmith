@@ -1,19 +1,21 @@
-/* Plays the short opening the first time the desktop app opens New check. */
-/* The desktop app opens New check at /#opening. This browser remembers when the opening has
-   played, so it plays once. Going to /#intro plays it again at any time. Any other address never
-   plays it. The page loads underneath as usual and is never held back by it.
-
-   What it shows: a laser engraves x64 on a titanium processor. Its light lights the P and
-   carries on to a second processor, where the laser engraves ARM64. The light then runs back into
-   the P, which carries it to its place in the side panel as the page appears behind it.
-
-   It runs before the page's first paint, so the page is not seen and then covered. It does not
-   play when the person has asked for less motion. Any click or key skips it, and that click or
-   key does nothing else. If anything goes wrong, it is taken away and the page is as usual. */
+/* the short opening, the first time the desktop app opens New check. */
+/*
+ * the desktop app opens New check at /#opening. this browser remembers it played, so it plays once.
+ * /#intro plays it again anytime; any other address never does. the page loads underneath and is never
+ * held back by it.
+ *
+ * what it shows: a laser engraves x64 on a titanium processor. its light lights the P and goes on to a
+ * second processor, where the laser engraves ARM64. the light runs back into the P, which carries it to
+ * its spot in the side panel as the page appears behind.
+ *
+ * runs before first paint, so the page isn't seen then covered. doesn't play when less motion is asked.
+ * any click or key skips it, and that click or key does nothing else. if anything goes wrong it's
+ * removed and the page is as usual.
+ */
 (function () {
   const FIRST = "#opening", AGAIN = "#intro", SEEN = "portsmith-opening";
   const SOFT = "cubic-bezier(.16,1,.3,1)", TRAVEL = "cubic-bezier(.45,0,.3,1)", EVEN = "cubic-bezier(.4,0,.6,1)", DRAW = "cubic-bezier(.42,0,.35,1)";
-  const LIMIT = 6000;   // however it goes, the opening is gone by then
+  const LIMIT = 6000;   // however it goes, the opening's gone by then
   const root = document.documentElement;
   let playing = null;
 
@@ -22,7 +24,7 @@
     node.className = name;
     return parent.appendChild(node);
   }
-  /* Every drawing uses the same board: 1440 across and 900 down, with the P at 720, 405. */
+  /* every drawing uses the same board: 1440 × 900, the P at 720, 405. */
   function shape(parent, name, values) {
     const node = document.createElementNS("http://www.w3.org/2000/svg", name);
     for (const key in values) node.setAttribute(key, values[key]);
@@ -33,7 +35,7 @@
     const node = shape(svg, "linearGradient", {id: "opening-" + id, gradientTransform: `rotate(${turn} .5 .5)`});
     colors.forEach((color, i) => shape(node, "stop", {offset: i / (colors.length - 1), "stop-color": color}));
   }
-  /* The lines between the processors and the P. The right half is the left half the other way round. */
+  /* lines between the processors and the P. right half = left half mirrored. */
   function wires(parent) {
     const svg = drawing(parent, "opening-wires");
     for (const turn of ["", "translate(1440 0) scale(-1 1)"]) {
@@ -43,8 +45,10 @@
       for (const [cx, cy, r] of [[603, 405, 7], [553, 353, 5], [553, 457, 5], [501, 327, 5], [501, 483, 5]]) shape(side, "circle", {cx, cy, r});
     }
   }
-  /* Grooves cut in the metal, from one processor to the other, over and under the P. They stay the
-     same distance apart all the way round. Each has a lit line, and the middle ones a brighter end. */
+  /*
+   * grooves cut in the metal from one processor to the other, over and under the P, evenly spaced all the
+   * way. each has a lit line; the middle ones a brighter end.
+   */
   function grooves(parent) {
     const svg = drawing(parent, "opening-grooves"), lit = [], heads = [];
     for (const down of [1, -1]) for (let i = 0; i < 3; i++) {
@@ -57,7 +61,7 @@
     }
     return {lit, heads};
   }
-  /* The processor's metal lid, with two small parts in each of its eight notches. */
+  /* the processor's metal lid, two small parts in each of its eight notches. */
   function lid() {
     const corners = [[-86, -98], [-56, -98], [-56, -84], [-24, -84], [-24, -98], [24, -98], [24, -84], [56, -84], [56, -98], [86, -98]], points = [];
     for (let turn = 0; turn < 4; turn++) for (const [x, y] of corners) points.push([[x, y], [-y, x], [-x, -y], [y, -x]][turn]);
@@ -108,7 +112,7 @@
     const back = add(cover, "opening-back"), dark = add(back, "opening-dark"), stage = add(cover, "opening-stage");
     const groove = grooves(dark);
     wires(stage);
-    /* Each lit half sits in a box, and the box is uncovered as the pulse goes by. */
+    /* each lit half sits in a box, uncovered as the pulse passes. */
     const litLeft = add(stage, "opening-live"), litRight = add(stage, "opening-live");
     wires(litLeft);
     wires(litRight);
@@ -122,9 +126,9 @@
 
     let over = false, heldKey = null;
     const move = (node, frames, delay, duration, easing = SOFT) => node.animate(frames, {delay, duration, easing, fill: "both"});
-    /* The same light passes over the P and then the name. */
+    /* the same light passes over the P, then the name. */
     const sweep = {maskPosition: ["100% 0", "0% 0"], webkitMaskPosition: ["100% 0", "0% 0"]};
-    /* The laser crosses the processor, and its name is there once the laser has gone by. */
+    /* the laser crosses the processor, and its name is there once it's gone by. */
     function engrave({halo, ring, lit, engraved, laser}, at, time) {
       move(engraved, {clipPath: ["inset(0 100% 0 0)", "inset(0 0% 0 0)"]}, at, time, "linear");
       move(laser, {transform: ["none", "translateX(100%)"]}, at, time, "linear");
@@ -142,8 +146,7 @@
       document.removeEventListener("visibilitychange", remove);
       if (heldKey === null) stopKeys();
     }
-    /* A key that skipped the opening is still being held down: it must not go on to press
-       something on the page. */
+    /* a key that skipped the opening is still held down: it mustn't press something on the page. */
     function stopKeys() {
       removeEventListener("keydown", key, true);
       removeEventListener("keyup", keyUp, true);
@@ -152,8 +155,10 @@
       event.preventDefault();
       event.stopImmediatePropagation();
     }
-    /* The page clicks some of its own controls while it loads. Those clicks are not a person's, so
-       only a click on the opening itself, or a key a person pressed, can skip it. */
+    /*
+     * the page clicks some of its own controls while loading. those aren't a person's, so only a click on
+     * the opening itself, or a key a person pressed, can skip it.
+     */
     function skip(event) {
       if (!event.isTrusted) return;
       swallow(event);
@@ -178,11 +183,12 @@
       if (over) stopKeys();
     }
 
-    /* The light runs back along the lines into the P, and the P carries its glow to its place in
-       the side panel. The dark behind it is drawn off to the left after the P, with a wide
-       soft edge, so the screen is never empty and the P does not cross the page's words. Going
-       sideways starts a little later than going up, which bends the path slightly. Where there is
-       no P to land on, the P fades instead. */
+    /*
+     * the light runs back into the P, and the P carries its glow to its spot in the side panel. the dark
+     * behind it is drawn off to the left after the P, with a wide soft edge, so the screen is never empty and
+     * the P doesn't cross the page's words. sideways starts a bit later than up, bending the path slightly.
+     * no P to land on -> the P fades instead.
+     */
     function land() {
       if (over || cover.classList.contains("opening-skipped")) return;
       const place = document.querySelector("#app-shell .app-rail .brand")?.getBoundingClientRect();
@@ -192,7 +198,7 @@
       move(litLeft, {clipPath: ["inset(0 50% 0 0)", "inset(0 50% 0 50%)"]}, 0, 360, TRAVEL);
       move(litRight, {clipPath: ["inset(0 25.6% 0 50%)", "inset(0 50% 0 50%)"]}, 0, 360, TRAVEL);
       for (const part of [dark.firstElementChild, stage]) move(part, {opacity: [1, 0]}, 70, 300, EVEN);
-      /* The soft edge moves and the dark itself stays still: the two moves cancel out exactly. */
+      /* the soft edge moves and the dark stays still: the two moves cancel exactly. */
       const cleared = move(back, {transform: ["none", "translateX(-100%)"]}, 90, 1120, DRAW).finished;
       move(dark, {transform: ["none", "translateX(160%)"]}, 90, 1120, DRAW);
       if (!place || place.width < 12 || place.height < 12) {
@@ -214,7 +220,7 @@
 
     function begin() {
       if (over || cover.classList.contains("opening-skipped")) return;
-      /* Without its styles it would be loose boxes at the end of the page. */
+      /* without its styles it'd be loose boxes at the end of the page. */
       if (getComputedStyle(cover).position !== "fixed") return remove();
       const run = pulseIn.parentElement.getBoundingClientRect().width;
       const cross = {transform: ["translateX(-120%)", `translateX(${run + 30}px)`]};
@@ -241,8 +247,10 @@
     addEventListener("keyup", keyUp, true);
     document.addEventListener("visibilitychange", remove);
     root.append(cover);
-    /* It starts once the page has been built and the lettering has arrived, so that work does not
-       make it stutter. It does not wait long for either. */
+    /*
+     * starts once the page is built and the lettering has arrived, so that work doesn't make it stutter.
+     * doesn't wait long for either.
+     */
     const built = new Promise(done => document.readyState === "loading" ? addEventListener("DOMContentLoaded", done, {once: true}) : done());
     const ready = built.then(() => Promise.all([
       document.fonts.load('800 40px "Zalando Sans Expanded"', "PORTSMITH x64 ARM64"), document.fonts.load('500 11px "Martian Mono"', "ORIGINAL TARGET")

@@ -1,20 +1,20 @@
-/* Moves Portsmith's decoration together, about 30 times a second, so that it does not heat the computer. */
-/* Left alone, a browser moves every endless animation as often as the screen allows: 60 or 120
-   times a second, and it may blur the glass again each time. The pictures also drew about 30 times
-   a second, but each at its own moments. A page nobody was using kept more than one processor core
-   busy. Now everything that never ends moves on one shared beat, at the same speed as before:
-     - beat:  true on the frames when slow pictures should draw; every picture gets the same answer
-     - follow: the chat keeps its own time, and the beat follows it
-     - idle:  true when nobody has touched the page for two minutes; decoration then holds still
-     - setupPace: moves the endless CSS animations on the beat
-   Animations that end, such as a panel opening, are left to the browser at the screen's full rate.
-   Presentation only. */
-const GAP = 31;                  // a little under 1/30 of a second, so a 60 Hz screen uses every second frame and a 120 Hz screen every fourth
+/* moves the decoration together, about 30 times a second, so it doesn't heat the computer. */
+/*
+ * left alone, a browser moves every endless animation as often as the screen allows (60 or 120 a second)
+ * and may re-blur the glass each time. the pictures drew about 30 a second, each at its own moments. an
+ * idle page kept more than one CPU core busy. now everything endless moves on one shared beat, same speed:
+ * - beat:  true on frames when slow pictures should draw; every picture gets the same answer
+ * - follow: the chat keeps its own time, and the beat follows it
+ * - idle:  true when nobody touched the page for two minutes; decoration holds still
+ * - setupPace: moves the endless CSS animations on the beat
+ * animations that end (a panel opening) stay with the browser at full rate. display only.
+ */
+const GAP = 31;                  // a bit under 1/30 s, so a 60 Hz screen uses every second frame, a 120 Hz screen every fourth
 const IDLE = 120000;
 const root = document.documentElement;
 
 let seen = -1, due = false, last = -Infinity;
-/* Every frame callback in one frame is given the same time, so the first to ask decides for all. */
+/* every frame callback in a frame gets the same time, so the first to ask decides for all. */
 export function beat(now) {
   if (now !== seen) {
     seen = now; due = now < last || now - last >= GAP;
@@ -23,8 +23,10 @@ export function beat(now) {
   return due;
 }
 
-/* The chat keeps its own time, because it judges from it how fast the computer is. It says when it
-   has drawn slowly, and the beat follows, so the two still share their frames. */
+/*
+ * the chat keeps its own time, since it judges the computer's speed from it. it says when it drew slowly
+ * and the beat follows, so they still share frames.
+ */
 export function follow(now) {seen = last = now; due = true;}
 
 let usedAt = performance.now();
@@ -32,12 +34,16 @@ for (const kind of ["pointermove", "pointerdown", "keydown", "wheel", "input", "
   addEventListener(kind, () => {usedAt = performance.now();}, {passive: true, capture: true});
 export const idle = () => performance.now() - usedAt > IDLE;
 
-/* Only decoration stops when nobody is there. Anything that says work is going on, or that blinks
-   to mark a place, keeps moving: a check that is still running must never look stuck. */
+/*
+ * only decoration stops when nobody's there. anything saying work is going on, or blinking to mark a
+ * place, keeps moving: a running check must never look stuck.
+ */
 const decoration = name => /^(up-|workbench-dial-|chip-|pin-discharge)/.test(name) && !/^up-(caret|prompt|status-beat|scan-wait|flow|packet)$/.test(name);
 
-/* The longest part of one round in which nothing changes, as [from, to] between 0 and 1. Each of
-   the hundreds of dots in a title moves for 6% of its round, so for the rest it is left alone. */
+/*
+ * the longest still part of one round, as [from, to] between 0 and 1. each of the hundreds of dots in a
+ * title moves for 6% of its round, so the rest it's left alone.
+ */
 function stillPart(effect) {
   if (effect.getComputedTiming().direction !== "normal") return null;
   const frames = effect.getKeyframes().map(({offset, computedOffset, easing, composite, ...look}) => [computedOffset, JSON.stringify(Object.entries(look).sort())]);
@@ -50,8 +56,10 @@ function stillPart(effect) {
 }
 
 export function setupPace() {
-  /* Each animation moved here: the time it has reached, the time last written to it, the still part
-     of its round, and whether the styles hold it. */
+  /*
+   * each animation moved here: time reached, time last written, the still part of its round, and whether
+   * the styles hold it.
+   */
   const paced = new Map();
   let dirty = true, steps = 0, before = 0;
   addEventListener("animationstart", () => {dirty = true;}, true);
@@ -74,22 +82,22 @@ export function setupPace() {
     return reached >= part[0] && reached <= part[1];
   };
   const step = now => {
-    const took = Math.min(now - before, 100); before = now;      // after a hidden tab it goes on from where it was
-    /* Held still behind an open chat, and while the background is turned off in Settings (shared/background-setting.js). */
+    const took = Math.min(now - before, 100); before = now;      // after a hidden tab it carries on from where it was
+    /* held still behind an open chat, and while the background is off in Settings (background-setting.js). */
     const look = steps++ % 15 === 0, unused = idle();
     const chat = root.classList.contains("up-chat-open") || root.dataset.backgroundAnimation === "off";
-    if (dirty || look) collect();               // twice a second as well, for one that a script starts again: that sends no event
+    if (dirty || look) collect();               // twice a second too, for one a script restarts: that sends no event
     for (const [a, state] of paced) {
-      /* Gone, or started, stopped or moved by something else: it is no longer ours to move. */
+      /* gone, or started, stopped or moved by something else: not ours to move anymore. */
       if (a.playState !== "paused" || Math.abs(a.currentTime - state.wrote) > .01) {paced.delete(a); continue;}
       const node = a.effect.target;
-      /* An animation paused by a script no longer follows the style that pauses it, so that style is read here. */
+      /* an animation paused by a script no longer follows the style that pauses it, so read that style here. */
       if (look) state.held = getComputedStyle(node, a.effect.pseudoElement).animationPlayState.includes("paused");
       if (state.held || (unused && state.rest) || (chat && !node.closest("dialog"))) continue;
       state.at += took;
       const still = inStillPart(state);
       if (!still || !state.was) {               // the first time in the still part is written, so it stops in the right place
-        a.currentTime = state.at; state.wrote = a.currentTime;      // read back, because Firefox rounds the times it gives
+        a.currentTime = state.at; state.wrote = a.currentTime;      // read back, since Firefox rounds the times it gives
       }
       state.was = still;
     }

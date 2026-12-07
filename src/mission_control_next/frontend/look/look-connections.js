@@ -1,14 +1,13 @@
-/* Adds inline connection help and account artwork on Settings. */
+/* inline connection help and account artwork on Settings. */
 
 export function setupConnectionHelp({ h, scan }) {
-  /* ---------- Connections: how to connect, inside each account's own section ----------
-     A new user met four account cards, each mostly empty, with no word on what to do or in what
-     order. Each section now uses its own empty space for a short "How to connect": what the
-     account is for, three numbered steps with the finished ones ticked, and where to go next once
-     this one is done. The steps describe the app's own buttons in that section; pressing them is
-     still the user's own action, and every approval the app asks for is still asked.
-     (An earlier version put one strip in the page header; it was removed as cluttered.)
-     Reads the saved connection state; changes nothing. */
+  /*
+   * ---------- Connections: how to connect, inside each account's own section ----------
+   * new users met four mostly empty account cards with no word on what to do. each section now uses its
+   * space for a short "How to connect": what the account is for, three numbered steps with done ones
+   * ticked, and where to go next. the steps describe the app's own buttons; pressing them is still the
+   * user's call, and every approval is still asked. reads saved state; changes nothing.
+   */
   const CARDS = {
     codex: {link: "#codex-connection", name: "Codex", tag: "Needed for repairs", why: "Portsmith asks this account to suggest tests, propose repairs and explain results.",
       steps: ["Press Sign in to Codex, below.", "Continue with the account already on this computer, or sign in with ChatGPT in the browser.", "The account then shows here. Check connection confirms it still works, any time."]},
@@ -29,7 +28,7 @@ export function setupConnectionHelp({ h, scan }) {
         connAsking = false;
         const pick = value?.selections;
         if (!pick) return;
-        const provider = name => pick[name]?.selected ? 3 : 0, repo = pick.repository;      // an account that is chosen is set up; "Check connection" is a health check, not a setup step
+        const provider = name => pick[name]?.selected ? 3 : 0, repo = pick.repository;      // a chosen account is set up; "Check connection" is a health check, not a setup step
         const next = {codex: provider("codex"), claude: provider("claude"),
           github: !pick.github?.selected ? 0 : !repo ? 2 : 3,
           actions: !pick.github?.selected ? 0 : !repo ? 1 : !repo.worker_installed ? 2 : 3, repo: repo?.full_name || ""};
@@ -38,10 +37,10 @@ export function setupConnectionHelp({ h, scan }) {
       if (!howTo.timer) howTo.timer = setInterval(scan, 3500);        // keeps the ticks current while someone works through the steps
     }
     if (!connState) return;
-    // The card's own status wins: an account whose sign-in expired, changed or was signed out is not connected, whatever was chosen.
+    // the card's own status wins: expired, changed or signed-out sign-in = not connected, whatever was chosen.
     const seen = id => document.querySelector('.connection-signals a[href="#' + id + '-connection"]')?.dataset.state;
     const broken = id => ["signed_out", "expired", "changed"].includes(seen(id === "actions" ? "github" : id));
-    // An account can be chosen while its last check got no answer, such as with no internet. Then nothing here says it is connected.
+    // an account can be chosen while its last check got no answer (no internet, say). then nothing here says connected.
     const unsure = id => ["unavailable", "offline", "rate_limited", "client_changed"].includes(seen(id === "actions" ? "github" : id));
     const allSure = !["codex", "github"].some(unsure);
     const reached = id => broken(id) ? 0 : connState[id];
