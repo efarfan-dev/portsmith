@@ -88,19 +88,48 @@ We planted 32 faults in the two rules, one at a time, and ran the self-tests aga
 - 1 changes nothing a self-test could see: dropping the emulator word anywhere in a command instead of
   only in front. The program a test runs is its first word either way.
 
+## What we found after it was merged
+
+The same evening we planned jsoncpp through the running app, the way a person would, and looked at the
+list of checks. The plan was ready, and beside `jsoncpp_test` the list held four checks with made-up input
+(`input_1` to `input_4`). Made-up input is for a command-line program. Fed to a test program it means
+nothing.
+
+The cause: the list of checks decides by itself whether the program is the project's own test program, by
+reading each test's command, and it still took the emulator word for the program. Our self-tests had read
+the plan and never the list.
+
+Fixed on branch `claude/jsoncpp-own-tests`: a test's command is now read in one place
+(`cmake_reading.command_of`), and the plan and the list of checks both ask there. With it, jsoncpp's list
+holds its one test and nothing else.
+
+We then listed the checks all 39 trial libraries would get, with `main` and with the fix. Only jsoncpp's
+list changes, all 39 plans are the same byte for byte, and no library has one of its own tests beside
+made-up input. Nine faults planted in the fix: eight failed a self-test at once, one slipped (the short
+form of `add_test` losing its first word) until we added a self-test for it.
+
+Saved checks, recorded again with `main` and with the fix on copies of the same two workspaces: 573 of
+573 the same; 490 of 493 the same, and the 3 that differ are again the plan Portsmith would now write for
+jsoncpp, for three targets.
+
+What this says about the first change: "jsoncpp is now set up" was true of the plan and not yet of the
+check a person would have started. It would have run, with four checks that mean nothing in it.
+
 ## How to run it
 
 ```
 PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p "test_jsoncpps_tests.py"
 ```
 
-20 self-tests. They load on Python 3.9 and pass there too.
+25 self-tests since the fix above. They load on Python 3.9 and pass there too.
 
 ## What is proven and what is not
 
 - Proven by self-tests: both rules, each case listed above, and a whole plan of a small project written
   the way jsoncpp's is, for ARM Linux and for Windows.
 - Proven on the real ZIPs: jsoncpp's plan is ready; no other trial library's plan changed.
+- Proven on the real ZIPs, since the fix: jsoncpp's list of checks is its one test; no other library's
+  list changed.
 - Saved checks: we recorded two saved workspaces with `main` and with this branch, on copies, with
   `tests/saved_runs_compare.py`. All 573 entries of one are the same. Of the 493 of the other, 490 are the
   same and 3 differ, and those 3 are what we meant to change: the plan Portsmith would write now for
