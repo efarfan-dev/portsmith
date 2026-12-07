@@ -1,1 +1,1 @@
-"""Validate uploads, unpack source archives, and export project files."""
+"""uploads in, project files out."""
