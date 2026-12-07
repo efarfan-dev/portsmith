@@ -1,6 +1,6 @@
 # semver's and cmark's plans
 
-Branch `claude/planning-escapes-and-parts` (7 December 2026).
+Branch `semver-and-cmark-plans` (7 December 2026).
 
 ## Why
 
