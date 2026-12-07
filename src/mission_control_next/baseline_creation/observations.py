@@ -1,21 +1,19 @@
-"""Freeze actual original-platform observations and complete test inventories."""
+"""freeze what really happened on the original platform, with the full test list."""
 
 import re
 from typing import Any
 
 from mission_control_next.github import wire
 
-# What the undefined-behaviour sanitizer prints when it stops a program: a "runtime error:" line,
-# usually with the file, line and column where it happened, and a closing "SUMMARY:" line. A real
-# run of pugixml stopped with "src/pugixml.cpp:8715:28: runtime error: constructor call on
-# misaligned address ..." and Portsmith said only that the baseline did not pass.
+# what the UB sanitizer prints when it stops a program: a "runtime error:" line, usually with file,
+# line and column, then a "SUMMARY:" line. before this we only said the baseline didn't pass.
 LOCATION = r"(?P<file>(?:[A-Za-z]:[\\/])?[^\s:]+):(?P<line>\d+):(?P<column>\d+)"
 RUNTIME_ERROR = re.compile(r"(?:" + LOCATION + r": )?runtime error: \S[^\n]*")
 SANITIZER_SUMMARY = re.compile(r"SUMMARY: \w*Sanitizer: \S+(?: " + LOCATION + r")?[^\n]*")
 
 
 def _texts(stage: Any) -> list[str]:
-    """Everything a stage printed: its own output, and the test output CTest kept in its JUnit record."""
+    """everything a stage printed: its own output and the test output CTest kept in JUnit."""
     texts = [stage.get("stderr") or "", stage.get("stdout") or ""]
     junit = stage.get("ctest_junit") or ""
     if junit and "<!" not in junit and len(junit.encode()) <= wire.JUNIT_BYTES:
@@ -31,10 +29,10 @@ def _texts(stage: Any) -> list[str]:
 
 
 def sanitizer_report(stages: Any, configured: Any) -> Any:
-    """The sanitizer's own first message from a run it stopped, with its file and line, or None.
+    """the sanitizer's own first message from a run it stopped, with file and line, or None.
 
-    Only a run built with a sanitizer, and only a step that failed, is read: a program that prints
-    "runtime error:" in a run without a sanitizer is the program talking, not the sanitizer.
+    only a sanitizer build and only a failed step: "runtime error:" in a run without a sanitizer
+    is the program talking, not the sanitizer.
     """
     if not configured:
         return None
@@ -56,14 +54,14 @@ def sanitizer_report(stages: Any, configured: Any) -> Any:
     return None
 
 
-# A run built with Microsoft's compiler (helper v25) had no sanitizer, whatever the check's plan asks of Clang.
+# a Microsoft-compiler run (v25) had no sanitizer, whatever the plan asks of Clang.
 NO_SANITIZER_WITH_MSVC = "Not available with Microsoft's compiler"
 
 
 def _sanitizers(runner: Any, successful: bool) -> dict:
-    """Which sanitizers a run had, and how they ended. A run made before helper v25 reads as it did."""
+    """which sanitizers a run had and how they ended. runs from before v25 read the same."""
     asked = runner["config"]["sanitizers"]
-    # A request made for one of the first helpers names no toolchain at all.
+    # requests for the first helpers name no toolchain at all.
     if (runner.get("toolchain") or {}).get("driver") == "cl":
         return {"configured": [], "state": NO_SANITIZER_WITH_MSVC if asked else "Not enabled"}
     state = (
@@ -75,7 +73,7 @@ def _sanitizers(runner: Any, successful: bool) -> dict:
 
 
 def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, Any]:
-    """Explain what the baseline run observed against its approved build and check steps."""
+    """what the baseline run saw, against its approved build and check steps."""
     import xml.etree.ElementTree as ET
 
     stages = report["response"]["stages"]
@@ -84,9 +82,9 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
     program_is_test = bool(request["capture_plan"].get("existing_test_sources")) or any(
         n.startswith("mc_generated/") for n in request["capture_plan"]["runner"]["config"]["build"]["sources"]
     )
-    # CLI outputs/exit codes are observations, including deliberate invalid inputs.
-    # Existing suites and harnesses are tests whose nonzero status remains failure.
-    # A check's second run (helper v24) decides nothing; only that its process was cleaned up counts.
+    # CLI output and exit codes are observations, even deliberately bad inputs.
+    # existing suites and harnesses are tests: nonzero status is still a failure.
+    # a second run (v24) decides nothing; only that its process was cleaned up counts.
     counted = [s for s in stages if s["phase"] != "repeat" or not s["child_reaped"]]
     failed = [
         s
@@ -173,7 +171,7 @@ def summarize(request: Any, report: Any, *, protocol: Any = None) -> dict[str, A
     }
     if evidence_failure is not None:
         summary.update(outcome="worker_evidence_failure", evidence_failure=evidence_failure)
-    # Named only when the sanitizer stopped the run, so a run it never stopped is recorded as before.
+    # named only when the sanitizer stopped the run, so other runs read as before.
     report = None if successful else sanitizer_report(stages, summary["sanitizers"]["configured"])
     if report:
         summary["sanitizers"]["report"] = report
