@@ -1,4 +1,4 @@
-"""Normal projects: the inspection result must be the same with and without the new check."""
+"""normal projects: the inspection result must be the same with and without the new check."""
 
 import sys, json, zipfile, re
 from pathlib import Path
@@ -26,7 +26,7 @@ for src in sys.argv[1:]:
     for plat in ("linux-arm64", "windows-x64", "linux-riscv64"):
         new = run(files, plat)
         keep = local_analysis._opened_only_project_files
-        # the old behaviour: no audit, no -H lines to strip
+        # the old way: no audit, no -H lines to strip
         local_analysis._opened_only_project_files = lambda stderr, root, allowed: b"".join(
             l for l in stderr.splitlines(keepends=True) if not re.match(rb"^\.+ ", l)
         )

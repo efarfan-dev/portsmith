@@ -1,11 +1,11 @@
-"""The shared beat (look/pace.js): decoration moves together, 30 times a second, at its usual speed.
+"""the shared beat (look/pace.js): decoration moves together, 30 times a second, at its usual speed.
 
-Left alone, endless animations kept more than one processor core busy on a page nobody was using.
-Each test opens a small page of its own in a hidden Chrome with a pretend screen and clock, so the
-answers do not depend on how fast the computer is. test_pages_in_a_browser.py and
-test_workbench_pages.py check the same thing on the app's real pages.
+left alone, endless animations kept more than one CPU core busy on a page nobody was using. each test
+opens a small page of its own in a hidden Chrome with a pretend screen and clock, so the answers don't
+depend on how fast the computer is. test_pages_in_a_browser.py and test_workbench_pages.py check the
+same thing on the app's real pages.
 
-They skip where Chrome is not installed.
+they skip where Chrome isn't installed.
 """
 
 import json
@@ -18,7 +18,7 @@ from browser import Browser, find_chrome
 
 from mission_control_next.frontend import ROOT, read_asset
 
-# Animations that say work is going on, or blink to mark a place. They must never stop.
+# animations that say work is going on, or blink to mark a place. they must never stop.
 NEVER_STOP = (
     "board-live",
     "circuit-build",
@@ -56,7 +56,7 @@ div {width: 9px; height: 9px}
     + "".join('<div class="%s"></div>' % n for n in NEVER_STOP + DECORATION)
 )
 
-# A screen and a clock that move only when the test says so.
+# a screen and a clock that only move when the test says so.
 PRETEND = """(() => {
   let clock = 1000, waiting = [];
   performance.now = () => clock;
@@ -78,7 +78,7 @@ class Pages(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, *_):
-        """Say nothing: these requests are the tests' own."""
+        """say nothing: these requests are the tests' own."""
 
 
 class NamesInTheStyles(unittest.TestCase):
@@ -109,7 +109,7 @@ class SharedBeat(unittest.TestCase):
         self.browser.goto(
             "http://127.0.0.1:%d/" % self.server.server_address[1], "window.frames_ && document.querySelector('dialog')"
         )
-        # The two "like" copies stay with the test, which moves them by hand to compare.
+        # the two "like" copies stay with the test, which moves them by hand to compare.
         self.js("for (const id of ['#like-blink', '#like-swing']) of(id).pause()")
         self.js("import('/__up/pace.js').then(m => {window.pace = m; m.setupPace(); frames_(2); return true;})")
 
@@ -246,7 +246,7 @@ class SharedBeat(unittest.TestCase):
                 )
 
     def test_the_part_of_a_round_where_nothing_changes_is_skipped_and_looks_the_same(self):
-        # #swing goes back and forth, so no part of its round may be skipped.
+        # #swing goes back and forth, so no part of its round can be skipped.
         for name, most in (("blink", 60), ("swing", 301)):
             with self.subTest(name):
                 worst, writes = self.js(

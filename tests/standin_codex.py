@@ -1,13 +1,13 @@
-"""A stand-in for the Codex program, for checks of Portsmith's live session with it.
+"""a stand-in for the Codex program, for self-tests of Portsmith's live session with it.
 
-Portsmith talks to Codex by starting the Codex program and exchanging one JSON message per line.
-Run as a program, this file plays Codex's side of that exchange from a script, so the session can
-be checked from start to finish without a Codex sign-in, a network or a model.
+Portsmith talks to Codex by starting it and swapping one JSON message per line. run as a program,
+this file plays Codex's side from a script, so the session can be checked start to finish with no
+Codex sign-in, network or model.
 
     python standin_codex.py SCENARIO
 
-The scenario says how this "Codex" behaves: answers properly, tries to use a tool, gets cut off,
-and so on. Each one is a situation Portsmith has to handle.
+the scenario says how this "Codex" acts: answers properly, tries a tool, gets cut off, and so on.
+each is a situation Portsmith has to handle.
 """
 
 import json
@@ -27,7 +27,7 @@ def event(method, **params):
 
 
 def answer_the_turn(scenario):
-    """Everything Codex sends after it has accepted the question."""
+    """everything Codex sends after it's taken the question."""
     if scenario == "reroutes":
         event("model/rerouted", toModel="stand-in-fallback")
     if scenario == "uses_a_tool":

@@ -1,4 +1,4 @@
-"""A saved report belongs to the exact assessment from which it was rendered."""
+"""a saved report belongs to the exact assessment it was rendered from."""
 
 from copy import deepcopy
 import unittest

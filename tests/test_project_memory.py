@@ -1,7 +1,7 @@
-"""Project memory: what Portsmith hands a model about earlier work on the same project.
+"""project memory: what Portsmith hands a model about earlier work on the same project.
 
-It is a keyword search over the project's own saved records. It runs on this computer, uses no
-model, and must never mix in records from another project.
+it's a keyword search over the project's own saved records. it runs on this computer, uses no model,
+and must never mix in another project's records.
 """
 
 import copy
@@ -37,9 +37,9 @@ class ProjectMemory(unittest.TestCase):
 
     @classmethod
     def project_with_a_refused_proposal(cls, archive, title, reason):
-        """Open an example and save the record Portsmith writes when it refuses a model's answer.
+        """open an example and save the record Portsmith writes when it refuses a model's answer.
 
-        Nothing is run and nobody is contacted: the record is written the same way the app writes it.
+        nothing's run and nobody's contacted: the record is written the same way the app writes it.
         """
         imported = app.import_submission(archive, (EXAMPLES / archive).read_bytes(), title, cls.workspace, draft=True)
         project, revision = imported["project"]["id"], imported["revision"]["id"]

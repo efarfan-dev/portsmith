@@ -1,4 +1,4 @@
-"""Exact approvals and evidence recovery at the older project page's execution boundary."""
+"""exact approvals and evidence recovery where the older project page runs things."""
 
 import unittest
 from unittest.mock import patch

@@ -1,4 +1,4 @@
-"""Check the boundaries that make a Portsmith bundle relocatable."""
+"""check the limits that let a Portsmith bundle move."""
 
 from configparser import ConfigParser
 import os

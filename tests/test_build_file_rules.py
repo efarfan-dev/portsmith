@@ -1,9 +1,9 @@
-"""What a model's proposed repair may change in a project's build file.
+"""what a model's proposed repair may change in a project's build file.
 
-A repair may adjust processor-specific compiler options. A repair between two systems may also
-add a compiler definition for the target system alone, when the name is one the project's own code
-never mentions. Nothing else. If these rules slip, a proposal could switch off a project's tests
-or make the build run a command.
+a repair may tweak CPU-specific compiler options. a repair between two systems may also add a
+compiler definition for the target system alone, when the project's own code never mentions the
+name. nothing else. if these rules slip, a proposal could turn off a project's tests or make the
+build run a command.
 """
 
 import unittest
@@ -102,7 +102,7 @@ CODE = ["#include <string.h>\n#ifdef SKIP_SLOW\n#endif\nint total(int count) { r
 
 
 class ADefinitionForTheTargetSystem(unittest.TestCase):
-    """What a repair from Linux to Windows may add to a build file, and every way round it we tried."""
+    """what a Linux-to-Windows repair may add to a build file, and every way round it we tried."""
 
     def added(self, edited, original=BASE, system="windows"):
         if portable_build_contract(original, True) != portable_build_contract(edited, True):
@@ -134,7 +134,7 @@ class ADefinitionForTheTargetSystem(unittest.TestCase):
         )
 
     def test_it_is_not_offered_unless_the_request_offered_it(self):
-        """Without the request's say-so the old rule stands: the same line is a refused change."""
+        """without the request's say-so the old rule stands: the same line is a refused change."""
         self.assertNotEqual(portable_build_contract(BASE), portable_build_contract(BASE + BLOCK))
 
     def test_a_definition_for_any_other_system_is_refused(self):
@@ -152,7 +152,7 @@ class ADefinitionForTheTargetSystem(unittest.TestCase):
         self.assertRefused(BASE + "add_compile_definitions(_CRT_SECURE_NO_WARNINGS)\n")
 
     def test_a_name_the_projects_own_code_mentions_is_refused(self):
-        """Such a name could switch a piece of the project, or one of its tests, on or off."""
+        """such a name could switch a piece of the project, or one of its tests, on or off."""
         self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "SKIP_SLOW"))
         self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "total"))
         self.assertRefused(BASE + BLOCK.replace("_CRT_SECURE_NO_WARNINGS", "NOMINMAX count"))
@@ -180,7 +180,7 @@ class ADefinitionForTheTargetSystem(unittest.TestCase):
                 self.assertRefused(BASE + "if(WIN32)\n" + inner + "endif()\n")
 
     def test_the_block_cannot_hide_inside_another_command_or_a_comment(self):
-        """Written inside another command's brackets the same three lines would be its arguments."""
+        """written inside another command's brackets, the same three lines would be its arguments."""
         spread = BASE.replace("add_test(NAME smoke COMMAND app)", "add_test(NAME smoke COMMAND app\n)")
         self.assertRefused(spread.replace("COMMAND app\n)", "COMMAND app\n" + BLOCK + ")"), spread)
         self.assertRefused(BASE + "#[[\n" + BLOCK + "]]\n", BASE + "#[[\n]]\n")

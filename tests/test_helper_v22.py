@@ -1,18 +1,18 @@
-"""Build helper v22: results that fit, an analysis step that keeps going, and a package only Xcode asks for.
+"""build helper v22: results that fit, an analysis step that keeps going, and a package only Xcode asks for.
 
-Three real checks stopped on 3 December with helper v21, each after the project had built:
-- magic_enum builds 90 test programs, and fmt's results with its build were more than a run may keep. v21 keeps
-  every build file or stops. v22 keeps the programs a check runs and every compile_commands.json, then the
-  other build files smallest first while they fit, and names the rest. A build that a later run uses
-  (target-build) is still kept whole or not at all.
-- argh's Windows analysis printed more than a log may hold, because clang-cl reads -Wall as every warning.
-  v22 lets an analysis step, and each compile it makes, run to its end, keeping the start and the end.
-- yyjson asks for XCTest, REQUIRED, under if(XCODE). No build machine uses the Xcode generator, and v22's
-  package rule, shared by the app and the helper, knows it.
+three real checks stopped on 3 Dec with helper v21, each after the project built:
+- magic_enum builds 90 test programs, and fmt's results with its build were more than a run can
+  keep. v21 keeps every build file or stops. v22 keeps the programs a check runs and every
+  compile_commands.json, then the other build files smallest first while they fit, and names the
+  rest. a build a later run uses (target-build) is still kept whole or not at all.
+- argh's Windows analysis printed more than a log can hold, since clang-cl reads -Wall as every
+  warning. v22 lets an analysis step, and each compile it makes, run to the end, keeping start and end.
+- yyjson asks for XCTest, REQUIRED, under if(XCODE). no build machine uses the Xcode generator, and
+  v22's package rule, shared by the app and the helper, knows it.
 
-v21 was installed and ran real checks, so it is archived as it was. It still runs every check it can, and the
-app asks for v22 only when a plan needs it. No compiler or build tool is started: the helper's own code writes
-every results package, and stand-in steps leave the files a real build would.
+v21 was installed and ran real checks, so it's archived as it was. it still runs every check it can,
+and the app only asks for v22 when a plan needs it. no compiler or build tool starts: the helper's
+own code writes every results package, and stand-in steps leave the files a real build would.
 """
 
 import json
@@ -37,8 +37,8 @@ from mission_control_next.storage.identities import sha256
 V22 = "native-results-that-fit-v22"
 V21 = "native-more-projects-v21"
 MIB = 1048576
-# v21's files as installed in the build repository on 3 December (commit 4c56f6a6), before the repository's
-# name was written into the first one.
+# v21's files as installed in the build repo on 3 Dec (commit 4c56f6a6), before the repo's name was
+# written into the first one.
 INSTALLED_V21 = {
     "backend/app/project_ci.py": "c1d25e4a04eed99c9775c389150f49ea2841483535feac967ec3df565118b19f",
     "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
@@ -52,7 +52,7 @@ INSTALLED_V21 = {
 
 class TheRelease(unittest.TestCase):
     def test_v22_and_v21_are_kept_exactly_as_they_were_installed(self):
-        # v22 was installed on 3 December and ran real checks, so it is kept as it was (v23 came after it).
+        # v22 was installed on 3 Dec and ran real checks, so it's kept as it was (v23 came after).
         self.assertNotEqual(wire.WORKER_RELEASE, V22)
         self.assertIn(V22, worker.ARCHIVES)
         self.assertEqual(released(V22).WORKER_RELEASE, V22)
@@ -67,8 +67,7 @@ class TheRelease(unittest.TestCase):
         self.assertEqual(released(V22).LIMITS, released(V21).LIMITS, "v22 changes no limit")
 
 
-# ---------------------------------------------------------------------------------------------------------------
-# Results that fit
+# ---- results that fit ----
 
 
 def program(name):
@@ -76,9 +75,9 @@ def program(name):
 
 
 def a_build(programs, big, *, program_bytes=MIB, big_bytes=20 * MIB):
-    """A script whose build leaves `programs` test programs and `big` large build files of zeros.
+    """a script whose build leaves `programs` test programs and `big` large build files of zeros.
 
-    Each test of the plan runs one of the programs, as CTest reports it in the inventory.
+    each test in the plan runs one of the programs, as CTest reports it in the list.
     """
     names = ["t%02d" % i for i in range(1, programs + 1)]
     workspace = wire.execution_root(PLATFORM)
@@ -112,14 +111,14 @@ def produced(request, run_id, script, release=None):
 
 
 def big_source(count):
-    """A library with `count` data files of 2 MiB beside its tests, which a request carries twice."""
+    """a library with `count` 2 MiB data files beside its tests, which a request carries twice."""
     files = library(10)
     files.update({"test/data-%d.bin" % i: bytes([i]) * (2 * MIB) for i in range(count)})
     return files
 
 
 def a_target_request(files, config, checks, platform, phase):
-    """A target request with no original run behind it; target-build names one, which it never opens."""
+    """a target request with no original run behind it; target-build names one, which it never opens."""
     import time
     from uuid import uuid4
 
@@ -180,7 +179,7 @@ class ResultsThatFit(unittest.TestCase):
         return left
 
     def test_a_build_folder_larger_than_a_run_may_keep(self):
-        """magic_enum: the build files alone are more than a run may keep."""
+        """magic_enum: the build files alone are more than a run can keep."""
         files = library(10)
         names, script = a_build(10, 4)
         self.request = a_request(wire, files, built(files), suite(names), PLATFORM)
@@ -240,7 +239,7 @@ class ResultsThatFit(unittest.TestCase):
         self.assertFalse([n for n in returned if n.startswith("retained/")])
 
     def test_one_build_file_larger_than_a_whole_run_is_left_out(self):
-        """Until v22 this stopped the run (test_helper_v18b planted it); it is not a file the app needs."""
+        """until v22 this stopped the run (test_helper_v18b planted it); it's not a file the app needs."""
         files = library(10)
         names, build = a_build(10, 0)
 
@@ -258,7 +257,7 @@ class ResultsThatFit(unittest.TestCase):
         self.assertIn("retained/build/test/input.txt", returned)
 
     def test_room_is_set_aside_for_what_is_kept_after_the_build(self):
-        """On Windows the analysis writes its records after the build files are chosen; they must still fit."""
+        """on Windows the analysis writes its records after the build files are picked; they still have to fit."""
         files = library(10)
         names, build = a_build(10, 4)
 
@@ -317,8 +316,7 @@ class WhatIsKeptFirst(unittest.TestCase):
         self.assertEqual(self.fit({"p1": 1, "p2": 1}, 40, count=1, protected={"p1", "p2"})["kind"], "storage_bound")
 
 
-# ---------------------------------------------------------------------------------------------------------------
-# An analysis step that keeps going
+# ---- an analysis step that keeps going ----
 
 
 WINDOWS = wire.PLATFORMS["windows-x64"]
@@ -362,7 +360,7 @@ class AnalysisKeepsGoing(unittest.TestCase):
             def capture(argv, **options):
                 asked.append(options)
                 Path(argv[argv.index("-o") + 1]).write_text("; stand-in IR\n")
-                warning = "kit.c:1:1: warning: stand-in\n" * 20000  # about 600 KB, more than a log may hold
+                warning = "kit.c:1:1: warning: stand-in\n" * 20000  # about 600 KB, more than a log can hold
                 return dict(
                     exit_code=0,
                     reason=None,
@@ -377,8 +375,7 @@ class AnalysisKeepsGoing(unittest.TestCase):
         self.assertEqual([options.get("keep_going") for options in asked], [True])
 
 
-# ---------------------------------------------------------------------------------------------------------------
-# A package only CMake's Xcode generator asks for
+# ---- a package only CMake's Xcode generator asks for ----
 
 
 HEAD = (
@@ -460,8 +457,8 @@ class OnlyXcodeAsks(unittest.TestCase):
         self.assertEqual(app["packages_kept_off"], {"Doxygen": "KIT_DOCS"}, "the outermost switch that is off")
 
     def test_requests_made_for_v21_are_read_as_before(self):
-        # Every switch v21 knew to be off gives the same commands now: the generator rule only adds packages
-        # v21 refused, so no request v21 could make reads differently.
+        # every switch v21 knew was off gives the same commands now: the generator rule only adds packages v21
+        # refused, so no request v21 could make reads differently.
         guarded = 'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
         files = dict(library(2), **{"CMakeLists.txt": library(2)["CMakeLists.txt"] + guarded.encode()})
         older = released(V21)

@@ -1,14 +1,14 @@
-"""Build helper v21: a project may run its own scripts, and a build that prints a lot runs to its end.
+"""build helper v21: a project can run its own scripts, and a build that prints a lot runs to the end.
 
-argtable3's build runs its tools/build script. An upload keeps no file modes, so the script was not one
-that may run, and the build stopped with Error 126. v21 marks a file that starts with "#!" as one its
-owner may run. No compiler or build tool is started here: the helper's own code writes every results
+argtable3's build runs its tools/build script. an upload keeps no file modes, so the script wasn't
+allowed to run, and the build stopped with Error 126. v21 marks a file starting with "#!" as one its
+owner can run. no compiler or build tool starts here: the helper's own code writes every results
 package, and a stand-in step looks at the file the moment the build would run it.
 
-argh's Windows build printed more than a log may hold (clang-cl reads -Wall as every warning), and the
-helper stopped it. v21 lets a build or dependency step run to its end and keeps the start and the end of
-what it printed, saying how much was left out. A check still stops: what a check prints is compared.
-The capture tests start a small Python program of our own; nothing of a project runs.
+argh's Windows build printed more than a log can hold (clang-cl reads -Wall as every warning), and
+the helper stopped it. v21 lets a build or dependency step run to the end and keeps the start and end
+of what it printed, saying how much was left out. a check still stops: what a check prints is
+compared. the capture self-tests start a small Python program of ours; nothing of a project runs.
 """
 
 import os
@@ -41,7 +41,7 @@ FILES = {
     "test.c": b"int kit(int);\nint main(void) { return kit(0) == 1 ? 0 : 1; }\n",
     "tools/build": SCRIPT,
     "tools/plain.sh": NOT_A_SCRIPT,
-    "tools/later": b"\n#!/bin/sh\n",  # "#!" must be the first two bytes
+    "tools/later": b"\n#!/bin/sh\n",  # "#!" has to be the first two bytes
 }
 POSIX = os.name != "nt"
 
@@ -52,11 +52,11 @@ def may_run(path):
 
 class TheRelease(unittest.TestCase):
     def test_v21_v19_and_v18b_still_run_new_checks(self):
-        # v21 was installed on 3 December and ran real checks, so it is kept as it was (v22 came after it).
+        # v21 was installed on 3 Dec and ran real checks, so it's kept as it was (v22 came after).
         self.assertNotEqual(wire.WORKER_RELEASE, V21)
         self.assertIn(V21, worker.ARCHIVES)
         self.assertIn(V19, worker.ARCHIVES)
-        # The v20 written beside v19 was never installed, so there is nothing of it to keep.
+        # the v20 written beside v19 was never installed, so there's nothing of it to keep.
         self.assertNotIn("native-packages-kept-off-v20", worker.ARCHIVES)
         self.assertEqual(worker.archived_rules(V21).WORKER_RELEASE, V21)
 
@@ -76,7 +76,7 @@ class Scripts(unittest.TestCase):
                     self.assertFalse(may_run(root / name))
 
     def run_check(self):
-        """A real request run by the helper's own code; the build step reports whether the script may run."""
+        """a real request run by the helper's own code; the build step reports whether the script can run."""
         with tempfile.TemporaryDirectory() as folder:
             workspace = Path(folder)
             view = app.import_submission("kit.zip", packed(FILES), workspace=workspace)

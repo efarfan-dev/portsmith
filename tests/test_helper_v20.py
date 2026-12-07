@@ -1,9 +1,9 @@
-"""Build helper v20: a package behind a switch that is off, and v19 still working.
+"""build helper v20: a package behind an off switch, and v19 still working.
 
-v19 was installed in a real build repository and ran a real check, so its files can never change again.
-The app knows a helper by its exact files. A helper it does not know stops every check that uses it.
+v19 was installed in a real build repo and ran a real check, so its files can never change again.
+the app knows a helper by its exact files. a helper it doesn't know stops every check using it.
 
-No compiler or build tool is started. The helper's own code writes every results package.
+no compiler or build tool starts. the helper's own code writes every results package.
 """
 
 from contextlib import contextmanager
@@ -25,12 +25,12 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.workflow.guided import journey, journey_execution
 
 V19 = "native-larger-projects-v19"
-# The rules first written for a v20 that was never installed shipped in v21, with more of its own, and every
-# helper since has them too. This is the newest helper's name (v23).
+# the rules first written for a v20 that was never installed shipped in v21, with more of its own, and
+# every helper since has them too. this is the newest helper's name (v23).
 V20 = "native-linux-32-bit-v31"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
-# Each file as it was installed, with the repository's name taken out of the first one.
+# each file as installed, with the repo's name taken out of the first one.
 INSTALLED = {
     "backend/app/project_ci.py": "436ac232117248a1ead46fde1d0791ca8470f1a9729ca1206ae17683556299c9",
     "backend/app/project_execution_data.py": "d04fd13af72528a4bb62",
@@ -43,7 +43,7 @@ INSTALLED = {
 
 
 def built(files):
-    """The settings of a library's build, as its plan has them."""
+    """the settings of a library's build, as its plan has them."""
     config = wire.inspect(files)["config"]
     config["build"].update(target="tests", executable="test/tests")
     return config
@@ -88,9 +88,10 @@ class TheInstalledV19(unittest.TestCase):
             worker.protocol({**binding, "worker": {"files": changed}})
 
     def test_its_requests_keep_their_limits_and_its_commands_differ_from_the_newest_by_one_argument(self):
-        """Up to v22 this said v19's limits and commands were the newest helper's own. v23 keeps what a passing
-        test prints up to 64 KiB: two limits are new and the test command has one more argument. So v19's
-        limits are an earlier set the app still knows, and its commands are the newest's without that argument."""
+        """up to v22 this said v19's limits and commands were the newest helper's own. v23 keeps what a passing
+        test prints up to 64 KiB: two limits are new and the test command has one more argument. so v19's
+        limits are an earlier set the app still knows, and its commands are the newest's minus that argument.
+        """
         self.assertIn(self.older.LIMITS, wire.EARLIER_LIMITS)
         self.assertEqual({k: v for k, v in wire.LIMITS.items() if k in self.older.LIMITS}, self.older.LIMITS)
         self.assertEqual(
@@ -111,7 +112,7 @@ class TheInstalledV19(unittest.TestCase):
         self.assertEqual(wire.approved_steps(self.request), self.older.approved_steps(self.request))
         newer = a_request(wire, self.files, built(self.files), suite(TWENTY_FIVE), PLATFORM)
         with self.assertRaises(ValueError):
-            self.older.validate(newer)  # made for the newest helper: v19 is never sent it
+            self.older.validate(newer)  # made for the newest helper: v19 never gets it
         kept = ["--test-output-size-passed", str(wire.LIMITS["passed_output_bytes"])]
         # v24 also runs each check of the original a second time, after all of them.
         once = [step for step in wire.approved_steps(newer) if step["phase"] != "repeat"]
@@ -172,7 +173,7 @@ class WhoHasToUpdate(unittest.TestCase):
         self.assertFalse(self.start(3)["execution_scope"].get("needs_check_worker"))
 
     def test_ten_tests_chosen_with_v18b_run_with_any_of_the_three(self):
-        """They are named one by one. A plan that runs all of a project's tests names none."""
+        """they're named one by one. a plan that runs all of a project's tests names none."""
         self.connect(V18B)
         value = self.start(30)
         named = [len(check["command"]) - 1 for check in value["plan"]["checks"] if check["command"][0] == "{ctest}"]
@@ -210,7 +211,7 @@ class WhoHasToUpdate(unittest.TestCase):
             self.assertEqual(shown["execution_scope"]["needs_check_worker"], asks, release or V20)
 
     def test_a_whole_check_runs_with_v19(self):
-        """From the plan to the saved result, with v19 connected and v19's own code writing the results."""
+        """from the plan to the saved result, with v19 connected and v19's own code writing the results."""
         self.connect(V19)
         value = self.start(11)
         journey.decide(

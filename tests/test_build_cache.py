@@ -1,4 +1,4 @@
-"""The build cache may save time, but it must never be mistaken for a fresh build or a test run."""
+"""the build cache can save time, but must never pass for a fresh build or a test run."""
 
 import tempfile
 import unittest

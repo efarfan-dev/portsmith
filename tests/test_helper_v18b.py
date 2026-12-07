@@ -1,4 +1,4 @@
-"""Exercise runtime placement, retained build evidence, and failure receipts without a runner."""
+"""runtime placement, kept build evidence and failure receipts, without a runner."""
 
 from io import BytesIO
 import json
@@ -216,8 +216,8 @@ class RuntimeAndEvidence(unittest.TestCase):
         self.assertEqual([step["name"] for step in report["response"]["stages"]], ["configure", "build"])
 
     def test_oversized_kept_evidence_has_an_authenticated_failure_receipt(self):
-        # Since v22 a build file the app does not need is left out and named instead (test_helper_v22), so the
-        # file that is too large is one a run must keep: the compile records the app reads.
+        # since v22 a build file the app doesn't need is left out and named instead (test_helper_v22), so the
+        # too-big file is one a run must keep: the compile records the app reads.
         report = self.guided_failure(
             scripted(
                 ["test-suite"],
@@ -236,7 +236,7 @@ class RuntimeAndEvidence(unittest.TestCase):
         binding = dict(self.binding, worker={"files": {name: wire.sha(raw) for name, raw in old_files.items()}})
         older = worker.protocol(binding)
         self.assertEqual(older.WORKER_RELEASE, V18)
-        # Its limits were the newest ones until v19 raised them. They must still be known, and be its own.
+        # its limits were the newest until v19 raised them. they must still be known, and be its own.
         self.assertIn(older.LIMITS, wire.EARLIER_LIMITS)
         self.assertEqual((older.LIMITS["source_bytes"], older.LIMITS["artifact_bytes"]), (4 * 1048576, 32 * 1048576))
         files = project()

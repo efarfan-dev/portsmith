@@ -1,4 +1,4 @@
-"""Reject provider replies that overstate or exceed the source and evidence selected."""
+"""refuse model replies that overstate or go past the source and evidence picked."""
 
 import unittest
 

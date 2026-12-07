@@ -1,9 +1,8 @@
-"""Serve the real Portsmith app with an Original / Upgraded switch.
+"""serve the real Portsmith app with an Original / Upgraded switch.
 
-Every request is relayed to the running Portsmith backend, so the app works
-exactly as usual. HTML pages get one extra stylesheet and two scripts from
-tests/design-previews/upgrade/. With the switch on Original, those files do nothing.
-Nothing in src/ is changed, and nothing leaves the loopback interface.
+every request goes on to the running Portsmith, so the app works as usual. HTML pages get one more
+stylesheet and two scripts from tests/design-previews/upgrade/; on Original those do nothing.
+nothing in src/ changes, and nothing leaves loopback.
 
     .venv/bin/python tests/design-previews/app_proxy.py --port 57075 --app 56934
 """
@@ -21,11 +20,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import serve  # noqa: E402  (speech rendering and the loopback checks)
 
-# The look is part of the app now. The relay reads the same files, for the "not running" page
-# and to tell an open page when one of them has changed.
+# the look is part of the app now. the relay reads the same files, for the "not running" page and to
+# tell an open page when one changed.
 UPGRADE = Path(__file__).resolve().parents[2] / "src" / "mission_control_next" / "frontend" / "look"
-# The overlay script blocks the first paint (blocking="render"), so a page is first shown
-# already dressed; that keeps page-to-page crossfades clean instead of popping pieces in late.
+# the overlay script blocks the first paint (blocking="render"), so a page shows up already dressed;
+# keeps page-to-page fades clean instead of pieces popping in late.
 INJECT = (
     b'<script src="/__up/flag.js"></script>'
     b'<link rel="stylesheet" href="/__up/wide.css?p=%s">'
@@ -38,21 +37,20 @@ WIDE = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
 _wide_cache = {}
 
-# The chat's weather is served by the app itself (/api/weather), which this relay passes through
-# like every other /api address.
+# the chat's weather comes from the app itself (/api/weather), passed through like any /api address.
 
 
-# Replays: how a run looked at an earlier point in its own history, for looking at states that
-# are otherwise gone (a failed check, a clang error) without running anything. The snapshots are
-# rebuilt from the run's recorded history into replays/<name>.json in the private data folder (never in git).
-# A page opened with ?replay=<name> gets that snapshot in place of the run's current state, and
-# its actions are refused here, so nothing can be triggered from a replay.
+# replays: how a run looked earlier in its own history, for looking at states that are otherwise gone
+# (a failed check, a clang error) without running anything. snapshots are rebuilt from the run's
+# history into replays/<name>.json in the private data folder (never in git). a page opened with
+# ?replay=<name> gets that snapshot instead of the run's current state, and its actions are refused
+# here, so a replay can't start anything.
 REPLAYS = serve.DEV_DATA / "replays"
 REPLAY = re.compile(r"[?&]replay=([a-z0-9-]{1,40})(?:&|$)")
 
 
 def replay(headers):
-    """The snapshot named by the page that made this request, or None."""
+    """the snapshot the page that sent this request asked for, or None."""
     found = REPLAY.search(headers.get("Referer") or "")
     if not found:
         return None
@@ -65,8 +63,8 @@ def replay(headers):
         return None
 
 
-# Shown when a page is opened while the app is not running. It tries again every four seconds, so
-# the real page appears by itself once the app is back.
+# shown when a page opens while the app isn't running. tries again every four seconds, so the real
+# page shows up by itself once the app's back.
 STOPPED = (
     b'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="4">'
     b'<meta name="viewport" content="width=device-width, initial-scale=1"><title>Portsmith is not running</title>'
@@ -87,7 +85,7 @@ PASS_RESPONSE = (
 
 
 class Handler(serve.Handler):
-    """Serve the visual previews alongside approved local Portsmith routes."""
+    """serve the previews alongside the allowed local Portsmith routes."""
 
     def _app(self, body=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.app_port, timeout=120)
@@ -100,7 +98,7 @@ class Handler(serve.Handler):
             response = connection.getresponse()
             data = response.read()
         except TimeoutError:
-            # The app is there but took longer than this relay waits. Say that, not "not running".
+            # the app's there but took longer than we wait. say that, not "not running".
             return self._send(
                 504,
                 json.dumps(
@@ -112,9 +110,8 @@ class Handler(serve.Handler):
                 "application/json; charset=utf-8",
             )
         except OSError:
-            # A page being opened gets a small page that says so and tries again by itself; data
-            # requests get the app's own JSON shape so the open page can show the sentence,
-            # rather than reporting an "unreadable" reply.
+            # a page being opened gets a small page saying so that retries by itself; data requests get the app's
+            # own JSON shape so the open page can show the sentence, not an "unreadable" reply.
             if (
                 self.command in ("GET", "HEAD")
                 and not self.path.startswith("/api/")
@@ -136,9 +133,8 @@ class Handler(serve.Handler):
         kind = response.getheader("Content-Type", "application/octet-stream")
         if kind.startswith("text/html") and b"<head>" in data:
             page = urllib.parse.quote(self.path.split("?", 1)[0], safe="/").encode()
-            # The app carries the look itself; the relay only marks the page as a preview, which
-            # switches on the preview-only extras (reload on change). An older build that does
-            # not carry the look still gets it added here.
+            # the app carries the look itself; the relay just marks the page as a preview, which turns on the
+            # preview-only extras (reload on change). an older build without the look still gets it added here.
             marker = b'<meta name="portsmith-preview" content="relay">'
             if b"/__up/upgrades.js" in data:
                 data = data.replace(b"<head>", b"<head>" + marker, 1)
@@ -159,9 +155,9 @@ class Handler(serve.Handler):
             connection.close()
 
     def _wide(self, page):
-        """The app's own wide-screen rules (its min-width:1280px blocks) for one page,
-        re-issued without the width condition so the side panel layout holds at any width.
-        Scoped to Upgraded and Clean; Original is untouched."""
+        """the app's own wide-screen rules (its min-width:1280px blocks) for one page, without the width
+        condition, so the side panel layout holds at any width. Upgraded and Clean only; Original untouched.
+        """
         key = (self.server.app_port, page)
         if key not in _wide_cache:
             out = []
@@ -184,7 +180,7 @@ class Handler(serve.Handler):
         return _wide_cache[key]
 
     def do_GET(self):
-        """Serve a preview asset or read-only app response to a trusted local request."""
+        """serve a preview file or a read-only app answer to a trusted local request."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -194,9 +190,8 @@ class Handler(serve.Handler):
                 return self._send(400, b"Bad page", "text/plain")
             return self._send(200, self._wide(page).encode(), "text/css; charset=utf-8")
         if path == "/api/library" and "fresh=1" in (self.headers.get("Referer") or ""):
-            # Preview only: a page opened with ?fresh=1 is shown as a first-time visitor would see
-            # it, with nothing saved, drafted or run. The request never reaches the app, and
-            # nothing in the workspace is touched.
+            # preview only: ?fresh=1 shows a page like a first-time visitor sees it, nothing saved, drafted or
+            # run. the request never reaches the app, and the workspace isn't touched.
             return self._send(200, b'{"projects": [], "drafts": [], "history": []}', "application/json")
         if path == "/api/journey":
             snapshot = replay(self.headers)
@@ -204,8 +199,8 @@ class Handler(serve.Handler):
             if snapshot and snapshot.get("id") == asked:
                 return self._send(200, json.dumps(snapshot).encode(), "application/json; charset=utf-8")
         if path == "/__up/stamp":
-            # The open page asks every few seconds whether the look's files changed. It used to
-            # download all three files each time (about 700 KB); this answers in a few bytes.
+            # the open page asks every few seconds whether the look's files changed. it used to download all three
+            # each time (about 700 KB); this answers in a few bytes.
             parts = []
             for name in ("upgrades.js", "upgrades.css", "chat3d.js"):
                 try:
@@ -229,7 +224,7 @@ class Handler(serve.Handler):
         self._app()
 
     def do_POST(self):
-        """Forward supported preview submissions to the appropriate local service."""
+        """pass supported preview posts on to the right local service."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -253,7 +248,7 @@ class Handler(serve.Handler):
 
 
 def main():
-    """Start the loopback proxy used to preview Portsmith designs."""
+    """start the loopback proxy for previewing Portsmith designs."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--port", type=int, default=57075)
     cli.add_argument("--app", type=int, default=56934, help="Port of the running Portsmith backend")

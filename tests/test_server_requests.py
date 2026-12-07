@@ -1,8 +1,8 @@
-"""What the local server answers, and what it refuses.
+"""what the local server answers, and what it refuses.
 
-Portsmith's server listens only on this computer, but any website open in the browser can still
-try to talk to it. These tests start a real server on a spare port, with an empty temporary
-workspace, and send it the requests a hostile page or a broken link would send.
+Portsmith's server only listens on this computer, but any website open in the browser can still try
+to talk to it. these self-tests start a real server on a spare port, with an empty temp workspace,
+and send it the requests a hostile page or a broken link would send.
 """
 
 import json
@@ -66,7 +66,7 @@ class ServerRequests(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, error.read(), error.headers
 
-    # ----- who may talk to the server -----
+    # ---- who can talk to the server ----
 
     def test_a_request_for_another_address_is_refused(self):
         self.assertEqual(self.send("/api/state", headers={"Host": "evil.example"})[0], 403)
@@ -95,7 +95,7 @@ class ServerRequests(unittest.TestCase):
                     self.send("/api/actions", method="POST", headers=key, body=json.dumps(payload).encode())[0], 400
                 )
 
-    # ----- what can be read -----
+    # ---- what can be read ----
 
     def test_page_files_outside_the_app_cannot_be_read(self):
         for where in (
@@ -130,7 +130,7 @@ class ServerRequests(unittest.TestCase):
                 for leak in (b"Traceback", b'File "', b"sqlite", b"/Users/", b"/home/"):
                     self.assertNotIn(leak, body)
 
-    # ----- requests that do not fit are refused before any work is done -----
+    # ---- requests that don't fit are refused before any work ----
 
     def test_a_link_that_is_missing_a_value_or_says_it_twice_is_refused(self):
         for label, where, query in (
@@ -179,7 +179,7 @@ class ServerRequests(unittest.TestCase):
                 model = api_requests._arguments_model(function)
                 self.assertNotIn("workspace", model.model_fields, "a request can never choose the storage folder")
 
-    # ----- translating a project before its check is no longer offered -----
+    # ---- translating a project before its check isn't offered anymore ----
 
     def test_the_source_can_no_longer_be_translated_before_a_check(self):
         """English is a reading view and a download option at the end; the check runs on the real code."""
@@ -194,7 +194,7 @@ class ServerRequests(unittest.TestCase):
                 self.assertEqual(self.send("/api/actions", method="POST", headers=key, body=body)[0], 400)
                 with self.assertRaises(SystemExit):
                     _parser().parse_args([gone, self.project])
-        # Translations accepted in the past can still be opened, and English reading copies still exist.
+        # translations accepted in the past can still be opened, and English reading copies still exist.
         self.assertIn("open-translation", operations())
         self.assertIn("english-source", operations())
 
@@ -214,7 +214,7 @@ class ServerRequests(unittest.TestCase):
             "exportLanguage", older_download, "the older screen's download no longer follows a switch elsewhere"
         )
 
-    # ----- how it answers -----
+    # ---- how it answers ----
 
     def test_errors_are_sentences_a_person_can_act_on(self):
         for where, query in (("/api/nothing-here", {}), ("/api/journey", {"id": "0" * 32}), ("/api/journey", {})):

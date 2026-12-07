@@ -1,12 +1,11 @@
-"""When the only difference between two outputs is how their lines end, the run says exactly that.
+"""when the only difference between two outputs is how their lines end, the run says exactly that.
 
-A real check of a program that prints "hello", from Linux to Windows, found "hello\\n" on Linux and
-"hello\\r\\n" on Windows: Windows adds a carriage return to every line a program prints in text
-mode. Portsmith compares outputs exactly and reports the check as different. That stays the
-verdict. What changes is that the run now says why, for the check concerned, instead of an
-unexplained "different".
+a real check of a program printing "hello", Linux to Windows, found "hello\\n" on Linux and
+"hello\\r\\n" on Windows: Windows adds a carriage return to every line a program prints in text mode.
+Portsmith compares outputs exactly and reports the check as different. that stays the verdict. what
+changes is the run now says why, for that check, instead of an unexplained "different".
 
-The remote runs are played by the stand-in GitHub (standin_github.py); nothing is built.
+remote runs are played by the stand-in GitHub (standin_github.py); nothing's built.
 """
 
 import importlib.util
@@ -27,7 +26,7 @@ from mission_control_next.workflow.guided import journey, journey_execution
 
 
 def program_row(expected, actual):
-    """One compared program check, as the comparison records it."""
+    """one compared program check, as the comparison records it."""
     fields = {k: actual[k] == expected[k] for k in ("stdout", "stderr", "exit_code")}
     return dict(
         name="input_1",
@@ -43,7 +42,7 @@ def output(stdout, stderr="", exit_code=0):
 
 
 class OnlyLineEndings(unittest.TestCase):
-    """Which compared checks differ in their line endings and in nothing else."""
+    """which compared checks differ in their line endings and nothing else."""
 
     def check(self, expected, actual, different=("input_1",)):
         target = dict(
@@ -110,7 +109,7 @@ class LineEndingsInARun(unittest.TestCase):
         )
         self.run_id = started["root"]["id"]
         self.client = github.StandInGitHub(self.workspace, binding, github.tests(TEST_NAMES))
-        # One input check that runs the program itself, the kind of check a "hello" program has.
+        # one input check that runs the program itself, the kind a "hello" program has.
         self.decide("baseline_generate", options={})
         self.decide("baseline_capture", options={"inspect_only": True})
 

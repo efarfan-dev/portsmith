@@ -1,18 +1,18 @@
-"""Comparison rules v9: valgrind's own lines are not compared, but for its count of errors.
+"""comparison rules v9: valgrind's own lines aren't compared, except its count of errors.
 
-On 6 December 2026 build helper v30 installed valgrind on both machines of a real check for the first time:
-xml.c, from Linux x64 to Linux ARM64. All six tests ran and passed on both, two of them under valgrind. The
-check stopped all the same. A test run under valgrind prints valgrind's own report beside what the program
-prints, and that report names the machine: the process, the kernel, the processor, the folders its libraries
-are in. The two machines printed 121 and 74 such lines, and one line of the program's own, which was the same.
+on 6 Dec 2026 build helper v30 installed valgrind on both machines of a real check for the first
+time: xml.c, Linux x64 to Linux ARM64. all six tests ran and passed on both, two under valgrind. the
+check stopped anyway. a test run under valgrind prints valgrind's own report beside what the program
+prints, and that report names the machine: the process, kernel, CPU, and the folders its libraries
+are in. the two machines printed 121 and 74 such lines, and one line of the program's own, which
+was the same.
 
-Under v9, for a test that CTest ran, valgrind's own lines are set aside. One of them is still compared: its
-count of errors, which must be the same on both machines. What the program itself prints is compared as it
-always was.
+under v9, for a test CTest ran, valgrind's own lines are set aside. one is still compared: its count
+of errors, which has to match on both machines. what the program itself prints is compared like always.
 
-These self-tests hold v9 to that and try to get more past it: a program's own line that differs, counts that
-differ, a report with no count, a report on one machine only, a line that only looks like valgrind's, a test
-CTest did not run, and a result made under the rules before.
+these self-tests hold v9 to that and try to get more past it: a program line that differs, counts
+that differ, a report with no count, a report on one machine only, a line that only looks like
+valgrind's, a test CTest didn't run, and a result made under the old rules.
 """
 
 import importlib.util
@@ -34,7 +34,7 @@ ERRORS = "ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)"
 
 
 def on_x64(program="parsed 3 documents\n", errors=ERRORS, pid=2737):
-    """What a test under valgrind printed on Linux x64, as xml.c's did (shortened)."""
+    """what a test under valgrind printed on Linux x64, like xml.c's did (shortened)."""
     return (
         "=={p}== Memcheck, a memory error detector\n"
         "=={p}== Using Valgrind-3.22.0-bd4db67b1d-20231031 and LibVEX; rerun with -h for copyright info\n"
@@ -60,7 +60,7 @@ def on_x64(program="parsed 3 documents\n", errors=ERRORS, pid=2737):
 
 
 def on_arm(program="parsed 3 documents\n", errors=ERRORS, pid=2858):
-    """The same test on Linux ARM64: fewer lines, another process, kernel, processor and folders."""
+    """the same test on Linux ARM64: fewer lines, another process, kernel, CPU and folders."""
     return (
         "=={p}== Memcheck, a memory error detector\n"
         "=={p}== Using Valgrind-3.22.0-bd4db67b1d-20231031 and LibVEX; rerun with -h for copyright info\n"
@@ -114,7 +114,7 @@ class TheRules(unittest.TestCase):
     def test_what_the_program_itself_prints_is_still_compared(self):
         proof = compared({"memcheck": (on_x64("parsed 3 documents\n"), on_arm("parsed 2 documents\n"))})
         self.assertEqual(proof["different"], ["memcheck"])
-        # And the line that is shown is the program's, not valgrind's first line with another process in it.
+        # and the line shown is the program's, not valgrind's first line with another process in it.
         self.assertEqual(proof["numbers_only"], {"memcheck": [["parsed 3 documents", "parsed 2 documents"]]})
         self.assertEqual(proof["valgrind_lines"], ["memcheck"], "valgrind's lines were set aside to find it")
         before = compared({"memcheck": (on_x64("parsed 3 documents\n"), on_arm("parsed 2 documents\n"))}, rules=V8)
@@ -173,8 +173,9 @@ class TheRules(unittest.TestCase):
         self.assertEqual(outcomes._apart_from_valgrind(""), ([], 0, []))
 
     def test_a_report_on_the_other_stream_is_set_aside_as_well(self):
-        """CTest gives what a test printed as one text. A check that runs a program itself keeps the two
-        streams apart, and valgrind writes to the second."""
+        """CTest gives what a test printed as one text. a check that runs a program itself keeps the two
+        streams apart, and valgrind writes to the second.
+        """
         left = {"memcheck": ("parsed 3 documents\n", on_x64(""), 0)}
         right = {"memcheck": ("parsed 3 documents\n", on_arm(""), 0)}
         proof = outcomes.compare_outputs(left, right, ["memcheck"], rules=V9, by_ctest={"memcheck"})
@@ -184,7 +185,7 @@ class TheRules(unittest.TestCase):
         self.assertEqual(proof["different"], ["memcheck"], "the first stream is the program's, and differs")
 
     def test_two_counts_in_one_report_are_both_compared(self):
-        """A test that runs two programs under valgrind prints two reports."""
+        """a test that runs two programs under valgrind prints two reports."""
         twice_a, twice_b = on_x64() + on_x64(pid=2740), on_arm() + on_arm(pid=2861)
         self.assertEqual(compared({"memcheck": (twice_a, twice_b)})["valgrind_lines"], ["memcheck"])
         found = "ERROR SUMMARY: 1 errors from 1 contexts (suppressed: 0 from 0)"
@@ -194,7 +195,7 @@ class TheRules(unittest.TestCase):
         self.assertEqual(once["different"], ["memcheck"], "one report against two")
 
     def test_with_google_tests_times_and_the_build_folder_in_the_programs_own_lines(self):
-        """The rules before are applied after it, to lines that are back in step."""
+        """the old rules are applied after it, to lines that are back in step."""
         a = on_x64("[       OK ] a.b (12 ms)\nread /tmp/mission-control-project/source/t.c\n")
         b = on_arm("[       OK ] a.b (31 ms)\nread /tmp/mission-control-project/source/t.c\n")
         proof = compared({"memcheck": (a, b)}, folders=["/tmp/mission-control-project"] * 2)
@@ -226,8 +227,8 @@ class TheRules(unittest.TestCase):
         self.assertTrue(said(dict(valgrind_lines=["a", "b", "c"])).startswith("a and 2 more ran under valgrind, "))
 
 
-# The page's own code for the rows of the Checks view, run by node as test_build_folder runs it, with the
-# note about valgrind's report beside each row that has one.
+# the page's own code for the rows of the Checks view, run by node like test_build_folder runs it,
+# with the note about valgrind's report beside each row that has one.
 ROWS = folder.ROWS.replace(
     "suffix: Boolean(row.programSuffix),",
     "suffix: Boolean(row.programSuffix), valgrind: row.valgrindLines ? page.valgrindLinesNote(row) : null,",
@@ -248,8 +249,9 @@ def rows(value):
 
 
 def under_valgrind(counts=None, program=None):
-    """Every test passes on both machines and prints valgrind's report with it, as each machine writes it.
-    `counts` and `program` give, by processor, another count of errors or another line of the program's own."""
+    """every test passes on both machines and prints valgrind's report with it, as each machine writes it.
+    `counts` and `program` give, by CPU, another error count or another program line.
+    """
 
     def played(argv, step, plan):
         outcome = folder.PASSING(argv, step, plan)
@@ -277,7 +279,7 @@ def under_valgrind(counts=None, program=None):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheckWithTestsUnderValgrind(unittest.TestCase):
-    """From Linux x64 to Linux ARM64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Linux ARM64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start

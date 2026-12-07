@@ -1,10 +1,10 @@
-"""A Makefile's own rules, read for the program and the files it needs; and tests that build another project.
+"""a Makefile's own rules, read for the program and the files it needs; and tests that build another project.
 
-picohttpparser's Makefile builds its test program with `$(CC) -o $@ ...`, which names no program in the
-text, and needs picotest/picotest.c from a git submodule that GitHub's Download ZIP leaves out. fmt has
-five tests that each configure and build a separate CMake project (ctest --build-and-test); on
-2 December four of them failed on GitHub before anything was compared. Everything here is read as text:
-no Makefile or build is run.
+picohttpparser's Makefile builds its test program with `$(CC) -o $@ ...`, which names no program in
+the text, and needs picotest/picotest.c from a git submodule GitHub's Download ZIP leaves out. fmt has
+five tests that each configure and build a separate CMake project (ctest --build-and-test); on 2 Dec
+four of them failed on GitHub before anything was compared. it's all read as text: no Makefile or
+build is run.
 """
 
 import tempfile
@@ -51,7 +51,7 @@ def plan(files, **more):
 
 
 def said(proposal):
-    """The sentences a plan's notes show its reviewer (a plan with none has no notes at all)."""
+    """the sentences a plan's notes show its reviewer (a plan with none has no notes at all)."""
     return proposal.get("notes", [])
 
 
@@ -82,9 +82,9 @@ class TheRulesOfAMakefile(unittest.TestCase):
         self.assertEqual(planner.make_files_missing(SOURCES, rules, "test-bin"), [])
         without = {name: raw for name, raw in SOURCES.items() if name != "vendor/check.c"}
         self.assertEqual(planner.make_files_missing(without, rules, "test-bin"), ["vendor/check.c"])
-        # A target that is another rule, or a name made of a variable, is not a file to upload.
+        # a target that's another rule, or a name made of a variable, isn't a file to upload.
         self.assertEqual(planner.make_files_missing({}, planner.make_rules("p: lib $(OBJ)\nlib:\n"), "p"), [])
-        # A file another rule makes, such as a generated header, is not one to upload either.
+        # a file another rule makes, like a generated header, isn't one to upload either.
         made = planner.make_rules("p: gen.h main.c\ngen.h:\n\tpython3 gen.py > gen.h\n")
         self.assertEqual(planner.make_files_missing({"main.c": b""}, made, "p"), [])
 
@@ -156,8 +156,9 @@ add_test(test_fuzzer ${CMAKE_CURRENT_BINARY_DIR}/fuzzer -dict=fuzzer.dict -max_t
 
 
 class TestsThatFuzz(unittest.TestCase):
-    """yyjson's test_fuzzer, on 3 December the one test its plan could name: libFuzzer made up inputs for
-    up to 300 seconds and the check ran out of time. Such a test is never the same twice."""
+    """yyjson's test_fuzzer, on 3 Dec the one test its plan could name: libFuzzer made up inputs for up to
+    300 seconds and the check ran out of time. such a test is never the same twice.
+    """
 
     def plan(self, build):
         files = {"CMakeLists.txt": build.encode(), "fuzz.c": b"int LLVMFuzzerTestOneInput(void) { return 0; }\n", **KIT}

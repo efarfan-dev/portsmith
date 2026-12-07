@@ -20,7 +20,7 @@ LOOK_FILES = (
 
 
 def look_stylesheets():
-    """Follow the look's public stylesheet entry point in cascade order."""
+    """follow the look's public stylesheet entry in cascade order."""
     entry = ROOT / "look" / "upgrades.css"
     imports = re.findall(r'^@import "([a-z-]+\.css)";', entry.read_text(), flags=re.M)
     return [entry, *(entry.parent / name for name in imports)]
@@ -110,7 +110,7 @@ class Look(unittest.TestCase):
         self.assertNotIn('dataset.style === "clean"', (ROOT / "look" / "upgrades.js").read_text())
 
     def test_the_leftover_not_clean_qualifier_does_not_spread(self):
-        """44 rules keep it so they still beat an older rule; it must only ever go down from there."""
+        """44 rules keep it so they still beat an older rule; it can only go down from there."""
         sheet = re.sub(r"/\*.*?\*/", "", "\n".join(sheet.read_text() for sheet in look_stylesheets()), flags=re.S)
         self.assertLessEqual(sheet.count(':not([data-style="clean"])'), 45)
 
@@ -125,7 +125,7 @@ class Look(unittest.TestCase):
 
 
 class Opening(unittest.TestCase):
-    """The short opening must never get in the way of the page it opens."""
+    """the short opening must never get in the way of the page it opens."""
 
     BOXES = ("reveal", "glass", "shine")
 
@@ -134,7 +134,7 @@ class Opening(unittest.TestCase):
         self.styles = (ROOT / "look" / "look-opening.css").read_text(encoding="utf-8")
 
     def body_of(self, name):
-        """One function's own lines, from its opening line to the brace at the same indent."""
+        """one function's own lines, from its first line to the brace at the same indent."""
         found = re.search(r"^( +)function %s\([^)]*\) \{\n(.*?)^\1\}" % name, self.script, re.S | re.M)
         self.assertIsNotNone(found, name)
         return found.group(2)
@@ -161,8 +161,9 @@ class Opening(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?<!function )\bplay\(\)", self.script)), 1)
 
     def test_the_pages_own_clicks_never_skip_it_and_are_never_stopped(self):
-        """New check clicks its own controls while it loads, to fill in the Start here list. The first
-        version of the opening took those for a person skipping it, and stopped them."""
+        """New check clicks its own controls while loading, to fill in the Start here list. the first version
+        of the opening took those for a person skipping it, and stopped them.
+        """
         for name in ("skip", "key", "keyUp"):
             first = self.body_of(name).strip().splitlines()[0]
             self.assertRegex(first, r"^if \(!event\.isTrusted( \|\| [^)]*)?\) return;$", name)
@@ -182,7 +183,7 @@ class Opening(unittest.TestCase):
                 self.assertRegex(line, r"\btry \{", "a browser that blocks storage must still open the page")
 
     def test_the_dark_stays_still_while_its_soft_edge_moves(self):
-        """Two moves cancel out, so both need the same timing, and the widths need to agree."""
+        """two moves cancel out, so both need the same timing, and the widths have to agree."""
         moves = re.findall(
             r'move\((back|dark), \{transform: \["none", "translateX\((-?\d+)%\)"\]\}, (\d+, \d+, \w+)\)', self.script
         )
@@ -196,7 +197,7 @@ class Opening(unittest.TestCase):
         self.assertLessEqual(moved[0], -back, "all of it must leave the screen")
 
     def test_nothing_bright_reaches_the_edge_of_the_ps_box(self):
-        """A thin bright line used to show for a frame or two at the edges of the P's box."""
+        """a thin bright line used to show for a frame or two at the edges of the P's box."""
         rule = {name: re.search(r"^\.opening-%s \{[^}]*\}" % name, self.styles, re.M).group(0) for name in self.BOXES}
         self.assertRegex(rule["reveal"], r"\binset: -\d+%;", "the box must be larger than the P")
         kept_off = re.search(r"\bpadding: ([\d.]+)% ([\d.]+)%; background-clip: content-box !important;", rule["glass"])
@@ -206,10 +207,10 @@ class Opening(unittest.TestCase):
 
 
 class NoStyleWaitsForANameNothingUses(unittest.TestCase):
-    """A style rule that needs a class or id no page or script ever sets can never apply.
+    """a style rule needing a class or id no page or script ever sets can never apply.
 
-    484 such rules were removed. This keeps them from coming back: when a class is deleted from a
-    page or script, the rules written for it must go too.
+    484 such rules were removed. this keeps them from coming back: when a class goes from a page or
+    script, the rules written for it have to go too.
     """
 
     @classmethod
@@ -222,7 +223,7 @@ class NoStyleWaitsForANameNothingUses(unittest.TestCase):
         ]
         written = "\n".join(p.read_text(errors="replace") for p in texts if p.is_file())
         cls.words = set(re.findall(r"[A-Za-z0-9_-]+", written))
-        # pieces of names that scripts glue together:  "stage-" + x   `stage-${x}`   x + "-open"
+        # bits of names scripts glue together:  "stage-" + x   `stage-${x}`   x + "-open"
         cls.starts = set(re.findall(r"([A-Za-z][A-Za-z0-9_-]*-)(?:[\"'`]\s*\+|\$\{)", written))
         cls.ends = set(re.findall(r"(?:\+\s*[\"'`]|\})(-[A-Za-z0-9_-]+)", written))
 
@@ -230,9 +231,9 @@ class NoStyleWaitsForANameNothingUses(unittest.TestCase):
         return name in self.words or name.startswith(tuple(self.starts)) or name.endswith(tuple(self.ends))
 
     def unused_names(self, selector):
-        """Class and id names this selector's own elements must carry that nothing ever sets."""
+        """class and id names this selector's own elements must carry that nothing ever sets."""
         plain, depth = "", 0
-        for piece in re.split(r"(:[a-z-]+\(|\(|\))", selector):  # leave out what is inside :not(...), :is(...)
+        for piece in re.split(r"(:[a-z-]+\(|\(|\))", selector):  # leave out what's inside :not(...), :is(...)
             if piece.endswith("("):
                 depth += 1
             elif piece == ")":

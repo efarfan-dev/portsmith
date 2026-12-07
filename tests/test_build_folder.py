@@ -1,18 +1,19 @@
-"""The name of the folder the build helper works in is not compared, and nothing else is let through with it.
+"""the name of the folder the build helper works in isn't compared, and nothing else gets through with it.
 
-On 4 December 2026 cJSON was checked from Linux x64 to Windows x64 with build helper v26, and all 22 of its
-tests ran and passed on Windows for the first time. The check still stopped. 21 tests counted as different,
-and the only difference in what they printed was the name of their own source file: it begins
-"/tmp/mission-control-project/source/" on Linux and "C:\\mission-control-project\\source\\" on Windows. Those
-folders are ours. The project did not choose them, and a person who builds it somewhere else gets another.
+on 4 Dec 2026 cJSON was checked from Linux x64 to Windows x64 with helper v26, and all 22 tests ran
+and passed on Windows for the first time. the check still stopped: 21 tests counted as different,
+and the only difference in what they printed was the name of their own source file. it starts
+"/tmp/mission-control-project/source/" on Linux and "C:\\mission-control-project\\source\\" on
+Windows. those folders are ours. the project didn't pick them, and someone building it elsewhere
+gets another.
 
-Under comparison rules v7 how that folder is named in a line is not compared, nor is "\\" for "/" in the
-file name that follows it on Windows, for a test that CTest ran. These self-tests try to get more left out
-than that: another file, another line number, an .exe, another folder that only looks like ours, a folder
-on one machine only, a word a program prints where the folder would be, a line more, a program that CTest
-did not run. They also hold a result made under the earlier rules to what it said.
+under comparison rules v7, how that folder is named in a line isn't compared, nor "\\" for "/" in
+the file name after it on Windows, for a test CTest ran. these self-tests try to get more left out
+than that: another file, another line number, an .exe, a folder that only looks like ours, a folder
+on one machine only, a word a program prints where the folder would be, an extra line, a program
+CTest didn't run. they also hold a result made under the earlier rules to what it said.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -42,7 +43,7 @@ LINUX, WINDOWS, MAC = (
     "C:/mission-control-project",
     "/private/tmp/mission-control-project",
 )
-# What one of cJSON's tests printed on each machine in the real run, shortened.
+# what one of cJSON's tests printed on each machine in the real run, shortened.
 ON_LINUX = (
     "/tmp/mission-control-project/source/tests/parse_examples.c:283:file_test1_should_be_parsed_and_printed:PASS\n"
     "/tmp/mission-control-project/source/tests/parse_examples.c:288:file_test6_should_not_be_parsed:PASS\n"
@@ -58,7 +59,7 @@ ONE = "/tmp/mission-control-project/source/a.c:7:name:PASS\n"
 
 
 def compared(pairs, *, rules=V7, folders=(LINUX, WINDOWS), by_ctest=None, again=None, codes=(0, 0), errors=("", "")):
-    """The comparison of what each check printed on the original and on the target, as the app makes it."""
+    """how each check's output on the original and the target compare, as the app works it out."""
     left = {name: (before, errors[0], codes[0]) for name, (before, _) in pairs.items()}
     right = {name: (after, errors[1], codes[1]) for name, (_, after) in pairs.items()}
     second = {name: (text, errors[0], codes[0]) for name, text in (again or {}).items()} or None
@@ -117,8 +118,8 @@ class OnlyTheFoldersName(unittest.TestCase):
             (ONE, "C:\\mission-control-project\\source\\A.c:7:name:PASS\n"),  # another letter case in the name
             (ONE, "C:\\mission-control-project\\sources\\a.c:7:name:PASS\n"),  # another folder inside ours
             (ONE, "C:\\mission-control-project\\a.c:7:name:PASS\n"),
-            (ONE, "C:\\mission-control-project\\source\\a.c\\:7:name:PASS\n"),  # a slash more
-            # The name ends at the colon. A slash after it follows no folder of ours and is compared as printed.
+            (ONE, "C:\\mission-control-project\\source\\a.c\\:7:name:PASS\n"),  # an extra slash
+            # the name ends at the colon. a slash after it follows no folder of ours and is compared as printed.
             (
                 "/tmp/mission-control-project/source/a.c:7:tests/x\n",
                 "C:\\mission-control-project\\source\\a.c:7:tests\\x\n",
@@ -173,7 +174,7 @@ class OnlyTheFoldersName(unittest.TestCase):
                 self.assertEqual(compared({"t": (before, after)})["different"], ["t"])
 
     def test_a_word_a_program_prints_is_never_taken_for_the_folder(self):
-        """Nothing is written in the folder's place, so a program that prints such a word is compared whole."""
+        """nothing's written in the folder's place, so a program that prints such a word is compared whole."""
         for word in ("{workspace}", "{folder}", "<folder>", ""):
             with self.subTest(word):
                 proof = compared({"t": (word + "/source/a.c:7\n", "C:\\mission-control-project\\source\\a.c:7\n")})
@@ -182,7 +183,7 @@ class OnlyTheFoldersName(unittest.TestCase):
                 self.assertEqual(proof["different"], ["t"])
 
     def test_on_the_other_systems_a_backslash_is_part_of_a_name(self):
-        """Only Windows reads "\\" as "/". A Linux file may really be named with one."""
+        """only Windows reads "\\" as "/". a Linux file can really have one in its name."""
         proof = compared(
             {"t": ("/tmp/mission-control-project/source\\a.c\n", "C:\\mission-control-project\\source\\a.c\n")}
         )
@@ -194,7 +195,7 @@ class OnlyTheFoldersName(unittest.TestCase):
         self.assertEqual(both_posix["different"], ["t"])
 
     def test_the_name_ends_at_a_character_no_windows_file_name_can_hold(self):
-        """What follows such a character follows no folder of ours: a slash there is compared as it was printed."""
+        """what follows such a character follows no folder of ours: a slash there is compared as printed."""
         for end in ':*?"<>|':
             with self.subTest(end):
                 before = "/tmp/mission-control-project/source/a.c%sb/c\n" % end
@@ -204,7 +205,7 @@ class OnlyTheFoldersName(unittest.TestCase):
                 self.assertEqual((same["different"], same["source_folder"]), ([], ["t"]))
 
     def test_a_name_with_a_space_in_it_ends_at_the_space(self):
-        """Said, not hidden: what follows the space is compared as it was printed, so such a line still differs."""
+        """said, not hidden: what follows the space is compared as printed, so such a line still differs."""
         proof = compared(
             {
                 "t": (
@@ -225,7 +226,7 @@ class OnlyTheFoldersName(unittest.TestCase):
         self.assertEqual((same_after["different"], same_after["source_folder"]), ([], ["t"]))
 
     def test_another_line_that_differs_is_shown_as_it_was_printed(self):
-        """The folder is read past; the answer beside it is not, and the lines shown are the real ones."""
+        """the folder is read past; the answer beside it isn't, and the lines shown are the real ones."""
         proof = compared({"t": (ON_LINUX + "sum 19\n", ON_WINDOWS + "sum 20\n")})
         self.assertEqual(proof["different"], ["t"])
         self.assertEqual(proof["numbers_only"]["t"], [["sum 19", "sum 20"]], "not a line that names the folder")
@@ -247,7 +248,7 @@ class OnlyTheFoldersName(unittest.TestCase):
         self.assertEqual(proof["different"], ["t"])
 
     def test_a_program_that_ctest_did_not_run_is_compared_whole(self):
-        """The build helper compares such a program's output too, and it has no rule for this folder."""
+        """the build helper compares such a program's output too, and has no rule for this folder."""
         proof = compared({"program": (ON_LINUX, ON_WINDOWS)}, by_ctest=set())
         self.assertEqual(proof["different"], ["program"])
         self.assertNotIn("source_folder", proof)
@@ -265,7 +266,7 @@ class OnlyTheFoldersName(unittest.TestCase):
 
 class WhichFolders(unittest.TestCase):
     def test_a_folder_we_do_not_know_is_not_read_past(self):
-        """An original from a capture kit ran in a folder of its owner's; a first helper's request names none."""
+        """an original from a capture kit ran in a folder of its owner's; a first helper's request names none."""
         for folders in (
             None,
             (None, WINDOWS),
@@ -321,7 +322,7 @@ class WhichFolders(unittest.TestCase):
         self.assertNotIn("source_folder", proof)
 
     def test_two_windows_machines(self):
-        """Windows x64 to Windows ARM64: one folder, which a program may write in more than one way."""
+        """Windows x64 to Windows ARM64: one folder, which a program can write more than one way."""
         proof = compared(
             {"t": ("C:\\mission-control-project\\source\\a.c:7\n", "c:/mission-control-project/source/a.c:7\n")},
             folders=(WINDOWS, WINDOWS),
@@ -366,7 +367,7 @@ class WhichFolders(unittest.TestCase):
 
 
 class BesideTheOtherRules(unittest.TestCase):
-    """v7 keeps what v5 and v6 do, in the same check and in the same line."""
+    """v7 keeps what v5 and v6 do, in the same check and the same line."""
 
     def test_google_tests_times_beside_the_folder(self):
         proof = compared({"t": (ON_LINUX + times.X64, ON_WINDOWS + times.ARM64)})
@@ -374,7 +375,7 @@ class BesideTheOtherRules(unittest.TestCase):
         self.assertEqual((proof["source_folder"], proof["test_times"]), (["t"], ["t"]))
 
     def test_a_line_that_holds_both(self):
-        """A test named for a file it was given, as Google Test names one with a parameter."""
+        """a test named for a file it was given, like Google Test names one with a parameter."""
         before = '[       OK ] Files/Parse.Works/"/tmp/mission-control-project/source/data/a.json" (3 ms)\n'
         after = '[       OK ] Files/Parse.Works/"C:\\mission-control-project\\source\\data\\a.json" (14 ms)\n'
         proof = compared({"t": (before, after)})
@@ -397,8 +398,9 @@ class BesideTheOtherRules(unittest.TestCase):
 
 class EarlierResultsReadAsTheyDid(unittest.TestCase):
     def test_new_results_are_made_under_rules_that_read_past_the_folder_as_v7_does(self):
-        """This said new results are made under v7. v8 is v7 with one thing more (test_helper_v28: a byte kept
-        as its number is not a number). For these lines it says what v7 says."""
+        """this said new results are made under v7. v8 is v7 plus one thing (test_helper_v28: a byte kept as
+        its number isn't a number). for these lines it says what v7 says.
+        """
         self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for pairs in ({"t": (ON_LINUX, ON_WINDOWS)}, {"t": (ONE, ONE.replace(":7:", ":8:"))}, {"t": (ONE, ONE)}):
             with self.subTest(list(pairs)):
@@ -431,7 +433,7 @@ class EarlierResultsReadAsTheyDid(unittest.TestCase):
                 self.assertEqual(compared(pairs, again=again, folders=None), before | {"rules": V7})
 
     def test_from_the_records_of_a_run(self):
-        """Read as the app reads a saved run: the tests CTest ran are found in the target's own record."""
+        """read like the app reads a saved run: the tests CTest ran are found in the target's own record."""
         original = [
             dict(name="suite", phase="check", ctest_junit=junit({"parse": ON_LINUX, "print": "ok\n"})),
             dict(name="suite-again", phase="repeat", ctest_junit=junit({"parse": ON_LINUX, "print": "ok\n"})),
@@ -487,7 +489,7 @@ class EarlierResultsReadAsTheyDid(unittest.TestCase):
 
 
 def said(plan, name):
-    """What a test prints on each machine: the full name of its own source file with its result, as cJSON's do."""
+    """what a test prints on each machine: the full name of its own source file and its result, like cJSON's."""
     folder = plan["runner"]["workspace"]
     if plan["platform"]["os"] == "windows":
         return folder.replace("/", "\\") + "\\source\\tests\\%s.c:283:it_parses:PASS\nOK\n" % name
@@ -495,7 +497,7 @@ def said(plan, name):
 
 
 def names_its_source(argv, step, plan):
-    """Every test passes on both machines and names its own source file."""
+    """every test passes on both machines and names its own source file."""
     outcome = PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         for name in TEST_NAMES:
@@ -517,7 +519,7 @@ def a_wrong_answer_too(argv, step, plan):
 
 
 def with_exe(script):
-    """`script`, with each test's own program listed by CTest, so with .exe at its end on Windows."""
+    """`script`, with each test's own program listed by CTest, so with .exe at the end on Windows."""
 
     def played(argv, step, plan):
         if step["phase"] == "inventory":
@@ -527,7 +529,7 @@ def with_exe(script):
             return github.Outcome(stdout=json.dumps({"kind": "ctestInfo", "tests": tests}).encode())
         outcome = script(argv, step, plan)
         if step["phase"] == "build" and step["name"].endswith("build"):
-            # The build leaves each test's own program where CTest lists it.
+            # the build leaves each test's program where CTest lists it.
             outcome.executables = [
                 plan["runner"]["config"]["build"]["executable"],
                 *("tests/" + name for name in TEST_NAMES),
@@ -538,14 +540,14 @@ def with_exe(script):
 
 
 def prints_the_same(argv, step, plan):
-    """Every test passes and prints the same on both machines."""
+    """every test passes and prints the same on both machines."""
     outcome = PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         outcome.junit = outcome.junit.replace('status="run">', 'status="run"><system-out>ok\n</system-out>')
     return outcome
 
 
-# As cJSON on Windows: the tests name their source, and CTest lists each test's own program with .exe.
+# like cJSON on Windows: tests name their source, and CTest lists each test's program with .exe.
 with_exe_on_its_test_programs = with_exe(names_its_source)
 PASSING = github.tests(TEST_NAMES)
 
@@ -556,7 +558,7 @@ PASSING = github.tests(TEST_NAMES)
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -605,7 +607,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(value["state"]["stage"], "attention")
 
     def test_the_same_check_under_the_rules_before_stopped_on_the_folder(self):
-        """So the first self-test here can fail: this is what the real cJSON run did."""
+        """so the first self-test here can fail: this is what the real cJSON run did."""
         with patch.object(outcomes, "OUTPUT_RULES", V6):
             value = self.start("windows-x64", names_its_source)
         target = self.target(value)["document"]
@@ -613,13 +615,13 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(target["output_comparison"]["rules"], V6)
         self.assertEqual(sorted(target["output_comparison"]["different"]), sorted(TEST_NAMES))
         self.assertNotIn("folders", target["output_comparison"])
-        # Read again now, it says what it said: the rules it was made under are saved with it.
+        # read again now, it says what it said: the rules it was made under are saved with it.
         again = self.target(self.status())["document"]["output_comparison"]
         self.assertEqual(again, target["output_comparison"])
         self.assertNotIn("acceptable_difference", self.status())
 
     def test_what_cjson_met_after_that_is_one_thing_a_person_may_accept(self):
-        """The folder is read past. What is left is the .exe on the test programs, which a person may accept."""
+        """the folder is read past. what's left is the .exe on the test programs, which a person can accept."""
         value = self.start("windows-x64", with_exe_on_its_test_programs)
         target = self.target(value)
         self.assertFalse(target["document"]["passed"], "the list of tests differs, and that is still the verdict")
@@ -640,7 +642,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertIn(journey.ACCEPTABLE["program_suffix"], outcome["detail"])
 
     def test_under_the_rules_before_nothing_could_be_accepted_there(self):
-        """Two kinds of difference at once: what the real cJSON run stopped on."""
+        """two kinds of difference at once: what the real cJSON run stopped on."""
         with patch.object(outcomes, "OUTPUT_RULES", V6):
             value = self.start("windows-x64", with_exe_on_its_test_programs)
         self.assertEqual(value["state"]["stage"], "attention")
@@ -689,9 +691,10 @@ console.log(JSON.stringify(rows.map(row => ({
 
 
 def rows(value):
-    """What the Checks view makes of a check: each row's state, the words beside its name, and its notes.
+    """what the Checks view makes of a check: each row's state, the words by its name, and its notes.
 
-    The page's own code is run by node on what the page is sent. Nothing is drawn."""
+    the page's own code is run by node on what the page is sent. nothing's drawn.
+    """
     sent = json.dumps(external(value))
     done = subprocess.run(
         ["node", "--input-type=module", "-e", ROWS, CHECKS_VIEW.as_uri()],
@@ -712,7 +715,7 @@ def rows(value):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class WhatThePageSays(unittest.TestCase):
-    """The Checks view, for the same whole checks: each check says why it reads as it does."""
+    """the Checks view for the same whole checks: each check says why it reads as it does."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -760,7 +763,7 @@ class WhatThePageSays(unittest.TestCase):
                 self.assertEqual(value["state"]["stage"], "complete")
 
     def test_a_check_that_did_not_record_why_says_only_that_it_is_different(self):
-        """Under the rules before, the run had two kinds of difference and recorded neither as the only one."""
+        """under the old rules the run had two kinds of difference and recorded neither as the only one."""
         with patch.object(outcomes, "OUTPUT_RULES", V6):
             value = self.start("windows-x64", with_exe_on_its_test_programs)
         for name, row in rows(value).items():
@@ -777,8 +780,9 @@ class WhatThePageSays(unittest.TestCase):
                 )
 
     def test_a_check_saved_before_the_exe_was_recorded_reads_as_it_did(self):
-        """The run itself records that the .exe is all that differs. A check saved before runs did has no such
-        record, and the page says of it what it always said."""
+        """the run itself records that the .exe is all that differs. a check saved before runs did that has no
+        such record, and the page says what it always said.
+        """
         value = self.start("windows-x64", with_exe(prints_the_same))
         self.assertIn("program_suffix", value)
         for name, row in rows(value).items():
@@ -796,7 +800,7 @@ class WhatThePageSays(unittest.TestCase):
                 self.assertEqual((row["status"], row["words"], row["suffix"]), ("different", None, False))
 
     def test_a_check_whose_output_was_not_recorded_is_not_called_matched(self):
-        """As it was: whether each test passed was compared, what it printed could not be."""
+        """as it was: whether each test passed was compared, what it printed couldn't be."""
         for name, row in rows(self.start("windows-x64", PASSING)).items():
             with self.subTest(name):
                 self.assertEqual((row["status"], row["words"], row["folder"]), ("open", None, None))

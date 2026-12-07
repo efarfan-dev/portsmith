@@ -1,19 +1,20 @@
-"""Build helper v31: a project can be built and tested for 32-bit x86 Linux.
+"""build helper v31: a project can be built and tested for 32-bit x86 Linux.
 
-Code that keeps a pointer in an `int`, or counts on `long` having 64 bits, works on every 64-bit machine and
-breaks on a 32-bit one. Until v31 no check could run there: every machine Portsmith knew was a 64-bit one.
+code that keeps a pointer in an `int`, or counts on `long` being 64 bits, works on every 64-bit
+machine and breaks on a 32-bit one. until v31 no check could run there: every machine Portsmith knew
+was 64-bit.
 
-GitHub has no 32-bit machine. Its 64-bit x86 Linux machine runs a 32-bit program as it is, and Ubuntu's Clang
-there has the 32-bit sanitizer library. What that machine lacks is the 32-bit C and C++ libraries, which two
-commands the plan shows install from Ubuntu's own packages. So "Linux x86 32-bit" is a platform that is built,
-and whose tests are run, on another platform's machine.
+GitHub has no 32-bit machine. its 64-bit x86 Linux machine runs a 32-bit program as is, and Ubuntu's
+Clang there has the 32-bit sanitizer library. what that machine lacks is the 32-bit C and C++
+libraries, which two commands the plan shows install from Ubuntu's own packages. so "Linux x86
+32-bit" is a platform that's built, and tested, on another platform's machine.
 
-These self-tests hold v31 to that and try to get more past it: a project with outside libraries, valgrind
-beside a 32-bit build, a helper before v31, a machine that is not the 64-bit x86 Linux one, an install that
-fails, and a build that made a 64-bit program after all.
+these self-tests hold v31 to that and try to get more past it: a project with outside libraries,
+valgrind beside a 32-bit build, a helper before v31, a machine that isn't the 64-bit x86 Linux one, an
+install that fails, and a build that made a 64-bit program after all.
 
-The runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code; nothing
-is built, nothing is installed and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code;
+nothing's built, nothing's installed, nobody's asked.
 """
 
 import importlib.util
@@ -59,7 +60,7 @@ def by_name(commands):
 
 
 def as_64_bit(commands):
-    """The commands of a 32-bit build with the two things that make it one taken out again."""
+    """the commands of a 32-bit build with the two things that make it one taken back out."""
     kept = [dict(step) for step in commands if "32-bit-libraries" not in step["name"]]
     for step in kept:
         step["argv"] = [word.replace("i686-linux-gnu", "x86_64-linux-gnu") for word in step["argv"]]
@@ -160,7 +161,7 @@ class TheMachineItIsBuiltOn(unittest.TestCase):
 
 
 class TheCommands(unittest.TestCase):
-    """What a 32-bit build is sent, by the app's rules and by the helper's."""
+    """what a 32-bit build gets sent, by the app's rules and the helper's."""
 
     def test_the_two_install_commands_come_first_and_every_other_is_the_64_bit_one_with_the_32_bit_target(self):
         for label, files, config, checks in fixtures():
@@ -173,7 +174,7 @@ class TheCommands(unittest.TestCase):
                     if phase == "target-verify":
                         self.assertEqual(narrow, usual, "nothing is built in this phase, so nothing is installed")
                         continue
-                    # A project built in several of our modes has the mode before each name.
+                    # a project built in several of our modes has the mode before each name.
                     mode = narrow[0]["name"][: -len("32-bit-libraries-list")]
                     self.assertIn(mode, ("", "debug-", "fast-"))
                     self.assertEqual(
@@ -202,7 +203,7 @@ class TheCommands(unittest.TestCase):
                             self.assertTrue(all(TARGET in a.split("=", 1)[1].split() for a in flags), flags)
 
     def test_the_64_bit_machine_keeps_the_commands_it_had_for_llvms_form(self):
-        """Only a platform built on another's machine names its target there: nothing else changed."""
+        """only a platform built on another's machine names its target there: nothing else changed."""
         label, files, config, checks = next(f for f in fixtures() if f[2]["build"]["system"] == "direct")
         usual = [
             s for s in wire.steps(files, config, checks, LINUX, "target-analysis") if s["name"].startswith("llvm-")
@@ -260,13 +261,13 @@ class TheCommands(unittest.TestCase):
 
 
 class ThroughTheHelpersOwnCode(unittest.TestCase):
-    """The real v31 helper carries out a request, with GitHub and every program played."""
+    """the real v31 helper runs a request, with GitHub and every program played."""
 
     def carried_out(self, platform=NARROW, install=0, program=None, machine=None):
         """(the steps that ran, in order; the run's report, or the words the helper refused with).
 
-        `install` is how the install command ends, `program` what the build leaves as its program, and
-        `machine` what the build machine says it is, when not the 64-bit x86 one.
+        `install` = how the install command ends, `program` = what the build leaves as its program, and
+        `machine` = what the build machine says it is, when not the 64-bit x86 one.
         """
         files, config = plain()
         request = a_request(wire, files, config, [RUN[0]], platform)
@@ -331,8 +332,9 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
                 github.produce(request, 46000000031, github.tests([]), {})
 
     def test_a_64_bit_program_stops_the_run_before_any_test(self):
-        """The compiler was told the platform. If what it made is a 64-bit program all the same, nothing is
-        tested: a 64-bit result would be reported as a 32-bit one."""
+        """the compiler was told the platform. if it still made a 64-bit program, nothing's tested: a 64-bit
+        result would be reported as a 32-bit one.
+        """
         ran, report = self.carried_out(program=b"\x7fELF\x02\x01\x01" + bytes(57))
         self.assertNotIn("check", [step_phase(name) for name, _ in ran])
         text = json.dumps(report)
@@ -486,7 +488,7 @@ class WhatAPersonMeetsAtTheStart(unittest.TestCase):
             self.workspace, value["id"], value["decision_hash"], "baseline_platform", PERSON, options={"original": X86}
         )
         self.assertEqual(value["plan"]["notes"].count(journey.NARROW_NOTE), 1)
-        # A plan that has the note already keeps one: here the target is the 32-bit machine from the start.
+        # a plan that already has the note keeps one: here the target is the 32-bit machine from the start.
         self.setUp()
         value, _ = self.started(v24.library(3), "unknown", X86)
         self.assertEqual(value["plan"]["notes"].count(journey.NARROW_NOTE), 1)
@@ -518,7 +520,7 @@ class WhatAPersonMeetsAtTheStart(unittest.TestCase):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class ALibraryCheckedTo32BitLinux(unittest.TestCase):
-    """From Linux x64 to 32-bit Linux with the stand-in machines, to the result a person reads."""
+    """Linux x64 to 32-bit Linux with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -573,7 +575,7 @@ class ALibraryCheckedTo32BitLinux(unittest.TestCase):
 
 
 def as_before(original, target):
-    """The types that vary, as the app worked them out before there was a 32-bit platform."""
+    """the types that vary, as the app worked them out before there was a 32-bit platform."""
 
     def long_double(computer):
         return 8 if computer["os"] == "windows" or (computer["os"], computer["cpu"]) == ("macos", "arm64") else 16
@@ -587,7 +589,7 @@ def as_before(original, target):
 
 
 class WhatTheAppKnowsAboutIt(unittest.TestCase):
-    """The before-build reading, and the names a person sees."""
+    """the before-build reading, and the names a person sees."""
 
     def test_between_the_machines_there_were_the_same_types_vary_as_before(self):
         for a, first in wire.PLATFORMS.items():
@@ -644,7 +646,7 @@ class WhatTheAppKnowsAboutIt(unittest.TestCase):
 
     @unittest.skipUnless(CLANG, "needs the clang compiler")
     def test_the_sizes_the_app_holds_are_the_ones_clang_reports_for_every_platform(self):
-        """Our own table of sizes, against what the compiler says of each platform."""
+        """our own table of sizes against what the compiler says about each platform."""
         names = {"long": "long", "wchar_t": "wchar_t", "long double": "long_double", "size_t": "size_t"}
         for key, platform in wire.PLATFORMS.items():
             answer = machine_facts.facts(key)
@@ -738,7 +740,7 @@ FOUND = [
 
 @unittest.skipUnless(CLANG, "needs the clang compiler")
 class WhatTheBeforeBuildCheckSaysOfIt(unittest.TestCase):
-    """Six mistakes that work on every 64-bit Linux and not on a 32-bit one, read before anything is built."""
+    """six mistakes that work on every 64-bit Linux and not on a 32-bit one, read before anything's built."""
 
     def test_each_is_found_from_64_bit_linux_and_none_between_two_64_bit_linux_machines(self):
         self.assertEqual(analysis.found(analysis.read({"a.c": MISTAKES}, "linux-x64", X86)), FOUND)
@@ -752,7 +754,7 @@ class WhatTheBeforeBuildCheckSaysOfIt(unittest.TestCase):
         self.assertIn("with type 'long'", overflow["message"])
 
     def test_the_other_way_only_what_was_saved_differs(self):
-        """From 32 bits to 64 nothing gets smaller: only what one machine saved cannot be read by the other."""
+        """from 32 bits to 64 nothing gets smaller: only what one machine saved can't be read by the other."""
         self.assertEqual(analysis.found(analysis.read({"a.c": MISTAKES}, X86, "linux-x64")), [("a.c", 10, "layout")])
 
     def test_from_windows_long_is_already_32_bits(self):

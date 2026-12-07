@@ -1,11 +1,11 @@
-"""The app's real pages, opened in a hidden Chrome window against a real local server.
+"""the app's real pages, opened in a hidden Chrome against a real local server.
 
-The other checks test the server and the workflow. These test what a person actually gets: each
-page loads, its scripts run without a single error, no request fails, and the main things on it
-are there and respond to a click. The server holds a finished check (made with the stand-in
-model and the stand-in GitHub), a check waiting for review, and a saved project.
+the other self-tests test the server and the workflow. these test what a person actually gets: each
+page loads, its scripts run without a single error, no request fails, and the main things on it are
+there and respond to a click. the server holds a finished check (made with the stand-in model and
+stand-in GitHub), a check waiting for review, and a saved project.
 
-They skip where Chrome is not installed.
+they skip where Chrome isn't installed.
 """
 
 import importlib.util
@@ -37,13 +37,13 @@ SHOPPING = EXAMPLE.with_name("shopping-total.zip")
 NOT_SIGNED_IN = {"connected": False, "ready": False}
 
 
-# The window sizes the pages are checked at: a narrow side pane, a laptop, a wide pane.
+# the window sizes the pages are checked at: a narrow side pane, a laptop, a wide pane.
 WINDOWS = ((973, 760), (1180, 800), (1395, 860))
 
-# What a person would call a layout fault, found by measuring the page as it is drawn:
-# the page is wider than its window, a control hangs off the side or is cut by the box it sits in,
-# the words on a button are cut off, or two controls sit on top of each other. Returns one
-# sentence for each fault. test_the_layout_check_notices_a_planted_fault shows it can fail.
+# what a person would call a layout fault, found by measuring the page as drawn: the page is wider than
+# its window, a control hangs off the side or is cut by its box, a button's words are cut off, or two
+# controls sit on top of each other. returns one sentence per fault.
+# test_the_layout_check_notices_a_planted_fault shows it can fail.
 LAYOUT_FAULTS = """(() => {
   // What part of a control a person can see: its own box, cut down by every box around it that
   // hides what spills out. Nothing left means it is folded away or scrolled out of sight.
@@ -102,7 +102,7 @@ class PagesInABrowser(unittest.TestCase):
                 "mission_control_next.github.jobs.github_account.github_binding",
                 side_effect=lambda workspace, binding: (binding, None),
             ),
-            # The Settings page asks who is signed in. Answer "nobody" instead of asking real accounts.
+            # the Settings page asks who's signed in. answer "nobody" instead of asking real accounts.
             patch.object(
                 app,
                 "connection_status",
@@ -137,7 +137,7 @@ class PagesInABrowser(unittest.TestCase):
         def advance(run):
             return journey.advance(workspace, run, provider=StandInModel(the_real_fix), token=Event(), remote=remote)
 
-        # A check taken all the way: baseline, fix accepted, built and tested on the target.
+        # a check taken all the way: baseline, fix accepted, built and tested on the target.
         cls.finished_project = app.import_submission(
             EXAMPLE.name, EXAMPLE.read_bytes(), "Thermal Drift", workspace, draft=True
         )["project"]["id"]
@@ -152,7 +152,7 @@ class PagesInABrowser(unittest.TestCase):
         journey.decide(workspace, cls.finished, value["decision_hash"], "test", PERSON, defer=True)
         advance(cls.finished)
 
-        # A check stopped where a person reviews the proposed change.
+        # a check stopped where a person reviews the proposed change.
         cls.waiting_project = app.import_submission(
             EXAMPLE.name, EXAMPLE.read_bytes(), "Thermal Drift review", workspace, draft=True
         )["project"]["id"]
@@ -161,7 +161,7 @@ class PagesInABrowser(unittest.TestCase):
         journey.decide(workspace, cls.waiting, started["decision_hash"], "baseline_skip", PERSON, defer=True)
         advance(cls.waiting)
 
-        # A project saved to the list, never checked.
+        # a project saved to the list, never checked.
         app.import_submission(SHOPPING.name, SHOPPING.read_bytes(), "Shopping Total", workspace)
 
         cls.server = Server(("127.0.0.1", 0), workspace)
@@ -206,14 +206,15 @@ class PagesInABrowser(unittest.TestCase):
             "[...document.querySelectorAll(%s)].map(e => e.textContent.trim()).filter(Boolean)" % json.dumps(selector)
         )
 
-    # ----- nothing on a page runs the computer hard for no reason -----
+    # ---- nothing on a page runs the computer hard for no reason ----
 
     ENDLESS = """(state => document.getAnimations().filter(a => a.playState === state
         && a.animationName && a.effect.getComputedTiming().iterations === Infinity))"""
 
     def test_the_page_is_in_sight(self):
-        """Pages hold still while they are hidden. In a test browser that counts its page as hidden,
-        the tests of movement, the stars and the chat all fail, and this says why."""
+        """pages hold still while hidden. in a test browser that counts its page as hidden, the movement, stars
+        and chat tests all fail, and this says why.
+        """
         page = self.open("/", "document.querySelector('input[type=file]')")
         page.settle(2)
         self.assertEqual(
@@ -223,7 +224,7 @@ class PagesInABrowser(unittest.TestCase):
         )
 
     def test_every_endless_animation_moves_on_the_shared_beat(self):
-        """Left to the browser, they kept more than one processor core busy (look/pace.js)."""
+        """left to the browser, they kept more than one CPU core busy (look/pace.js)."""
         run = "/journey.html?project=%s&journey=%s" % (self.finished_project, self.finished)
         for path, ready in (
             ("/", "document.querySelector('input[type=file]')"),
@@ -239,7 +240,7 @@ class PagesInABrowser(unittest.TestCase):
                 self.assertNoErrors(page)
 
     def test_the_stars_go_on_from_where_they_were_when_someone_comes_back(self):
-        """The sky follows the clock. Nobody was here for an hour; the stars must not jump an hour ahead."""
+        """the sky follows the clock. nobody was here for an hour; the stars mustn't jump an hour ahead."""
         watch = self.browser.before_every_page(
             """(() => {
               const now = performance.now.bind(performance), date = Date.now, turn = DOMMatrix.prototype.rotateSelf;
@@ -270,7 +271,7 @@ class PagesInABrowser(unittest.TestCase):
         self.assertAlmostEqual(kept / 1000, 3600, delta=60, msg="the next page must agree on the frame")
         page.evaluate("sessionStorage.removeItem('up-sky')")
 
-    # ----- every page loads clean -----
+    # ---- every page loads clean ----
 
     def test_new_check_offers_an_upload_and_every_example(self):
         page = self.open("/", "document.querySelector('input[type=file]')")
@@ -284,12 +285,12 @@ class PagesInABrowser(unittest.TestCase):
         page = self.open("/projects.html", "document.body.textContent.includes('Shopping Total')")
         self.assertNoErrors(page)
 
-    # The app's message: shown, and whether it is still there.
+    # the app's message: shown, and whether it's still there.
     SHOW = "import('/shared/ui.js').then(ui => (ui.notice(%s, %s, %s), true))"
     SHOWN = "!document.querySelector('#notice').hidden"
 
     def point_at(self, page, selector):
-        """Move the mouse onto the middle of an element, or to the window's corner."""
+        """move the mouse onto the middle of an element, or to the window's corner."""
         x, y = page.evaluate(
             "(() => { const e = document.querySelector(%s); if (!e) return [1, 1]; const r = e.getBoundingClientRect();"
             " return [r.left + r.width / 2, r.top + r.height / 2]; })()" % json.dumps(selector)
@@ -297,7 +298,7 @@ class PagesInABrowser(unittest.TestCase):
         page._command("Input.dispatchMouseEvent", type="mouseMoved", x=x, y=y)
 
     def test_a_message_floats_over_the_page_and_a_confirmation_leaves_on_its_own(self):
-        """It used to push the whole page down, and stayed until the next one replaced it."""
+        """it used to push the whole page down, and stayed till the next one replaced it."""
         page = self.open("/projects.html", "document.querySelector('#library-content article')")
         top = "Math.round(document.querySelector('#library-content').getBoundingClientRect().top)"
         before = page.evaluate(top)
@@ -310,7 +311,7 @@ class PagesInABrowser(unittest.TestCase):
         page.settle(2.0)
         self.assertFalse(page.evaluate(self.SHOWN), "then it leaves on its own")
 
-        # While the mouse is on it, it waits, so it can be read to the end.
+        # while the mouse is on it, it waits, so it can be read to the end.
         page.evaluate(self.SHOW % ('"Project renamed again."', "false", "{}"))
         page.settle(0.5)
         self.point_at(page, "#notice")
@@ -320,7 +321,7 @@ class PagesInABrowser(unittest.TestCase):
         page.settle(2.5)
         self.assertFalse(page.evaluate(self.SHOWN))
 
-        # A failure, and a warning given `keep`, stay until they are closed.
+        # a failure, and a warning given `keep`, stay until closed.
         for words, error, options in (
             ('"It failed."', "true", "{}"),
             ('"Claude is not connected."', "false", "{keep: true}"),
@@ -335,7 +336,7 @@ class PagesInABrowser(unittest.TestCase):
         self.assertNoErrors(page)
 
     def rename_on_projects(self, section, project, name):
-        """Press a row's pencil in Projects, write a name and press Enter. Gives what the box then says."""
+        """press a row's pencil in Projects, type a name and press Enter. gives what the box then says."""
         page = self.open("/projects.html#" + section, "document.querySelector('[data-project=\"%s\"]')" % project)
         page.click('[data-project="%s"] .rename-project' % project)
         page.wait_for("document.querySelector('dialog[open] .rename-input')")
@@ -347,8 +348,9 @@ class PagesInABrowser(unittest.TestCase):
         return page
 
     def test_a_project_and_a_draft_can_be_renamed_and_their_runs_still_open(self):
-        """Only the name changes: runs point to their project by its ID, so each still opens, and shows
-        the new name. Run history keeps the name a run had when it finished."""
+        """only the name changes: runs point to their project by its id, so each still opens and shows the new
+        name. Run history keeps the name a run had when it finished.
+        """
         workspace = Path(self.folder.name) / "workspace"
         library = lambda: self.browser.evaluate("fetch('/api/library').then(r => r.json())")  # noqa: E731
         self.open("/projects.html", "document.querySelector('#library-content article')")
@@ -360,7 +362,7 @@ class PagesInABrowser(unittest.TestCase):
         self.assertIn(self.waiting_project, [row["id"] for row in before["drafts"]])
         self.assertIn(self.finished_project, names)
 
-        # A name of spaces is refused, in words, and nothing changes.
+        # a name of spaces is refused, in words, and nothing changes.
         page = self.rename_on_projects("saved", shopping, "   ")
         self.assertEqual(
             page.evaluate("document.querySelector('dialog[open] .rename-problem:not([hidden])')?.textContent"),
@@ -370,7 +372,7 @@ class PagesInABrowser(unittest.TestCase):
         page.evaluate("document.querySelector('dialog[open] .rename-form button.secondary').click(), true")  # Cancel
         page.wait_for("!document.querySelector('dialog[open]')")
 
-        # A saved project.
+        # a saved project.
         page = self.rename_on_projects("saved", shopping, "  Grocery receipt totals ")
         self.assertFalse(page.evaluate("Boolean(document.querySelector('dialog[open]'))"))
         self.assertEqual(
@@ -382,7 +384,7 @@ class PagesInABrowser(unittest.TestCase):
         )
         self.assertNoErrors(page)
 
-        # A draft stopped at Review: its run still opens at Review, under the new name.
+        # a draft stopped at Review: its run still opens at Review, under the new name.
         self.rename_on_projects("drafts", self.waiting_project, "Delta decoder review")
         page = self.workbench(self.waiting_project, self.waiting, "changes")
         self.assertEqual(
@@ -390,7 +392,7 @@ class PagesInABrowser(unittest.TestCase):
         )
         self.assertNoErrors(page)
 
-        # A project whose run finished: the run opens under the new name; Run history keeps the old one.
+        # a project whose run finished: the run opens under the new name; Run history keeps the old one.
         section = "drafts" if self.finished_project in [row["id"] for row in before["drafts"]] else "saved"
         self.rename_on_projects(section, self.finished_project, "Delta decoder")
         page = self.workbench(self.finished_project, self.finished, "complete")
@@ -417,7 +419,7 @@ class PagesInABrowser(unittest.TestCase):
         )
         self.assertFalse(page.evaluate("Boolean(document.querySelector('[id$=translation-prepare]'))"))
 
-    # ----- the Workbench -----
+    # ---- the Workbench ----
 
     def test_a_finished_check_shows_its_result_and_every_view_opens(self):
         page = self.workbench(self.finished_project, self.finished, "complete")
@@ -438,8 +440,9 @@ class PagesInABrowser(unittest.TestCase):
         self.assertNoErrors(page)
 
     def test_the_terminal_stays_at_the_newest_line_unless_a_person_scrolls(self):
-        """On a slow computer the page's layout could move the output a few pixels while it loaded.
-        That was taken for a person scrolling up, so the newest lines stayed out of sight."""
+        """on a slow computer the page's layout could move the output a few pixels while loading. that was taken
+        for a person scrolling up, so the newest lines stayed out of sight.
+        """
         page = self.workbench(self.finished_project, self.finished, "complete")
         page.settle(1.5)
         page.evaluate(
@@ -460,8 +463,8 @@ class PagesInABrowser(unittest.TestCase):
         self.assertEqual(page.evaluate(state), at_the_end)
         self.assertGreater(page.evaluate("out.scrollTop"), 150, "there must be enough output to scroll")
 
-        # The output goes to its newest line. The browser reports that a moment later, and on a slow
-        # computer the layout has moved it by then: the lines above and its own box are now shorter.
+        # the output goes to its newest line. the browser reports that a moment later, and on a slow computer
+        # the layout has moved it by then: the lines above and its own box are shorter now.
         before, moved = page.evaluate(
             """(() => {
             out.scrollTop -= 100;
@@ -477,7 +480,7 @@ class PagesInABrowser(unittest.TestCase):
         page.settle(0.6)
         self.assertEqual(page.evaluate(state), at_the_end, "the page's own layout was taken for a person scrolling")
 
-        # A person scrolls up: it stops following, and the layout no longer moves it.
+        # a person scrolls up: it stops following, and the layout doesn't move it anymore.
         x, y = page.evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(out.getBoundingClientRect())")
         page._command("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=-90)
         page.settle(0.8)
@@ -529,7 +532,7 @@ class PagesInABrowser(unittest.TestCase):
         self.assertIn("Accept changes", buttons)
         self.assertIn("Reject", buttons)
 
-    # ----- nothing is cut off, overlapping or off the page, at three window sizes -----
+    # ---- nothing cut off, overlapping or off the page, at three window sizes ----
 
     def layout_pages(self):
         return {
@@ -547,13 +550,13 @@ class PagesInABrowser(unittest.TestCase):
                 for name, load in self.layout_pages().items():
                     with self.subTest(page=name, window="%d by %d" % (width, height)):
                         page = load()
-                        page.settle(1.2)  # entrance movement ends before anything is measured
+                        page.settle(1.2)  # entrance movement ends before anything's measured
                         self.assertEqual(page.evaluate(LAYOUT_FAULTS), [])
         finally:
             self.browser.resize(1400, 900)
 
     def test_the_layout_check_notices_a_planted_fault(self):
-        """A check that cannot fail proves nothing. Each fault is planted in the open page, never in a file."""
+        """a test that can't fail proves nothing. each fault is planted in the open page, never in a file."""
         plant = """(() => { const sheet = [...document.styleSheets].filter(s => { try { return s.cssRules; } catch { return false; } }).at(-1);
             if (window.__planted != null) sheet.deleteRule(window.__planted);
             window.__planted = sheet.insertRule(%s, sheet.cssRules.length); })()"""
@@ -573,7 +576,7 @@ class PagesInABrowser(unittest.TestCase):
                 self.assertTrue(any(expected in fault for fault in found), found)
 
     def test_the_workbench_never_scrolls_and_its_run_panel_keeps_one_size(self):
-        """The run panel is the same size waiting for review as it is finished, and the page fits its window."""
+        """the run panel is the same size waiting for review as finished, and the page fits its window."""
         measure = """(() => { const r = document.querySelector('.branch-shell .step-workbench').getBoundingClientRect();
             return {width: Math.round(r.width), height: Math.round(r.height),
                     scrolls: document.documentElement.scrollHeight - innerHeight}; })()"""
@@ -592,7 +595,7 @@ class PagesInABrowser(unittest.TestCase):
             self.browser.resize(1400, 900)
 
     def test_everything_a_person_can_use_has_a_name(self):
-        """A button, link or field with no text, label or tooltip cannot be used with a screen reader."""
+        """a button, link or field with no text, label or tooltip can't be used with a screen reader."""
         unnamed = """[...document.querySelectorAll('button, a[href], input, select, textarea')].filter(e => {
             if (e.type === 'hidden' || e.getBoundingClientRect().width === 0) return false;
             const labelled = e.textContent.trim() || e.getAttribute('aria-label') || e.title || e.getAttribute('aria-labelledby')

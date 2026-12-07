@@ -1,4 +1,4 @@
-"""Verify no-Python installation and release entry points without package downloads."""
+"""check the no-Python install and release entry points, without package downloads."""
 
 import hashlib
 import io
@@ -186,7 +186,7 @@ class ReleaseEntrypoints(unittest.TestCase):
                         self.assertIn(detail, line)
 
     def release_folder(self, folder):
-        """Everything the Release workflow gathers: the real installers, and stand-ins for the four built apps."""
+        """everything the Release workflow gathers: the real installers, and stand-ins for the four built apps."""
         directory = Path(folder)
         tree = release_tree()
         installers = download.write_downloads(directory, tree)
@@ -196,7 +196,7 @@ class ReleaseEntrypoints(unittest.TestCase):
         return directory, installers, apps
 
     def test_an_app_and_an_installer_never_share_a_name(self):
-        """They did on Windows and Linux: the README's Portsmith.exe download was the installer ZIP."""
+        """they did on Windows and Linux: the README's Portsmith.exe download was the installer ZIP."""
         with TemporaryDirectory() as folder:
             directory, installers, apps = self.release_folder(folder)
             names = [path.name for path in installers.values()] + apps

@@ -1,22 +1,22 @@
-"""The second report format: a report says what stopped each run, in the words the check itself used.
+"""the second report format: a report says what stopped each run, in the words the check itself used.
 
-On 6 December 2026 we read the report of the first real check that went on without tests one machine lacks
-and finished with an accepted difference (span-lite, Linux x64 to Windows x64). The check had finished. Its
-report said, under "Why", three times:
+on 6 Dec 2026 we read the report of the first real check that went on without tests one machine lacks
+and finished with an accepted difference (span-lite, Linux x64 to Windows x64). the check had
+finished. its report said, under "Why", three times:
 
     Original baseline on Linux x86-64 did not pass. Every step ran. What it printed, or which tests it
     listed, is not the same.
 
 and under "What ran" that the last run "did not pass": the run whose one difference, the .exe on test
-programs, a person had accepted. The limits ended with "nothing here shows the two behave the same", after
-every test had passed on both machines and printed the same.
+programs, a person had accepted. the limits ended with "nothing here shows the two behave the same",
+after every test had passed on both machines and printed the same.
 
-A report of the second format says what the check itself said at each stop, what the person chose then,
-that the accepted run differs only as accepted, and which tests were left out. A check keeps the format it
-started with, so a report of the first format is as it was (test_answer_first_report runs every whole check
+a second-format report says what the check itself said at each stop, what the person chose then, that
+the accepted run differs only as accepted, and which tests were left out. a check keeps the format it
+started with, so a first-format report is as it was (test_answer_first_report runs every whole check
 under both).
 
-The runs are played by the stand-in GitHub; nothing is built and nobody is asked.
+runs are played by the stand-in GitHub; nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -46,8 +46,9 @@ GENERAL = "Every step ran. What it printed, or which tests it listed, is not the
 
 
 def with_exe(linux, windows=TESTS):
-    """Each machine has these tests of the project, and CTest lists each test's own program: with .exe at
-    its end on Windows, as a real one does."""
+    """each machine has these tests of the project, and CTest lists each test's own program: with .exe at
+    the end on Windows, like a real one does.
+    """
     inner = lacks.machines(linux, windows)
 
     def played(argv, step, plan):
@@ -61,7 +62,7 @@ def with_exe(linux, windows=TESTS):
             return github.Outcome(stdout=json.dumps({"kind": "ctestInfo", "tests": listed}).encode())
         outcome = inner(argv, step, plan)
         if getattr(outcome, "junit", None):
-            # Every test prints the same on both machines, so what they print is compared and found the same.
+            # every test prints the same on both machines, so what they print is compared and found the same.
             outcome.junit = outcome.junit.replace('status="run">', 'status="run"><system-out>ok\n</system-out>')
         if step["phase"] == "build" and step["name"].endswith("build"):
             outcome.executables = [plan["runner"]["config"]["build"]["executable"], *("tests/" + n for n in have)]
@@ -76,8 +77,9 @@ def with_exe(linux, windows=TESTS):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AsSpanLite(unittest.TestCase):
-    """The original lacks a test, a person goes on without it, and the Windows run differs only in the .exe,
-    which the person accepted when approving it."""
+    """the original lacks a test, a person goes on without it, and the Windows run differs only in the .exe,
+    which the person accepted when approving it.
+    """
 
     setUp = lacks.GoingOnWithoutThem.setUp
     status = lacks.GoingOnWithoutThem.status
@@ -86,7 +88,7 @@ class AsSpanLite(unittest.TestCase):
     records = lacks.GoingOnWithoutThem.records
 
     def on_to_the_target(self, accept):
-        """Go on without the tests just found missing, and take the check to the end of its next target run."""
+        """go on without the tests just found missing, and take the check to the end of its next target run."""
         self.decide("baseline_without_missing_tests")
         self.settle()
         self.decide("keep_after_analysis")
@@ -105,7 +107,7 @@ class AsSpanLite(unittest.TestCase):
         return report_paragraphs(lambda: journey_report._generate(self.workspace, root, value, download_kind="pdf")[1])
 
     def section(self, text, title):
-        """The paragraphs under one heading, up to the next heading the report has."""
+        """the paragraphs under one heading, up to the report's next heading."""
         headings = ("Why", answer_first.ON_THE_WAY, "What changed", "What ran", "Each check", "What this does not show")
         rest = text[text.index(title) + 1 :]
         stop = next((at for at, line in enumerate(rest) if line in headings), len(rest))
@@ -198,8 +200,9 @@ class AsSpanLite(unittest.TestCase):
         self.assertEqual([run["passed"] for run in report["runs"]], [False, True, False], "what ran is as recorded")
 
     def test_as_span_lite_both_stops_are_told_each_with_what_the_person_chose(self):
-        """Each system lacks a test the other has. The check stops at the original, then at the target, and
-        finishes with the tests both have and the .exe accepted: five runs, as span-lite's real check."""
+        """each system lacks a test the other has. the check stops at the original, then at the target, and
+        finishes with the tests both have and the .exe accepted: five runs, like span-lite's real check.
+        """
         on_linux = [name for name in TESTS if name != "t05"]
         on_windows = [name for name in TESTS if name != "t02"]
         value = self.finished(with_exe(on_linux, on_windows))
@@ -238,7 +241,7 @@ class AsSpanLite(unittest.TestCase):
         self.assertNotIn("Why", text)
         self.assertFalse([line for line in text if GENERAL in line])
 
-    # ---- what must not be said ----
+    # ---- what mustn't be said ----
 
     def test_a_check_that_stops_and_is_not_gone_on_with_says_why_and_no_choice(self):
         value = self.settle(with_exe(TESTS[:-1]))
@@ -289,7 +292,7 @@ class AsSpanLite(unittest.TestCase):
         )
 
     def test_the_same_check_under_the_first_format_reads_as_it_did(self):
-        """The check of this class, as a check started before today: the report it had, word for word."""
+        """this class's check, as a check started before today: the report it had, word for word."""
         value = self.finished()
         before = dict(self.root(), document=dict(self.root()["document"], report="answer-first-v1"))
         self.assertEqual(journey_report.generator(before, value), "journey-report-v11-answer-first")
@@ -319,8 +322,9 @@ HEADING = "The following tests FAILED:"
 
 
 def as_ctest_says_it(argv, step, plan):
-    """Two tests need valgrind, as xml.c's do, and CTest ends its output as a real one does: with a heading
-    and the tests under it."""
+    """two tests need valgrind, like xml.c's, and CTest ends its output like a real one: with a heading and
+    the tests under it.
+    """
     outcome = v30.under_valgrind()(argv, step, plan)
     if outcome.exit_code == 8:
         outcome.stdout += (HEADING + "\n\t  4 - t04 (Not Run)\n\t  5 - t05 (Not Run)\n").encode()
@@ -333,8 +337,9 @@ def as_ctest_says_it(argv, step, plan):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AsXmlC(unittest.TestCase):
-    """The first real report of this format (xml.c with valgrind, 6 December 2026) said what stopped the
-    original, quoted one line that says nothing, and did not say what the person chose then."""
+    """the first real report of this format (xml.c with valgrind, 6 Dec 2026) said what stopped the
+    original, quoted one line that says nothing, and didn't say what the person chose then.
+    """
 
     TARGET = "linux-arm64"
     setUp = lacks.GoingOnWithoutThem.setUp
@@ -402,8 +407,9 @@ class AsXmlC(unittest.TestCase):
         self.assertFalse([line for line in text if "A person then chose" in line])
 
     def test_under_the_second_format_the_same_check_reads_as_xml_cs_real_report_does(self):
-        """The one real report of the second format is kept as it was made: the stop in the check's own
-        words, CTest's heading quoted under it, and no line for the choice."""
+        """the one real second-format report is kept as it was made: the stop in the check's own words, CTest's
+        heading quoted under it, and no line for the choice.
+        """
         value = self.finished("baseline_with_valgrind")
         before = dict(self.root(), document=dict(self.root()["document"], report="answer-first-v2"))
         self.assertEqual(journey_report.generator(before, value), "journey-report-v12-says-why")
@@ -416,8 +422,8 @@ class AsXmlC(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             report = json.loads(archive.read("mission-control/assessment.json"))["report"]
         self.assertIn("no_program", report["stopped"][report["runs"][0]["record"]], "the check itself is of the third")
-        # The same check's records, told for a tool as a check of the second format: the stop in the check's
-        # own words, and nothing of the program.
+        # the same check's records, told for a tool as a second-format check: the stop in the check's own
+        # words, and nothing about the program.
         planned = journey_report._planned_checks(self.workspace, value)
         first = report["runs"][0]["record"]
         told = answer_first.summary(value, before, planned, {})["stopped"][first]
@@ -461,7 +467,7 @@ class ThePieces(unittest.TestCase):
         self.assertTrue(plain(twice).endswith("is accepted. More."))
 
     def test_what_a_request_to_a_model_came_back_as(self):
-        """As Mustache's real report: three requests, each said only to have had a "response received"."""
+        """like Mustache's real report: three requests, each said only to have had a "response received"."""
         attempt = dict(
             number=1, requested_model="model-a", reported_model="model-a", state="response received", reason=None
         )

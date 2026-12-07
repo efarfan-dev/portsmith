@@ -1,4 +1,4 @@
-"""Release 18 plans and verifies inside the stand-in runner."""
+"""release 18 plans and verifies inside the stand-in runner."""
 
 from io import BytesIO
 from pathlib import Path
@@ -78,8 +78,8 @@ find_package([=[ZLIB]=]
         report = wire.decode(returned["comparison.json"])
         wire.verify_response(request, report, returned)
         recorded = report["response"]["stages"]
-        # Since helper v24 each check is run a second time, after all of them. The plan's own commands come
-        # first, as they always did.
+        # since helper v24 each check runs a second time, after all of them. the plan's own commands come
+        # first, like always.
         first = [step["name"] for step in recorded if step["phase"] != "repeat"]
         self.assertEqual(first, [step["name"] for step in plan["commands"]])
         self.assertEqual([step["name"] for step in recorded[len(first) :]], ["existing_ctest_suite-again"])

@@ -1,9 +1,9 @@
-"""A package asked for only in a folder that a switch that is off brings in.
+"""a package asked for only in a folder that an off switch brings in.
 
-frozen asks for Google's benchmark library in benchmarks/CMakeLists.txt, and adds that folder only
-inside if(frozen.benchmark), a switch that is off. CMake never reads that file, so nothing it asks for
-is needed. These tests mostly try to fool the rule: anything that could read the file after all must
-keep the package needed, and the app and the helper must always give the same answer.
+frozen asks for Google's benchmark library in benchmarks/CMakeLists.txt, and only adds that folder
+inside if(frozen.benchmark), a switch that's off. CMake never reads that file, so nothing it asks for
+is needed. these self-tests mostly try to fool the rule: anything that could read the file after all
+must keep the package needed, and the app and the helper must always agree.
 """
 
 import tempfile
@@ -48,7 +48,7 @@ class EachSide(unittest.TestCase):
 class AFolderBehindASwitch(EachSide):
     def test_a_folder_added_only_behind_a_switch_that_is_off_keeps_its_package_off(self):
         self.assertKeptOff({"CMakeLists.txt": HEAD + SWITCH + ADDS, "bench/CMakeLists.txt": ASKS})
-        # Inside a condition that is not a switch, as long as the switch is around it.
+        # inside a condition that isn't a switch, as long as the switch is round it.
         self.assertKeptOff(
             {
                 "CMakeLists.txt": HEAD
@@ -57,7 +57,7 @@ class AFolderBehindASwitch(EachSide):
                 "bench/CMakeLists.txt": ASKS,
             }
         )
-        # Written the long way round, and with a folder name for its build output.
+        # written the long way round, and with a folder name for its build output.
         self.assertKeptOff(
             {
                 "CMakeLists.txt": HEAD
@@ -107,7 +107,7 @@ class AFolderBehindASwitch(EachSide):
             "added in a macro": {
                 "CMakeLists.txt": HEAD + SWITCH + ADDS + "macro(kit_add)\n  add_subdirectory(bench)\nendmacro()\n"
             },
-            # What a function does depends on where it is called, not where it is written: not read here.
+            # what a function does depends on where it's called, not where it's written: not read here.
             "added in a function written behind the switch": {
                 "CMakeLists.txt": HEAD
                 + SWITCH

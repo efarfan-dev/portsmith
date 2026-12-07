@@ -1,22 +1,22 @@
-"""Build helper v27: CTest's results are read as UTF-8 on every machine, and the LLVM step goes on past a
-file the project's own build did not compile.
+"""build helper v27: CTest's results are read as UTF-8 on every machine, and the LLVM step goes on past
+a file the project's own build didn't compile.
 
-On 5 December 2026 we checked 16 real libraries from Linux x64 to Windows x64 with helper v26. Two of the
+on 5 Dec 2026 we checked 16 real libraries from Linux x64 to Windows x64 with helper v26. two of the
 eight checks that stopped were stopped by the helper itself:
 
-- tinyxml2: the helper read CTest's results with no encoding named, so in the machine's own. On Windows that
-  is not UTF-8. It met a byte it could not read (0x81) and stopped with a Python error, and the run left no
-  result at all.
-- magic_enum: the project built. The helper then compiles each file of CMake's list again, to keep its LLVM.
-  The list holds `test_configuration_compile_fail.cpp`, a test that must fail to compile; the project's
-  build leaves it out. The helper stopped at it, and the tests never ran.
+- tinyxml2: the helper read CTest's results with no encoding named, so in the machine's own. on
+  Windows that isn't UTF-8. it hit a byte it couldn't read (0x81), stopped with a Python error, and
+  the run left no result at all.
+- magic_enum: the project built. the helper then compiles each file in CMake's list again, to keep
+  its LLVM. the list has `test_configuration_compile_fail.cpp`, a test that must fail to compile;
+  the project's build leaves it out. the helper stopped at it and the tests never ran.
 
-These self-tests hold v27 to exactly those two things, and try to get more past it: a file the build did
-compile that fails here, a compile stopped for time, a file whose object we cannot name, two different
-bytes read as one, and a request or a limit that changed.
+these self-tests hold v27 to exactly those two things and try to get more past it: a file the build
+did compile that fails here, a compile stopped for time, a file whose object we can't name, two
+different bytes read as one, and a request or limit that changed.
 
-The runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code; nothing
-is built and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code;
+nothing's built, nobody's asked.
 """
 
 import contextlib
@@ -45,7 +45,7 @@ BEYOND_ASCII = "naïve — Ёж 日本"
 RESULTS = "existing_ctest_suite-junit.xml"
 
 
-# The files of v27 as the branch that made it holds them (pull request 22), which is what is installed.
+# v27's files as the branch that made it has them (pull request 22), which is what's installed.
 RELEASED_V27 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "cb49623422a427abd81cdb661dbaa42591027546648171227b9c533b8c9e06b5",
@@ -59,7 +59,7 @@ RELEASED_V27 = {
 
 class TheRelease(unittest.TestCase):
     def test_v27_and_v26_are_archives_and_v27_is_kept_exactly_as_it_was_released(self):
-        """When this was written v27 was the newest helper. v28 came after it, so v27 is an archive too."""
+        """when this was written v27 was the newest helper. v28 came after, so v27 is an archive too."""
         from mission_control_next.storage.identities import sha256
 
         self.assertIn(V27, worker.ARCHIVES)
@@ -81,7 +81,7 @@ class TheRelease(unittest.TestCase):
             request = a_request(rules, files, config, SUITE + RUN, LINUX)
             other.validate(request, historical=False)
             self.assertEqual(v27.approved_steps(request), before.approved_steps(request))
-            # A later helper's app still reads the request, with the limits it was made for.
+            # a later helper's app still reads the request, with the limits it was made for.
             wire.validate(request)
             self.assertEqual(wire.approved_steps(request), before.approved_steps(request))
 
@@ -101,8 +101,9 @@ class TheRelease(unittest.TestCase):
 
 
 class WhoHasToUpdate(unittest.TestCase):
-    """v26 is the helper every workspace was connected to when v27 was written. A check with tests of the
-    project's own must still start there: at first only helpers up to v25 were listed, and it would not."""
+    """v26 is the helper every workspace was connected to when v27 was written. a check with the project's
+    own tests still has to start there: at first only helpers up to v25 were listed, and it wouldn't.
+    """
 
     setUp = v24.WhoHasToUpdate.setUp
     connect = v24.WhoHasToUpdate.connect
@@ -119,8 +120,9 @@ class WhoHasToUpdate(unittest.TestCase):
 
 @contextlib.contextmanager
 def a_machine_whose_own_encoding_is_not_utf8():
-    """Read CTest's results as Python on Windows reads a file when no encoding is named: in cp1252, and with
-    an error for a byte cp1252 does not have. Every other read is as it is."""
+    """read CTest's results like Python on Windows reads a file with no encoding named: in cp1252, with an
+    error for a byte cp1252 doesn't have. every other read is as is.
+    """
     real = pathlib.Path.read_text
 
     def read_text(self, encoding=None, errors=None, **more):
@@ -133,14 +135,14 @@ def a_machine_whose_own_encoding_is_not_utf8():
 
 
 def prints(text, on_windows=None):
-    """Every test passes, and each prints `text` (and `on_windows` on the target, when it is given)."""
+    """every test passes, and each prints `text` (and `on_windows` on the target, when given)."""
 
     def script(argv, step, plan):
         outcome = accept.PASSING(argv, step, plan)
         if getattr(outcome, "junit", None):
             said = on_windows if on_windows is not None and plan["platform"]["os"] == "windows" else text
             results = outcome.junit.replace('status="run">', 'status="run"><system-out>ok </system-out>').encode()
-            # The results file as CTest leaves it, byte for byte: these bytes need not be UTF-8.
+            # the results file as CTest leaves it, byte for byte: these bytes needn't be UTF-8.
             outcome.writes = {RESULTS: results.replace(b"<system-out>ok ", b"<system-out>ok " + said)}
         return outcome
 
@@ -164,7 +166,7 @@ def whole_check(cls):
 
 @whole_check
 class CTestsResultsAreReadAsUtf8(unittest.TestCase):
-    """From Linux x64 to Windows x64 on the stand-in machines, with the helper's own reading of the results."""
+    """Linux x64 to Windows x64 on the stand-in machines, with the helper's own reading of the results."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -177,7 +179,7 @@ class CTestsResultsAreReadAsUtf8(unittest.TestCase):
         return next(s["ctest_junit"] for s in run["document"]["stages"] if s.get("ctest_junit"))
 
     def test_text_beyond_ascii_is_read_where_the_machines_own_encoding_is_another(self):
-        """tinyxml2's results held a byte cp1252 does not have (0x81), and the helper stopped there."""
+        """tinyxml2's results had a byte cp1252 doesn't have (0x81), and the helper stopped there."""
         said = BEYOND_ASCII.encode()
         self.assertIn(b"\x81", said, "as the results that stopped v26 did")
         with a_machine_whose_own_encoding_is_not_utf8():
@@ -211,11 +213,12 @@ class CTestsResultsAreReadAsUtf8(unittest.TestCase):
 
 
 class TheLlvmStep(unittest.TestCase):
-    """The helper's own step, with CMake's list of compile commands and a stand-in for the compiler."""
+    """the helper's own step, with CMake's list of compile commands and a stand-in compiler."""
 
     def run_step(self, entries, fails=(), stopped=(), built=()):
-        """Run emit_ir on `entries` of CMake's list. `fails` do not compile, `stopped` are stopped for time,
-        and the build made an object for each of `built`. Returns (exit code, records, sources compiled)."""
+        """run emit_ir on `entries` of CMake's list. `fails` don't compile, `stopped` get stopped for time, and
+        the build made an object for each of `built`. returns (exit code, records, sources compiled).
+        """
         compiled = []
         with github._worker(github.REPOSITORY["full_name"]) as (module, folder):
             root = folder / "work"
@@ -250,7 +253,7 @@ class TheLlvmStep(unittest.TestCase):
                     out = next(a for a in command if a.endswith(".ll")).replace("/clang:", "")
                     pathlib.Path(out).write_bytes(b"; llvm\n")
                 return dict(
-                    # A compile that is stopped has no good exit code either.
+                    # a stopped compile has no good exit code either.
                     exit_code=1 if name in fails or name in stopped else 0,
                     reason="TIMEOUT" if name in stopped else None,
                     stdout=b"",
@@ -339,7 +342,7 @@ class TheAppReadsTheMark(unittest.TestCase):
 
 @whole_check
 class ACheckWhoseLlvmStepWentPastAFile(unittest.TestCase):
-    """As magic_enum would go with v27: the step passes with one file marked, and the tests then run."""
+    """like magic_enum would go with v27: the step passes with one file marked, then the tests run."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start

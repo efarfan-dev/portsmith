@@ -1,4 +1,4 @@
-"""Try to make the local source inspection read a file outside the project (a harmless bait file)."""
+"""try to make the local source inspection read a file outside the project (a harmless bait file)."""
 
 import sys, json
 from mission_control_next.llvm_clang import local_analysis

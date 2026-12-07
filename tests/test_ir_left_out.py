@@ -1,10 +1,10 @@
-"""The LLVM IR a run keeps: every record of how it was made, and each .ll file while it fits.
+"""the LLVM IR a run keeps: every record of how it was made, and each .ll file while it fits.
 
-argparse's run to Windows stopped on 2 December, and again on 3 December with helper v19, because the
-.ll of one C++ file (unit-11.ll) was larger than all a run may keep. The app reads only the records,
-which hold the hash of each .ll file. Helper v21 keeps the smallest .ll files first, while they fit,
-and names the others in retained/ir-left-out.txt; the app accepts a missing .ll only when that file
-names it. No earlier helper writes it, so a missing .ll in any other run is still refused.
+argparse's run to Windows stopped on 2 Dec, and again on 3 Dec with helper v19, because the .ll of one
+C++ file (unit-11.ll) was bigger than all a run can keep. the app only reads the records, which hold
+each .ll file's hash. helper v21 keeps the smallest .ll files first while they fit and names the
+others in retained/ir-left-out.txt; the app only accepts a missing .ll when that file names it. no
+earlier helper writes it, so a missing .ll in any other run is still refused.
 """
 
 import tempfile
@@ -36,7 +36,7 @@ def record(number, raw):
 
 
 def units(files, records):
-    """The app's reading of the IR a run kept, as a saved summary is made."""
+    """the app's reading of the IR a run kept, as a saved summary is made."""
     capture = {"runner": {"config": {"build": {"sources": ["src/u0.c", "src/u1.c"]}}, "limits": {}}}
     found = []
     diagnostics._llvm_ir_units(

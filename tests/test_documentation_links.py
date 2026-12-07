@@ -1,4 +1,4 @@
-"""Check the links in the repository's onboarding and verification notes."""
+"""check the links in the repo's onboarding and verification notes."""
 
 from collections import Counter
 import html
@@ -20,7 +20,7 @@ LINE = re.compile(r"L([1-9][0-9]*)(?:-L?([1-9][0-9]*))?")
 
 
 def prose(text):
-    """Yield prose with its original line numbers, leaving fenced examples out."""
+    """yield prose with its original line numbers, leaving fenced examples out."""
     marker = None
     for number, line in enumerate(text.splitlines(), 1):
         fence = FENCE.match(line)
@@ -34,7 +34,7 @@ def prose(text):
 
 
 def destinations(text):
-    """Read link, image, HTML and reference destinations in the notes."""
+    """read link, image, HTML and reference targets in the notes."""
     for number, line in prose(text):
         line = INLINE_CODE.sub("", line)
         for pattern in (LINK, REFERENCE, HTML_LINK):
@@ -43,7 +43,7 @@ def destinations(text):
 
 
 def heading_ids(text):
-    """Produce the generated and explicit fragment IDs that GitHub renders."""
+    """the generated and explicit fragment ids GitHub renders."""
     counts = Counter()
     ids = set()
     for _, line in prose(text):
@@ -59,7 +59,7 @@ def heading_ids(text):
 
 
 def bad_target(document, destination):
-    """Check local paths and anchors without depending on network or private GitHub access."""
+    """check local paths and anchors without needing the network or private GitHub access."""
     link = urlsplit(destination)
     if link.scheme in {"http", "https"}:
         return None if link.hostname else "missing URL hostname"

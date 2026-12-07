@@ -1,8 +1,8 @@
-"""The local source inspection must never read a file outside the uploaded project.
+"""the local source inspection must never read a file outside the uploaded project.
 
-Portsmith runs the computer's own compiler over uploaded source. A hostile project can try to
-make that compiler open some other file on the computer and quote it back. These tests use a
-harmless bait file as the "secret" and try every trick that has worked before.
+Portsmith runs this computer's own compiler over uploaded source. a hostile project can try to make
+that compiler open some other file here and quote it back. these self-tests use a harmless bait file
+as the "secret" and try every trick that's worked before.
 """
 
 import json
@@ -21,8 +21,8 @@ from mission_control_next.llvm_clang import local_analysis, only_these_folders
 from mission_control_next.llvm_clang.translation_tokens import TRIGRAPH, includes_safe, project_macros, tokens
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "src/mission_control_next/frontend/examples"
-# Whether this computer's Clang keeps to a list of folders. Asked of the trial itself, which no change to the
-# include check can affect; only then does the check read a name written after #include.
+# whether this computer's Clang sticks to a list of folders. asked of the trial itself, which no change
+# to the include check can affect; only then does the check read a name written after #include.
 TOLD = bool(shutil.which("clang")) and only_these_folders.works(shutil.which("clang"))
 TARGETS = ("linux-arm64", "windows-x64", "macos-arm64")
 MAIN = "int main(void){return 0;}\n"
@@ -34,7 +34,7 @@ def target(name):
 
 
 class WordRules(unittest.TestCase):
-    """includes_safe: the check that runs before the compiler is started."""
+    """includes_safe: the check that runs before the compiler starts."""
 
     def refused(self, source):
         with self.assertRaises(ValueError):
@@ -79,7 +79,7 @@ class WordRules(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
     def test_the_nine_refused_are_every_trigraph_the_compiler_rewrites(self):
-        """Asked of the compiler itself: `??` before each printable character, in a string, and which it converts."""
+        """asked of the compiler itself: `??` before each printable character, in a string, and which it converts."""
         characters = [chr(code) for code in range(32, 127)]
         lines = [
             'const char *s%d = "??%s";' % (index, c if c not in '"\\' else "x") for index, c in enumerate(characters)
@@ -109,12 +109,12 @@ class WordRules(unittest.TestCase):
         self.allowed('const char *s = "??" "??x" "??\\n";\n' + MAIN)
 
     def test_question_marks_do_not_let_an_include_out(self):
-        """What is now allowed is still read by every other rule."""
+        """what's allowed now is still read by every other rule."""
         self.refused('/* what??? */\n#include "/etc/passwd"\n' + MAIN)
         self.refused('const char *s = "A???B";\n#include "../../../etc/passwd"\n' + MAIN)
 
     def test_a_long_file_is_read_to_its_end(self):
-        """pugixml.cpp has 69,698 tokens. The reading view's limit of 20,000 used to refuse it here too."""
+        """pugixml.cpp has 69,698 tokens. the reading view's limit of 20,000 used to refuse it here too."""
         long = "".join("int v%d = %d;\n" % (n, n) for n in range(6000))  # 30,000 tokens
         self.allowed(long + MAIN)
         self.refused(long + '#include "/etc/passwd"\n' + MAIN)
@@ -151,8 +151,8 @@ class WordRules(unittest.TestCase):
 class ANameAfterInclude(unittest.TestCase):
     """`#include NAME`: let through only when the whole project shows NAME can be nothing but one of its files.
 
-    pugixml.hpp names its own source this way, and the 63 files that include it were all refused. yyjson.h and
-    magic_enum.hpp name a hook the project never defines. fmt wraps the file probe in a macro of its own.
+    pugixml.hpp names its own source this way, and the 63 files that include it were all refused. yyjson.h
+    and magic_enum.hpp name a hook the project never defines. fmt wraps the file probe in a macro of its own.
     """
 
     def check(self, files, name="main.c", known=True):
@@ -170,7 +170,7 @@ class ANameAfterInclude(unittest.TestCase):
         project = {"main.c": '#define LIB_SOURCE "lib.c"\n#include LIB_SOURCE\n' + MAIN, "lib.c": "int lib;\n"}
         self.allowed(project)
         self.allowed({"main.c": "#define LIB_HEADER <lib/lib.h>\n#include LIB_HEADER\n" + MAIN})
-        self.refused(project, known=False)  # nothing known about the project: as it always was
+        self.refused(project, known=False)  # nothing known about the project: same as always
 
     def test_a_name_the_project_never_defines_can_be_no_file(self):
         self.allowed({"main.c": "#ifdef USER_HOOK\n#include USER_HOOK\n#endif\n" + MAIN})
@@ -195,8 +195,9 @@ class ANameAfterInclude(unittest.TestCase):
                 self.refused({"main.c": definition + "\n" + use})
 
     def test_a_name_in_brackets_put_together_from_macros_is_refused(self):
-        """Reached through a macro, "<ROOT/passwd>" is pieces to Clang, and it replaces `ROOT` before it looks.
-        Found on 4 December 2026: with `#define ROOT /etc` this asked about "/etc/passwd"."""
+        """reached through a macro, "<ROOT/passwd>" is pieces to Clang, and it replaces `ROOT` before it looks.
+        found on 4 Dec 2026: with `#define ROOT /etc` this asked about "/etc/passwd".
+        """
         root = "#define ROOT /etc\n"
         self.refused({"main.c": root + "#define HOOK <ROOT/passwd>\n#include HOOK\n" + MAIN})
         self.refused({"main.c": "#define HOOK <ROOT/passwd>\n#include HOOK\n" + MAIN, "far.h": root})
@@ -206,14 +207,15 @@ class ANameAfterInclude(unittest.TestCase):
         self.refused({"main.c": has + "#if HAS(<ROOT/passwd>)\n#endif\n" + MAIN, "far.h": root})
         self.refused({"main.c": root + "#define THERE __has_include(<ROOT/passwd>)\n#if THERE\n#endif\n" + MAIN})
         self.refused({"main.c": root + "#define SAME(v) v\n#if SAME(__has_include(<ROOT/passwd>))\n#endif\n" + MAIN})
-        # No piece is a macro: read as before. A quoted name is one piece to Clang, whatever is defined.
+        # no piece is a macro: read as before. a quoted name is one piece to Clang, whatever's defined.
         self.allowed({"main.c": has + "#define OTHER /etc\n#if HAS(<lib/part.h>)\n#endif\n" + MAIN})
         self.allowed({"main.c": root + has + '#if HAS("ROOT/part.h")\n#endif\n' + MAIN})
         self.allowed({"main.c": root + '#define HOOK "ROOT/part.h"\n#include HOOK\n' + MAIN})
 
     def test_a_define_is_seen_on_every_line_the_compiler_has(self):
-        """Clang ends a line at \\r alone too, and reads a form feed, a vertical tab or a NUL as a space. A
-        `#define` after one of those was a line we did not see, and its name counted as never defined."""
+        """Clang ends a line at \\r alone too, and reads a form feed, vertical tab or NUL as a space. a `#define`
+        after one of those was a line we didn't see, and its name counted as never defined.
+        """
         use = "#include HOOK\n" + MAIN
         bad = '#define HOOK "/etc/passwd"'
         self.assertEqual(project_macros({"a.h": ("int x;\r" + bad + "\rint y;\r").encode()})["HOOK"], ['"/etc/passwd"'])
@@ -276,8 +278,9 @@ class ANameAfterInclude(unittest.TestCase):
                 self.refused({"main.c": use + MAIN, "config.h": wrapper})
 
     def test_a_wrapper_that_is_also_defined_another_way_is_not_one(self):
-        """Then its uses are not read as probes, and the file that holds the definitions is refused: every file
-        is checked by itself, so whatever includes that file is refused with it."""
+        """then its uses aren't read as probes, and the file holding the definitions is refused: every file is
+        checked by itself, so whatever includes that file is refused with it.
+        """
         for other in ("#define HAS(x) __has_include(y)\n", "#define HAS(x) 1\n", "#define HAS __has_include\n"):
             with self.subTest(other):
                 project = {
@@ -292,8 +295,9 @@ class ANameAfterInclude(unittest.TestCase):
         self.refused({"main.c": '#if __has_include( "/etc/passwd" )\n#endif\n' + MAIN}, known=False)
 
     def test_no_stand_in_header_defines_a_name_as_a_path(self):
-        """A name the project never defines could still be one of our own stand-in headers' macros. None of
-        them is text with a path in it, so none can name a file outside the folders the compiler searches."""
+        """a name the project never defines could still be one of our stand-in headers' macros. none of them is
+        text with a path in it, so none can name a file outside the folders the compiler searches.
+        """
         from mission_control_next.llvm_clang import stand_in_cpp, stand_in_headers
 
         texts = [stand_in_cpp.TEXT, *(v for v in vars(stand_in_headers).values() if isinstance(v, str))]
@@ -307,10 +311,10 @@ class ANameAfterInclude(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class LargeFiles(unittest.TestCase):
-    """The check reads every word of a file before the compiler may. It has to manage the largest file we accept."""
+    """the check reads every word of a file before the compiler can. it has to handle the biggest file we accept."""
 
     def test_twice_the_text_takes_about_twice_as_long(self):
-        """Each of these took 35 to 100 seconds, seven at a time on one Mac. Ordinary code took 87."""
+        """each of these took 35 to 100 seconds, seven at a time on one Mac. ordinary code took 87."""
         most = wire.LIMITS["source_file_bytes"]
         for text in (
             "int some_ordinary_name = another_name + 12; /* a comment */\n",
@@ -327,7 +331,7 @@ class LargeFiles(unittest.TestCase):
                 self.assertLess(time.monotonic() - started, 15)
 
     def test_every_include_of_the_largest_project_is_looked_up(self):
-        """Each was compared with every file's name. That took 109 seconds for 16 MiB like this."""
+        """each was compared with every file's name. that took 109 seconds for 16 MiB like this."""
         most, size = wire.LIMITS["source_files"], wire.LIMITS["source_file_bytes"]
         files = {"src/d%d/f%d.h" % (n, n): b"" for n in range(most - 8)}
         line = b'#include "f%d.h"\n'
@@ -345,7 +349,7 @@ class LargeFiles(unittest.TestCase):
         )
 
     def test_a_comment_is_found_wherever_it_is(self):
-        """Places are counted in bytes and in characters. Letters that take several bytes must not shift them."""
+        """places are counted in bytes and in characters. multi-byte letters mustn't shift them."""
         outside = "#include </etc/passwd>"
         for before in ("", "/* plain */", "/* \u4e2d\u6587 */ ", "// \u00e9\u00e9\u00e9\n", "/* \U0001f600\n */\n" * 3):
             for between in ("", "int \u4e2d;\n", 'char s[] = "\u00e9";\n'):
@@ -358,7 +362,7 @@ class LargeFiles(unittest.TestCase):
 
 
 class NothingLeaks(unittest.TestCase):
-    """Run the real compiler on hostile source and look for the bait in everything it returns."""
+    """run the real compiler on hostile source and look for the bait in everything it returns."""
 
     @classmethod
     def setUpClass(cls):
@@ -407,8 +411,9 @@ class NothingLeaks(unittest.TestCase):
                         self.assertNoBait(local_analysis.analyze({filename: raw}, target(name)), label)
 
     def hostile_projects(self):
-        """Projects of several files that try to get the bait through a name after #include, or through a
-        wrapper of the file probe. Each would print the bait, or say it exists, if the compiler opened it."""
+        """multi-file projects that try to get the bait through a name after #include, or through a wrapper of
+        the file probe. each would print the bait, or say it exists, if the compiler opened it.
+        """
         bait, header = str(self.bait), str(self.header)
         found = "#error PORTSMITH_BAIT is there\n"
         return {
@@ -481,14 +486,15 @@ class NothingLeaks(unittest.TestCase):
 
     @unittest.skipUnless(TOLD, "needs a Clang that keeps to a list of folders")
     def test_a_project_that_names_its_own_file_is_read(self):
-        """The same shapes with nothing hostile in them: pugixml's, a hook nobody defines, and fmt's wrapper."""
+        """the same shapes with nothing hostile in them: pugixml's, a hook nobody defines, and fmt's wrapper."""
         files = {name: text.encode() for name, text in self.HARMLESS.items()}
         result = local_analysis.analyze(files, target("linux-arm64"), original=target("linux-x64"))
         self.assertFalse([e for e in result["not_checked"] if e["cause"] == "include-check-refused"])
 
     def test_without_the_list_of_folders_a_name_is_refused_as_it_always_was(self):
-        """The more lenient reading rests on Clang keeping to its list of folders. A Clang that cannot be told
-        gets the rule `main` has: the harmless project is refused, and so is every hostile one."""
+        """the looser reading rests on Clang sticking to its list of folders. a Clang that can't be told gets
+        the rule `main` has: the harmless project is refused, and so is every hostile one.
+        """
         with patch.object(only_these_folders, "works", lambda compiler: False):
             for label, project in dict(self.hostile_projects(), harmless=self.HARMLESS).items():
                 files = {name: text.encode() for name, text in project.items()}
@@ -499,9 +505,10 @@ class NothingLeaks(unittest.TestCase):
 
     @unittest.skipUnless(TOLD, "needs a Clang that keeps to a list of folders")
     def test_a_define_the_rule_cannot_see_reaches_nothing(self):
-        """In C, `R"("` is the letter R and a short string; our reading takes it for the start of a raw string
-        and misses the #define on the next line. The name then counts as never defined and is let through.
-        Clang defines it, looks for the bait, and is told there is no such file."""
+        """in C, `R"("` is the letter R and a short string; our reading takes it for the start of a raw string
+        and misses the #define on the next line. the name then counts as never defined and is let through.
+        Clang defines it, looks for the bait, and is told there's no such file.
+        """
         hidden = 'const char *s = R"(" \n/**/#define HOOK "%s"\n/* )"; */\n#include HOOK\n' % self.bait + MAIN
         for name in TARGETS:
             with self.subTest(target=name):
@@ -513,10 +520,10 @@ class NothingLeaks(unittest.TestCase):
                 )
 
     def test_the_second_check_holds_when_the_word_rules_are_switched_off(self):
-        """The compiler is asked which files it opened; an outside file discards everything.
+        """the compiler is asked which files it opened; an outside file throws everything away.
 
-        It is not told here that only the project's folders exist (only_these_folders): told that, it opens
-        no outside file, and this self-test would pass without the check it is about.
+        it isn't told here that only the project's folders exist (only_these_folders): told that, it opens
+        no outside file, and this self-test would pass without the check it's about.
         """
         with (
             patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
@@ -552,10 +559,10 @@ class NothingLeaks(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class CharSignedness(unittest.TestCase):
-    """Compile each file twice (plain char signed, then unsigned) and report what differs.
+    """compile each file twice (plain char signed, then unsigned) and report what differs.
 
-    Nothing is run. Both bundled examples carry a planted defect of exactly this kind, so the
-    comparison has to point at it.
+    nothing's run. both bundled examples carry a planted defect of exactly this kind, so the comparison
+    has to point at it.
     """
 
     def inspect(self, files, platform="linux-arm64"):
@@ -580,7 +587,7 @@ class CharSignedness(unittest.TestCase):
         self.assertIn(("receipt.c", "comparar_lineas"), found)
 
     def test_reads_that_give_the_same_answer_either_way_are_not_flagged(self):
-        """`c == '#'` and `c >= '0' && c <= '9'` read a char as a number, yet the sign cannot change the answer."""
+        """`c == '#'` and `c >= '0' && c <= '9'` read a char as a number, yet the sign can't change the answer."""
         files = {
             "main.c": b"int is_comment(const char *line) { return line[0] == '#'; }\n"
             b"int is_digit(char c) { return c >= '0' && c <= '9'; }\n"
@@ -592,9 +599,9 @@ class CharSignedness(unittest.TestCase):
         self.assertEqual(result["char_signedness"]["same_after_optimising"], 2)
 
     def test_a_helper_that_checks_its_range_first_is_not_flagged(self):
-        """A hex-digit helper compares and subtracts a char, but only after checking it is a digit or a letter.
+        """a hex-digit helper compares and subtracts a char, but only after checking it's a digit or a letter.
 
-        The optimiser alone cannot see that. Trying every value above 127 does: all of them end the same way.
+        the optimizer alone can't see that. trying every value above 127 does: they all end the same way.
         """
         files = {
             "main.c": b"int hex(char c) {\n"
@@ -663,7 +670,7 @@ class CharSignedness(unittest.TestCase):
     def test_a_char_handed_to_a_routine_that_converts_it_back_is_not_flagged(self):
         """`strchr(set, c)` and `fputc(c, f)` widen a char to an int, and the routine narrows it again.
 
-        On real libraries these were reports that a reader had to dismiss one by one (cargs, parson, tinyxml2).
+        on real libraries these were reports a reader had to dismiss one by one (cargs, parson, tinyxml2).
         """
         flagged, report = self.flagged_functions(
             b"#include <stdio.h>\n#include <string.h>\n"
@@ -681,7 +688,7 @@ class CharSignedness(unittest.TestCase):
         self.assertNotIn("converts it back", report["method"])
 
     def test_uses_where_the_sign_does_reach_a_result_stay_flagged(self):
-        """Each of these widens a char and then does something with the number. None may be set aside."""
+        """each of these widens a char and then does something with the number. none can be set aside."""
         cases = {
             "a table index": b"int look(const int *t, const char *s) { return t[s[1]]; }\n",
             "tolower, undefined below zero": b"#include <ctype.h>\nint look(const char *s) { return tolower(s[1]); }\n",
@@ -701,15 +708,15 @@ class CharSignedness(unittest.TestCase):
                 self.assertNotIn("same_in_every_use", report)
 
     def test_a_project_that_defines_the_routine_itself_is_not_trusted(self):
-        """A project's own `putchar` may do anything with the number, so handing a char to it stays a report."""
+        """a project's own `putchar` could do anything with the number, so handing a char to it stays a report."""
         flagged, report = self.flagged_functions(
             b"int putchar(int c) { return c < 0; }\nint look(const char *s) { return putchar(s[1]); }\n"
         )
         self.assertIn("look", flagged)
         self.assertNotIn("same_in_every_use", report)
 
-    # A char widened and then followed: small copies of what real libraries do (zlib's `update_keys`
-    # and `h2b`, picohttpparser's `decode_hex`, blast's table of extra bits).
+    # a char widened and then followed: small copies of what real libraries do (zlib's `update_keys` and
+    # `h2b`, picohttpparser's `decode_hex`, blast's table of extra bits).
     MIX = b"static void mix(unsigned long *k, const unsigned *tab, int c) { *k = tab[(*k ^ c) & %s] ^ (*k >> 8); %s }\n"
     FEED = b"void look(unsigned long *k, const unsigned *tab, const char *p) { while (*p) mix(k, tab, *p++); }\n"
     HEX = b"static int hex(int ch) { %s return -1; }\nint look(const char *p) { return hex(p[1]); }\n"
@@ -717,7 +724,7 @@ class CharSignedness(unittest.TestCase):
     LOOP = b"unsigned look(const char *p, const char *q) { unsigned v = 1; for (; *p; p++, q++) { %s } return v; }\n"
 
     def test_a_char_followed_to_where_the_difference_dies_is_not_flagged(self):
-        """Seven reports on real libraries were of these four kinds; a reader had to dismiss each by hand."""
+        """seven reports on real libraries were of these four kinds; a reader had to dismiss each by hand."""
         cases = {
             "the project's own function keeps only the low byte": self.MIX % (b"0xff", b"") + self.FEED,
             "the project's own function answers the same for every byte": self.HEX
@@ -742,7 +749,7 @@ class CharSignedness(unittest.TestCase):
                 self.assertNotIn("same_in_every_use", report)
 
     def test_following_a_char_does_not_hide_a_real_difference(self):
-        """Near misses of each kind. In every one the sign does reach a result, so none may be set aside."""
+        """near misses of each kind. in every one the sign does reach a result, so none can be set aside."""
         cases = {
             "nine bits are kept, not eight": self.MIX % (b"0x1ff", b"") + self.FEED,
             "the function also stores the number": self.MIX % (b"0xff", b"k[1] += c;") + self.FEED,
@@ -787,7 +794,7 @@ class CharSignedness(unittest.TestCase):
                 self.assertNotIn("same_when_followed", report)
 
     def test_a_function_of_one_number_is_worked_out_not_run(self):
-        """The lines of a small function are followed for one value. Anything not understood gives no answer."""
+        """the lines of a small function are followed for one value. anything not understood gives no answer."""
         hex_digit = [
             "  %2 = add nsw i32 %0, -48",
             "  %3 = icmp ult i32 %2, 10",
@@ -831,7 +838,7 @@ class CharSignedness(unittest.TestCase):
         self.assertIsNone(work(["  %2 = add i32 %0, %9", "  ret i32 %2"], "%0", 1), "a value never given")
 
     def test_following_a_char_reads_only_what_it_was_written_for(self):
-        """The follower on its own, given compiler text: what it accepts, and near misses it must refuse."""
+        """the follower on its own, given compiler text: what it accepts, and near misses it has to refuse."""
         nothing = dict(one={}, other={}, parameters={}, tables={})
 
         def judge(lines, module=nothing):
@@ -839,7 +846,7 @@ class CharSignedness(unittest.TestCase):
             unsigned = ["  %3 = load i8, ptr %0", "  %4 = zext i8 %3 to i32"] + lines
             return local_analysis._difference_dies_out(signed, unsigned, module)
 
-        # Bits: only the low byte kept, through something unknown.
+        # bits: only the low byte kept, through something unknown.
         mixed = ["  %5 = xor i32 %4, %1"]
         self.assertTrue(judge(mixed + ["  %6 = and i32 %5, 255", "  ret i32 %6"]))
         self.assertFalse(judge(mixed + ["  %6 = and i32 %5, 511", "  ret i32 %6"]), "nine bits")
@@ -853,18 +860,18 @@ class CharSignedness(unittest.TestCase):
             judge(mixed + ["  %6 = shl i32 %5, 4", "  %7 = and i32 %6, 4095", "  ret i32 %7"]), "shifted up"
         )
         self.assertFalse(judge(mixed + ["  %6 = shl i32 %5, 4", "  %7 = and i32 %6, 8191", "  ret i32 %7"]))
-        # Shifted down by 28, bits 4 to 7 are zeros when zeros are shifted in, and copies of the sign when it is.
+        # shifted down by 28, bits 4 to 7 are zeros when zeros shift in, and copies of the sign when it does.
         self.assertTrue(judge(mixed + ["  %6 = lshr i32 %5, 28", "  %7 = and i32 %6, 240", "  ret i32 %7"]))
         self.assertFalse(judge(mixed + ["  %6 = ashr i32 %5, 28", "  %7 = and i32 %6, 240", "  ret i32 %7"]))
         self.assertFalse(judge(mixed + ["  %6 = add i32 %5, %2", "  %7 = and i32 %6, 511", "  ret i32 %7"]), "a sum")
         self.assertTrue(judge(mixed + ["  %6 = add i32 %5, %2", "  %7 = trunc i32 %6 to i8", "  ret i8 %7"]))
         self.assertFalse(judge(mixed + ["  store i32 %5, ptr %2", "  ret void"]), "stored")
         self.assertFalse(judge(mixed + ["  %6 = getelementptr i32, ptr %2, i32 %5", "  ret ptr %6"]), "an index")
-        # Numbers: every byte from 128 to 255 tried both ways.
+        # numbers: every byte from 128 to 255 tried both ways.
         self.assertTrue(judge(["  %5 = add nsw i32 %4, -48", "  %6 = icmp ult i32 %5, 10", "  ret i1 %6"]), "a digit")
         self.assertFalse(judge(["  %5 = icmp slt i32 %4, 0", "  ret i1 %5"]), "below zero")
         self.assertFalse(judge(["  %5 = icmp sgt i32 %4, 127", "  %6 = zext i1 %5 to i32", "  ret i32 %6"]))
-        # Read without a sign, every byte from 128 up is above 127 whichever way it was widened.
+        # read without a sign, every byte from 128 up is above 127 whichever way it was widened.
         self.assertTrue(judge(["  %5 = icmp ugt i32 %4, 127", "  %6 = zext i1 %5 to i32", "  ret i32 %6"]))
         chosen = ["  %5 = icmp slt i32 %4, 0", "  %6 = select i1 %5, i32 1, i32 2", "  ret i32 %6"]
         self.assertFalse(judge(chosen), "which of two constants is chosen differs")
@@ -885,7 +892,7 @@ class CharSignedness(unittest.TestCase):
         signed = ["  %3 = load i8, ptr %0", "  %4 = sext i8 %3 to i32"] + equal
         unsigned = [line.replace("sext", "zext") for line in signed]
         self.assertTrue(local_analysis._difference_dies_out(signed, unsigned, nothing), "two chars, equal or not")
-        # A test on the char itself, before it is read as a number.
+        # a test on the char itself, before it's read as a number.
         guarded = [
             "  %5 = add i8 %3, -48",
             "  %6 = icmp ult i8 %5, 10",
@@ -910,7 +917,7 @@ class CharSignedness(unittest.TestCase):
         second_way_in[2] = "  br i1 %6, label %7, label %6"
         second_way_in[7] = "7:                                                ; preds = %2, %6"
         self.assertFalse(judge(second_way_in), "the test is not the only way in")
-        # The project's own function: followed only when it reads the same both ways.
+        # the project's own function: only followed when it reads the same both ways.
         body = ["  %2 = and i32 %0, 255", "  ret i32 %2"]
         call = ["  %5 = tail call i32 @low(i32 %4)", "  ret i32 %5"]
         known = dict(one={"low": body}, other={"low": body}, parameters={"low": ["%0"]}, tables={})
@@ -922,7 +929,7 @@ class CharSignedness(unittest.TestCase):
         self.assertFalse(judge(["  %5 = tail call i32 %2(i32 %4)", "  ret i32 %5"], known), "a call through a pointer")
         deep = dict(one={"low": call}, other={"low": call}, parameters={"low": ["%4"]}, tables={})
         self.assertFalse(judge(call, deep), "a function that calls itself is not followed for ever")
-        # Arithmetic the follower relies on.
+        # arithmetic the follower relies on.
         self.assertEqual(local_analysis._compared("slt", 32, 0xFFFFFFFF, 0), 1)
         self.assertEqual(local_analysis._compared("ult", 32, 0xFFFFFFFF, 0), 0)
         self.assertEqual(local_analysis._compared("sgt", 8, 200, 100), 0)
@@ -935,7 +942,7 @@ class CharSignedness(unittest.TestCase):
         self.assertEqual(local_analysis._cast("zext", 8, 32, 200), 200)
 
     def test_nothing_is_set_aside_when_the_optimised_compile_failed(self):
-        """An unconfirmed finding stays a finding: without both optimised versions nothing is followed or compiled."""
+        """an unconfirmed finding stays a finding: without both optimized versions nothing's followed or compiled."""
         unsettled = {"look": (["  ret i32 0"], ["  ret i32 0"])}
 
         def refuse(*_):
@@ -946,10 +953,10 @@ class CharSignedness(unittest.TestCase):
             self.assertEqual(list(unsettled), ["look"])
 
     def test_debug_records_are_not_code(self):
-        """Two bodies that differ only in debug records and their numbering are the same code.
+        """two bodies that differ only in debug records and their numbering are the same code.
 
-        The numbering shifts between the two compilations of a real library, and eight of
-        tinyxml2's ten reports were functions whose code was identical.
+        the numbering shifts between the two compiles of a real library, and eight of tinyxml2's ten reports
+        were functions whose code was identical.
         """
         signed = [
             "    #dbg_value(i8 %0, !7762, !DIExpression(), !7763)",
@@ -966,7 +973,7 @@ class CharSignedness(unittest.TestCase):
         self.assertNotEqual(local_analysis._code(signed), local_analysis._code(signed[:3]), "a missing instruction")
 
     def test_the_rule_reads_only_what_it_was_written_for(self):
-        """The rule on its own, given compiler text: what it accepts, and near misses it must refuse."""
+        """the rule on its own, given compiler text: what it accepts, and near misses it has to refuse."""
         body = lambda widen, use: ["  %3 = load i8, ptr %0", "  %4 = " + widen + " i8 %3 to i32", use, "  ret i32 0"]
         judge = lambda use, defined=(): local_analysis._sign_cannot_reach_a_result(
             body("sext", use), body("zext", use), set(defined)
@@ -977,7 +984,7 @@ class CharSignedness(unittest.TestCase):
         self.assertTrue(judge("  %5 = trunc i32 %4 to i8"))
         self.assertFalse(judge("  %5 = tail call ptr @strchr(ptr %1, i32 %4)", defined=["strchr"]), "the project's own")
         self.assertFalse(judge("  %5 = tail call ptr @memchr(ptr %1, i32 0, i32 %4)"), "the length argument")
-        # `%40` is not a use of `%4`: here `%4` goes to tolower, and the strchr beside it must not excuse that.
+        # `%40` isn't a use of `%4`: here `%4` goes to tolower, and the strchr beside it mustn't excuse that.
         two = ["  %40 = tail call i32 @tolower(i32 %4)", "  %5 = tail call ptr @strchr(ptr %1, i32 %40)"]
         widened = lambda widen: ["  %4 = " + widen + " i8 %3 to i32", *two, "  ret i32 0"]
         self.assertFalse(local_analysis._sign_cannot_reach_a_result(widened("sext"), widened("zext"), set()))
@@ -988,7 +995,7 @@ class CharSignedness(unittest.TestCase):
         self.assertFalse(judge("  %5 = and i32 %4, 511"))
         self.assertFalse(judge("  %5 = getelementptr inbounds i32, ptr %1, i32 %4"))
         self.assertFalse(judge("  ret i32 %4"))
-        # A second difference that is not a widening is never excused.
+        # a second difference that isn't a widening is never excused.
         self.assertFalse(
             local_analysis._sign_cannot_reach_a_result(
                 body("sext", "  %5 = icmp slt i8 %3, 0"), body("zext", "  %5 = icmp ult i8 %3, 0"), set()
@@ -1014,7 +1021,7 @@ int main(void) { return fine(1, 2); }
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class BugCheck(unittest.TestCase):
-    """clang's built-in bug checker reads each file and follows its possible paths. Nothing is run."""
+    """clang's built-in bug checker reads each file and follows its possible paths. nothing's run."""
 
     def inspect(self, files, platform="linux-arm64"):
         return local_analysis.analyze(dict(files), target(platform))

@@ -1,14 +1,14 @@
-"""Three things real libraries showed on 2 December 2026, and what must not change because of them.
+"""three things real libraries showed on 2 Dec 2026, and what mustn't change because of them.
 
-libyaml and fmt choose their programs' folder only when nothing else has: `if(NOT DEFINED
-CMAKE_RUNTIME_OUTPUT_DIRECTORY)`. The build machines never pass that variable, so the condition is
-true there; read as unknown, it left the plan asking where CMake writes the test program.
+libyaml and fmt pick their programs' folder only when nothing else has: `if(NOT DEFINED
+CMAKE_RUNTIME_OUTPUT_DIRECTORY)`. the build machines never pass that variable, so the condition's true
+there; read as unknown, it left the plan asking where CMake writes the test program.
 
 cJSON runs its test programs by path, `${CMAKE_CURRENT_BINARY_DIR}/cJSON_test` and `./parse_number`,
 not by name, so no test was matched to the program it runs.
 
-Mustache's build failed in mustache.hpp, reached from tests/tests.cpp. The project was too large to
-send whole, the request kept only the files on the error lines, and the model asked for tests.cpp.
+Mustache's build failed in mustache.hpp, reached from tests/tests.cpp. the project was too big to send
+whole, the request kept only the files on the error lines, and the model asked for tests.cpp.
 """
 
 from io import BytesIO
@@ -75,7 +75,7 @@ class AFolderChosenOnlyWhenNothingElseHasChosen(Planned):
     def test_the_other_branch_never_runs(self):
         other = b'else()\n  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/never")\n'
         self.assertEqual(self.executable(project(GUARD + other + b"endif()\n")), "bin/tests")
-        # Nothing in that branch is declared: not a program, not a function, not a loop's programs.
+        # nothing in that branch is declared: not a program, not a function, not a loop's programs.
         never = b"  add_executable(phantom main.cpp)\n  function(made)\n  endfunction()\n"
         never += b"  foreach(n IN ITEMS one two)\n    add_executable(${n} main.cpp)\n  endforeach()\n"
         reading = cmake_reading.read(project(GUARD + other + never + b"endif()\n"))
@@ -83,15 +83,15 @@ class AFolderChosenOnlyWhenNothingElseHasChosen(Planned):
         self.assertNotIn("made", reading.functions)
 
     def test_a_folder_set_before_the_condition_is_not_replaced_by_it(self):
-        """In CMake the condition is false then: the first folder stands."""
+        """in CMake the condition's false then: the first folder stands."""
         first = b'set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/first")\n'
         self.assertNotEqual(self.executable(project(first + GUARD + b"endif()\n")), "bin/tests")
 
     def test_anything_else_is_still_not_known(self):
         for guard in (
-            GUARD.replace(b"NOT DEFINED", b"not defined"),  # CMake's words are upper case; this is not one
-            # A name of the project's own that may or may not be set when the condition is read. (This was a
-            # name nothing sets; on the build machines that one is never defined, so its branch is known to run.)
+            GUARD.replace(b"NOT DEFINED", b"not defined"),  # CMake's words are upper case; this isn't one
+            # a name of the project's own that may or may not be set when the condition is read. (this was a name
+            # nothing sets; on the build machines that one's never defined, so its branch is known to run.)
             b"if(FAST)\n  set(OUR_OUTPUT_DIRECTORY x)\nendif()\n"
             + GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"OUR_OUTPUT_DIRECTORY)"),
             GUARD.replace(b"CMAKE_RUNTIME_OUTPUT_DIRECTORY)", b"CMAKE_RUNTIME_OUTPUT_DIRECTORY AND FAST)"),
@@ -186,8 +186,9 @@ class TestsBehindTheProjectsOwnValgrindSwitch(Planned):
 
 class WhatTheBuildMachinesCompilerSettles(Planned):
     """optional-lite and span-lite build per-standard test programs for Clang and one plain program for any
-    other compiler, chosen through HAS_STD_FLAGS, which both Microsoft's branch and Clang's set to TRUE.
-    The build machines always use Clang: Apple's Clang on a Mac, clang-cl on Windows."""
+    other compiler, picked through HAS_STD_FLAGS, which both Microsoft's branch and Clang's set to TRUE.
+    the build machines always use Clang: Apple's Clang on a Mac, clang-cl on Windows.
+    """
 
     CHAIN = (
         b"set(HAS_FLAGS FALSE)\n"
@@ -333,11 +334,11 @@ class TheFileAFailingHeaderWasReachedFrom(unittest.TestCase):
         self.assertEqual(scope["policy"], "files-the-failure-names-v1")
 
     def test_only_an_error_makes_the_line_count(self):
-        """A warning reached the same way names no file; nothing beyond the old choice is sent."""
+        """a warning reached the same way names no file; nothing past the old choice is sent."""
         output = "In file included from /home/runner/source/tests/tests.c:2:\nwarning: unused\n"
         output += "/home/runner/source/src/other.c:1:1: error: y\n"
         sent, scope = self.choose(output)
-        self.assertIn("p/tests/tests.c", sent)  # it is on an "In file included from" line of the failed build
+        self.assertIn("p/tests/tests.c", sent)  # it's on an "In file included from" line of the failed build
         output = "/home/runner/source/src/other.c:1:1: warning: y\nmake: *** [all] Error 2\n"
         self.assertNotIn("p/tests/tests.c", (self.choose(output) or ({},))[0])
 
@@ -387,7 +388,7 @@ class TheFilesTheLastAnswerAskedFor(TheFileAFailingHeaderWasReachedFrom):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class TheNextAttemptSendsWhatTheLastAnswerAskedFor(unittest.TestCase):
-    """End to end, on a project too large to send even as the files a build reads."""
+    """end to end, on a project too big to send even as the files a build reads."""
 
     def setUp(self):
         import test_real_projects as real
@@ -432,7 +433,7 @@ class TheNextAttemptSendsWhatTheLastAnswerAskedFor(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class WhenTheFilesAskedForDoNotFit(unittest.TestCase):
-    """The next attempt is sent as it would have been before they were added, not refused."""
+    """the next try is sent like it would have been before they were added, not refused."""
 
     def test_the_request_goes_without_them(self):
         import test_real_projects as real
@@ -465,7 +466,7 @@ class WhenTheFilesAskedForDoNotFit(unittest.TestCase):
         value = journey.advance(workspace, identifier, provider=model, token=Event())
         first = model.requests[0]["context"]
         journey.decide(workspace, identifier, value["decision_hash"], "revise", PERSON, "Here it is.", defer=True)
-        # Room for the second request as it was, and not for an 11 KB header more.
+        # room for the second request as it was, not for an 11 KB header more.
         with patch.object(journey, "SCOPED_REQUEST_BYTES", len(wire.encode(first)) + 3000):
             journey.advance(workspace, identifier, provider=model, token=Event())
         second = model.requests[1]["context"]

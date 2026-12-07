@@ -1,35 +1,34 @@
-"""Portsmith's look does not drift: every page is drawn exactly as recorded.
+"""Portsmith's look doesn't drift: every page is drawn exactly as recorded.
 
-Each page (New check, Projects, Settings, the Workbench on a finished check and on a check waiting
-at Review, the chat opened from the side panel, and the older project page) is opened in a hidden
-Chrome at four window sizes (973, 1201 and 1395 wide, and 870, where the chat's side panels are not
-drawn), against the same temporary app the other browser self-tests use. Every element's computed
-style (every property Chrome reports, for the element and its ::before, ::after, ::backdrop,
-::placeholder and ::marker) and the box it occupies are reduced to one short digest each, and
-compared with tests/look_reference.json.gz.
+each page (New check, Projects, Settings, the Workbench on a finished check and on a check waiting at
+Review, the chat opened from the side panel, and the older project page) opens in a hidden Chrome at
+four window sizes (973, 1201 and 1395 wide, and 870, where the chat's side panels aren't drawn),
+against the same temp app the other browser self-tests use. every element's computed style (every
+property Chrome reports, for the element and its ::before, ::after, ::backdrop, ::placeholder and
+::marker) and its box are boiled down to one short digest each, and compared with
+tests/look_reference.json.gz.
 
-Held still: every CSS animation and transition (finished, or stopped at its first frame when it
-repeats forever), the page's timers and frame callbacks, Math.random, the page's clock (always
-1 January 2026, 10:05 UTC) and the temporary app's clock (starting at 10:00), so dates and "minutes
-ago" read the same on any day. Each page starts with nothing saved in the browser. Left out: the
-pixels drawn on canvases (the star field, the chat scene), and the properties found to move on
-their own between loads of the same page (the chip and the board floor turning, which scripts
-drive); the reference lists them under "moving". Hovered and focused controls are not part of this
-self-test (they take too long); `look_compare.py compare` covers them.
+held still: every CSS animation and transition (finished, or stopped at its first frame when it
+loops forever), the page's timers and frame callbacks, Math.random, the page's clock (always 1 Jan
+2026, 10:05 UTC) and the temp app's clock (from 10:00), so dates and "minutes ago" read the same any
+day. each page starts with nothing saved in the browser. left out: pixels drawn on canvases (stars,
+chat scene), and properties found to move by themselves between loads of the same page (the chip
+and the board floor turning, which scripts drive); the reference lists them under "moving". hovered
+and focused controls aren't part of this self-test (too slow); `look_compare.py compare` covers them.
 
-When this fails, first find out whether the look changed or the page did:
+when this fails, first find out whether the look changed or the page did:
 
     PYTHONPATH=src:tests python tests/look_compare.py compare --before <last good commit>
 
-lists every property that differs between that commit's style files and these, in one go (and,
-with each control hovered and keyboard-focused, at the widths given by --interact). If the
-change is wanted (the owner has looked at it), record the pages again:
+lists every property that differs between that commit's style files and these, in one go (and, with
+each control hovered and keyboard-focused, at the widths given by --interact). if the change is
+wanted (the owner has looked at it), record the pages again:
 
     PYTHONPATH=src:tests python tests/look_compare.py record
 
-The reference was recorded with one Chrome on macOS. Text is drawn slightly differently on other
-systems, so the check is skipped elsewhere; a newer Chrome can also draw differently, and the
-failure message says when the Chrome is not the recorded one.
+the reference was recorded with one Chrome on macOS. text draws a bit differently on other systems,
+so it's skipped elsewhere; a newer Chrome can draw differently too, and the failure message says
+when the Chrome isn't the recorded one.
 """
 
 import importlib.util
@@ -84,15 +83,15 @@ class LookUnchanged(unittest.TestCase):
         readings = look_compare.read_all(self.fixture, self.fixture.browser)
         found = look_compare.against_reference(readings, REFERENCE)
         if found:
-            # Something that moves on its own and was still at recording time is not a change in the
-            # look: read again, and keep only what differs from the reference both times.
+            # something that moves by itself and was still at recording time isn't a change in the look: read
+            # again, and only keep what differs from the reference both times.
             again = look_compare.read_all(self.fixture, self.fixture.browser)
             twice = set(look_compare.against_reference(again, REFERENCE))
             found = [one for one in found if one in twice]
         self.assertEqual(found, [], self.explain(found))
 
     def test_a_one_pixel_change_is_noticed(self):
-        """A check that cannot fail proves nothing. The change is planted in the open page, never in a file."""
+        """a test that can't fail proves nothing. the change is planted in the open page, never in a file."""
         fixture, browser = self.fixture, self.fixture.browser
         _, path, ready, then = [p for p in look_compare.pages(fixture) if p[0] == "projects"][0]
         key = "projects@1201"
@@ -102,8 +101,8 @@ class LookUnchanged(unittest.TestCase):
             self.assertEqual(
                 look_compare.against_reference({key: clean}, {**REFERENCE, "pages": {key: REFERENCE["pages"][key]}}), []
             )
-            # Each plant names the element it changes and the property that must change there, so a
-            # plant that some stronger rule overrides cannot pass for a check that noticed nothing.
+            # each plant names the element it changes and the property that must change there, so a plant some
+            # stronger rule overrides can't pass for a test that noticed nothing.
             for where, change, prop, named in (
                 ("#app-shell .app-rail .brand", "translate: 1px 0", "translate", "a.brand"),
                 ("#projects-header h1", "outline: 1px solid rgb(1, 2, 3)", "outline", "h1"),

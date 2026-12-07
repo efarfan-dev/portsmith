@@ -1,4 +1,4 @@
-"""Compare what trusted Portsmith source trees make of the same retained workspaces."""
+"""compare what trusted Portsmith source trees make of the same kept workspaces."""
 
 import argparse
 from contextlib import contextmanager
@@ -23,16 +23,16 @@ PLATFORMS = ("linux-arm64", "macos-arm64", "windows-x64")
 
 
 class OfflineError(RuntimeError):
-    """Signal an attempted network request during the saved-run comparison."""
+    """raised when something tries the network during the saved-run comparison."""
 
     pass
 
 
 def windows_privacy_tool(args):
-    """True for the three tools of Windows itself that the app asks whether its own file is private.
+    """true for the three Windows tools the app uses to ask whether its own file is private.
 
-    By the time Python reports it, a command on Windows is one line of text. Only a full path in the
-    system folder is accepted, so a program of the same name anywhere else is still refused.
+    by the time Python reports it, a Windows command is one line of text. only a full path in the system
+    folder is accepted, so a program with the same name anywhere else is still refused.
     """
     if os.name != "nt" or len(args) < 2 or args[0] is not None or not isinstance(args[1], str):
         return False
@@ -42,7 +42,7 @@ def windows_privacy_tool(args):
 
 
 def refuse_online(event, args):
-    """Installed before the selected app is imported, for this command process only."""
+    """installed before the chosen app is imported, for this command's process only."""
     if event == "subprocess.Popen" and windows_privacy_tool(args):
         return
     if event.startswith(("socket.", "ctypes.")) or event in {
@@ -61,31 +61,31 @@ def refuse_online(event, args):
 
 
 def key(*parts):
-    """Construct an unambiguous comparison key from workspace record identifiers."""
+    """a clear comparison key from workspace record ids."""
     return "/".join(quote(str(part), safe="") for part in parts)
 
 
 def encoded(value):
-    """Serialize fingerprint input consistently across comparisons."""
+    """turn fingerprint input into the same bytes every time."""
     return json.dumps(value, ensure_ascii=True, sort_keys=True, allow_nan=False).encode()
 
 
 def fingerprint(value, workspace):
-    """Digest a record while ignoring the temporary workspace path used for reading."""
+    """digest a record, ignoring the temp workspace path it was read from."""
     raw = value if isinstance(value, bytes) else encoded(value)
-    # Record reading may mention the scratch workspace in diagnostic text.
+    # reading a record may mention the scratch workspace in error text.
     path = encoded(str(workspace))[1:-1]
     return {"sha256": hashlib.sha256(raw.replace(path, b"<workspace>")).hexdigest()}
 
 
 def selected_module(current, earlier):
-    """Import the same Portsmith service from either supported source layout."""
+    """import the same Portsmith service from either source layout."""
     name = current if find_spec("mission_control_next.web_api") is not None else earlier
     return import_module("mission_control_next." + name)
 
 
 def error_fingerprint(error, workspace):
-    """Record a stable, sanitized error in place of an unreadable record."""
+    """a stable, cleaned-up error in place of a record that can't be read."""
     safe_message = selected_module("web_api.public_data", "public_data").safe_message
 
     detail = {
@@ -96,7 +96,7 @@ def error_fingerprint(error, workspace):
 
 
 def capture(output, entry, workspace, read, *args):
-    """Record a value or its read error so remaining records can still be compared."""
+    """record a value or its read error, so the other records can still be compared."""
     try:
         output[entry] = fingerprint(read(*args), workspace)
     except Exception as error:
@@ -104,7 +104,7 @@ def capture(output, entry, workspace, read, *args):
 
 
 def inventory(workspace):
-    """Read identities first so bad document JSON still gets its own entry."""
+    """read ids first so bad document JSON still gets its own entry."""
     from mission_control_next.storage import database
 
     state = database.inspect_database(workspace)
@@ -139,7 +139,7 @@ def inventory(workspace):
 
 
 def page_answer(workspace, identifier):
-    """Read the saved status response sent to the guided page."""
+    """read the saved status answer the guided page gets."""
     from fastapi import Request
 
     run = selected_module("web_api.reads", "api_reads").run
@@ -149,7 +149,7 @@ def page_answer(workspace, identifier):
 
 
 def report_paragraphs(render):
-    """Read the paragraph flowables in their actual document order, then render the PDF."""
+    """read the paragraphs in their real document order, then render the PDF."""
     from reportlab.platypus import Paragraph, SimpleDocTemplate
 
     build = SimpleDocTemplate.build
@@ -171,7 +171,7 @@ def report_paragraphs(render):
 
 
 def legacy_report(workspace, identifier):
-    """Rebuild a saved older workspace report and return its ordered paragraphs."""
+    """rebuild an older saved workspace's report and return its paragraphs in order."""
     from mission_control_next.reports import pdf
 
     journal = selected_module("workflow.records.journal", "workflow.journal")
@@ -182,7 +182,7 @@ def legacy_report(workspace, identifier):
 
 
 def journey_report(workspace, identifier, row_number):
-    """Rebuild the saved guided-check PDF and return its ordered paragraphs."""
+    """rebuild the saved guided-check PDF and return its paragraphs in order."""
     from mission_control_next.reports import journey_report as report
     from mission_control_next.storage import project_store
 
@@ -205,14 +205,14 @@ def journey_report(workspace, identifier, row_number):
     def revisions_as_saved(folder, revision):
         return [record for record in revision_records(folder, revision) if record["id"] in prior_ids]
 
-    # Completion and failure events point back to downloads. They are written after the PDF.
+    # completion and failure events point back to downloads. they're written after the PDF.
     with patch.object(journey, "history", as_saved), patch.object(journal, "records", revisions_as_saved):
         value = journey.status(workspace, run_id)
     if value["candidate_revision"] != doc["revision_id"]:
         raise ValueError("The run history did not reopen the revision bound to this PDF.")
     state = value["state"] = dict(value["state"])
     if state["stage"] == "testing":
-        # Failed target checks render before their failure event can refer to the downloads.
+        # failed target checks render before their failure event can point at the downloads.
         result = next(
             (
                 record["document"]
@@ -226,7 +226,7 @@ def journey_report(workspace, identifier, row_number):
             raise ValueError("The saved PDF has no retained target result at its journal position.")
         state["test_result"] = result
     elif value["completed"]:
-        # Refreshing a completed report carries these details forward from packaging.
+        # refreshing a finished report carries these details on from packaging.
         packaging = next(
             (event["document"] for event in reversed(value["events"]) if event["document"]["stage"] == "packaging"), {}
         )
@@ -237,7 +237,7 @@ def journey_report(workspace, identifier, row_number):
 
 
 def record_entries(workspace, prefix, projects, uploads, records, output):
-    """Fingerprint the saved runs, uploads, reports, analyses, and current platform plans."""
+    """fingerprint the saved runs, uploads, reports, analyses and current platform plans."""
     from mission_control_next import application as app
 
     public_data = selected_module("web_api.public_data", "public_data")
@@ -299,8 +299,8 @@ def record_entries(workspace, prefix, projects, uploads, records, output):
 
 
 def workspace_version(workspace):
-    """Identify input files that must stay stable while a workspace is copied."""
-    # The database and its SQLite sidecars must come from the same quiet copy.
+    """the input files that must stay put while a workspace is copied."""
+    # the database and its SQLite side files must come from the same quiet copy.
     folder = workspace / ".local"
     names = (
         "development.sqlite3",
@@ -322,11 +322,11 @@ def workspace_version(workspace):
 
 @contextmanager
 def private_scratch(parent, seconds=10):
-    """A folder for copies of private data, always removed at the end.
+    """a folder for copies of private data, always removed at the end.
 
-    On Windows a file another program has open for a moment, a virus scanner for one, cannot be
-    removed yet, so removing it is tried again. If it cannot be removed at all, that is an error:
-    a private copy must never be left behind without a word.
+    on Windows a file another program has open for a moment (a virus scanner, say) can't be removed yet,
+    so we try again. if it can't be removed at all that's an error: a private copy is never left behind
+    without a word.
     """
     folder = Path(tempfile.mkdtemp(prefix="portsmith-saved-runs-", dir=parent))
     try:
@@ -345,9 +345,9 @@ def private_scratch(parent, seconds=10):
 
 
 def copy_workspace(original, copied):
-    """Copy a stable workspace into scratch space for read verification."""
+    """copy a stable workspace into scratch space for reading."""
     version = workspace_version(original)
-    # Do not let a copied path point back to files outside the copy.
+    # don't let a copied path point back outside the copy.
     shutil.copytree(original, copied, symlinks=True)
     if any(path.is_symlink() for path in copied.rglob("*")):
         raise ValueError("Workspace contains a symbolic link. Take a regular-file copy before recording.")
@@ -356,12 +356,12 @@ def copy_workspace(original, copied):
 
 
 def within(path, directory):
-    """Check whether an output path would write inside an input directory."""
+    """whether an output path would write inside an input folder."""
     return path == directory or directory in path.parents
 
 
 def record(source, originals, destination):
-    """Produce an offline fingerprint file from copies of the supplied workspaces."""
+    """make an offline fingerprint file from copies of the given workspaces."""
     source = source.resolve()
     originals = [original.resolve() for original in originals]
     destination = destination.resolve()
@@ -372,15 +372,15 @@ def record(source, originals, destination):
     if any(name == "mission_control_next" or name.startswith("mission_control_next.") for name in sys.modules):
         raise ValueError("Record in a fresh Python process so only the chosen source tree is imported.")
 
-    # As it loads, Python's own ctypes opens a system library: kernel32 on Windows, and on a Mac and
-    # Linux the running program itself. It is loaded here first, so the rule needs no exception.
+    # while loading, Python's ctypes opens a system library: kernel32 on Windows, the running program
+    # itself on a Mac and Linux. it's loaded here first, so the rule needs no exception.
     import_module("ctypes")
     sys.addaudithook(refuse_online)
     sys.path.insert(0, str(source))
     sys.dont_write_bytecode = True
     entries = {}
     workspaces = set()
-    # The output directory has already been checked against all protected inputs.
+    # the output folder was already checked against every protected input.
     with private_scratch(destination.parent) as scratch:
         sys.pycache_prefix = str(scratch / "bytecode")
         for index, original in enumerate(originals):
@@ -405,7 +405,7 @@ def record(source, originals, destination):
 
 
 def differences(before, after):
-    """Identify every fingerprint entry that changed, appeared, or disappeared."""
+    """every fingerprint entry that changed, showed up or went away."""
     for entry in sorted(before.keys() | after.keys()):
         if entry not in before:
             yield "added", entry
@@ -416,7 +416,7 @@ def differences(before, after):
 
 
 def read_fingerprints(path):
-    """Load a comparison file after checking its format."""
+    """load a comparison file after checking its format."""
     data = json.loads(path.read_bytes())
     if not isinstance(data, dict) or data.get("format") != FORMAT or not isinstance(data.get("entries"), dict):
         raise ValueError(f"Unrecognized saved-run fingerprint file: {path}")
@@ -424,7 +424,7 @@ def read_fingerprints(path):
 
 
 def main(argv=None):
-    """Record saved-run fingerprints or report the differences between two recordings."""
+    """record saved-run fingerprints, or report how two recordings differ."""
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     scan = modes.add_parser("record", help="write fingerprints from copied, offline workspaces")

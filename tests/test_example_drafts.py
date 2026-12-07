@@ -1,7 +1,7 @@
-"""Choosing an example again on New check must not leave a second draft behind.
+"""picking an example again on New check mustn't leave a second draft behind.
 
-Every click used to make one: twenty quick clicks on Thermal Drift left twenty drafts. These tests
-click a real page in a private Chrome and count the projects in the workspace's own database.
+every click used to make one: twenty quick clicks on Thermal Drift left twenty drafts. these
+self-tests click a real page in a private Chrome and count the projects in the workspace's own database.
 """
 
 import importlib.util
@@ -30,7 +30,7 @@ CHOOSE = """(() => {
   choices.find(choice => choice.textContent.includes('%s')).click();
 })()"""
 OPEN = "document.querySelector('#selected-file').textContent === '%s' && !document.querySelector('[data-loading]')"
-# Asking whether the draft is still there takes a while, and the answer is that it is gone.
+# asking whether the draft's still there takes a while, and the answer is it's gone.
 SLOW_AND_GONE = """(() => {
   const real = window.fetch;
   window.asked = 0;
@@ -43,7 +43,7 @@ SLOW_AND_GONE = """(() => {
 })()"""
 
 
-# The draft is saved at once, and the page hears about it late.
+# the draft's saved right away, and the page hears about it late.
 SLOW_ANSWER = """(() => {
   const real = window.fetch;
   window.fetch = async (address, ...rest) => {
@@ -132,7 +132,7 @@ class ChoosingAnExampleAgain(unittest.TestCase):
         self.assertEqual(self.page.errors, [])
 
     def test_every_example_fits_on_a_first_visit(self):
-        """A third example once pushed the steps below it out of the Start here panel."""
+        """a third example once pushed the steps below it out of the Start here panel."""
         cut = "(panel => panel.scrollHeight - panel.clientHeight)(document.querySelector('#recent-work'))"
         for width, height in ((1440, 900), (1280, 760), (1100, 800), (820, 900), (390, 844)):
             with self.subTest(width=width):

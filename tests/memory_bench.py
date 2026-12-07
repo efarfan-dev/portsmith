@@ -1,4 +1,4 @@
-"""Run one saved target failure with and without memory, entirely with self-test stand-ins."""
+"""run one saved target failure with and without memory, all with self-test stand-ins."""
 
 import json
 import tempfile
@@ -29,7 +29,7 @@ ARITHMETIC_LINE = "const int delta = wire_byte < 128 ? wire_byte : wire_byte - 2
 
 @dataclass(frozen=True)
 class Fixture:
-    """Identify the saved projects, revisions, and requests used in the memory comparison."""
+    """the saved projects, revisions and requests the memory comparison uses."""
 
     project: str
     revision: str
@@ -41,7 +41,7 @@ class Fixture:
 
 
 def memory_aware_reply(context):
-    """Apply the fixture's owner decision only when the request supplies that record."""
+    """apply the fixture's owner decision only when the request carries that record."""
     refusal = next(
         (
             item
@@ -68,7 +68,7 @@ def _unexpected_call(*args, **kwargs):
 
 
 def create_fixture(workspace: Path) -> Fixture:
-    """Save two actual owner decisions and one failing target receipt in an empty scratch workspace."""
+    """save two real owner decisions and one failing target receipt in an empty scratch workspace."""
     app.initialize(workspace)
     binding = github.connect(workspace)
     client = github.StandInGitHub(workspace, binding, github.tests(TEST_NAMES))
@@ -131,7 +131,7 @@ def _proposal(raw: bytes) -> dict:
 
 
 def _byte_changes(full: dict, stripped: dict) -> dict:
-    """Count each field's actual contribution, including JSON key and indentation bytes."""
+    """count each field's real share, JSON keys and indentation bytes included."""
     changed = deepcopy(full)
     sizes = {}
     for name, old, new in (("context.", changed["context"], stripped["context"]), ("", changed, stripped)):
@@ -151,7 +151,7 @@ def _byte_changes(full: dict, stripped: dict) -> dict:
 
 
 def compare(workspace: Path, request_id: str) -> dict:
-    """Measure a saved request and a memory-free counterfactual without writes or delivery."""
+    """measure a saved request against a memory-free one, no writes, nothing sent."""
     record = journal.get(workspace, request_id, "repair-request")
     document = record["document"]
     context = document["context"]
@@ -173,8 +173,8 @@ def compare(workspace: Path, request_id: str) -> dict:
     if wire.encode(saved["payload"]) != with_memory or journal.blob(workspace, saved["payload_sha256"]) != with_memory:
         raise IntegrityError("The saved request differs from its preserved payload.")
 
-    # Construct the control from the exact saved context. Remove the memory fields and the
-    # instructions appended by attach, then derive the sharing digest for that context alone.
+    # build the control from the exact saved context: drop the memory fields and the instructions attach
+    # adds, then work out the sharing digest for that context alone.
     without_context = context_memory.base(deepcopy(context))
     without_context.pop("memory_revision_id", None)
     control = dict(document, context=without_context, source_sharing_sha256=identity(without_context))
@@ -228,7 +228,7 @@ def compare(workspace: Path, request_id: str) -> dict:
 
 
 def main() -> None:
-    """Run the offline memory comparison in a temporary workspace and print the evidence."""
+    """run the offline memory comparison in a temp workspace and print what it found."""
     with tempfile.TemporaryDirectory(prefix="portsmith-memory-bench-") as folder:
         workspace = Path(folder) / "workspace"
         workspace.mkdir()

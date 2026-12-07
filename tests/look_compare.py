@@ -1,24 +1,22 @@
-"""Measure exactly how every page is drawn, so a change to the style files can be shown to change nothing.
+"""measure exactly how every page is drawn, so a style change can be shown to change nothing.
 
-For each page, in each window size, this opens the page in a hidden Chrome against a temporary copy
-of the app (the same one the browser self-tests use: two bundled examples, a finished check and a
-check waiting at Review), holds every movement still, and reads the computed style of every element
-and of its ::before, ::after, ::backdrop, ::placeholder and ::marker: every property Chrome reports,
-plus where the box sits on the page. Two such readings of the same pages can then be compared
-property by property.
+for each page at each window size: open it in a hidden Chrome against a temp copy of the app (the
+same one the browser self-tests use: two bundled examples, a finished check, a check waiting at
+Review), hold everything still, and read the computed style of every element and its ::before,
+::after, ::backdrop, ::placeholder and ::marker: every property Chrome reports, plus where the box
+sits. two readings of the same pages can then be compared property by property.
 
-Used two ways:
+two ways to use it:
 
-* test_look_unchanged.py keeps a short fingerprint of today's readings in
-  look_reference.json.gz and fails when the pages are drawn differently.
-* Run directly, it compares the style files of an earlier commit with the ones in this folder,
-  in one go against one copy of the app, and lists every property that differs:
+* test_look_unchanged.py keeps a short fingerprint of today's readings in look_reference.json.gz
+  and fails when pages are drawn differently.
+* run directly, it compares an earlier commit's style files with this folder's, in one go against
+  one copy of the app, and lists every property that differs:
 
       PYTHONPATH=src:tests python tests/look_compare.py compare --before <commit> [--shots <folder>]
       PYTHONPATH=src:tests python tests/look_compare.py record      # rewrite the reference
 
-What is held still and what is left out is written next to each piece below and in the
-README of the self-test (test_look_unchanged.py).
+what's held still and what's left out is written by each piece below and in test_look_unchanged.py.
 """
 
 import argparse
@@ -37,18 +35,17 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 REFERENCE = HERE / "look_reference.json.gz"
 
-# The window sizes: a narrow side pane, a laptop, a wide pane, all about 825 high, and one narrow
-# width near 870 where the chat's six side panels are not drawn by design.
+# window sizes: a narrow side pane, a laptop, a wide pane, all about 825 high, plus a narrow width near
+# 870 where the chat's six side panels aren't drawn on purpose.
 WINDOWS = ((973, 825), (1201, 825), (1395, 825), (870, 825))
 
-# The temporary app's clock starts at this moment (1 January 2026, 10:00 UTC) whatever the date
-# today, so the dates and times the pages show read the same on any day.
+# the temp app's clock starts here (1 Jan 2026, 10:00 UTC) whatever today is, so dates and times on
+# the pages read the same any day.
 FIXED = 1767261600
 
-# Math.random gives the same numbers on every load, so the star field, the chip and the chat scene
-# lay themselves out the same way each time; and the page's clock stands at the same moment on every
-# load (five minutes after the temporary app's clock started), so "5 min ago" and the chat's
-# greeting read the same each time. Added before any page script runs.
+# Math.random gives the same numbers every load, so stars, chip and chat scene lay out the same each
+# time; and the page's clock stands at the same moment every load (five minutes after the temp app's
+# clock started), so "5 min ago" and the chat's greeting read the same. added before any page script.
 SEEDED = """(() => {
   let s = 0x2f6b9a1d;
   Math.random = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1000000) / 1000000; };
@@ -61,9 +58,9 @@ SEEDED = """(() => {
   window.Date = Steady;
 })();"""
 
-# Hold every movement still: finish each animation and transition that ends, and stop each one that
-# repeats forever at its first frame. Then stop the page's own timers and frame callbacks, which drive
-# the star field, the chip and the chat scene, so nothing moves while the page is being read.
+# hold everything still: finish each animation and transition that ends, stop each endless one at its
+# first frame. then stop the page's own timers and frame callbacks (stars, chip, chat scene), so
+# nothing moves while it's read.
 FREEZE = """(() => {
   for (const a of document.getAnimations()) {
     try {
@@ -77,9 +74,9 @@ FREEZE = """(() => {
   return document.getAnimations().filter(a => a.playState === 'running').length;
 })()"""
 
-# Read the page. Every element in document order with a path that names it, the box it occupies and
-# every computed property; the same for its pseudo-elements when they are drawn. The children of an
-# element that is not drawn at all (display: none) are skipped: nothing of them can be seen.
+# read the page: every element in document order with a path naming it, its box and every computed
+# property; same for its pseudo-elements when drawn. children of an element that isn't drawn at all
+# (display: none) are skipped: none of them can be seen.
 READ = """(() => {
   const names = [...getComputedStyle(document.documentElement)].filter(n => !n.startsWith('--')).sort();
   const pseudos = ['::before', '::after', '::backdrop', '::placeholder', '::marker'];
@@ -117,8 +114,8 @@ READ = """(() => {
 })()"""
 
 
-# The controls on a page, and how to hover and focus each one. Each control is named by the same
-# path the readings use; a control can be hovered only where it is on screen and on top.
+# the controls on a page and how to hover and focus each. each is named by the same path the readings
+# use; a control can be hovered only where it's on screen and on top.
 CONTROLS = """(() => {
   const label = e => {
     let s = e.localName;
@@ -141,8 +138,8 @@ CONTROLS = """(() => {
   });
 })()"""
 
-# Finish what an interaction started (transitions, entrance movement), then report every element
-# and pseudo-element whose computed style now differs from the page at rest.
+# finish what an interaction started (transitions, entrance movement), then report every element and
+# pseudo-element whose computed style now differs from the page at rest.
 SETTLE = """(() => {
   for (const a of document.getAnimations()) {
     try {
@@ -154,9 +151,9 @@ SETTLE = """(() => {
 
 
 def interact(browser, rest):
-    """Hover, then keyboard-focus, each control in turn: {"hover <path>": rows, "focus <path>": rows}.
+    """hover, then keyboard-focus, each control in turn: {"hover <path>": rows, "focus <path>": rows}.
 
-    rows holds only what differs from the page at rest; the page is read whole each time.
+    rows only hold what differs from the page at rest; the page is read whole each time.
     """
     browser.evaluate("window.__rest = new Map(%s.rows.map(r => [r.p, JSON.stringify(r)]))" % READ)
     out = {}
@@ -185,7 +182,7 @@ CHANGED = READ.replace(
 
 
 def pages(fixture):
-    """The page states compared: (name, address, ready condition, what to do once it is ready)."""
+    """the page states compared: (name, address, ready condition, what to do once ready)."""
     finished = "/journey.html?project=%s&journey=%s" % (fixture.finished_project, fixture.finished)
     waiting = "/journey.html?project=%s&journey=%s" % (fixture.waiting_project, fixture.waiting)
 
@@ -213,10 +210,11 @@ def pages(fixture):
 
 
 def read_page(browser, address, ready, then=None, settle=2.5, interactions=False):
-    """Open one page, let it finish arriving, hold it still and read it (and, if asked, each control
-    hovered and focused: reading["interactions"])."""
-    # Every page starts from a browser with nothing saved: what an earlier page left behind (the
-    # last project opened shows a "return to project" link) would otherwise depend on page order.
+    """open one page, let it arrive, hold it still and read it (and, if asked, each control hovered and
+    focused: reading["interactions"]).
+    """
+    # every page starts from a browser with nothing saved: what an earlier page left (the last project
+    # opened shows a "return to project" link) would otherwise depend on page order.
     try:
         browser.evaluate("localStorage.clear(), sessionStorage.clear()")
     except RuntimeError:
@@ -225,7 +223,7 @@ def read_page(browser, address, ready, then=None, settle=2.5, interactions=False
     if then:
         browser.evaluate(then[0])
         browser.wait_for(then[1], 15)
-    browser.settle(settle)  # entrance movement and late scripts finish before anything is read
+    browser.settle(settle)  # entrance movement and late scripts finish before anything's read
     browser._command("Input.dispatchMouseEvent", type="mouseMoved", x=browser.width - 2, y=2)
     browser.evaluate(FREEZE)
     browser.settle(0.2)
@@ -236,8 +234,9 @@ def read_page(browser, address, ready, then=None, settle=2.5, interactions=False
 
 
 def read_all(fixture, browser, windows=WINDOWS, only=None, shots=None, tag="", interactions=()):
-    """Every page at every window size: {"page@width": reading}. Controls are hovered and focused
-    at the widths listed in `interactions`."""
+    """every page at every window size: {"page@width": reading}. controls are hovered and focused at the
+    widths in `interactions`.
+    """
     readings = {}
     try:
         for width, height in windows:
@@ -257,11 +256,11 @@ def read_all(fixture, browser, windows=WINDOWS, only=None, shots=None, tag="", i
 
 
 def screenshot(browser, file):
-    """The second witness: a picture of the page as held still, with the moving pictures left out.
+    """the second witness: a picture of the page held still, moving pictures left out.
 
-    The star field and the chat scene (its side panels too) draw on canvases. They are hidden for
-    the picture, so what shows there is whatever the style files put behind them. (Covering them
-    does not work: the chat is a modal dialog, which the browser draws above everything else.)
+    stars and the chat scene (its side panels too) draw on canvases. they're hidden for the picture, so
+    what shows there is whatever the style files put behind them. (covering them doesn't work: the chat
+    is a modal dialog, which the browser draws above everything.)
     """
     import base64
 
@@ -277,16 +276,16 @@ def screenshot(browser, file):
     file.write_bytes(base64.b64decode(data))
 
 
-# ----- comparing -----
+# ---- comparing ----
 
 
 def rows_by_path(reading):
-    """Index matching visual readings by their DOM path for comparison."""
+    """index readings by their DOM path for comparing."""
     return {row["p"]: row for row in reading["rows"]}
 
 
 def differences(before, after, limit=None):
-    """Every property that differs between two readings of the same page: [(path, what, before, after)]."""
+    """every property that differs between two readings of one page: [(path, what, before, after)]."""
     found = []
     names_a, names_b = before["names"], after["names"]
     a, b = rows_by_path(before), rows_by_path(after)
@@ -323,10 +322,10 @@ def _values(path, pseudo, names_a, values_a, names_b, values_b):
 
 
 def interaction_differences(before, after):
-    """What differs between two readings with each control hovered and focused.
+    """what differs between two readings with each control hovered and focused.
 
     [(interaction, path, what, before, after)]; an element counts at its resting style where an
-    interaction left it unchanged.
+    interaction left it alone.
     """
     found = []
     one, two = before.get("interactions", {}), after.get("interactions", {})
@@ -348,7 +347,7 @@ def interaction_differences(before, after):
 
 
 def material(row, names, leave_out=()):
-    """One element's box and computed values, with the parts listed in leave_out taken away."""
+    """one element's box and computed values, minus the parts in leave_out."""
     leave_out = set(leave_out)
     values = {n: v for n, v in zip(names, row["v"]) if n not in leave_out}
     pseudo = {
@@ -359,10 +358,10 @@ def material(row, names, leave_out=()):
 
 
 def fingerprint(reading, moving=None):
-    """A short record of one reading, small enough to keep in the repository: a digest of the list
-    of element paths, and one 8-character digest per element in document order.
+    """a short record of one reading, small enough for the repo: a digest of the list of element paths, and
+    one 8-character digest per element in document order.
 
-    `moving` ({path: [what, ...]}) names the parts that move on their own; they are left out.
+    `moving` ({path: [what, ...]}) names the parts that move by themselves; they're left out.
     """
     moving = moving or {}
     names = reading["names"]
@@ -379,7 +378,7 @@ def fingerprint(reading, moving=None):
 
 
 def against_reference(readings, reference):
-    """Every way the readings differ from the recorded reference: [(page, element or "", problem)]."""
+    """every way the readings differ from the recorded reference: [(page, element or "", problem)]."""
     found = []
     for key, recorded in sorted(reference["pages"].items()):
         if key not in readings:
@@ -403,7 +402,7 @@ def against_reference(readings, reference):
 
 
 def write_reference(readings, moving, browser):
-    """Save the element digests and Chrome version used by the appearance checks."""
+    """save the element digests and the Chrome version the look tests used."""
     agent = browser.evaluate("navigator.userAgent")
     data = {
         "about": "How each page is drawn, one digest per element. Rewrite: see tests/test_look_unchanged.py",
@@ -417,14 +416,14 @@ def write_reference(readings, moving, browser):
 
 
 def read_reference():
-    """Load the recorded appearance digests for comparison."""
+    """load the recorded look digests for comparing."""
     return json.loads(gzip.decompress(REFERENCE.read_bytes()))
 
 
 def moving_parts(*loads):
-    """What differs between loads of the very same pages: the parts that move or vary on their own.
+    """what differs between loads of the very same pages: the parts that move or vary by themselves.
 
-    {"page@width": {path: [what, ...]}}. These are left out of every comparison and listed.
+    {"page@width": {path: [what, ...]}}. left out of every comparison and listed.
     """
     moving = {}
     first = loads[0]
@@ -434,8 +433,8 @@ def moving_parts(*loads):
                 found = moving.setdefault(key, {}).setdefault(path, [])
                 if what not in found:
                     found.append(what)
-    # A part that moves on its own at one window size moves at the others too, even when the loads
-    # happened to catch it at the same moment there (seen once: the chip's sheen at 973).
+    # a part that moves by itself at one window size moves at the others too, even if the loads caught it
+    # at the same moment there (seen once: the chip's sheen at 973).
     for key in first:
         page = key.split("@")[0]
         for other, paths in list(moving.items()):
@@ -449,11 +448,11 @@ def moving_parts(*loads):
     return moving
 
 
-# ----- running it -----
+# ---- running it ----
 
 
 def shifted_clock():
-    """Patches that make the app's clock run from FIXED instead of today, for as long as they are on."""
+    """patches that run the app's clock from FIXED instead of today, while they're on."""
     import datetime as dt
 
     offset = time.time() - FIXED
@@ -483,7 +482,7 @@ def shifted_clock():
 
 
 class Fixture:
-    """The temporary app the browser self-tests use, with its finished check and its check at Review."""
+    """the temp app the browser self-tests use, with its finished check and its check at Review."""
 
     def __enter__(self):
         from test_pages_in_a_browser import PagesInABrowser
@@ -511,7 +510,7 @@ class Fixture:
 
 
 def frontend_at(commit, into):
-    """The frontend folder as it was at a commit, unpacked into a folder: the "before" side."""
+    """the frontend folder as it was at a commit, unpacked: the "before" side."""
     root = subprocess.run(
         ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=True, cwd=HERE
     ).stdout.strip()
@@ -526,7 +525,7 @@ def frontend_at(commit, into):
 
 
 def main(argv=None):
-    """Record page appearance or compare two source trees under the same fixtures."""
+    """record how pages look, or compare two source trees on the same fixtures."""
     from mission_control_next import frontend
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -613,7 +612,7 @@ def main(argv=None):
 
 
 def summary(moving):
-    """Group observed appearance differences by page state for the comparison report."""
+    """group look differences by page state for the report."""
     return (
         "; ".join(
             "%s: %s" % (key, ", ".join(sorted({w for whats in paths.values() for w in whats}))[:200])

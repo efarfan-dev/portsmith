@@ -1,14 +1,14 @@
-"""What magic_enum's build files showed about reading CMake, on 3 December.
+"""what magic_enum's build files showed about reading CMake, on 3 Dec.
 
-Its plan named a source file as a test (test_global_names.cpp) and its run stopped looking for a program
-of that name. Four things were read wrong, each fixed here and read as text only, with nothing run:
+its plan named a source file as a test (test_global_names.cpp) and its run stopped looking for a
+program by that name. four things were read wrong, each fixed here and read as text only, nothing run:
 
-* a quoted argument holding a list ("${test_sources}") was split into several, which moved every later
-  argument of a helper function along one;
-* what a compiler probe found (check_cxx_compiler_flag(... MAGIC_ENUM_HAS_CPP20_FLAG)) was turned on as if it
-  were one of the project's switches;
-* two tests built only with the Ninja generator were planned on Linux, where the build helper uses Makefiles;
-* a test in a folder that only another test builds, as a project of its own, was planned as a check.
+* a quoted argument holding a list ("${test_sources}") was split into several, which shifted every
+  later argument of a helper function by one;
+* what a compiler probe found (check_cxx_compiler_flag(... MAGIC_ENUM_HAS_CPP20_FLAG)) was turned on
+  as if it were one of the project's switches;
+* two tests built only with the Ninja generator were planned on Linux, where the helper uses Makefiles;
+* a test in a folder only another test builds, as its own project, was planned as a check.
 """
 
 import tempfile
@@ -24,7 +24,7 @@ from mission_control_next.project_analysis.inspection import Quoted, cmake_token
 
 
 def cases(files):
-    """The tests a check started from these files would compare, by name. Nothing is built or run."""
+    """the tests a check started from these files would compare, by name. nothing's built or run."""
     with tempfile.TemporaryDirectory() as folder:
         workspace = Path(folder)
         app.initialize(workspace)
@@ -74,7 +74,7 @@ class AQuotedList(unittest.TestCase):
         self.assertFalse(any(isinstance(t, Quoted) for t in cmake_tokens('"a;b" c')))
 
     def test_a_quoted_list_is_one_turn_of_a_loop(self):
-        # As in CMake: one turn for the quoted list, and the name quoted too so it stays one argument.
+        # like CMake: one turn for the quoted list, and the name quoted too so it stays one argument.
         text = 'project(kit CXX)\nset(L "a;b")\nforeach(x "${L}")\n  add_test(NAME "t-${x}" COMMAND p)\nendforeach()\n'
         self.assertEqual([t["arguments"][1] for t in read(text).tests], ["t-a;b"])
         text = text.replace('foreach(x "${L}")', "foreach(x ${L})")

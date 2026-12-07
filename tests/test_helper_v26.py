@@ -1,17 +1,17 @@
-"""Build helper v26: Windows checks that could not find the build's own library can be run with it on their path.
+"""build helper v26: Windows checks that couldn't find the build's own library can run with it on their path.
 
-On Linux a build writes into each program where its libraries are. On Windows nothing does. On 4 December 2026
-cJSON was built on Windows with Microsoft's compiler and three of its 22 tests could not start (exit code
-0xC0000135): they use a DLL of cJSON's own that the build had put in another folder.
+on Linux a build writes into each program where its libraries are. on Windows nothing does. on 4 Dec
+2026 cJSON was built on Windows with Microsoft's compiler and three of its 22 tests couldn't start
+(exit code 0xC0000135): they use a DLL of cJSON's own that the build put in another folder.
 
-With v26 a person can ask for the Windows checks to be run again with the build's own library folders on
-their path. These self-tests hold the choice to that: only folders of the build, only for checks, only on
-Windows, only after such a stop, chosen by a person, and said in the result. They try to get it used
-anywhere else: on another system, for the build's own steps, by an earlier helper, for a run that failed for
-a real reason, in a check that stopped before the choice existed.
+with v26 a person can ask for the Windows checks to run again with the build's own library folders
+on their path. these self-tests hold the choice to that: only the build's folders, only for checks,
+only on Windows, only after such a stop, picked by a person, and said in the result. they try to get
+it used anywhere else: another system, the build's own steps, an earlier helper, a run that failed
+for a real reason, a check that stopped before the choice existed.
 
-The machines are the stand-in GitHub (standin_github.py), which runs the helper's own code. Nothing is
-built and nobody is asked.
+the machines are the stand-in GitHub (standin_github.py), which runs the helper's own code. nothing's
+built, nobody's asked.
 """
 
 import copy
@@ -53,7 +53,7 @@ def plain():
     return files, config
 
 
-# The files of v26 as they were installed in the build repository on 5 December 2026 (commit 9d0c4e5d).
+# v26's files as installed in the build repo on 5 Dec 2026 (commit 9d0c4e5d).
 INSTALLED_V26 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "9caa1add7196f2e1dab2d817c44948648b630506477f109d7e381afbbaceefa2",
@@ -67,7 +67,7 @@ INSTALLED_V26 = {
 
 class TheRelease(unittest.TestCase):
     def test_v26_and_v25_are_archives_and_v26_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v26 was the newest helper. v27 came after it, so v26 is an archive too."""
+        """when this was written v26 was the newest helper. v27 came after, so v26 is an archive too."""
         from mission_control_next.storage.identities import sha256
 
         self.assertIn(V26, worker.ARCHIVES)
@@ -148,12 +148,12 @@ class WhoHasToUpdate(unittest.TestCase):
 
 
 def folder_names(path):
-    """The last two names of each folder on a path the stand-in was given, the scratch folder left out."""
+    """the last two names of each folder on a path the stand-in got, minus the scratch folder."""
     return ["/".join(Path(part).parts[-2:]) for part in path.split(os.pathsep) if part]
 
 
 class ThroughTheHelpersOwnCode(unittest.TestCase):
-    """The real v26 helper carries out a request, with GitHub and the tools played."""
+    """the real v26 helper runs a request, with GitHub and the tools played."""
 
     LIBRARIES = {
         "build/cjson.dll": b"stand-in library",
@@ -165,7 +165,7 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
     }
 
     def carried_out(self, config, platform=WINDOWS, libraries=None):
-        """(the path each step was given, by step name; the environment the run recorded)"""
+        """(the path each step got, by step name; the environment the run recorded)"""
         files, _ = plain()
         request = a_request(wire, files, config, [RUN[0]], platform)
         paths = {}
@@ -233,8 +233,9 @@ PASSING = v25.PASSING
 
 
 def needs_the_builds_library(argv, step, plan):
-    """Every test passes on the original. On the target the build puts a library in build/lib, and two test
-    programs cannot start unless that folder is on their path."""
+    """every test passes on the original. on the target the build puts a library in build/lib, and two test
+    programs can't start unless that folder's on their path.
+    """
     outcome = PASSING(argv, step, plan)
     if not missing.on_the_target(plan):
         return outcome
@@ -255,7 +256,7 @@ def needs_the_builds_library(argv, step, plan):
 
 
 def as_cjson_did(argv, step, plan):
-    """Clang's warnings stop the Windows build; built with Microsoft's compiler, two tests cannot find a library."""
+    """Clang's warnings stop the Windows build; built with Microsoft's compiler, two tests can't find a library."""
     if step["name"] == "build" and v25.driver(plan) == "clang-cl":
         return github.Outcome(exit_code=1, stdout=v25.WERROR.encode())
     return needs_the_builds_library(argv, step, plan)
@@ -267,7 +268,7 @@ def as_cjson_did(argv, step, plan):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -318,7 +319,7 @@ class AWholeCheck(unittest.TestCase):
         mark = value["state"]["build_libraries"]
         self.assertEqual(journey._build_libraries_can_help(self.workspace, root, chosen["plan"], mark), {})
         self.assertTrue(journey._build_libraries_can_help(self.workspace, root, value["plan"], mark))
-        # Chosen and not yet run: the run that could not start is not said to have had the path.
+        # picked, not run yet: the run that couldn't start isn't said to have had the path.
         records = journey.journal.records(self.workspace, root["revision_id"])
         said = {"recorded_outcome": {"detail": "as it was"}}
         journey._say_where_windows_found_libraries(said, first, records)
@@ -343,8 +344,9 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(outcome["library_path"], dict(folders=["build/" + CAN_START], chosen_by=accept.PERSON))
 
     def test_what_cjson_met_both_choices_one_after_the_other(self):
-        """Clang's warnings stop the build; Microsoft's compiler builds it; two tests cannot find a library;
-        with the build's folders on their path every test passes. Three target runs, and two choices."""
+        """Clang's warnings stop the build; Microsoft's compiler builds it; two tests can't find a library; with
+        the build's folders on their path every test passes. three target runs, two choices.
+        """
         value = self.start("windows-x64", as_cjson_did)
         self.assertTrue(value["microsoft_compiler"])
         self.assertNotIn("build_libraries", value)

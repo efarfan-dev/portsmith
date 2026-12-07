@@ -1,9 +1,9 @@
-"""Installing, upgrading and uninstalling Portsmith (install/portsmith_setup.py), with no network.
+"""installing, upgrading and uninstalling Portsmith (install/portsmith_setup.py), no network.
 
-The real install downloads Portsmith's pinned packages from PyPI, so here the step that does that
-is replaced by one that only makes an empty environment. Everything else is the real code: the
-package lists in pyproject.toml, the start command it writes, the launcher that command runs, and
-the uninstall. The whole install, with downloads, is tried by .github/workflows/install.yml.
+the real install downloads Portsmith's pinned packages from PyPI, so here that step is swapped for
+one that just makes an empty environment. everything else is the real code: the package lists in
+pyproject.toml, the start command it writes, the launcher that command runs, and the uninstall. the
+whole install, with downloads, is tried by .github/workflows/install.yml.
 """
 
 from contextlib import redirect_stdout
@@ -85,7 +85,7 @@ class NoPythonInstallTrial(unittest.TestCase):
                 )
 
 
-# ----- what pyproject.toml packages -----
+# ---- what pyproject.toml packages ----
 
 
 def _strings(text):
@@ -100,8 +100,8 @@ def _table(text, name):
 def packaging(text):
     """packages, package-data and exclude-package-data, read from pyproject.toml's text.
 
-    A small reader of our own, because Python 3.9 has no TOML reader. Where Python has one
-    (3.11 and later), a test below checks the two agree.
+    a small reader of our own, since Python 3.9 has no TOML reader. where Python has one (3.11 on), a
+    test below checks the two agree.
     """
     packages = _strings(re.search(r"^packages = \[(.*?)\]", _table(text, "tool.setuptools"), re.S | re.M).group(1))
     tables = []
@@ -116,7 +116,7 @@ def every_file(root):
 
 
 def unpackaged(text, src=SRC):
-    """Files under src/mission_control_next that the lists in pyproject.toml leave out of the package."""
+    """files under src/mission_control_next that pyproject.toml's lists leave out of the package."""
     packages, data, exclude = packaging(text)
     included = set()
     for package in packages:
@@ -131,7 +131,7 @@ def unpackaged(text, src=SRC):
 
 
 class EveryServedFileIsPackaged(unittest.TestCase):
-    """A file left out of the package works from the source folder and is missing once installed."""
+    """a file left out of the package works from the source folder and is missing once installed."""
 
     def setUp(self):
         self.text = (ROOT / "pyproject.toml").read_text()
@@ -161,7 +161,7 @@ class EveryServedFileIsPackaged(unittest.TestCase):
         self.assertEqual(packaging(self.text), (tool["packages"], tool["package-data"], tool["exclude-package-data"]))
 
     def test_every_page_and_everything_it_names_is_served_from_the_package_files(self):
-        """Each page, each file a page names, each font in fonts.css, and every example."""
+        """each page, each file a page names, each font in fonts.css, and every example."""
         named = set()
         for page in ["/", *("/" + name for name in frontend.PAGES)]:
             found = frontend.read_asset(page)
@@ -178,18 +178,18 @@ class EveryServedFileIsPackaged(unittest.TestCase):
         self.assertIsNone(frontend.read_asset("/fonts/no-such-font.woff2"))
 
 
-# ----- install, upgrade and uninstall -----
+# ---- install, upgrade and uninstall ----
 
 
 def fake_prepare(environment, source):
-    """Stands in for the real build: makes what a Python environment looks like, with no download."""
+    """stands in for the real build: makes what a Python environment looks like, no download."""
     (environment / ("Scripts" if os.name == "nt" else "bin")).mkdir(parents=True, exist_ok=True)
     (environment / "pyvenv.cfg").write_text("home = nowhere\n")
     setup.environment_python(environment).write_text("")
 
 
 def snapshot(root):
-    """Every folder and file under root, with each file's contents."""
+    """every folder and file under root, with each file's contents."""
     result = {}
     for path in sorted(root.rglob("*")):
         key = path.relative_to(root).as_posix()
@@ -202,8 +202,8 @@ class InstallAndUninstall(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         self.lay = setup.layout(self.root / "data" / "Mission Control Next", self.root / "bin")
-        # Things a person already has: saved checks, settings, a log, and another program
-        # beside where the start command goes.
+        # things a person already has: saved checks, settings, a log, and another program beside where the
+        # start command goes.
         (self.lay.home / "projects" / ".local").mkdir(parents=True)
         (self.lay.home / "projects" / ".local" / "development.sqlite3").write_bytes(b"saved checks")
         (self.lay.home / "settings.json").write_text("{}")
@@ -261,7 +261,7 @@ class InstallAndUninstall(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.install()
         self.assertEqual(snapshot(self.root), before, "a refused install changes nothing")
-        # Installed elsewhere, with a record that names that other program: uninstall keeps it.
+        # installed elsewhere, with a record naming that other program: uninstall keeps it.
         lay = self.lay._replace(command=self.root / "elsewhere" / self.lay.command.name)
         self.install(lay)
         record = setup.read_record(lay.home)
@@ -270,7 +270,7 @@ class InstallAndUninstall(unittest.TestCase):
         self.uninstall(lay)
         self.assertEqual(self.lay.command.read_text(), "#!/bin/sh\necho another portsmith\n")
 
-    # ----- what a person double-clicks: Portsmith.app on a Mac, a menu entry on Linux -----
+    # ---- what a person double-clicks: Portsmith.app on a Mac, a menu entry on Linux ----
 
     def with_app(self, name="Portsmith.app"):
         return self.lay._replace(app=self.root / "Applications" / name)
@@ -299,7 +299,7 @@ class InstallAndUninstall(unittest.TestCase):
 
     def test_the_applications_folder_goes_only_if_install_made_it(self):
         before = snapshot(self.root)
-        lay = self.with_app()  # there is no Applications folder yet
+        lay = self.with_app()  # no Applications folder yet
         self.install(lay)
         self.uninstall(lay)
         self.assertEqual(snapshot(self.root), before)
@@ -312,7 +312,7 @@ class InstallAndUninstall(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.install(lay)
         self.assertEqual(snapshot(self.root), before, "a refused install changes nothing")
-        # Installed with another name, and a record that points at the stranger: uninstall keeps it.
+        # installed with another name, and a record pointing at the stranger: uninstall keeps it.
         other = self.with_app("Portsmith Two.app")
         self.install(other)
         record = setup.read_record(other.home)
@@ -320,7 +320,7 @@ class InstallAndUninstall(unittest.TestCase):
         setup.write_record(other.home, record)
         self.uninstall(other)
         self.assertTrue((lay.app / "Contents" / "Info.plist").is_file())
-        # A link of that name is not ours either, whatever it points at.
+        # a link with that name isn't ours either, whatever it points at.
         self.assertFalse(setup.is_our_app(self.root / "nowhere.app"))
 
     def test_an_upgrade_writes_the_app_again(self):
@@ -352,7 +352,7 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertIn("applications menu", setup.start_advice(lay)[0])
         self.uninstall(lay)
         self.assertEqual(snapshot(self.root), before)
-        # An entry of that name that someone else wrote stays, and stops the install.
+        # an entry with that name someone else wrote stays, and stops the install.
         lay.app.parent.mkdir(parents=True)
         lay.app.write_text("[Desktop Entry]\nName=Another Portsmith\n")
         with self.assertRaises(SystemExit):
@@ -367,7 +367,7 @@ class InstallAndUninstall(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "a shell script is what a Mac runs")
     def test_double_clicking_runs_the_installed_command_after_the_extraction_is_deleted(self):
-        """A desktop launch must work even when the source and original icon have gone."""
+        """a desktop launch has to work even after the source and original icon are gone."""
         lay = self.with_app()
         extracted = self.root / "Unzipped Portsmith"
         picture = extracted / setup.ICON
@@ -512,7 +512,7 @@ class InstallAndUninstall(unittest.TestCase):
         self.assertTrue(all(not path.exists() for path in setup.windows_companions(lay.command)))
 
     def test_every_icon_is_a_square_picture_with_a_clear_background(self):
-        """The icons are the P on its glass tile. They once were the plain logo, which has no tile."""
+        """the icons are the P on its glass tile. they once were the plain logo, which has no tile."""
         images = setup.ICON.parent
         logo = (ROOT / images / "portsmith-mark.png").read_bytes()
         for picture, size in ((setup.ICON, 512), (setup.MAC_ICON, 1024), (images / "portsmith-tab.png", 64)):
@@ -584,7 +584,7 @@ class InstallAndUninstall(unittest.TestCase):
 
 
 def current(workspace, **changes):
-    """Describe a running server as the launcher sees it: this version, from this copy's folder."""
+    """a running server as the launcher sees it: this version, from this copy's folder."""
     from mission_control_next import __version__
     from mission_control_next.startup import launcher
 
@@ -615,7 +615,7 @@ class DesktopLocationsAndReuse(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             home = Path(folder).resolve()
             workspace = home / "projects"
-            # The other port answers, but belongs to another workspace.
+            # the other port answers, but belongs to another workspace.
             for port in (8765, 8799, 8921):
                 (home / f"server-{port}.json").touch()
             entries = {8765: None, 8799: current(home / "elsewhere"), 8921: current(workspace)}
@@ -632,7 +632,7 @@ class DesktopLocationsAndReuse(unittest.TestCase):
             opened.assert_called_once_with("http://127.0.0.1:8921/#opening")
 
     def test_only_the_desktop_app_asks_for_the_opening(self):
-        """Typing the command opens the plain address, and the address it prints is always plain."""
+        """typing the command opens the plain address, and the address it prints is always plain."""
         from mission_control_next.startup import launcher
 
         for options, opened_at in (([], "/"), (["--desktop"], "/#opening"), (["--desktop", "--no-browser"], None)):
@@ -656,10 +656,10 @@ class DesktopLocationsAndReuse(unittest.TestCase):
 
 
 class EarlierServerOnThePort(unittest.TestCase):
-    """A server left by an earlier version or another copy is replaced, never reused."""
+    """a server left by an earlier version or another copy is replaced, never reused."""
 
     def launch(self, servers, argv, stops=True):
-        """Run the launcher against stand-in servers keyed by port; report what it did."""
+        """run the launcher against stand-in servers keyed by port; report what it did."""
         from mission_control_next.startup import launcher
 
         folder = tempfile.TemporaryDirectory()
@@ -712,7 +712,7 @@ class EarlierServerOnThePort(unittest.TestCase):
         did.opened.assert_called_once_with("http://127.0.0.1:8765/#opening")
 
     def test_another_copy_of_the_same_version_is_replaced_too(self):
-        """The server that showed "Unknown resource" was this version, run from a folder now gone."""
+        """the server that showed "Unknown resource" was this version, run from a folder that's gone now."""
         did = self.launch({8765: lambda w: current(w, program="/private/var/folders/gone/Portsmith")}, ["start"])
         self.assertEqual((did.code, did.stops, did.started), (0, 1, [8765]))
 
@@ -731,7 +731,7 @@ class EarlierServerOnThePort(unittest.TestCase):
         did.opened.assert_not_called()
 
     def test_an_earlier_server_on_another_port_is_replaced_on_that_port(self):
-        """The desktop finds the workspace on 8921; the wait for the new server must read that port's record."""
+        """the desktop finds the workspace on 8921; the wait for the new server has to read that port's record."""
         did = self.launch({8765: None, 8921: lambda w: current(w, version="0.6.9")}, ["start", "--desktop"])
         self.assertEqual((did.code, did.stops, did.started), (0, 1, [8921]))
         did.opened.assert_called_once_with("http://127.0.0.1:8921/#opening")
@@ -756,7 +756,7 @@ class EarlierServerOnThePort(unittest.TestCase):
 
 
 def release_tree():
-    """Supply a committed-tree stand-in with real installer files and some private paths."""
+    """a stand-in committed tree with the real installer files and some private paths."""
     names = (
         "install/start-here/Install Portsmith.command",
         "install/start-here/Install Portsmith.cmd",
@@ -897,7 +897,7 @@ class InstallCompletion(unittest.TestCase):
             launched.assert_not_called()
 
 
-# ----- where the start command keeps data -----
+# ---- where the start command keeps data ----
 
 
 def free_port():
@@ -907,7 +907,7 @@ def free_port():
 
 
 class TheStartCommandUsesTheDataFolderItClaims(unittest.TestCase):
-    """Install says where your checks are kept; the command it writes must use exactly that folder."""
+    """install says where your checks are kept; the command it writes has to use exactly that folder."""
 
     def test_the_written_start_command_keeps_data_where_install_says(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -920,7 +920,7 @@ class TheStartCommandUsesTheDataFolderItClaims(unittest.TestCase):
             }
             env.update(HOME=str(home), USERPROFILE=str(home), PYTHONDONTWRITEBYTECODE="1")
             env.update(LOCALAPPDATA=str(home / "AppData" / "Local"), APPDATA=str(home / "AppData" / "Roaming"))
-            # What install prints, worked out in a separate Python with that home.
+            # what install prints, worked out in a separate Python with that home.
             told = subprocess.run(
                 [sys.executable, str(ROOT / "install" / "portsmith_setup.py"), "where"],
                 env=env,
@@ -937,9 +937,8 @@ class TheStartCommandUsesTheDataFolderItClaims(unittest.TestCase):
             self.assertEqual(claimed, expected, "the folder the README names")
             self.assertEqual(re.search(r"^Saved checks: (.*)$", told, re.M).group(1), str(expected / "projects"))
 
-            # Install with a real (empty) environment that sees this folder's source. It is kept
-            # outside the data folder here so the data folder can be removed again, and the test
-            # can watch the start command make it.
+            # install with a real (empty) environment that sees this folder's source. it's kept outside the data
+            # folder here so the data folder can be removed again, and the test can watch the start command make it.
             def prepare(environment, source):
                 venv.EnvBuilder(with_pip=False).create(environment)
                 purelib = subprocess.run(
@@ -970,7 +969,7 @@ class TheStartCommandUsesTheDataFolderItClaims(unittest.TestCase):
             self.assertEqual({p for p in home.rglob("*") if p.is_dir()} - folders_before, {claimed})
 
 
-# ----- what the person brings -----
+# ---- what the person brings ----
 
 
 class WhatThePersonBrings(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""Open the built-in examples with no compiler, GitHub CLI, or model account."""
+"""open the built-in examples with no compiler, GitHub CLI or model account."""
 
 from pathlib import Path
 import shutil

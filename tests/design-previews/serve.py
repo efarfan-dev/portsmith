@@ -1,9 +1,8 @@
-"""Local server for the Portsmith redesign previews.
+"""local server for the Portsmith redesign previews.
 
-Serves the static previews, relays /api/* and /app/* to the running Portsmith
-backend (so the chat can use its real explanation connection), and renders
-speech on this Mac through /tts. Nothing here is reachable off the loopback
-interface, and no text is sent anywhere except the local Portsmith backend.
+serves the static previews, passes /api/* and /app/* to the running Portsmith (so the chat can use
+its real explanation connection), and speaks on this Mac through /tts. nothing here is reachable
+off loopback, and no text goes anywhere but the local Portsmith.
 
     PYTHONPATH=src .venv/bin/python tests/design-previews/serve.py --port 57074 --app 56934
 """
@@ -25,10 +24,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-# Private working files (the on-device voice model, the speech cache, saved replays, the weather
-# place) are kept outside the app folder so the folder can be handed to someone else as it is.
-# PORTSMITH_DEV_DATA names that outside folder. Without it, a ".local" folder beside the app is
-# used; it is ignored by git and simply starts empty.
+# private working files (the on-device voice model, speech cache, saved replays, weather place) live
+# outside the app folder so the folder can be handed to someone as is. PORTSMITH_DEV_DATA names that
+# folder. without it, a ".local" folder beside the app is used; git ignores it and it starts empty.
 DEV_DATA = Path(os.environ.get("PORTSMITH_DEV_DATA") or REPO / ".local").expanduser()
 KOKORO_DIR = DEV_DATA / "kokoro"
 CACHE = DEV_DATA / "tts-cache"
@@ -38,8 +36,8 @@ KOKORO_VOICES = {
     "bm_daniel": "Daniel (neural)",
     "bm_fable": "Fable",
 }
-# Tuned voices: weighted mixes of the installed British voices, rendered by the same on-device model.
-# George carries the calm, measured delivery; Fable adds crisp, refined articulation; Lewis adds depth.
+# tuned voices: weighted mixes of the installed British voices, from the same on-device model.
+# George brings the calm, measured delivery; Fable the crisp, refined diction; Lewis the depth.
 KOKORO_BLENDS = {
     "ps_core": ("Portsmith (tuned)", {"bm_george": 0.6, "bm_fable": 0.4}),
     "ps_core_deep": ("Portsmith (tuned, deeper)", {"bm_george": 0.6, "bm_lewis": 0.4}),
@@ -53,11 +51,11 @@ _kokoro_lock = threading.Lock()
 
 
 def kokoro():
-    """Make the local narration engine available to preview requests."""
+    """make the local narration engine available to preview requests."""
     global _kokoro
     with _kokoro_lock:
         if _kokoro is None:
-            # onnxruntime reports its use to Microsoft unless this is set before it is loaded.
+            # onnxruntime reports its use to Microsoft unless this is set before it loads.
             os.environ["ORT_DISABLE_TELEMETRY"] = "1"
             import numpy as np
             from kokoro_onnx import Kokoro
@@ -75,7 +73,7 @@ def kokoro():
 
 
 def phrases(text):
-    """Split text into spoken phrases, each with the pause that follows it (seconds)."""
+    """split text into spoken phrases, each with the pause after it (seconds)."""
     text = re.sub(r"[*_`#>]", "", text).strip()
     out = []
     for paragraph in re.split(r"\n\s*\n|\n", text):
@@ -98,7 +96,7 @@ def phrases(text):
 
 
 def wav_bytes(samples, rate):
-    """Package preview narration samples as playable WAV audio."""
+    """wrap preview narration as playable WAV audio."""
     import numpy as np
 
     pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
@@ -112,7 +110,7 @@ def wav_bytes(samples, rate):
 
 
 def kokoro_style(engine, voice):
-    """A voice name the model knows, or the mixed style for one of the tuned voices."""
+    """a voice name the model knows, or the mixed style for a tuned voice."""
     if voice not in KOKORO_BLENDS:
         return voice
     if voice not in _blend_cache:
@@ -123,7 +121,7 @@ def kokoro_style(engine, voice):
 
 
 def synth_kokoro(text, voice, speed):
-    """Produce preview narration with the selected local Kokoro voice."""
+    """make preview narration with the chosen local Kokoro voice."""
     import numpy as np
 
     engine = kokoro()
@@ -138,7 +136,7 @@ def synth_kokoro(text, voice, speed):
 
 
 def synth_mac(text, voice, speed):
-    """Produce preview narration with an available macOS system voice."""
+    """make preview narration with a macOS system voice."""
     spoken = " ".join(phrase + (" [[slnc %d]]" % int(pause * 1000) if pause else "") for phrase, pause in phrases(text))
     with tempfile.TemporaryDirectory() as directory:
         target = Path(directory) / "out.wav"
@@ -164,26 +162,26 @@ def synth_mac(text, voice, speed):
 
 
 def available_mac_voices():
-    """List the supported system voices available for preview narration."""
+    """the system voices available for preview narration."""
     try:
         listing = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
         return {}
     names = {m.group(1).strip() for m in (re.match(r"(.+?)\s+en_GB\b", line) for line in listing.splitlines()) if m}
     found = {k: v for k, v in MAC_VOICES.items() if k in names}
-    for name in sorted(names):  # Enhanced or Premium voices the user installs show up automatically.
+    for name in sorted(names):  # Enhanced or Premium voices the user installs show up by themselves.
         if ("Enhanced" in name or "Premium" in name) and name not in found:
             found[name] = name + " (macOS)"
     return found
 
 
 class Handler(BaseHTTPRequestHandler):
-    """Serve design previews and local narration requests to trusted clients."""
+    """serve design previews and local narration to trusted clients."""
 
     server_version = "PortsmithPreviews/1"
 
     def log_message(self, fmt, *args):
-        """Keep routine preview HTTP traffic out of the console."""
+        """keep routine preview traffic out of the console."""
         pass
 
     def _trusted(self):
@@ -222,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(response.status, data, response.getheader("Content-Type", "application/octet-stream"))
 
     def do_GET(self):
-        """Serve a requested preview asset or the available narration voices."""
+        """serve a preview file or the list of voices."""
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
@@ -262,7 +260,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, target.read_bytes(), kind)
 
     def do_POST(self):
-        """Produce local narration for an accepted preview request."""
+        """make local narration for an accepted preview request."""
         if not self._trusted():
             return
         length = int(self.headers.get("Content-Length") or 0)
@@ -291,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
                     audio = synth_mac(text, voice, speed)
                 else:
                     return self._send(400, b"Unknown voice", "text/plain")
-            except Exception as error:  # Report synthesis failures to the page instead of hanging.
+            except Exception as error:  # tell the page when speech fails instead of hanging.
                 return self._send(500, str(error).encode(), "text/plain")
             CACHE.mkdir(parents=True, exist_ok=True)
             cached.write_bytes(audio)
@@ -300,7 +298,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    """Start the loopback server for design previews and narration."""
+    """start the loopback server for previews and narration."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--port", type=int, default=57074)
     cli.add_argument("--app", type=int, default=56934, help="Port of the running Portsmith backend")

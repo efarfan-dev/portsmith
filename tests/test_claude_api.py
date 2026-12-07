@@ -1,9 +1,9 @@
 """Portsmith's direct connection to Claude (an API key, no Claude Code), played against a stand-in.
 
-standin_claude_api.py takes the place of Claude's web address. These tests check what Portsmith
+standin_claude_api.py takes the place of Claude's web address. these self-tests check what Portsmith
 sends (the key in the right place, no tools, the answer format), that a proper answer comes back
 whole, and that anything else (a tool, another model, a cut-off or failed reply, a refused or
-redirected request) is never taken as an answer and never sent a second time.
+redirected request) is never taken as an answer and never sent twice.
 """
 
 import socket
@@ -55,7 +55,7 @@ class ClaudeDirect(unittest.TestCase):
                 progress=progress,
             )
 
-    # ----- what Portsmith sends -----
+    # ---- what Portsmith sends ----
 
     def test_the_key_goes_in_the_place_the_service_reads_it(self):
         server = self.stand_in()
@@ -77,7 +77,7 @@ class ClaudeDirect(unittest.TestCase):
         self.assertEqual(body["output_config"], {"format": {"type": "json_schema", "schema": SCHEMA}, "effort": "high"})
         self.assertEqual(len(body["messages"]), 1)
 
-    # ----- a proper answer -----
+    # ---- a proper answer ----
 
     def test_a_complete_answer_comes_back_whole_with_what_was_used(self):
         reply, used = self.ask(self.stand_in())
@@ -98,7 +98,7 @@ class ClaudeDirect(unittest.TestCase):
         accepted = [fields for state, fields in notes if state == "Claude accepted the API request"]
         self.assertEqual(accepted, [{"provider_request_id": "req_stand_in_1"}])
 
-    # ----- replies that must not count as an answer, and are never sent twice -----
+    # ---- replies that don't count as an answer, and are never sent twice ----
 
     def refused(self, scenario, saying, state=None, **more):
         server = self.stand_in(scenario, **more)

@@ -1,9 +1,9 @@
-"""A target whose output differs from the original's only in numbers it printed: the run names the lines.
+"""a target whose output differs from the original's only in numbers it printed: the run names the lines.
 
-On 3 December SPSCQueue printed "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64, and frozen printed
-"Randomness seeded to: 2295212100" and then "... 993165613". Everything else they printed was the same, and
-each run said only "The target failed". Under the v4 output rules a result also names those lines. The
-verdict does not change: the outputs differ, and a wrong answer can be a number too.
+on 3 Dec SPSCQueue printed "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64, and frozen printed
+"Randomness seeded to: 2295212100" and then "... 993165613". everything else they printed was the
+same, and each run only said "The target failed". under the v4 output rules a result also names
+those lines. the verdict doesn't change: the outputs differ, and a wrong answer can be a number too.
 """
 
 from pathlib import Path
@@ -106,13 +106,14 @@ class TheComparison(unittest.TestCase):
         self.assertEqual(comparison({"cmake": (before, after)})["different"], [])
 
     def test_new_results_are_made_under_rules_that_name_the_lines_as_v4_does(self):
-        """Up to helper v23 this said new results are made under v4. v5 came with helper v24: it also sets aside
-        what the original prints differently on its own second run. With no second run it is v4 word for word.
-        v6 came after the first real run of fmt with v24: it also leaves out the times Google Test prints, for a
-        test CTest ran. v7 came after the first real run of cJSON with helper v26: it also reads past the name of
-        the build helper's folder. v8 came with helper v28: the two digits of a byte kept as its number are not a
-        number. None of these outputs has such a line, names that folder or holds such a byte, so they read under
-        the newest rules as under v5, as held below."""
+        """up to helper v23 this said new results are made under v4. v5 came with helper v24: it also sets aside
+        what the original prints differently on its own second run. with no second run it's v4 word for word.
+        v6 came after the first real fmt run with v24: it also leaves out the times Google Test prints, for a
+        test CTest ran. v7 came after the first real cJSON run with helper v26: it also reads past the name of
+        the build helper's folder. v8 came with helper v28: the two digits of a byte kept as its number aren't
+        a number. none of these outputs has such a line, names that folder or holds such a byte, so they read
+        the same under the newest rules as under v5, as held below.
+        """
         self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for pairs in ({"queue": QUEUE, "frozen": SEED}, {"queue": QUEUE, "other": ("ok\n", "fail\n")}):
             self.assertEqual(comparison(pairs, rules=V5), comparison(pairs) | {"rules": V5})
@@ -242,7 +243,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(status["state"]["stage"], "attention")
         target = next(r["document"] for r in status["executions"] if r["document"]["label"] == "Target tests")
         self.assertFalse(target["passed"])
-        # This named v5 when v5 was the newest. A new result names the newest rules, whichever they are.
+        # this named v5 when v5 was the newest. a new result names the newest rules, whichever they are.
         self.assertEqual(target["output_comparison"]["rules"], outcomes.OUTPUT_RULES)
         self.assertEqual(set(target["output_comparison"]["numbers_only"]), set(TEST_NAMES))
         message = status["state"]["message"]
@@ -251,7 +252,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertIn("Review the recorded failure", message)
 
     def test_a_run_waiting_for_a_model_names_the_lines(self):
-        # How the real checks of 3 December ran: no model chosen, so the run stops and asks for one.
+        # how the real checks of 3 Dec ran: no model picked, so the run stops and asks for one.
         status = self.run_check()
         self.assertEqual(status["state"]["stage"], "attention")
         message = status["state"]["message"]

@@ -1,15 +1,14 @@
-"""A test's output that CTest kept only in part is not compared, and is never called different.
+"""a test's output CTest kept only in part isn't compared, and is never called different.
 
-A real check of tinyxml2 from Linux to Windows passed on both machines and was still reported as
-different. CTest keeps only the first 1,024 bytes of what a passing test prints, and writes
-"[This part of the test output was removed since it exceeds the threshold of 1024 bytes.]" in
-place of the rest. Portsmith did not recognise that sentence, compared the two kept parts, and
-they were not the same.
+a real check of tinyxml2 from Linux to Windows passed on both machines and was still reported as
+different. CTest keeps only the first 1,024 bytes of what a passing test prints, and writes "[This
+part of the test output was removed since it exceeds the threshold of 1024 bytes.]" in place of the
+rest. Portsmith didn't know that sentence, compared the two kept parts, and they weren't the same.
 
-Whether each test passed is still compared. What it printed is listed as kept only in part.
-A result saved before this change reads exactly as it did.
+whether each test passed is still compared. what it printed is listed as kept only in part. a result
+saved before this change reads exactly as it did.
 
-The remote runs are played by the stand-in GitHub (standin_github.py); nothing is built.
+remote runs are played by the stand-in GitHub (standin_github.py); nothing's built.
 """
 
 import importlib.util
@@ -76,7 +75,7 @@ class WhatCountsAsCompared(unittest.TestCase):
         self.assertNotIn("not_kept", proof)
 
     def test_a_result_made_before_this_change_is_read_as_it_was_made(self):
-        """Without the rules, the sentence is not looked for: the two kept parts are compared, as they were."""
+        """without the rules, the sentence isn't looked for: the two kept parts are compared, as they were."""
         linux, windows = stage({"a": "one\n" + REMOVED}), stage({"a": "two\n" + REMOVED})
         proof = outcomes.compare_outputs(outcomes.case_outputs(linux), outcomes.case_outputs(windows), ["a"])
         self.assertEqual(proof, {"complete": True, "different": ["a"], "missing": []})

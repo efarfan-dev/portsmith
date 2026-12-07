@@ -1,4 +1,4 @@
-"""An installed or signed-in client cannot silently replace a saved account."""
+"""an installed or signed-in client can't quietly replace a saved account."""
 
 from pathlib import Path
 import tempfile

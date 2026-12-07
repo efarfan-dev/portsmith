@@ -1,18 +1,19 @@
-"""A person who approves a target run may accept, then, a difference in line endings or in the .exe on test
-programs, and nothing wider.
+"""a person approving a target run can accept, right then, a difference in line endings or in the .exe
+on test programs, and nothing wider.
 
-On 5 December 2026 cJSON was the first real check to finish on Windows after a person chose Microsoft's
-compiler and the build's libraries. It took a third choice after the run: the .exe on its test programs, which
-every Windows run of it will have. Line endings are the same story for a program checked by what it prints.
-A person who knows this about Windows can now say so when they approve the run. If that is then the run's
-only difference, the check goes on to its downloads, and the result says what differed and who accepted it
-before the run.
+on 5 Dec 2026 cJSON was the first real check to finish on Windows after a person picked Microsoft's
+compiler and the build's libraries. it took a third choice after the run: the .exe on its test
+programs, which every Windows run of it will have. line endings are the same story for a program
+checked by what it prints. a person who knows this about Windows can now say so when approving the
+run. if that's the run's only difference, the check goes on to its downloads, and the result says
+what differed and who accepted it before the run.
 
-These self-tests try to get more accepted than that: a real difference beside it, another kind than the one
-named, numbers, a kind named for another run or by another decision, a check shared with a model comparison,
-an approval that named nothing. They also hold a run that was accepted this way to never being called a match.
+these self-tests try to get more accepted than that: a real difference beside it, another kind than
+the one named, numbers, a kind named for another run or by another decision, a check shared with a
+model comparison, an approval that named nothing. they also hold that a run accepted this way is
+never called a match.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -40,7 +41,7 @@ ONLY_THE_EXE = folder.with_exe(folder.prints_the_same)
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class SaidWhenTheRunWasApproved(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     status = accept.AcceptingADifference.status
@@ -50,7 +51,7 @@ class SaidWhenTheRunWasApproved(unittest.TestCase):
     take = accept.AcceptingADifference.accept
 
     def begin(self, script, *, ahead=None, input_check=False, model=None, review=False):
-        """A check through its target run. `ahead` is what the person accepts as they approve that run."""
+        """a check through its target run. `ahead` = what the person accepts as they approve that run."""
         self.model = model
         self.client = accept.github.StandInGitHub(self.workspace, self.binding, script)
         project = accept.application.import_submission(
@@ -115,8 +116,9 @@ class SaidWhenTheRunWasApproved(unittest.TestCase):
         self.assertNotIn("acceptable_difference", done, "nothing is left to accept")
 
     def test_the_checks_view_says_why_each_check_counts_as_different(self):
-        """A run that stops a check records which checks differ only this way. One that does not stop must too:
-        the first real run of this (argh, 5 December 2026) showed its check as "Different" and no more."""
+        """a run that stops a check records which checks differ only this way. one that doesn't stop must too:
+        the first real run of this (argh, 5 Dec 2026) showed its check as "Different" and nothing more.
+        """
         done = self.finish(self.hello(ahead=["line_endings"]))
         self.assertEqual(done["line_endings"], {self.target(done)["id"]: ["input_1"]})
         self.assertNotIn("program_suffix", done)
@@ -275,7 +277,7 @@ class SaidWhenTheRunWasApproved(unittest.TestCase):
 
 
 class WhichApprovalCounts(unittest.TestCase):
-    """The pieces, with records made by hand: which approval is read, and for which check."""
+    """the pieces, with hand-made records: which approval is read, and for which check."""
 
     RESULT = dict(authenticated=True, plan_id="plan")
     FOUND = dict(kind="line_endings", record="run-2", checks=["input_1"])
@@ -306,7 +308,7 @@ class WhichApprovalCounts(unittest.TestCase):
         self.assertIsNone(self.accepted(self.approval("a", ["line_endings"]), found=None))
 
     def test_numbers_are_not_accepted_even_if_a_record_names_them(self):
-        """The decision refuses to save such an approval. A record that has it anyway accepts nothing."""
+        """the decision refuses to save such an approval. a record that has one anyway accepts nothing."""
         numbers = dict(kind="numbers", record="run-2", checks=["bench"])
         self.assertIsNone(self.accepted(self.approval("a", ["numbers"]), found=numbers))
 
@@ -335,7 +337,7 @@ class WhichApprovalCounts(unittest.TestCase):
                 self.assertEqual(journey._kinds_accepted_ahead(decision, dict(document={}), options), [])
 
     def finished(self, approvals, candidate="revision"):
-        """Whether a run that did not match went on to its downloads, and the state that took it there."""
+        """whether a run that didn't match went on to its downloads, and the state that took it there."""
         events = []
         marks = dict(line_endings=dict(record="run-2", checks=["input_1"]), program_suffix="not this run's kind")
         with (
@@ -390,7 +392,7 @@ class WhichApprovalCounts(unittest.TestCase):
             shown,
             dict(kind="line_endings", record="run-2", checks=["input_1"], decision="a", actor="Ada", reason="", before_the_run=True),  # fmt: skip
         )
-        # A state that points at an approval which did not name that kind, or at none, shows nothing accepted.
+        # a state pointing at an approval that didn't name that kind, or at none, shows nothing accepted.
         self.assertIsNone(self.shown([self.approval("a", ["program_suffix"]), self.state(**ahead)]))
         self.assertIsNone(self.shown([self.approval("a"), self.state(**ahead)]))
         self.assertIsNone(self.shown([self.state(**ahead)]))
@@ -447,7 +449,7 @@ console.log(JSON.stringify({
 
 
 def asked(checks=(), approvals=()):
-    """What the approval dialog's own code says, run by node. Nothing is drawn."""
+    """what the approval dialog's own code says, run by node. nothing's drawn."""
     done = subprocess.run(
         ["node", "--input-type=module", "-e", ASK, AHEAD.as_uri()],
         input=json.dumps(dict(checks=list(checks), approvals=list(approvals))),

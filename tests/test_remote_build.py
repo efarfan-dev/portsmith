@@ -1,13 +1,13 @@
-"""A whole check, including the build and tests on another machine, with GitHub played by a stand-in.
+"""a whole check, build and tests on another machine included, with GitHub played by a stand-in.
 
-Portsmith never builds a project on this computer. It sends reviewed commands to GitHub, a runner
-there carries them out, and Portsmith downloads the results and verifies them. These tests run
-that whole exchange from memory (see standin_github.py): Portsmith's own GitHub code and the real
-worker are used unchanged, and only the two outermost calls are replaced, the one that would
-reach api.github.com and the one that would start a program.
+Portsmith never builds a project on this computer. it sends reviewed commands to GitHub, a runner
+there does them, and Portsmith downloads the results and verifies them. these self-tests run that
+whole exchange from memory (see standin_github.py): Portsmith's own GitHub code and the real worker
+are used as is, and only the two outermost calls are swapped: the one that would reach
+api.github.com and the one that would start a program.
 
-They show what Portsmith does with a result, good or bad. Whether a real runner builds a real
-project is a separate question that only a real remote run answers.
+they show what Portsmith does with a result, good or bad. whether a real runner builds a real project
+is a separate question only a real remote run answers.
 """
 
 import copy
@@ -35,7 +35,7 @@ TEST_NAMES = re.findall(r"add_test\(NAME ([a-z_0-9]+)", SOURCE.read_text())
 
 
 def results(value):
-    """(label, passed, number of tests) for every remote run a check has recorded."""
+    """(label, passed, number of tests) for every remote run a check recorded."""
     rows = [row.get("document", row) for row in value.get("executions", [])]
     return [(row["label"], row["passed"], row.get("test_count")) for row in rows]
 
@@ -48,10 +48,10 @@ def results(value):
 class RemoteBuild(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """One check taken as far as "the fix is accepted, ready to test on the target".
+        """one check taken as far as "the fix is accepted, ready to test on the target".
 
-        Every test below continues from a copy of this point, so the slow first half (baseline,
-        inspection, proposal) happens once.
+        every test below carries on from a copy of this point, so the slow first half (baseline, inspection,
+        proposal) only happens once.
         """
         cls.patches = [
             patch("mission_control_next.ai.codex.connection.codex_binding", return_value=dict(STAND_IN_ACCOUNT)),
@@ -94,7 +94,7 @@ class RemoteBuild(unittest.TestCase):
         return journey.advance(workspace, cls.run_id, provider=model, token=Event(), remote=remote)
 
     def continue_from_ready(self, script=None, spoil=None, checksum_matches=True):
-        """A private copy of the prepared check, with the target run about to be approved."""
+        """a private copy of the prepared check, with the target run about to be approved."""
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
         workspace = Path(scratch.name) / "workspace"
@@ -108,7 +108,7 @@ class RemoteBuild(unittest.TestCase):
         journey.decide(workspace, self.run_id, value["decision_hash"], "test", PERSON, defer=True)
         return workspace, client, StandInModel(the_real_fix)
 
-    # ----- the good path -----
+    # ---- the good path ----
 
     def test_the_baseline_is_built_and_tested_on_the_original_platform(self):
         self.assertEqual(self.after_decision, "baseline_running")
@@ -135,12 +135,12 @@ class RemoteBuild(unittest.TestCase):
         self.advance(workspace, client, model)
         self.assertEqual(client.dispatches, 2)
 
-    # ----- results that must not count as a pass -----
+    # ---- results that mustn't count as a pass ----
 
     def test_a_failing_test_on_the_target_is_recorded_as_failed_and_a_new_fix_is_asked_for(self):
         workspace, client, model = self.continue_from_ready(github.tests(TEST_NAMES, failing=["minus_one"]))
         with self.assertRaises(ValueError):
-            # The stand-in model can only repeat its first fix, which Portsmith refuses as no change.
+            # the stand-in model can only repeat its first fix, which Portsmith refuses as no change.
             self.advance(workspace, client, model)
         value = journey.status(workspace, self.run_id)
         self.assertIn(("Target tests", False, len(TEST_NAMES)), results(value))
@@ -170,7 +170,7 @@ class RemoteBuild(unittest.TestCase):
             self.assertEqual(results(journey.status(workspace, run_id)), [("Original baseline", False, 0)])
             self.assertEqual(model.requests, [], "no model is asked to fix a project whose baseline never built")
 
-    # ----- results Portsmith must refuse -----
+    # ---- results Portsmith has to refuse ----
 
     def refused(self, spoil, saying, checksum_matches=True):
         workspace, client, model = self.continue_from_ready(spoil=spoil, checksum_matches=checksum_matches)
@@ -185,7 +185,7 @@ class RemoteBuild(unittest.TestCase):
     def test_a_run_that_leaves_no_results_is_not_a_result(self):
         self.refused(lambda archive: None, "without a final worker receipt")
 
-    # ----- a run GitHub never started -----
+    # ---- a run GitHub never started ----
 
     BILLING = (
         "The job was not started because recent account payments have failed or your spending limit "
@@ -193,7 +193,7 @@ class RemoteBuild(unittest.TestCase):
     )
 
     def never_started(self, conclusion="failure", jobs=None, notes=None):
-        """The target run, as GitHub reports one it gave no machine: no results and an empty log ZIP."""
+        """the target run as GitHub reports one it gave no machine: no results and an empty log ZIP."""
         workspace, client, model = self.continue_from_ready(spoil=lambda archive: None)
         usual, asked = client.api, []
         stopped = dict(id=71, conclusion="failure", steps=[], runner_name="")
@@ -309,7 +309,7 @@ if __name__ == "__main__":
 
 
 class RemoteBuildWithNoModel(unittest.TestCase):
-    """A check run with no model at all: built on the original machine, then on the target."""
+    """a check run with no model at all: built on the original machine, then on the target."""
 
     def setUp(self):
         self.patches = [
@@ -367,7 +367,7 @@ class RemoteBuildWithNoModel(unittest.TestCase):
             results(value), [("Original baseline", True, len(TEST_NAMES)), ("Target tests", False, len(TEST_NAMES))]
         )
         self.assertEqual((value["state"]["stage"], value["state"]["resume_stage"]), ("attention", "provider_selection"))
-        # Until 5 December 2026 this said "The target failed". It now names the test (why_stopped.py).
+        # until 5 Dec 2026 this said "The target failed". now it names the test (why_stopped.py).
         self.assertTrue(
             value["state"]["message"].startswith("1 of 6 tests failed on the target: minus_one. "),
             value["state"]["message"],
@@ -393,7 +393,7 @@ def bigger_than_the_start_message():
 
 
 class ProjectsOfRealSize(unittest.TestCase):
-    """A project too big for GitHub's start message is uploaded first and fetched by its fingerprint."""
+    """a project too big for GitHub's start message is uploaded first and fetched by its fingerprint."""
 
     def setUp(self):
         account = patch(
@@ -447,7 +447,7 @@ class ProjectsOfRealSize(unittest.TestCase):
         self.assertEqual(client.refs, {}, "the uploaded copy was removed once the results were collected")
 
     def uploaded(self, change):
-        """A big request as the worker would receive it, with the uploaded file altered by `change`."""
+        """a big request as the worker would get it, with the uploaded file changed by `change`."""
         import base64
         import io
         import json
@@ -523,7 +523,7 @@ class ProjectsOfRealSize(unittest.TestCase):
         self.assertEqual(github.wire.EARLIER_LIMITS[0]["build_seconds"], 180)
 
 
-# ----- build helper v16: clang-cl for Windows CMake projects, and one pinned CMake everywhere -----
+# ---- build helper v16: clang-cl for Windows CMake projects, and one pinned CMake everywhere ----
 
 ENABLE_WARNINGS = """function(enable_warnings target)
   if(MSVC)
@@ -534,7 +534,7 @@ ENABLE_WARNINGS = """function(enable_warnings target)
   endif()
 endfunction()
 """
-# Shaped like cwalk: its own Windows settings sit behind if(MSVC), its Unix ones turn warnings into errors.
+# shaped like cwalk: its own Windows settings sit behind if(MSVC), its Unix ones turn warnings into errors.
 LIKE_CWALK = {
     "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.9.2)\nproject(cwalk C)\n"
     b"include(cmake/EnableWarnings.cmake)\nadd_executable(cwalk_demo src/cwalk.c src/demo.c)\n"
@@ -563,7 +563,7 @@ DIRECT = {"main.c": b"int main(void) { return 0; }\n", "util.c": b"int u(void) {
 RUN = [{"name": "run", "command": ["{program}", "--x"], "inputs": {"stdin": "hi"}, "behavior": "runs"}]
 SUITE = [{"name": "suite", "command": ["{ctest}"], "inputs": {"stdin": ""}, "behavior": "the project's tests"}]
 V15 = "native-build-links-v15"
-# The fingerprints build helper v15 was published with (worker_provenance.json before v16).
+# the fingerprints build helper v15 was published with (worker_provenance.json before v16).
 V15_FINGERPRINTS = {
     "backend/app/project_ci.py": "22191b4ade7924e54d8c45c1914153960765ffb5c1094e8a5989832123ea4b4e",
     "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
@@ -618,7 +618,7 @@ def fixtures():
 
 
 def released(name):
-    """The shipped protocol of an archived build helper, loaded the way a saved run is checked."""
+    """an archived build helper's shipped protocol, loaded the way a saved run is checked."""
     from mission_control_next.github import worker
     from mission_control_next.storage.identities import sha256
 
@@ -628,7 +628,7 @@ def released(name):
 
 
 def a_request(protocol, files, config, checks, platform):
-    """An original-platform request as journey_execution makes one, from a given helper's protocol."""
+    """an original-platform request as journey_execution makes one, from a given helper's protocol."""
     import time
     from uuid import uuid4
 
@@ -660,7 +660,7 @@ def by_name(commands):
 
 
 class WindowsBuildsWithClangCl(unittest.TestCase):
-    """Build helper v16: a Windows CMake project is configured with clang-cl, so CMake sets MSVC."""
+    """build helper v16: a Windows CMake project is configured with clang-cl, so CMake sets MSVC."""
 
     wire = github.wire
 
@@ -703,10 +703,10 @@ class WindowsBuildsWithClangCl(unittest.TestCase):
         self.assertEqual(earlier.WORKER_RELEASE, V15)
         for label, files, config, checks in fixtures():
             for key, platform in self.wire.PLATFORMS.items():
-                # Projects with vcpkg or Conan, and direct builds, keep clang on Windows too.
+                # projects with vcpkg or Conan, and direct builds, keep clang on Windows too.
                 if key.startswith("windows") and label.startswith("cmake-"):
                     continue
-                # v15 knows no platform that is built on another's machine: 32-bit Linux came with v31.
+                # v15 knows no platform built on another's machine: 32-bit Linux came with v31.
                 if key in self.wire.BUILT_ON:
                     continue
                 for phase in self.wire.PHASES:
@@ -740,8 +740,8 @@ class WindowsBuildsWithClangCl(unittest.TestCase):
                     for phase in self.wire.PHASES:
                         with self.subTest(project=label, platform=key, phase=phase):
                             ours = planned(self.wire.steps, files, config, checks, platform, phase)
-                            # Only a 32-bit build of a project with outside libraries is refused (v31), and
-                            # both sides refuse it in the same words.
+                            # only a 32-bit build of a project with outside libraries is refused (v31), and both sides refuse it
+                            # in the same words.
                             self.assertTrue(
                                 isinstance(ours, list) or (key in self.wire.BUILT_ON and label in ("vcpkg", "conan")),
                                 ours,
@@ -755,7 +755,7 @@ class WindowsBuildsWithClangCl(unittest.TestCase):
 
 
 def planned(ask, *given):
-    """What one side plans, or the words it refuses with."""
+    """what one side plans, or the words it refuses with."""
     try:
         return ask(*given)
     except ValueError as refused:
@@ -813,7 +813,7 @@ class OnePinnedCMake(unittest.TestCase):
 
 
 class AWindowsRunThroughTheRealWorker(unittest.TestCase):
-    """The real v16 worker carries out a Windows clang-cl request, with GitHub and the tools played."""
+    """the real v16 worker runs a Windows clang-cl request, with GitHub and the tools played."""
 
     wire = github.wire
 
@@ -851,7 +851,7 @@ class AWindowsRunThroughTheRealWorker(unittest.TestCase):
 
 
 class SavedRunsFromEarlierHelpers(unittest.TestCase):
-    """A request made for an earlier helper keeps its own commands and is checked against that helper's code."""
+    """a request made for an earlier helper keeps its own commands and is checked against that helper's code."""
 
     wire = github.wire
 
@@ -925,7 +925,7 @@ class SavedRunsFromEarlierHelpers(unittest.TestCase):
 
 
 class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
-    """The worker replays CMake's compile commands to write LLVM IR; clang-cl needs its own words."""
+    """the worker replays CMake's compile commands to write LLVM IR; clang-cl needs its own words."""
 
     def ir_command(self, argv):
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
@@ -981,9 +981,10 @@ class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
                 self.ir_command([name, "-c", "a.c"])
 
     def test_a_compiler_written_by_its_windows_short_name_is_recognised_by_the_file_itself(self):
-        """Helper v17. With the pinned CMake, a real Windows build of a vcpkg project wrote the
-        compiler as C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE ('+' cannot appear in a short name), and
-        helper v16, which went by the name, stopped the build. The file is now compared instead."""
+        """helper v17. with the pinned CMake, a real Windows build of a vcpkg project wrote the compiler as
+        C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE ('+' can't be in a short name), and helper v16, which went by the
+        name, stopped the build. now the file is compared instead.
+        """
         short = "C:\\PROGRA~1\\LLVM\\bin\\CLANG_~1.EXE"
         real = {
             "clang++": "C:/Program Files/LLVM/bin/clang++.exe",
@@ -1001,7 +1002,7 @@ class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
                 )
                 with self.assertRaises(ValueError):
                     module.ir_command(["C:\\PROGRA~1\\Other\\CLANG_~1.EXE", "-c", "main.cpp"], "unit-0.ll")
-            # A short name that is the clang-cl driver gets clang-cl's own rewrite.
+            # a short name that's the clang-cl driver gets clang-cl's own rewrite.
             with (
                 patch.object(module.shutil, "which", side_effect=real.get),
                 patch.object(module.os.path, "samefile", side_effect=lambda a, b: a == real["clang-cl"]),
@@ -1010,15 +1011,15 @@ class TheLlvmEvidenceStepUnderClangCl(unittest.TestCase):
                 self.assertIn(
                     "/clang:-emit-llvm", module.ir_command(["C:\\X\\CLANG-~1.EXE", "/c", "--", "a.c"], "u.ll")
                 )
-            # A file that cannot be examined is not Clang; the name still decides when it says so.
+            # a file that can't be examined isn't Clang; the name still decides when it says so.
             with (
                 patch.object(module.shutil, "which", side_effect=real.get),
                 patch.object(module.os.path, "samefile", side_effect=OSError("no such file")),
             ):
                 self.assertIsNone(module.clang_driver(short))
                 self.assertEqual(module.clang_driver("/usr/bin/clang++-18"), "clang++")
-            # Only a name of the short form is settled by the file. Elsewhere a file called gcc can be
-            # the very same file as clang (it is on a Mac), and it must still be refused.
+            # only a short-form name is settled by the file. elsewhere a file called gcc can be the very same file
+            # as clang (it is on a Mac), and it still has to be refused.
             with (
                 patch.object(module.shutil, "which", side_effect=real.get),
                 patch.object(module.os.path, "samefile", return_value=True),

@@ -1,16 +1,16 @@
-"""The times Google Test prints for each test are not compared, and nothing else is let through with them.
+"""the times Google Test prints for each test aren't compared, and nothing else gets through with them.
 
-On 4 December 2026 fmt was checked from Linux x64 to Linux ARM64 with everything its 23 tests printed compared
-for the first time. 12 tests differed, and every line shown was one of Google Test's own, such as
-"[       OK ] chrono_test.format_tm (65 ms)" against "(35 ms)". The original had printed the same time on both
-of its runs, so its second run proved nothing, and a check that had matched before now stopped.
+on 4 Dec 2026 fmt was checked from Linux x64 to Linux ARM64 with everything its 23 tests printed
+compared for the first time. 12 tests differed, and every line shown was one of Google Test's own,
+like "[       OK ] chrono_test.format_tm (65 ms)" against "(35 ms)". the original printed the same time
+on both its runs, so its second run proved nothing, and a check that had matched before now stopped.
 
-Under comparison rules v6 the number in such a line is left out, for a test that CTest ran. These self-tests
-try to get more left out than that: another number in the line, a test's name, a count of tests, a line more,
-a line that only looks like one of Google Test's, a program that CTest did not run. They also hold a result
-made under the earlier rules to what it said.
+under comparison rules v6 the number in such a line is left out, for a test CTest ran. these
+self-tests try to get more left out than that: another number in the line, a test's name, a count of
+tests, an extra line, a line that only looks like Google Test's, a program CTest didn't run. they also
+hold a result made under the earlier rules to what it said.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -29,7 +29,7 @@ from mission_control_next.reports import journey_report, outcomes
 V5 = "what-changes-by-itself-is-set-aside-v5"
 V6 = "google-test-times-are-not-compared-v6"
 
-# What one of fmt's tests printed on each machine in the real run, shortened. Only the times differ.
+# what one of fmt's tests printed on each machine in the real run, shortened. only the times differ.
 THERE = (
     "[==========] Running 2 tests from 1 test suite.\n"
     "[----------] 2 tests from chrono_test\n"
@@ -46,7 +46,7 @@ X64, ARM64 = THERE.format(a=65, b=68), THERE.format(a=35, b=37)
 
 
 def compared(pairs, *, rules=V6, by_ctest=None, again=None, codes=(0, 0), errors=("", "")):
-    """The comparison of what each check printed on the original and on the target, as the app makes it."""
+    """how each check's output on the original and the target compare, as the app works it out."""
     left = {name: (before, errors[0], codes[0]) for name, (before, _) in pairs.items()}
     right = {name: (after, errors[1], codes[1]) for name, (_, after) in pairs.items()}
     second = {name: (text, errors[0], codes[0]) for name, text in (again or {}).items()} or None
@@ -118,7 +118,7 @@ class OnlyGoogleTestsTimes(unittest.TestCase):
             ("  [       OK ] a.b (1 ms)\n", "  [       OK ] a.b (2 ms)\n"),  # not at the start of the line
             ("[ RUN      ] a.b (1 ms)\n", "[ RUN      ] a.b (2 ms)\n"),  # a line Google Test never times
             ("[----------] 7 tests from a (1 ms)\n", "[----------] 7 tests from a (2 ms)\n"),  # a suite ends "total"
-            ("[       OK ] a.b (1 ms total)\n", "[       OK ] a.b (2 ms total)\n"),  # and a test does not
+            ("[       OK ] a.b (1 ms total)\n", "[       OK ] a.b (2 ms total)\n"),  # and a test doesn't
             ("[  PASSED  ] 1 test (1 ms).\n", "[  PASSED  ] 1 test (2 ms).\n"),
             ("answer: 1 ms\n", "answer: 2 ms\n"),
         ):
@@ -128,7 +128,7 @@ class OnlyGoogleTestsTimes(unittest.TestCase):
                 self.assertEqual(proof["numbers_only"]["t"], [[before.strip("\n"), after.strip("\n")]])
 
     def test_another_line_that_differs_is_shown_as_it_was_printed(self):
-        """The times are left out; the answer beside them is not, and the lines shown are the real ones."""
+        """the times are left out; the answer beside them isn't, and the lines shown are the real ones."""
         wrong = ARM64.replace("[  PASSED  ] 2 tests.\n", "sum 20\n[  PASSED  ] 2 tests.\n")
         right = X64.replace("[  PASSED  ] 2 tests.\n", "sum 19\n[  PASSED  ] 2 tests.\n")
         proof = compared({"t": (right, wrong)})
@@ -152,7 +152,7 @@ class OnlyGoogleTestsTimes(unittest.TestCase):
         self.assertEqual(proof["different"], ["t"])
 
     def test_a_program_that_ctest_did_not_run_is_compared_whole(self):
-        """The build helper compares such a program's output too, and it has no rule for these lines."""
+        """the build helper compares such a program's output too, and has no rule for these lines."""
         proof = compared({"program": (X64, ARM64)}, by_ctest=set())
         self.assertEqual(proof["different"], ["program"])
         self.assertNotIn("test_times", proof)
@@ -180,7 +180,7 @@ class WithTheOriginalsSecondRun(unittest.TestCase):
         self.assertEqual(proof["test_times"], ["t"])
 
     def test_under_v5_a_time_the_original_printed_the_same_twice_is_a_difference(self):
-        """What the real fmt run met: the seed changed on the second run, the times did not."""
+        """what the real fmt run hit: the seed changed on the second run, the times didn't."""
         again = "seed 12\n" + X64
         proof = compared({"t": (self.FIRST, self.TARGET)}, again={"t": again}, rules=V5)
         self.assertEqual(proof["different"], ["t"])
@@ -195,8 +195,9 @@ class WithTheOriginalsSecondRun(unittest.TestCase):
 
 class EarlierResultsReadAsTheyDid(unittest.TestCase):
     def test_new_results_are_made_under_rules_that_leave_the_times_out_as_v6_does(self):
-        """v7 is v6 with one thing more (test_build_folder), and v8 is v7 with one more (test_helper_v28). For
-        these lines the newest rules say what v6 says."""
+        """v7 is v6 plus one thing (test_build_folder), and v8 is v7 plus one (test_helper_v28). for these
+        lines the newest rules say what v6 says.
+        """
         self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for pairs in ({"chrono-test": (X64, ARM64)}, {"t": ("sum 19\n" + X64, "sum 20\n" + ARM64)}, {"t": (X64, X64)}):
             with self.subTest(list(pairs)):
@@ -224,7 +225,7 @@ class EarlierResultsReadAsTheyDid(unittest.TestCase):
                 self.assertEqual(compared(pairs, again=again), compared(pairs, again=again, rules=V5) | {"rules": V6})
 
     def test_from_the_records_of_a_run(self):
-        """Read as the app reads a saved run: the tests CTest ran are found in the target's own record."""
+        """read like the app reads a saved run: the tests CTest ran are found in the target's own record."""
         original = [
             dict(name="suite", phase="check", ctest_junit=junit({"chrono-test": X64, "os-test": "ok\n"})),
             dict(name="suite-again", phase="repeat", ctest_junit=junit({"chrono-test": X64, "os-test": "ok\n"})),
@@ -247,7 +248,7 @@ class EarlierResultsReadAsTheyDid(unittest.TestCase):
 
 
 def google_test(argv, step, plan):
-    """Every test passes on both machines and prints as Google Test does; the times are other ones on ARM64."""
+    """every test passes on both machines and prints like Google Test does; the times differ on ARM64."""
     outcome = PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         text = ARM64 if plan["platform"]["cpu"] == "arm64" else X64
@@ -275,7 +276,7 @@ PASSING = github.tests(TEST_NAMES)
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 to Linux ARM64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Linux ARM64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -324,14 +325,14 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(value["state"]["stage"], "attention")
 
     def test_the_same_check_under_the_rules_before_stopped_on_the_times(self):
-        """So the first self-test here can fail: this is what the real fmt run did."""
+        """so the first self-test here can fail: this is what the real fmt run did."""
         with patch.object(outcomes, "OUTPUT_RULES", V5):
             value = self.start("linux-arm64", google_test)
         target = self.target(value)["document"]
         self.assertFalse(target["passed"])
         self.assertEqual(target["output_comparison"]["rules"], V5)
         self.assertEqual(sorted(target["output_comparison"]["different"]), sorted(TEST_NAMES))
-        # Read again now, it says what it said: the rules it was made under are saved with it.
+        # read again now, it says what it said: the rules it was made under are saved with it.
         again = self.target(self.status())["document"]["output_comparison"]
         self.assertEqual(again, target["output_comparison"])
 

@@ -1,4 +1,4 @@
-"""Hostile uploads against the blank copy. Each should be refused, and nothing may land outside the workspace."""
+"""hostile uploads against the blank copy. each should be refused, and nothing may land outside the workspace."""
 
 import io, json, sys, zipfile, stat, urllib.request, urllib.parse, urllib.error, os, time
 from pathlib import Path

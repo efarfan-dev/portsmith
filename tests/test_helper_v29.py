@@ -1,22 +1,22 @@
-"""Build helper v29: on a Mac the helper's folder is one folder by either of its two names.
+"""build helper v29: on a Mac the helper's folder is one folder by either of its two names.
 
-On 5 December 2026 we checked a library to a Mac for the first time: libhydrogen, from Linux x64 to macOS
-ARM64, with helper v28. It built there, its one test passed and printed what it printed on Linux, and the
-check stopped:
+on 5 Dec 2026 we checked a library to a Mac for the first time: libhydrogen, Linux x64 to macOS ARM64,
+helper v28. it built there, its one test passed and printed what it printed on Linux, and the check
+stopped:
 
     Every test passed on the target and printed the same as on the original, but the two machines do not
     list the same tests. 1 of 1 tests are started by a different command; hydrogen-tests by "{program}" on
     the original and "/tmp/mission-control-project/build/hydrogen-tests" on the target.
 
-On a Mac the helper works in /private/tmp/mission-control-project. /tmp is a link to /private/tmp on every
-Mac, and CMake and CTest name the folder by the link. So the Mac's list of tests named our own folder by a
-name we did not read as ours, and no library with CTest tests could finish a check to a Mac.
+on a Mac the helper works in /private/tmp/mission-control-project. /tmp is a link to /private/tmp on
+every Mac, and CMake and CTest name the folder by the link. so the Mac's list of tests named our own
+folder by a name we didn't read as ours, and no library with CTest tests could finish a check to a Mac.
 
-These self-tests hold v29 to that one thing and try to get more past it: a folder whose name only begins
-like ours, a folder elsewhere that ends like ours, the same words on Linux, a helper before v29.
+these self-tests hold v29 to that one thing and try to get more past it: a folder whose name just
+starts like ours, a folder elsewhere that ends like ours, the same words on Linux, a helper before v29.
 
-The runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code; nothing
-is built and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code;
+nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -46,7 +46,7 @@ FULL = "/private/tmp/mission-control-project"
 SHORT = "/tmp/mission-control-project"
 
 
-# The files of v29 as they were installed in the build repository on 5 December 2026 (commit ac1e3ced).
+# v29's files as installed in the build repo on 5 Dec 2026 (commit ac1e3ced).
 INSTALLED_V29 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "6da1a392fce3347f80bfc565903d5ec3ef50def4db42c855eb184e5d80dc580a",
@@ -60,7 +60,7 @@ INSTALLED_V29 = {
 
 class TheRelease(unittest.TestCase):
     def test_v29_and_v28_are_archives_and_v29_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v29 was the newest helper. v30 came after it, so v29 is an archive too."""
+        """when this was written v29 was the newest helper. v30 came after, so v29 is an archive too."""
         from mission_control_next.storage.identities import sha256
 
         self.assertIn(V29, worker.ARCHIVES)
@@ -96,7 +96,7 @@ class TheRelease(unittest.TestCase):
                 )
 
     def test_the_new_helper_does_not_run_a_request_made_for_v28(self):
-        """Each helper runs the requests made for it. A workspace keeps the helper it connected."""
+        """each helper runs the requests made for it. a workspace keeps the helper it connected."""
         _, files, config, _ = fixtures()[0]
         request = a_request(released(V28), files, config, SUITE + RUN, LINUX)
         with self.assertRaisesRegex(ValueError, "earlier build helper|changed"):
@@ -161,7 +161,7 @@ def a_report(workspace, platform=MAC):
 
 
 class TheFoldersTwoNames(unittest.TestCase):
-    """The two small readers the comparison uses, asked of the app's code and of the helper's copy."""
+    """the two small readers the comparison uses, asked of the app's code and the helper's copy."""
 
     def test_only_a_mac_has_the_other_name(self):
         for who, rules in v28.both_rules():
@@ -225,7 +225,7 @@ class TheFoldersTwoNames(unittest.TestCase):
             )
 
     def test_what_is_written_in_its_place_is_the_folder_and_nothing_else(self):
-        """The folder's own name is put there as it is, whatever characters it holds."""
+        """the folder's own name goes there as is, whatever characters it has."""
         for who, rules in v28.both_rules():
             self.assertEqual(
                 rules.by_its_full_name("/tmp/p/x", "/private/tmp/\\1\\g<0>", "/tmp/p"), "/private/tmp/\\1\\g<0>/x", who
@@ -233,10 +233,10 @@ class TheFoldersTwoNames(unittest.TestCase):
 
 
 def listed(mac_root=SHORT, *, program_first=False, script=folder.prints_the_same):
-    """Every test passes and prints the same on both machines, and CTest lists each test's own program with
-    its full name. On the Mac it names the helper's folder `mac_root`: by the link, as CMake does there.
+    """every test passes and prints the same on both machines, and CTest lists each test's own program by
+    its full name. on the Mac it names the helper's folder `mac_root`: by the link, like CMake does there.
 
-    With `program_first`, as libhydrogen: the first test is the program the plan itself builds and runs.
+    with `program_first`, like libhydrogen: the first test is the program the plan itself builds and runs.
     """
 
     def played(argv, step, plan):
@@ -268,7 +268,7 @@ def listed(mac_root=SHORT, *, program_first=False, script=folder.prints_the_same
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class ALibraryCheckedToAMac(unittest.TestCase):
-    """From Linux x64 to macOS ARM64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to macOS ARM64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -310,7 +310,7 @@ class ALibraryCheckedToAMac(unittest.TestCase):
         self.assertIn(verification.MAC_FOLDER, target["comparison"]["policy"])
 
     def test_the_report_keeps_what_ctest_wrote(self):
-        """Nothing is rewritten in what a run recorded: the name is read at comparison only."""
+        """nothing's rewritten in what a run recorded: the name is only read when comparing."""
         self.check(listed())
         _, target = self.reports()
         stage = next(s for s in target["response"]["stages"] if s["name"].endswith("-inventory"))
@@ -355,8 +355,9 @@ class ALibraryCheckedToAMac(unittest.TestCase):
                 self.assertEqual(row["fields"], {"inventory": False, "passed": True})
 
     def test_a_helper_before_v29_compares_as_it_did(self):
-        """A request made for v28 has v28's limits. Its comparison is the one v28 made: the first real check
-        to a Mac, as it stopped."""
+        """a request made for v28 has v28's limits. its comparison is the one v28 made: the first real check to
+        a Mac, as it stopped.
+        """
         self.check(listed(program_first=True))
         original, target = self.reports()
         before = self.compared(original, target, limits=released(V28).LIMITS)
@@ -369,7 +370,7 @@ class ALibraryCheckedToAMac(unittest.TestCase):
         self.assertTrue(before["policy"].endswith(verification.CMAKE_ONE_PLACE))
 
     def test_nothing_changes_between_linux_and_windows(self):
-        """/tmp/mission-control-project is Linux's own folder, by its only name, and Windows has none like it."""
+        """/tmp/mission-control-project is Linux's own folder, by its only name, and Windows has nothing like it."""
         done = self.check(folder.prints_the_same, "windows-x64")
         self.assertEqual(done["state"]["stage"], "complete")
         original, target = self.reports()

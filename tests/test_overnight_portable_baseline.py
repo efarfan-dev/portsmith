@@ -1,4 +1,4 @@
-"""A portable capture is complete data for one exact source and check plan."""
+"""a portable capture is complete data for one exact source and check plan."""
 
 import json
 from pathlib import Path

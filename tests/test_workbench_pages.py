@@ -1,15 +1,15 @@
-"""The Workbench as a person sees it, at every stage a run stops at, in a hidden Chrome window.
+"""the Workbench as a person sees it, at every stage a run stops at, in a hidden Chrome.
 
-A temporary Portsmith (page_world.py) holds runs stopped at Baseline, at Review with a proposed
-change, at Review with a model's question, right after a failed target run, one step on from
-that, and finished. The model and GitHub are stand-ins: nothing here builds anything or asks a
-model anything, and no test presses a control that would.
+a temp Portsmith (page_world.py) holds runs stopped at Baseline, at Review with a proposed change, at
+Review with a model's question, right after a failed target run, one step on from that, and
+finished. the model and GitHub are stand-ins: nothing here builds anything or asks a model anything,
+and no test presses a control that would.
 
-Each test says what a person relies on: the headline and stage, exactly which controls move the
-run on, the tabs under the run panel, the check editor, and the chat. Every page must also open
-without a script error, a console error or a failed request.
+each test says what a person relies on: the headline and stage, exactly which controls move the run
+on, the tabs under the run panel, the check editor, and the chat. every page also has to open with no
+script error, console error or failed request.
 
-They skip where Chrome, the app's packages or clang are missing.
+they skip where Chrome, the app's packages or clang are missing.
 """
 
 import io
@@ -27,9 +27,9 @@ from mission_control_next import application
 from mission_control_next.workflow.guided import journey
 from mission_control_next.workflow.records import journal
 
-# What a person can press to move a run on, wherever it appears. A stage offers some of these
-# in its row of actions; none may appear anywhere else, and none the stage does not offer.
-# Matched exactly ("Finish without saving" is not "Finish"); an ending of " …" means "and more words".
+# what a person can press to move a run on, wherever it shows up. a stage offers some of these in its
+# row of actions; none may show anywhere else, and none the stage doesn't offer. matched exactly
+# ("Finish without saving" isn't "Finish"); an ending of " …" means "and more words".
 MOVES_THE_RUN_ON = (
     "Review baseline run",
     "Skip baseline",
@@ -47,13 +47,13 @@ MOVES_THE_RUN_ON = (
     "Test on ARM64",
 )
 
-# The run's row of actions, and every control on the page that carries a decision.
+# the run's row of actions, and every control on the page that carries a decision.
 ACTIONS = "#codex-shell .header-choices :is(button, a[href])"
 DECISIONS = """[...document.querySelectorAll('[data-decision]')].filter(e => e.getClientRects().length)
     .map(e => e.dataset.decision).sort()"""
 MOVERS = """[...document.querySelectorAll('button, a[href], [role=button]')].filter(e => e.getClientRects().length)
     .map(e => e.textContent.trim().replace(/\\s+/g, ' ')).filter(t => %s.some(m => m.endsWith(' …') ? t.startsWith(m.slice(0, -1)) : t === m))"""
-# The heading of what the stage asks: its accessible name, which is what it says in words.
+# the heading of what the stage asks: its accessible name, which is what it says in words.
 HEADING = """(() => { const h = document.querySelector('#codex-shell :is(.journey-decision, .journey-outcome) h2');
     return h ? (h.getAttribute('aria-label') || h.textContent).replace(/\\s+/g, ' ').trim() : null; })()"""
 PANEL_AND_PAGE = """(() => { const r = document.querySelector('#codex-shell .step-workbench').getBoundingClientRect();
@@ -61,9 +61,9 @@ PANEL_AND_PAGE = """(() => { const r = document.querySelector('#codex-shell .ste
     return {panel: [Math.round(r.width), Math.round(r.height)],
             scrolls_down: page.scrollHeight > innerHeight, scrolls_across: page.scrollWidth > innerWidth}; })()"""
 
-# Each stage: the run it is shown on, its data-stage, the step and the heading shown, the run's
-# row of actions in order, and the decisions those controls carry. A heading of None is not
-# compared here (see test_right_after_a_failed_target_run_the_headline_says_so).
+# each stage: the run it's shown on, its data-stage, the step and heading shown, the run's row of
+# actions in order, and the decisions those controls carry. a heading of None isn't compared here (see
+# test_right_after_a_failed_target_run_the_headline_says_so).
 STAGES = {
     "waiting at Baseline": dict(
         run="baseline",
@@ -124,8 +124,8 @@ STAGES = {
 }
 
 
-# One temporary Portsmith and one browser for the whole file: making the runs takes half a minute.
-# The check editor changes only the two runs kept for it.
+# one temp Portsmith and one browser for the whole file: making the runs takes half a minute. the
+# check editor only changes the two runs kept for it.
 SHARED = {}
 
 
@@ -159,7 +159,7 @@ class WorkbenchPage(PageChecks):
     def stage(self, name):
         want = STAGES[name]
         page = self.workbench(self.run_of(want["run"]), want["stage"])
-        # The row of actions slides in; wait for exactly what the stage offers, not for a time.
+        # the row of actions slides in; wait for exactly what the stage offers, not for a time.
         self.until("%s.map(e => e.textContent.trim().replace(/\\s+/g, ' '))" % self.visible(ACTIONS), want["actions"])
         return page
 
@@ -178,7 +178,7 @@ class WorkbenchPage(PageChecks):
         return self.browser.evaluate("document.querySelector('#codex-workbench-reader').innerText")
 
     def panel_and_page(self):
-        """Measure after the entrance ends and the look has measured the run lane."""
+        """measure after the entrance ends and the look has measured the run lane."""
         self.browser.evaluate("document.fonts.ready.then(() => true)")
         self.browser.wait_for(
             "document.documentElement.matches('.up-settled') && "
@@ -191,7 +191,7 @@ class WorkbenchPage(PageChecks):
 
 @unittest.skipIf(MISSING, MISSING)
 class WorkbenchStages(WorkbenchPage, unittest.TestCase):
-    """At each stage: the headline, the step, and exactly the controls that move the run on."""
+    """at each stage: the headline, the step, and exactly the controls that move the run on."""
 
     def check_stage(self, name):
         want = STAGES[name]
@@ -223,7 +223,7 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
 
     def test_review_with_a_models_question(self):
         self.check_stage("Review with a model's question")
-        # The question is read in "Answer questions". The answer cannot be sent empty; it is never sent here.
+        # the question is read in "Answer questions". the answer can't be sent empty; it's never sent here.
         self.click_text(ACTIONS, "Answer questions")
         self.browser.wait_for("document.querySelector('dialog[open].proposal-reason')")
         self.assertIn(QUESTION, self.text("dialog[open].proposal-reason"))
@@ -237,7 +237,7 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
 
     def test_right_after_a_failed_target_run(self):
         self.check_stage("right after a failed target run")
-        # Until 5 December 2026 this began "The target failed." It now names the tests (why_stopped.py).
+        # until 5 Dec 2026 this started "The target failed." now it names the tests (why_stopped.py).
         self.assertIn(
             "2 of 6 tests failed on the target: steady, warming. "
             "Review the recorded failure before requesting another proposal.",
@@ -246,19 +246,20 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def test_right_after_a_failed_target_run_the_headline_says_so(self):
-        """The headline used to read "Local inspection complete" here.
+        """the headline used to say "Local inspection complete" here.
 
-        A failed target run with "review a failed run" ticked stops at the same stage as a finished
-        local inspection (journey-page.js, "attention" with resume_stage "provider_selection"), and
-        was given that stage's headline. It now says the target run failed.
+        a failed target run with "review a failed run" ticked stops at the same stage as a finished local
+        inspection (journey-page.js, "attention" with resume_stage "provider_selection"), and got that
+        stage's headline. now it says the target run failed.
         """
         self.stage("right after a failed target run")
         heading = self.browser.evaluate(HEADING)
         self.assertIn("fail", heading.lower(), "the headline says the target run failed")
 
     def test_a_failed_target_run_is_the_headline_also_when_the_local_inspection_stopped(self):
-        """mio on Windows: this computer could not read <windows.h>, and the target's test was stopped by the
-        sanitizer. The headline read "Local inspection incomplete", which hid the result."""
+        """mio on Windows: this computer couldn't read <windows.h>, and the target's test was stopped by the
+        sanitizer. the headline said "Local inspection incomplete", which hid the result.
+        """
         self.stage("right after a failed target run, where the local inspection had stopped too")
         heading = self.browser.evaluate(HEADING)
         self.assertIn("fail", heading.lower(), "the headline says the target run failed")
@@ -279,7 +280,7 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
         self.check_stage("finished with every check matching")
 
     def test_the_run_panel_keeps_one_size_and_the_page_never_scrolls_at_any_stage(self):
-        """Two standing design rules, at every stage, in a laptop window and a narrow side pane."""
+        """two standing design rules, at every stage, in a laptop window and a narrow side pane."""
         try:
             for width, height in ((1400, 900), (973, 760)):
                 self.browser.resize(width, height)
@@ -298,8 +299,8 @@ class WorkbenchStages(WorkbenchPage, unittest.TestCase):
             self.browser.resize(1400, 900)
 
 
-# Draws a run as the app does while a step is running, without starting one: only what the page reads
-# about the run is changed. Nothing the page sends reaches the server; it is kept in `sent`.
+# draws a run like the app does mid-step, without starting one: only what the page reads about the run
+# changes. nothing the page sends reaches the server; it's kept in `sent`.
 RUNNING = """(() => {
   const real = window.fetch;
   window.sent = [];
@@ -320,7 +321,7 @@ RUNNING = """(() => {
       {headers: {'Content-Type': 'application/json'}});
   };
 })()"""
-# Each run shown: its panel, Work time and the two buttons, all counted from the panel's own corner.
+# each run shown: its panel, Work time and the two buttons, all measured from the panel's own corner.
 CONTROLS = """[...document.querySelectorAll('.branch-shell')].filter(s => s.getClientRects().length).map(shell => {
   const from = shell.getBoundingClientRect();
   const box = e => { const r = e.getBoundingClientRect();
@@ -338,7 +339,7 @@ CONTROLS = """[...document.querySelectorAll('.branch-shell')].filter(s => s.getC
 
 @unittest.skipIf(MISSING, MISSING)
 class PauseAndCancel(WorkbenchPage, unittest.TestCase):
-    """While a step runs they stand just right of Work time, and nothing in the panel moves for them."""
+    """mid-step they stand just right of Work time, and nothing in the panel moves for them."""
 
     @classmethod
     def setUpClass(cls):
@@ -414,12 +415,12 @@ class PauseAndCancel(WorkbenchPage, unittest.TestCase):
             self.assertEqual(self.browser.evaluate("window.sent"), [asked])
 
 
-# What a connected Codex account might list. Nothing here asks a model anything.
+# what a connected Codex account might list. nothing here asks a model anything.
 MODELS = [
     {"id": "gpt-6.1-sol", "name": "GPT-6.1-Sol", "efforts": ["medium", "high"], "default_effort": "high"},
     {"id": "gpt-6-sol", "name": "GPT-6-Sol", "efforts": ["medium", "high"], "default_effort": "high"},
 ]
-# Every answer about the run is read from the server at once and reaches the page much later.
+# every answer about the run is read from the server right away and reaches the page much later.
 LATE_ANSWERS = """(() => {
   const real = window.fetch;
   window.late = 0;
@@ -434,8 +435,8 @@ LATE_ANSWERS = """(() => {
 })()"""
 
 
-# A small program with two things that go wrong only on Windows. Every file needs a system header, which
-# the first stage of the analysis does not have.
+# a small program with two things that only go wrong on Windows. every file needs a system header,
+# which the first stage of the analysis doesn't have.
 SENSOR_LOG = {
     "src/main.c": "#include <stdio.h>\n#include <string.h>\nint main(int count, char **names) {\n"
     '    size_t length = strlen(names[count - 1]);\n    printf("%lu letters\\n", length);\n    return 0;\n}\n',
@@ -446,7 +447,7 @@ SENSOR_LOG = {
 
 @unittest.skipIf(MISSING, MISSING)
 class ResumeBesideTheExamples(WorkbenchPage, unittest.TestCase):
-    """A third example hid the last unfinished check from anyone with a recorded run, at common laptop sizes."""
+    """a third example hid the last unfinished check from anyone with a recorded run, at common laptop sizes."""
 
     SEEN = """(() => {
         const panel = document.querySelector('#recent-work'), shown = e => Boolean(e && e.getClientRects().length);
@@ -503,7 +504,7 @@ class ResumeBesideTheExamples(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class NewCheckInAShortWindow(WorkbenchPage, unittest.TestCase):
-    """At 1366 by 650, a small laptop's browser, all of Target platform was out of sight below Original."""
+    """at 1366 by 650, a small laptop's browser, all of Target platform was out of sight below Original."""
 
     SEEN = """(() => {
         const shown = e => e && e.getClientRects().length;
@@ -580,7 +581,7 @@ class NewCheckInAShortWindow(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class TheHeadingFits(WorkbenchPage, unittest.TestCase):
-    """The result of a finished check ended in "Lin..." in every window from 1100 to 1600 wide, a laptop's included."""
+    """a finished check's result ended in "Lin..." in every window from 1100 to 1600 wide, a laptop's too."""
 
     SIZE = """(() => {
         const title = [...document.querySelectorAll('#codex-shell .board-input h2')].find(e => e.clientWidth);
@@ -611,7 +612,7 @@ class TheHeadingFits(WorkbenchPage, unittest.TestCase):
                 fitted = self.measured(width)
                 self.assertEqual((fitted["cut"], fitted["text"]), (0, wide["text"]))
                 self.assertGreater(fitted["size"], 20)
-                # The same page without our fit: the same panel and the same row.
+                # the same page without our fit: the same panel and the same row.
                 plain = self.browser.evaluate(
                     """(() => {
                     const title = [...document.querySelectorAll('#codex-shell .board-input h2')].find(e => e.clientWidth);
@@ -626,13 +627,13 @@ class TheHeadingFits(WorkbenchPage, unittest.TestCase):
                 self.assertGreater(plain["cut"], 0, "it fits here anyway, so this proves nothing")
                 self.assertAlmostEqual(fitted["high"], plain["high"], delta=1)
                 self.assertEqual(fitted["panel"], plain["panel"])
-        # It gets its own size back when there is room again.
+        # it gets its own size back when there's room again.
         again = self.measured(1920, 1080)
         self.assertEqual((again["size"], again["own"]), (wide["size"], ""))
         self.assertNoErrors()
 
     def test_a_very_long_one_stays_readable(self):
-        """It is never smaller than 70% of its size. What is still too long is cut off as before."""
+        """never smaller than 70% of its size. what's still too long gets cut like before."""
         self.workbench(self.world.finished, "complete")
         wide = self.measured(1920, 1080)
         self.browser.evaluate(
@@ -647,10 +648,10 @@ class TheHeadingFits(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
-    """What was found was sent to the model and shown to nobody. The page said that Clang had stopped at <stdio.h>."""
+    """what was found was sent to the model and shown to nobody. the page said Clang had stopped at <stdio.h>."""
 
     def analyzed(self, files, earlier=False):
-        """A check that waits after Analyze, with no model. `earlier` is one saved before the two computers were compared."""
+        """a check waiting after Analyze, no model. `earlier` is one saved before the two computers were compared."""
         raw = io.BytesIO()
         with zipfile.ZipFile(raw, "w") as archive:
             for name, text in files.items():
@@ -682,7 +683,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         )
         self.browser.settle(1.5)
         self.said = self.text("#codex-shell .journey-decision p")
-        # Its lines matter here, so the text is read as it is.
+        # its lines matter here, so the text is read as is.
         self.terminal = self.browser.evaluate("document.querySelector('#codex-shell .terminal-output').innerText")
         self.signal = self.browser.evaluate("document.querySelector('#codex-shell .terminal-pane').dataset.signal")
         return self.browser.evaluate(HEADING)
@@ -700,7 +701,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         self.assertTrue(last[1].startswith("• sensor-log/src/main.c line 5: The format and the value do not match"))
         self.assertTrue(last[2].startswith("• sensor-log/src/store.c line 4: 'entry' is saved or read as raw bytes"))
         self.assertIn("read all 2 files in full", self.terminal)
-        # The newest lines are the ones in sight, and nothing on the page grew for them.
+        # the newest lines are the ones in sight, and nothing on the page grew for them.
         in_sight = """(() => { const box = document.querySelector('#codex-shell .terminal-output');
             return box.scrollHeight - box.scrollTop - box.clientHeight; })()"""
         self.assertLess(self.browser.evaluate(in_sight), 4)
@@ -709,7 +710,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def where_it_opens(self):
-        """Where the list's first line is below the top of the output, and how far the output is from its end."""
+        """where the list's first line is below the top of the output, and how far the output is from its end."""
         return self.browser.evaluate(
             """(() => {
             const box = document.querySelector('#codex-shell .terminal-output'), all = document.createRange();
@@ -729,7 +730,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         )
 
     def test_a_list_that_does_not_fit_opens_where_it_starts(self):
-        """On a projector only the end of it was in sight: half of the first problem, or the last few of many."""
+        """on a projector only its end was in sight: half the first problem, or the last few of many."""
         many = "".join("long f%d(int *p) { return (long)p; }\n" % n for n in range(30))
         self.analyzed({"src/main.c": many + "int main(void) { return 0; }\n"})
         self.assertTrue(self.said.startswith("Found 30 possible problems."), self.said)
@@ -740,7 +741,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         sizes = self.browser.evaluate(PANEL_AND_PAGE)
         self.assertFalse(sizes["scrolls_down"] or sizes["scrolls_across"], sizes)
 
-        # The page's own layout does not move it away from there.
+        # the page's own layout doesn't move it away from there.
         box = "document.querySelector('#codex-shell .terminal-output')"
         shorten = box + ".style.setProperty('max-height', (%s.offsetHeight - %%d) + 'px', 'important')" % box
         self.browser.evaluate(shorten % 30)
@@ -749,7 +750,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         self.assertAlmostEqual(after["below"], opened["below"], delta=3)
         self.assertFalse(after["jump"])
 
-        # A person scrolls down. It stays where they put it, and the button to the end is there.
+        # a person scrolls down. it stays where they put it, and the jump-to-end button is there.
         x, y = self.browser.evaluate("(r => [r.x + r.width / 2, r.y + r.height / 2])(%s.getBoundingClientRect())" % box)
         self.browser._command("Input.dispatchMouseEvent", type="mouseWheel", x=x, y=y, deltaX=0, deltaY=90)
         self.browser.settle(0.8)
@@ -770,7 +771,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def test_what_is_not_about_the_move_is_listed_apart(self):
-        """Most of what is found in real projects is an ordinary bug, found without looking at either computer."""
+        """most of what's found in real projects is an ordinary bug, found without looking at either computer."""
         leak = "#include <stdlib.h>\nint leak(void) { char *p = malloc(4); if (!p) return 1; p[0] = 1; return p[0]; }\n"
         bug = "long address(int *p) { return (long)p; }\n"
         end = "int main(void) { return 0; }\n"
@@ -792,7 +793,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def test_only_our_own_line_decides_where_it_opens(self):
-        """A tool or a project can write the same words, before our list or quoted inside it."""
+        """a tool or a project can write the same words, before our list or quoted inside it."""
         self.analyzed(SENSOR_LOG)
         rows = ["$ clang main.c", "Found 2 possible problems."] + ["older line %d" % n for n in range(60)]
         rows += ["", "Found 2 possible problems.", "\u2022 a.c line 1: first"]
@@ -858,7 +859,7 @@ class WhatTheAnalysisFound(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class ChoosingAModel(WorkbenchPage, unittest.TestCase):
-    """The run panel kept the old model for up to ten seconds, and the old review code with it."""
+    """the run panel kept the old model for up to ten seconds, and the old review code with it."""
 
     def setUp(self):
         super().setUp()
@@ -931,7 +932,7 @@ class ChoosingAModel(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class WorkbenchTabs(WorkbenchPage, unittest.TestCase):
-    """The tabs under the run panel open, and show this run."""
+    """the tabs under the run panel open, and show this run."""
 
     def test_each_tab_opens_and_shows_this_run(self):
         run = self.world.finished
@@ -1014,7 +1015,7 @@ class WorkbenchTabs(WorkbenchPage, unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
     def test_run_history_analyze_says_how_the_two_machines_differ(self):
-        """Under Run history, Analyze: Clang's own facts about the two machines, and under no other step."""
+        """under Run history, Analyze: Clang's own facts about the two machines, and under no other step."""
         from mission_control_next.llvm_clang import machine_facts
 
         asked = machine_facts.differences("linux-x64", "linux-arm64")
@@ -1110,7 +1111,7 @@ class CheckEditor(WorkbenchPage, unittest.TestCase):
         self.assertEqual(self.texts("dialog[open] .generate-check"), ["Add next test"])
         tests = ["sum_small", "sum_empty", "sum_negative", "sum_wraps", "mean_small", "mean_empty"]
         self.assertEqual(self.browser.evaluate(self.NAMES), tests)
-        # Every declared test is already a check: asking for one more is refused, in plain words.
+        # every declared test is already a check: asking for one more is refused, in plain words.
         self.allowed = ["/api/actions", "status of 400"]
         self.click_text("dialog[open] .generate-check", "Add next test")
         self.until(
@@ -1134,7 +1135,7 @@ class CheckEditor(WorkbenchPage, unittest.TestCase):
 
 @unittest.skipIf(MISSING, MISSING)
 class WorkbenchChat(WorkbenchPage, unittest.TestCase):
-    """The chat opens from the rail and names what it is about. No message is ever sent here."""
+    """the chat opens from the rail and names what it's about. no message is ever sent here."""
 
     CHAT = "dialog.explanation-chat[open]"
 
@@ -1166,7 +1167,7 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         self.assertNoErrors()
 
     def test_six_side_panels_are_drawn_beside_a_wide_chat_and_not_beside_a_narrow_one(self):
-        """Watch the wide chat draw its panels and step the narrow chat through its entrance."""
+        """watch the wide chat draw its panels and step the narrow chat through its entrance."""
         record = """(() => { window.__drawn = new Set(); window.__chatReady = false;
             const fill = CanvasRenderingContext2D.prototype.fillText;
             CanvasRenderingContext2D.prototype.fillText = function (text, ...rest) {
@@ -1177,9 +1178,9 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
                 return fill.call(this, text, ...rest);
             };
         })()"""
-        # The chat exposes upFrame for stepping its picture. Its entrance uses 3.2 seconds
-        # of animation time and caps a step at 50 ms. Advance through it even if Chrome
-        # would normally deliver frames slowly or skip drawing some of its callbacks.
+        # the chat exposes upFrame for stepping its picture. its entrance uses 3.2 seconds of animation time
+        # and caps a step at 50 ms. step through it even if Chrome would normally deliver frames slowly or skip
+        # drawing some of its callbacks.
         finish_entrance = """(() => {
             const frame = document.querySelector('dialog.explanation-chat[open] canvas.up-field').upFrame;
             const next = window.requestAnimationFrame, start = performance.now();
@@ -1207,7 +1208,7 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
                     try:
                         self.browser.wait_for(all_six + " && window.__chatReady", 120)
                     except AssertionError:
-                        pass  # what was drawn is compared below, so the failure names the panels that are missing
+                        pass  # what was drawn is compared below, so the failure names the missing panels
                 else:
                     self.browser.wait_for("document.querySelector('dialog[open] canvas.up-field')?.upFrame")
                     self.browser.evaluate(finish_entrance)
@@ -1224,8 +1225,8 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
             self.browser.resize(1400, 900)
         self.assertTrue(self.world.internet.asked, "the weather was asked of the stand-in, never the internet")
 
-    # Stand in for a browser: each level takes the time given, and nothing is really drawn. The
-    # page's own clock is replaced, so a busy computer cannot change the answer.
+    # stand in for a browser: each level takes the time given, and nothing's really drawn. the page's own
+    # clock is swapped, so a busy computer can't change the answer.
     PRETEND = """(() => {
         const c = document.querySelector('dialog.explanation-chat[open] canvas.up-field'), frame = c.upFrame;
         const next = window.requestAnimationFrame, pen = CanvasRenderingContext2D.prototype;
@@ -1250,15 +1251,16 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
     })()"""
 
     def pretend(self, frames, times, used=False):
-        """Run that many frames. Gives each level seen in the last 200, and whether the chat was resting."""
+        """run that many frames. gives each level seen in the last 200, and whether the chat was resting."""
         return self.browser.evaluate(
             "pretend(%d, %s, %s)" % (frames, json.dumps(dict(enumerate(times))), json.dumps(used))
         )
 
     def pretend_browser(self, cores=8, starts_at=2):
-        """Open a new chat on a computer with this many cores and 8 GB of memory. The chat looks at
-        both to choose its first level, so the test must not use the real computer's: GitHub's Linux
-        runners started at level 1, and these tests failed there before they had begun."""
+        """open a new chat on a computer with this many cores and 8 GB of memory. the chat looks at both to pick
+        its first level, so the test mustn't use the real computer's: GitHub's Linux runners started at level
+        1, and these tests failed there before they began.
+        """
         computer = self.browser.before_every_page(
             "for (const [name, value] of [['hardwareConcurrency', %d], ['deviceMemory', 8]])"
             " Object.defineProperty(Navigator.prototype, name, {configurable: true, get: () => value});" % cores
@@ -1273,9 +1275,10 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
         self.browser.evaluate(self.PRETEND)
 
     def test_the_chat_draws_less_where_it_is_choppy_and_does_not_keep_changing(self):
-        """In Firefox and Safari the full picture was choppy. The chat never drew less, because it
-        rested first, and resting counts slow frames as normal. The times (in milliseconds, for
-        levels 0, 1 and 2) are what we measured in those browsers on 30 November 2026."""
+        """in Firefox and Safari the full picture was choppy. the chat never drew less, because it rested first,
+        and resting counts slow frames as normal. the times (ms, for levels 0, 1 and 2) are what we measured
+        in those browsers on 30 Nov 2026.
+        """
         steady = {"levels": [1], "resting": True}
         for name, times in (("Firefox", [33, 31, 49]), ("Safari", [33, [17, 33], 40])):
             with self.subTest(name):
@@ -1306,7 +1309,7 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
               pen.clearRect = function (...box) {window.drawn++; return clear.apply(this, box);};
             })()"""
         )
-        # Nothing else in the chat or behind it is left to the browser either.
+        # nothing else in the chat or behind it is left to the browser either.
         self.browser.wait_for(
             "!document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity)",
             30,
@@ -1324,7 +1327,7 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
 
     def test_the_chat_keeps_its_full_picture_where_drawing_less_would_not_help(self):
         saving_power, fast = [33, 33, 33], [33, 17, 17]
-        very_slow = [36, 49, 88]  # drawing as Firefox does, on a computer 1.8 times slower
+        very_slow = [36, 49, 88]  # drawing like Firefox does, on a computer 1.8 times slower
         for name, times in (("saving power", saving_power), ("fast", fast)):
             with self.subTest(name):
                 self.pretend_browser()
@@ -1342,22 +1345,22 @@ class WorkbenchChat(WorkbenchPage, unittest.TestCase):
 
 
 class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
-    """Settings can turn the Portsmith chat off, or only its animation, its weather, and the background.
+    """Settings can turn the Portsmith chat off, or just its animation, its weather, and the background.
 
-    Chat off, no control that opens the chat is shown on any page, and its 3D scene is never fetched.
-    Animation off, the chat opens and works without its scene, and its button holds still. Weather
-    off, the chat never asks for the weather. Background off, what is behind a page is drawn once and
-    holds still. Turned back on, each is back. The choices are kept in the browser, so each test ends
-    by putting them back as a browser starts: on.
+    chat off: no control that opens the chat shows on any page, and its 3D scene is never fetched.
+    animation off: the chat opens and works without its scene, and its button holds still. weather off:
+    the chat never asks for the weather. background off: what's behind a page is drawn once and holds
+    still. turned back on, each comes back. the choices live in the browser, so each test ends by putting
+    them back the way a browser starts: on.
     """
 
-    # Every control that opens the chat, by what it says to a person (its label, else its words).
+    # every control that opens the chat, by what it says to a person (its label, else its words).
     WAYS_IN = ["Open Portsmith chat", "Ask for explanation", "Why this change?", "Ask the Explainer"]
     SHOWN = """[...document.querySelectorAll('button, a[href], [role=button]')].filter(e => e.getClientRects().length)
         .map(e => e.getAttribute('aria-label') || e.textContent.trim().replace(/\\s+/g, ' '))
         .filter(t => %s.includes(t) || t.startsWith('Explain ')).sort()"""
     FETCHED = "performance.getEntriesByType('resource').some(e => new URL(e.name).pathname === %s)"
-    # The older project page shows its button only for some projects; shown or not, a style must hide it.
+    # the older project page only shows its button for some projects; shown or not, a style has to hide it.
     OLDER_BUTTON = """(() => { const b = document.querySelector('#explainer-button'); b.hidden = false;
         return getComputedStyle(b).display; })()"""
     CHAT = "dialog.explanation-chat[open]"
@@ -1378,8 +1381,9 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         return self.browser.evaluate(self.FETCHED % json.dumps(path))
 
     def ways_in(self, stage, off=False):
-        """What opens the chat at this stage, once the page has had time to fetch the chat's scene.
-        Off, the stage's row of actions is the same less any way into the chat."""
+        """what opens the chat at this stage, once the page has had time to fetch the chat's scene. off, the
+        stage's row of actions is the same minus any way into the chat.
+        """
         want = STAGES[stage]
         self.workbench(self.run_of(want["run"]), want["stage"])
         actions = [a for a in want["actions"] if not (off and a in self.WAYS_IN)]
@@ -1393,10 +1397,11 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         return self.browser.evaluate(self.OLDER_BUTTON)
 
     def flip(self, switch, now):
-        """Turn a switch under App in Settings on or off, from the other position.
+        """flip a switch under App in Settings, from the other position.
 
-        The switch is in the page before the page's script has read the saved choice and listens to it,
-        so the click waits for that: on a slow machine (GitHub's Linux ones) an earlier click was lost."""
+        the switch is in the page before the page's script has read the saved choice and listens to it, so
+        the click waits for that: on a slow machine (GitHub's Linux ones) an earlier click got lost.
+        """
         self.open("/settings.html", "document.querySelector('#%s')?.onchange" % switch)
         self.assertEqual(self.browser.evaluate("document.querySelector('#%s').checked" % switch), not now)
         self.browser.click("#" + switch)
@@ -1412,8 +1417,8 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
     def test_off_hides_every_way_into_the_chat_and_on_brings_each_back(self):
         stages = ("Review with a proposed change", "waiting at Baseline")
         on = {stage: self.ways_in(stage) for stage in stages}
-        # On (as a browser starts), the chat's ways in are there and its scene is fetched, so the
-        # checks below would see each of them if it were wrongly left on.
+        # on (as a browser starts), the chat's ways in are there and its scene is fetched, so the checks below
+        # would see each of them if it were wrongly left on.
         shown_on = sorted({way for ways, _ in on.values() for way in ways})
         self.assertIn("Open Portsmith chat", shown_on)
         self.assertIn("Why this change?", shown_on)
@@ -1422,7 +1427,7 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
 
         self.flip("chat-switch", False)
         self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat')"), "off")
-        # With no chat, its animation and its weather would change nothing, so they are greyed out.
+        # with no chat, its animation and weather would change nothing, so they're greyed out.
         self.assertEqual(self.browser.evaluate(self.GREYED), [True, True])
         for stage in stages:
             with self.subTest(stage):
@@ -1436,14 +1441,14 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         self.assertNotEqual(self.older_page(), "none")
 
     def test_weather_off_means_the_chat_never_asks_for_it(self):
-        # On (as a browser starts), the chat asks, and says the weather in words for a screen reader.
+        # on (as a browser starts), the chat asks, and says the weather in words for a screen reader.
         self.open_chat()
         self.until("(%s || '').startsWith('Weather in Lisbon: ')" % self.WEATHER_WORDS, True)
         self.assertTrue(self.fetched("/api/weather"))
-        # Turned off while the chat is open (as from Settings in another tab), it says so at once.
+        # turned off while the chat is open (like from Settings in another tab), it says so right away.
         self.browser.evaluate("import('/shared/weather-setting.js').then(m => m.setWeatherOn(false))")
         self.until(self.WEATHER_WORDS, "Weather is turned off in Settings.")
-        # And back on, it asks again.
+        # and back on, it asks again.
         self.browser.evaluate("import('/shared/weather-setting.js').then(m => m.setWeatherOn(true))")
         self.until("(%s || '').startsWith('Weather in Lisbon: ')" % self.WEATHER_WORDS, True)
 
@@ -1463,13 +1468,13 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         self.assertTrue(self.fetched("/api/weather"))
 
     def test_animation_off_keeps_the_chat_and_leaves_out_its_scene(self):
-        # On (as a browser starts), the chat's button is the moving sphere, and the chat has its scene.
+        # on (as a browser starts), the chat's button is the moving sphere, and the chat has its scene.
         self.open_chat()
         self.assertTrue(self.browser.evaluate(self.SPHERE))
 
         self.flip("animation-switch", False)
         self.assertEqual(self.browser.evaluate("localStorage.getItem('portsmith-chat-animation')"), "off")
-        # The weather is drawn in the scene, so with no scene it would change nothing.
+        # the weather is drawn in the scene, so with no scene it would change nothing.
         self.assertEqual(self.browser.evaluate(self.GREYED), [False, True])
         self.workbench(self.world.change, "changes")
         self.browser.wait_for("document.querySelector('.up-core-button[aria-disabled=false]')")
@@ -1482,11 +1487,11 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
             ["none", "none"],
             "the button shows its drawn icon, holding still",
         )
-        # The chat opens, and can be written in, as before.
+        # the chat opens and can be typed in, as before.
         self.browser.click(".up-core-button")
         self.browser.wait_for("document.querySelector('%s .chat-composer textarea')" % self.CHAT, 30)
         self.assertEqual(self.text(self.CHAT + " .evidence-title h2"), "Explanation chat")
-        self.browser.settle(5.0)  # long enough for the scene to be fetched and drawn, were it still on
+        self.browser.settle(5.0)  # long enough for the scene to be fetched and drawn, if it were still on
         self.assertFalse(self.browser.evaluate("Boolean(document.querySelector('%s canvas.up-field'))" % self.CHAT))
         self.assertFalse(self.fetched("/__up/chat3d.js"), "the scene was fetched")
         self.assertFalse(self.fetched("/api/weather"), "the weather was asked for")
@@ -1497,8 +1502,8 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         self.open_chat()
         self.assertTrue(self.browser.evaluate(self.SPHERE))
 
-    # What moves behind a page: the star field's pixels (a sample of them, folded into one number)
-    # and the turn of the processor chip.
+    # what moves behind a page: the star field's pixels (a sample, folded into one number) and the turn
+    # of the processor chip.
     BACKGROUND = """(() => { const c = document.querySelector('canvas.up-space'), cpu = document.querySelector('.up-cpu');
         let sum = 0;
         if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -1506,7 +1511,7 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         return {stars: c ? sum : null, chip: cpu ? cpu.style.getPropertyValue('--ry') : null}; })()"""
 
     def background(self):
-        """Two readings of what is behind the Workbench, two seconds apart."""
+        """two readings of what's behind the Workbench, two seconds apart."""
         self.workbench(self.world.change, "changes")
         self.browser.settle(3.0)
         first = self.browser.evaluate(self.BACKGROUND)
@@ -1515,8 +1520,8 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         return first, self.browser.evaluate(self.BACKGROUND)
 
     def test_background_off_draws_it_once_and_holds_it_still(self):
-        # On (as a browser starts), the stars move and the processor turns, so the check below
-        # would see either of them move if it were wrongly left on.
+        # on (as a browser starts), the stars move and the processor turns, so the check below would see
+        # either one move if it were wrongly left on.
         first, second = self.background()
         self.assertNotEqual(first["stars"], second["stars"], "the stars move while the background is on")
         self.assertNotEqual(first["chip"], second["chip"], "the processor turns while the background is on")

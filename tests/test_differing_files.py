@@ -1,16 +1,16 @@
-"""A project too large to send: the files our comparison of the two computers points at go with the failure.
+"""a project too big to send: the files our comparison of the two computers points at go with the failure.
 
-Thermal Drift's failed test printed only its own output; the line that read a byte as a plain char was in
-src/delta.cpp, which the comparison had pointed at. A project too large to send whole is sent the files
-its failure names. Now it is also sent the files a finding that says "this reads differently on the two
-computers" points at. A finding that is only a guess about the code still never adds a file, and
-nothing that was sent before stops being sent. Nothing here is sent anywhere: the model is a stand-in.
+Thermal Drift's failed test only printed its own output; the line that read a byte as a plain char
+was in src/delta.cpp, which the comparison had pointed at. a project too big to send whole is sent
+the files its failure names. now it's also sent the files a "this reads differently on the two
+computers" finding points at. a finding that's only a guess about the code still never adds a file,
+and nothing sent before stops being sent. nothing here goes anywhere: the model's a stand-in.
 """
 
 import unittest
 from unittest.mock import patch
 
-import test_real_projects as real  # the module, so its own tests are not collected here a second time
+import test_real_projects as real  # the module, so its own tests aren't collected here twice
 
 from mission_control_next.github import wire
 from mission_control_next.workflow.guided import journey
@@ -22,7 +22,7 @@ FAILS_IN_A = "src/a.c:3:1: error: x"
 
 
 class TheFilesAFindingPointsAt(unittest.TestCase):
-    """The made-up project of WhichFilesAFailureNames, with one more file nothing names."""
+    """the made-up project of WhichFilesAFailureNames, with one more file nothing names."""
 
     TEXTS = dict(real.WhichFilesAFailureNames.TEXTS, **{"p/src/other.c": "\n"})
     VIEW = real.WhichFilesAFailureNames.VIEW
@@ -71,7 +71,7 @@ class TheFilesAFindingPointsAt(unittest.TestCase):
         self.assertEqual(len(scope["differ"]), journey.DIFFERING_FILES)
 
     def test_when_they_would_leave_nothing_out_the_request_is_as_it_was(self):
-        """Sending them must never turn a request that can send less into one that cannot be made."""
+        """sending them must never turn a request that can send less into one that can't be made."""
         texts = {name: text for name, text in self.TEXTS.items() if name not in ("p/src/other.c", "p/include/b.h")}
         failed = {"document": {"stages": [{"exit_code": 1, "stdout": "", "stderr": FAILS_IN_A}]}}
         before = journey._files_the_failure_names(self.VIEW, texts, self.SCOPE, [], failed)
@@ -82,7 +82,7 @@ class TheFilesAFindingPointsAt(unittest.TestCase):
 
 
 class AFailureThatNamesOnlyTheTest(unittest.TestCase):
-    """The whole request, for the too-large library, when the failed run names only its test file."""
+    """the whole request for the too-big library, when the failed run only names its test file."""
 
     FILES = real.AProjectTooLargeToSendEvenAsTheFilesABuildReads.FILES
 

@@ -1,16 +1,16 @@
-"""When GitHub does not answer a question, Portsmith asks again. What starts a build is never sent twice.
+"""when GitHub doesn't answer a question, Portsmith asks again. what starts a build is never sent twice.
 
-On 5 December 2026 GitHub answered 502 to one status read after another while its machines went on running
-our builds. Each one stopped a check with "CLI operation stopped without a classified HTTP response", and a
-person had to resume it. Three real checks that afternoon needed five resumes between them. Every resume
-then found the run where it was: nothing had been wrong with it.
+on 5 Dec 2026 GitHub answered 502 to one status read after another while its machines kept running
+our builds. each one stopped a check with "CLI operation stopped without a classified HTTP response",
+and a person had to resume it. three real checks that afternoon needed five resumes between them.
+every resume then found the run where it was: nothing had been wrong.
 
-A question changes nothing at GitHub, so it can be asked again. A send is different: one that fails may have
-arrived, and a second would start a second build on the owner's minutes. These self-tests hold the two
-apart. They try to get a send repeated, a question repeated for ever, and a real refusal (the sign-in, the
-permissions, a missing repository) asked again as if it might pass.
+a question changes nothing at GitHub, so it can be asked again. a send is different: one that fails
+may have arrived, and a second would start a second build on the owner's minutes. these self-tests
+keep the two apart. they try to get a send repeated, a question repeated forever, and a real refusal
+(the sign-in, the permissions, a missing repo) asked again as if it might pass.
 
-GitHub is played by the stand-in (standin_github.py); nothing is built and nobody is asked.
+GitHub is played by the stand-in (standin_github.py); nothing's built, nobody's asked.
 """
 
 import logging
@@ -40,16 +40,16 @@ QUESTIONS = {
 
 
 def failure(said=b"gh: HTTP 502"):
-    """What Portsmith's GitHub client raises when the CLI fails saying `said`."""
+    """what Portsmith's GitHub client raises when the CLI fails saying `said`."""
     return account.GitHubOperationError(["api", "repos/example-owner/portability-tests/x"], 1, said)
 
 
 def failing(route, *failures):
-    """Trouble for the stand-in GitHub: the next times `route` is asked for, it fails, one failure each."""
+    """trouble for the stand-in GitHub: the next times `route` is asked for, it fails, one failure each."""
     left, asked = list(failures), []
 
     def trouble(*what):
-        asked_route = what[-3]  # (route, data, method), after the stand-in itself when it is set for all of them
+        asked_route = what[-3]  # (route, data, method), after the stand-in itself when it's set for all of them
         if not re.search(route, asked_route):
             return None
         asked.append(asked_route)
@@ -60,7 +60,7 @@ def failing(route, *failures):
 
 
 class WhichFailuresMayPass(unittest.TestCase):
-    """Only a failure that says nothing about what was asked."""
+    """only a failure that says nothing about what was asked."""
 
     def test_a_server_error_a_lost_connection_and_no_answer_at_all_may_pass(self):
         for said in (
@@ -93,7 +93,7 @@ class WhichFailuresMayPass(unittest.TestCase):
             b"x509: certificate signed by unknown authority",
             b"tls handshake failure",
             b"could not read the cache",
-            # A status GitHub did give decides, whatever else the CLI printed with it.
+            # a status GitHub did give decides, whatever else the CLI printed with it.
             b"gh: HTTP 403 (connection refused)",
             b"gh: HTTP 404: could not resolve to a Repository",
         ):
@@ -123,7 +123,7 @@ class WhichFailuresMayPass(unittest.TestCase):
 
 
 class AQuestionIsAskedAgain(unittest.TestCase):
-    """The GitHub client itself, with the stand-in for the network."""
+    """the GitHub client itself, with the stand-in for the network."""
 
     def setUp(self):
         binding = {"repository": dict(github.REPOSITORY), "worker": {"commit": github.WORKER_COMMIT, "files": {}}}
@@ -185,8 +185,9 @@ class AQuestionIsAskedAgain(unittest.TestCase):
                 self.assertEqual((self.asked(), self.waits()), (1, []))
 
     def test_a_log_that_is_not_there_yet_is_asked_for_again(self):
-        """GitHub answers "not found" for the log of a run it has just called finished, until the log is
-        there. On 5 December 2026 a check of libyaml stopped on that, seconds after its run ended."""
+        """GitHub answers "not found" for the log of a run it just called finished, until the log's there. on 5
+        Dec 2026 a check of libyaml stopped on that, seconds after its run ended.
+        """
         self.client.logs_by_run[7] = "PROJECT_EVIDENCE x\n"
         self.client.trouble = failing(QUESTIONS["the run's log"], failure(b"gh: Not Found (HTTP 404)\n"))
         with self.assertLogs("mission_control_next.github", "WARNING") as log:
@@ -242,10 +243,11 @@ class AQuestionIsAskedAgain(unittest.TestCase):
 
 
 class TheQuestionsJustBeforeASend(unittest.TestCase):
-    """On 6 December 2026 a real check (span-lite) stopped with nothing sent: GitHub answered a question with a
-    server error (502), and it was one of the questions asked just before a build is sent, which were not yet
-    asked again. They only read: which account this is, and whether the build helper in the repository is the
-    one the run was reviewed for."""
+    """on 6 Dec 2026 a real check (span-lite) stopped with nothing sent: GitHub answered a question with a
+    server error (502), and it was one of the questions asked just before a build is sent, which weren't
+    retried yet. they only read: which account this is, and whether the helper in the repo is the one the
+    run was reviewed for.
+    """
 
     BINDING = {"repository": dict(github.REPOSITORY), "worker": {"commit": github.WORKER_COMMIT, "files": {}}}
 
@@ -258,8 +260,9 @@ class TheQuestionsJustBeforeASend(unittest.TestCase):
         return [call.args[0] for call in self.waited.call_args_list]
 
     def answers(self, name, *results):
-        """Have `name` in jobs' own modules give these results in turn: a failure is raised, anything else
-        returned. Gives the stand-in that counts how often it was asked."""
+        """have `name` in jobs' own modules give these results in turn: a failure is raised, anything else
+        returned. gives the stand-in that counts how often it was asked.
+        """
         asked = patch(name, side_effect=list(results))
         stand_in = asked.start()
         self.addCleanup(asked.stop)
@@ -302,7 +305,7 @@ class TheQuestionsJustBeforeASend(unittest.TestCase):
             jobs.GitHub(None, self.BINDING)
         self.assertEqual((asked.call_count, self.waits()), (1, []))
 
-    # ---- the build helper in the repository ----
+    # ---- the build helper in the repo ----
 
     def test_the_helper_is_asked_for_again(self):
         asked = self.answers(self.HELPER, failure(), dict(connection=self.BINDING))
@@ -333,7 +336,7 @@ class TheQuestionsJustBeforeASend(unittest.TestCase):
                     self.real().published()
                 self.assertEqual((asked.call_count, self.waits()), (1, []))
 
-    # ---- the send itself, and a cancellation ----
+    # ---- the send itself, and a cancel ----
 
     def sending(self, client):
         """`client` with its send recorded and everything about the request itself taken as right."""
@@ -409,8 +412,9 @@ class TheQuestionsJustBeforeASend(unittest.TestCase):
 
 
 class StillRunning(github.StandInGitHub):
-    """A stand-in GitHub whose run is still going the first time Portsmith looks, as a real one is. Portsmith
-    then asks for that run by its number, which is the question GitHub failed to answer on 5 December."""
+    """a stand-in GitHub whose run is still going the first time Portsmith looks, like a real one. Portsmith
+    then asks for that run by its number, which is the question GitHub failed to answer on 5 Dec.
+    """
 
     looked = False
 
@@ -425,7 +429,7 @@ class StillRunning(github.StandInGitHub):
 
 
 class NoWaiting(remote.Event):
-    """Portsmith waits six seconds between two looks at a run. Here it does not."""
+    """Portsmith waits six seconds between two looks at a run. here it doesn't."""
 
     def wait(self, timeout=None):
         return self.is_set()
@@ -433,7 +437,7 @@ class NoWaiting(remote.Event):
 
 @unittest.skipUnless(remote.shutil.which("clang"), "needs the clang compiler")
 class InAWholeRun(unittest.TestCase):
-    """One build on the stand-in machines, from its approval to its recorded result."""
+    """one build on the stand-in machines, from its approval to its recorded result."""
 
     PASSED = [("Original baseline", True, len(remote.TEST_NAMES))]
 
@@ -447,8 +451,9 @@ class InAWholeRun(unittest.TestCase):
         return [call.args[0] for call in self.waited.call_args_list]
 
     def start(self, trouble=None, large=False):
-        """Approve the original run and take the check on. The steps of ProjectsOfRealSize.baseline, keeping
-        the check and the stand-in GitHub for a run that stops before it returns."""
+        """approve the original run and take the check on. the steps of ProjectsOfRealSize.baseline, keeping
+        the check and the stand-in GitHub for a run that stops before it returns.
+        """
         name, raw = (
             ("thermal-drift-bigger.zip", remote.bigger_than_the_start_message())
             if large
@@ -521,7 +526,7 @@ class InAWholeRun(unittest.TestCase):
         self.assertIn("GitHub's servers had an error (exit 1, HTTP 502)", str(stopped.exception))
         self.assertEqual((len(trouble.asked), self.waits()), (4, [2, 5, 10]))
         self.assertEqual(self.client.dispatches, 1)
-        # GitHub has the run. Taking the check up again collects that run; nothing is sent a second time.
+        # GitHub has the run. picking the check up again collects that run; nothing's sent twice.
         self.assertEqual(remote.results(self.go_on()), self.PASSED)
         self.assertEqual(self.client.dispatches, 1)
 
@@ -537,7 +542,7 @@ class InAWholeRun(unittest.TestCase):
             self.start(trouble)
         self.assertEqual((len(trouble.asked), self.waits()), (1, []), "sent once, though this failure may pass")
         self.assertEqual((self.client.dispatches, self.client.runs), (0, {}))
-        # The run is reserved all the same: a send that failed may have arrived.
+        # the run's reserved anyway: a send that failed may have arrived.
         root = journal.get(self.workspace, self.check, "journey")
         plan = journey._saved(self.workspace, root, "journey-execution-plan")[-1]
         self.assertIsNotNone(journal.child(self.workspace, plan, "journey-execution-claim"))
@@ -554,7 +559,7 @@ class InAWholeRun(unittest.TestCase):
                 self.assertEqual(self.client.refs, {}, "the stored copy was removed once the results were collected")
 
     def test_storing_a_large_request_is_not_done_again_when_github_says_not_found(self):
-        """ "Not found" may pass for a run's log only. For storing a request it is about the repository."""
+        """ "not found" can pass for a run's log only. for storing a request it's about the repo."""
         for name, route in (("the file", r"^git/blobs$"), ("its folder", r"^git/trees$"), ("its name", r"^git/refs$")):
             with self.subTest(name):
                 self.setUp()

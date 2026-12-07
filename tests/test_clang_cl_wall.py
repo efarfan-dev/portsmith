@@ -1,9 +1,9 @@
-"""A Windows build that failed because clang-cl read the project's -Wall as every warning says so.
+"""a Windows build that failed because clang-cl read the project's -Wall as every warning says so.
 
-On 2 December 2026 cJSON and argh were built from Linux to Windows. Both pass -Wall to any compiler that
-calls itself Clang, and clang-cl, which the build helper uses on Windows, reads -Wall as every warning
-there is. cJSON's -Werror stopped its build; argh's finished but printed more than a build log may hold.
-Both runs said only "The target failed". The verdict is the same; the run now says why.
+on 2 Dec 2026 cJSON and argh were built from Linux to Windows. both pass -Wall to any compiler that
+calls itself Clang, and clang-cl, which the build helper uses on Windows, reads -Wall as every
+warning there is. cJSON's -Werror stopped its build; argh's finished but printed more than a build
+log can hold. both runs only said "The target failed". the verdict's the same; the run now says why.
 """
 
 import unittest
@@ -73,8 +73,9 @@ PASSED = dict(state="passed", exit_code=0)
 
 
 class WhenTheAnalysisStepIsFloodedAfterTheBuild(unittest.TestCase):
-    """argh to Windows on 3 December: the build ran to its end with helper v21, then the LLVM analysis
-    step printed more warnings than a log may hold, and the run stopped before any check ran."""
+    """argh to Windows on 3 Dec: the build ran to the end with helper v21, then the LLVM analysis step
+    printed more warnings than a log can hold, and the run stopped before any check ran.
+    """
 
     def test_argh(self):
         self.assertEqual(journey.clang_cl_wall(run(build(LONG_LOG, **PASSED), evidence())), "analysis")
@@ -109,7 +110,7 @@ class WhenTheAnalysisStepIsFloodedAfterTheBuild(unittest.TestCase):
         self.assertEqual(marked, {"clang_cl_wall": {"record": "result", "kind": "analysis"}})
 
     def test_a_run_waiting_for_a_model_says_why(self):
-        # How the real check ran: no model chosen, so the run stops, reads the kind it saved, and asks for one.
+        # how the real check ran: no model picked, so the run stops, reads the kind it saved, and asks for one.
         target = dict(
             run(build(LONG_LOG, **PASSED), evidence()), label="Target tests", passed=False, source_revision="r"
         )

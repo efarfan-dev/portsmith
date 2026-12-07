@@ -1,17 +1,17 @@
-"""A build that fails says its first error.
+"""a build that fails says its first error.
 
-On 6 December 2026 we checked xml.c from Linux x64 to Windows x64. Its tests include <alloca.h>, which Windows
-does not have, and the Windows build stopped there:
+on 6 Dec 2026 we checked xml.c from Linux x64 to Windows x64. its tests include <alloca.h>, which
+Windows doesn't have, and the Windows build stopped there:
 
     C:\\mission-control-project\\source\\test\\test-xml-c.c(23,10): fatal error: 'alloca.h' file not found
 
-That is exactly what a check is for. The check said only "The target failed", and the line was in a log.
+that's exactly what a check is for. the check only said "The target failed", and the line was in a log.
 
-These self-tests hold that the first error is quoted, as each compiler writes one, and try to get something
-else quoted: a warning, a note, a line of the project's own that only has the word in it, an error from a
-build that was stopped for time, and a run whose build passed.
+these self-tests hold that the first error is quoted, as each compiler writes one, and try to get
+something else quoted: a warning, a note, a project line that just has the word in it, an error from
+a build stopped for time, and a run whose build passed.
 
-The whole checks are played by the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks are played by the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -26,7 +26,7 @@ import test_sanitizer_choice as original_run
 from mission_control_next.workflow.guided import why_stopped
 
 TEST_NAMES = original_run.TEST_NAMES
-# What xml.c's Windows build printed on 6 December 2026, shortened.
+# what xml.c's Windows build printed on 6 Dec 2026, shortened.
 XML_C = (
     "[3/10] C:\\PROGRA~1\\LLVM\\bin\\clang-cl.exe /nologo -c -- C:\\mission-control-project\\source\\test\\example.c\n"
     "C:\\mission-control-project\\source\\test\\example.c(30,14): warning: unused parameter 'argc' [-Wunused-parameter]\n"
@@ -167,7 +167,7 @@ class TheFirstError(unittest.TestCase):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class InAWholeCheck(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the message a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the message a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start

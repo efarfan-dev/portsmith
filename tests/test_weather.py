@@ -1,9 +1,9 @@
-"""The chat's weather: the one thing Portsmith asks the internet for on its own.
+"""the chat's weather: the one thing Portsmith asks the internet for by itself.
 
-Nothing here touches the internet. The two outside services are replaced by a stand-in that
-records every address asked for, so the tests can say exactly what would have been sent: the
-place lookup carries nothing, the forecast carries only rounded coordinates and units, a place
-set by hand is never looked up, and the off switch sends nothing at all.
+nothing here touches the internet. the two outside services are swapped for a stand-in that records
+every address asked for, so the self-tests can say exactly what would've been sent: the place lookup
+carries nothing, the forecast only rounded coordinates and units, a place set by hand is never
+looked up, and the off switch sends nothing at all.
 """
 
 import json
@@ -23,7 +23,7 @@ FORECAST = {
 
 
 class Internet:
-    """Stands in for the two services; `asked` is every address Portsmith would have contacted."""
+    """stands in for the two services; `asked` = every address Portsmith would've contacted."""
 
     def __init__(self, lookup=LOOKUP, forecast=FORECAST):
         self.lookup, self.forecast, self.asked = lookup, forecast, []
@@ -126,7 +126,7 @@ class Weather(unittest.TestCase):
     def test_failing_to_make_the_place_file_private_does_not_cost_the_weather(self):
         import subprocess
 
-        # On Windows the file is made private by a system tool, which can fail in its own ways.
+        # on Windows the file is made private by a system tool, which can fail in its own ways.
         for failure in (subprocess.CalledProcessError(5, "icacls"), KeyError("SystemRoot"), OSError("read-only")):
             weather._sky.update(at=0.0, key=None, data=None)
             weather.place_file(self.workspace).unlink(missing_ok=True)

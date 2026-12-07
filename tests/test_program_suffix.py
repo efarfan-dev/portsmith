@@ -1,8 +1,8 @@
-"""When a Windows target differs from the original only in '.exe' on the project's test programs, the run says so.
+"""when a Windows target differs from the original only in '.exe' on the project's test programs, the run says so.
 
-libyaml's three tests passed on Windows on 2 December 2026, and printed what they printed on Linux, and
-the run failed: CTest listed {workspace}/build/test-reader.exe where Linux listed .../test-reader. The
-exact comparison stays the verdict, as it does for line endings; the run now says why.
+libyaml's three tests passed on Windows on 2 Dec 2026 and printed what they printed on Linux, and the
+run failed: CTest listed {workspace}/build/test-reader.exe where Linux listed .../test-reader. the
+exact comparison stays the verdict, like for line endings; the run now says why.
 """
 
 import unittest

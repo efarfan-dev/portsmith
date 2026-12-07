@@ -1,8 +1,8 @@
-"""What base64, SPSCQueue and utf8.h showed: switches that are off, the packages behind them, and tests that are not there.
+"""what base64, SPSCQueue and utf8.h showed: off switches, the packages behind them, and tests that aren't there.
 
-A project may ask for an outside package only when one of its own switches is on. When that switch is
-off, and stays off, the package is not needed. The app and the helper have to agree on when that is,
-so every case here is tried on both. Nothing is built: build files are read as data.
+a project can ask for an outside package only when one of its own switches is on. when that switch is
+off, and stays off, the package isn't needed. the app and the helper have to agree on when that is, so
+every case here is tried on both. nothing's built: build files are read as data.
 """
 
 import io
@@ -35,7 +35,7 @@ def packed(files, folder="kit-main"):
 
 
 class Planned(unittest.TestCase):
-    """A library planned from its files. Nothing is sent anywhere."""
+    """a library planned from its files. nothing's sent anywhere."""
 
     def plan(self, build, original="linux-x64", target="windows-x64", **more):
         files = {
@@ -51,7 +51,7 @@ class Planned(unittest.TestCase):
 
 
 class ThePackageBehindASwitch(unittest.TestCase):
-    """The app and the helper give the same answer to the same build files."""
+    """the app and the helper give the same answer to the same build files."""
 
     def read(self, *texts, options=(), earlier=False):
         names = ["CMakeLists.txt", "cmake/more.cmake", "docs/CMakeLists.txt"]
@@ -129,7 +129,7 @@ class ThePackageBehindASwitch(unittest.TestCase):
                 self.assertNeeded(HEAD + SWITCH + text)
 
     def test_the_outermost_switch_is_named_and_else_goes_back_to_it(self):
-        """Which switch keeps a package off, when several if() blocks are open around it."""
+        """which switch keeps a package off, when several if() blocks are open round it."""
         more = SWITCH + 'option(KIT_MORE "x" OFF)\n'
         asks = "find_package(Doxygen REQUIRED)\n"
         for text in (
@@ -150,7 +150,7 @@ class ThePackageBehindASwitch(unittest.TestCase):
                 self.assertNeeded(HEAD + more + text)
 
     def test_a_dependent_switch_is_off_only_when_both_its_values_are(self):
-        """base64 guards its Python script this way: off when its condition holds, and off when it does not."""
+        """base64 guards its Python script this way: off when its condition holds, and off when it doesn't."""
 
         def dependent(value, forced, rest=""):
             text = 'cmake_dependent_option(KIT_DOCS "Documents" %s "NOT CMAKE_CROSSCOMPILING" %s%s)\n'
@@ -161,12 +161,12 @@ class ThePackageBehindASwitch(unittest.TestCase):
         for values in (("ON", "OFF"), ("OFF", "ON"), ("ON", "ON"), ("OFF", ""), ("OFF", "OFF", " MORE")):
             with self.subTest(values):
                 self.assertNeeded(dependent(*values))
-        # A name in another switch's condition could be anything there, so it counts as used.
+        # a name in another switch's condition could be anything there, so it counts as used.
         other = 'cmake_dependent_option(KIT_ALL "Everything" OFF "KIT_DOCS" OFF)\n'
         self.assertNeeded(HEAD + SWITCH + other + ASKS)
 
     def test_a_switch_named_after_the_project_counts_only_in_its_own_file(self):
-        """SPSCQueue writes `option(${PROJECT_NAME}_COVERAGE ... OFF)`. Another file may have another project."""
+        """SPSCQueue writes `option(${PROJECT_NAME}_COVERAGE ... OFF)`. another file may have another project."""
         named = SWITCH.replace("KIT_DOCS", "${PROJECT_NAME}_DOCS")
         asks = ASKS.replace("KIT_DOCS", "${PROJECT_NAME}_DOCS")
         self.assertKeptOff(HEAD + named + asks, switch="${PROJECT_NAME}_DOCS")
@@ -183,7 +183,7 @@ class ThePackageBehindASwitch(unittest.TestCase):
         self.assertKeptOff(HEAD + SWITCH + guarded + ASKS)
 
     def test_a_project_that_was_accepted_before_is_read_the_same_way(self):
-        """With no required package outside, nothing about switches is even looked at."""
+        """with no required package outside, nothing about switches is even looked at."""
         text = HEAD + SWITCH + ASKS.replace("REQUIRED", "QUIET") + "find_package(Foo)\n"
         found, outside, required, kept_off = self.read(text)
         self.assertEqual([p["name"] for p in found], ["Doxygen", "Foo"])
@@ -199,8 +199,8 @@ class ThePackageBehindASwitch(unittest.TestCase):
     def test_a_hostile_build_file_cannot_make_this_slow(self):
         many = "".join('option(A%d "x" OFF)\nset(B${x}C%d ON)\n' % (n, n) for n in range(20000))
         deep = "if(KIT_DOCS)\n" * 30000
-        # In our first version, each of these took about four times as long for twice the text. The first
-        # was still going after four minutes.
+        # in our first version each of these took about four times as long for twice the text. the first was
+        # still going after four minutes.
         unfinished = "".join('option(A${x}B%d "x")\n' % n for n in range(40000))
         both = "".join('cmake_dependent_option(A${x}B%d "x" OFF "c" OFF)\n' % n for n in range(40000))
         inside = SWITCH + "if(OTHER)\n" * 120000 + "find_package(Doxygen REQUIRED)\n" * 120000
@@ -219,7 +219,7 @@ class ALibraryWithAPackageBehindASwitch(Planned):
         self.assertEqual(plan["packages_kept_off"], {"Doxygen": "KIT_DOCS"})
         said = "CMake package Doxygen is only needed with a switch that is off (KIT_DOCS)."
         self.assertEqual([note for note in plan["notes"] if note.startswith(said)], plan["notes"][-1:])
-        # CMake itself stops at a required package it is told not to look for.
+        # CMake itself stops at a required package it's told not to look for.
         self.assertIn("-DCMAKE_DISABLE_FIND_PACKAGE_Doxygen=TRUE", by_name(plan["commands"])["configure"])
 
         request = a_request(wire, selected, plan["configuration"], plan["checks"], wire.PLATFORMS["linux-x64"])
@@ -249,7 +249,7 @@ class ALibraryWithAPackageBehindASwitch(Planned):
         self.assertNotIn("tests_elsewhere", plan)
 
     def test_a_test_behind_such_a_switch_is_named_and_the_switch_stays_off(self):
-        """SPSCQueue has a second test that needs Python. Turning its switch on stopped the whole build."""
+        """SPSCQueue has a second test that needs Python. turning its switch on stopped the whole build."""
         extra = "if(KIT_DOCS)\n  find_package(Doxygen REQUIRED)\n  add_test(NAME documents COMMAND kit_test docs)\nendif()\n"
         plan, _ = self.plan(HEAD + SWITCH + self.TESTS + extra)
         self.assertEqual(plan["missing_configuration"], [])
@@ -261,7 +261,7 @@ class ALibraryWithAPackageBehindASwitch(Planned):
         self.assertIn("switch KIT_DOCS (documents). That switch needs the package Doxygen", said[0])
 
     def test_when_every_test_needs_the_package_the_plan_still_says_the_package_is_missing(self):
-        """A library whose tests all use GoogleTest, say. Dropping every test would hide the real reason."""
+        """a library whose tests all use GoogleTest, say. dropping every test would hide the real reason."""
         guarded = "if(KIT_TESTS)\nfind_package(GTest REQUIRED)\n" + self.TESTS + "endif()\n"
         plan, _ = self.plan(HEAD + 'option(KIT_TESTS "Build the tests" OFF)\n' + guarded)
         self.assertEqual(plan["configuration"]["build"]["options"], ["KIT_TESTS=ON"])
@@ -287,7 +287,7 @@ class ALibraryWithAPackageBehindASwitch(Planned):
 
 
 class TestsThatAreNotInThisBuild(Planned):
-    """base64 keeps a small separate project that tries out the installed library. Its test is not in the build."""
+    """base64 keeps a small separate project that tries out the installed library. its test isn't in the build."""
 
     BUILD = HEAD + "add_library(kit kit.c)\nenable_testing()\nadd_subdirectory(test)\n"
     OURS = b"add_executable(kit_test ../test.c)\ntarget_link_libraries(kit_test kit)\nadd_test(NAME basics COMMAND kit_test)\n"
@@ -342,7 +342,7 @@ class TestsThatAreNotInThisBuild(Planned):
         self.assertEqual(self.names(self.BUILD + modules)[0], ["basics"], "CMake's own modules bring in no tests")
 
     def test_a_test_that_is_also_in_the_build_is_left_as_it_was(self):
-        """tinyxml2 lists its one test in two places. Its plan, which has been built for real, does not change."""
+        """tinyxml2 lists its one test in two places. its plan, which has been built for real, doesn't change."""
         names, plan = self.names(theirs=self.THEIRS.replace(b"NAME installed", b"NAME basics"))
         self.assertEqual(names, ["basics", "basics"])
         self.assertFalse(any("never reads" in note for note in plan["notes"]))
@@ -400,7 +400,7 @@ class ReadingLikeCMake(unittest.TestCase):
 
 
 class SavedCMakeSettings(Planned):
-    """SPSCQueue has a CMakePresets.json. It only counts when a build picks one of its presets by name."""
+    """SPSCQueue has a CMakePresets.json. it only counts when a build picks one of its presets by name."""
 
     BUILD = HEAD + ALibraryWithAPackageBehindASwitch.TESTS
 

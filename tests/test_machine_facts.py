@@ -1,9 +1,9 @@
-"""How two machines differ, as the local Clang states it.
+"""how two machines differ, as the local Clang says.
 
-Portsmith asks Clang, with an empty input, for the plain facts behind most portability bugs:
-whether a plain `char` is signed, how many bytes a `long` or a `wchar_t` has, how precise a
-`long double` is. These tests hold it to what Clang really reports for the machines Portsmith
-knows, to listing only real differences, and to saying plainly when it could not ask.
+Portsmith asks Clang, with an empty input, for the plain facts behind most portability bugs: whether
+a plain `char` is signed, how many bytes a `long` or `wchar_t` has, how precise a `long double` is.
+these self-tests hold it to what Clang really reports for the machines Portsmith knows, to listing
+only real differences, and to saying plainly when it couldn't ask.
 """
 
 import json

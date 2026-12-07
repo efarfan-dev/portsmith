@@ -1,9 +1,9 @@
-"""A project whose only CMake build sits below its top folder and builds files above it.
+"""a project whose only CMake build sits below its top folder and builds files above it.
 
-utf8.h keeps its one CMakeLists.txt in test/ and compiles ../utf8.h from there. With test/ as the build
-root, the plan left utf8.h out and said "Selected build root excludes saved files". Portsmith now writes a
-CMakeLists.txt at the top that only adds test/, the way it writes one for a Make project, and changes no
-file of the project. Everything here is read as text; nothing is built or run.
+utf8.h keeps its one CMakeLists.txt in test/ and compiles ../utf8.h from there. with test/ as the
+build root, the plan left utf8.h out and said "Selected build root excludes saved files". Portsmith
+now writes a CMakeLists.txt at the top that only adds test/, like it does for a Make project, and
+changes no file of the project. it's all read as text; nothing's built or run.
 """
 
 import tempfile
@@ -31,12 +31,12 @@ FILES = {
 
 
 def upload(files):
-    """The same files as the ZIP holds them: packed() puts them in its own kit-main/ folder."""
+    """the same files as the ZIP holds them: packed() puts them in its own kit-main/ folder."""
     return {name.removeprefix("kit-main/"): raw for name, raw in files.items()}
 
 
 def start(files):
-    """The plan a check started from these files would use. Nothing is built or run."""
+    """the plan a check started from these files would use. nothing's built or run."""
     with tempfile.TemporaryDirectory() as folder:
         workspace = Path(folder)
         app.initialize(workspace)

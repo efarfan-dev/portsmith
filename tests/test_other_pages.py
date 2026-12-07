@@ -1,11 +1,11 @@
-"""New check, Projects and Settings as a person uses them, in a hidden Chrome window.
+"""New check, Projects and Settings as a person uses them, in a hidden Chrome.
 
-A temporary Portsmith (page_world.py) holds two saved projects, one with a name too long for one
-line, and a draft. Each account answers "who is signed in" from a stand-in: Codex is chosen and
-connected, GitHub is chosen but its sign-in has expired, Claude was never chosen. Nothing is
-built, no model is asked anything, and no test presses Inspect (which would start a run).
+a temp Portsmith (page_world.py) holds two saved projects, one with a name too long for one line, and
+a draft. each account answers "who's signed in" from a stand-in: Codex is chosen and connected, GitHub
+is chosen but its sign-in expired, Claude was never chosen. nothing's built, no model is asked
+anything, and no test presses Inspect (which would start a run).
 
-They skip where Chrome, the app's packages or clang are missing.
+they skip where Chrome, the app's packages or clang are missing.
 """
 
 import json
@@ -47,7 +47,7 @@ class Page(PageChecks):
         cls.browser.resize(1400, 900)
 
     def choose(self, selector, value):
-        """Pick an entry in a list box the way a person does: it changes, and the page hears it."""
+        """pick an entry in a list box like a person does: it changes, and the page hears it."""
         self.browser.evaluate(
             "(() => { const s = document.querySelector(%s); s.value = %s;"
             " s.dispatchEvent(new Event('change', {bubbles: true})); })()" % (json.dumps(selector), json.dumps(value))
@@ -74,7 +74,7 @@ class NewCheck(Page, unittest.TestCase):
             self.options("#target-cpu"),
             ["Choose CPU", "ARM64", "RISC-V 64-bit · analysis only", "x86-64", "x86 32-bit"],
         )
-        # 32-bit Linux is built and tested (helper v31), so it is not "analysis only".
+        # 32-bit Linux is built and tested (helper v31), so it's not "analysis only".
         self.choose("#target-cpu", "i686")
         self.assertEqual(self.browser.evaluate("document.querySelector('#target').value"), "linux-x86")
         self.choose("#target-cpu", "arm64")
@@ -82,12 +82,12 @@ class NewCheck(Page, unittest.TestCase):
         self.assertIn("RISC-V 64-bit · analysis only", self.options("#target-cpu"), "still said in the open list")
         self.choose("#target-cpu", "riscv64")
         self.assertEqual(self.browser.evaluate("document.querySelector('#target').value"), "linux-riscv64")
-        # The chosen one shows its plain name, which fits the closed box.
+        # the chosen one shows its plain name, which fits the closed box.
         self.assertEqual(
             self.browser.evaluate("document.querySelector('#target-cpu').selectedOptions[0].textContent.trim()"),
             "RISC-V 64-bit",
         )
-        # Where a project comes from is never "analysis only": the words belong to targets.
+        # where a project comes from is never "analysis only": those words belong to targets.
         self.choose("#original-os", "linux")
         self.assertEqual(
             self.options("#original-cpu"), ["Choose CPU", "ARM64", "RISC-V 64-bit", "x86-64", "x86 32-bit"]
@@ -113,15 +113,15 @@ class NewCheck(Page, unittest.TestCase):
         return {name: sorted(row["id"] for row in rows) for name, rows in found.items() if isinstance(rows, list)}
 
     def refuse(self, filename, content, kind):
-        """Hand the page a file the way a person picks one, and wait for the page's answer."""
+        """hand the page a file like a person picks one, and wait for the page's answer."""
         self.browser.evaluate(
             "(() => { const input = document.querySelector('#source-file'), files = new DataTransfer();"
             " files.items.add(new File([%s], %s, {type: %s})); input.files = files.files;"
             " input.dispatchEvent(new Event('change', {bubbles: true})); })()"
             % (json.dumps(content), json.dumps(filename), json.dumps(kind))
         )
-        # Choosing a file clears the last answer at once (setup.js, before it waits for anything),
-        # so the answer waited for here is the answer to this file.
+        # picking a file clears the last answer right away (setup.js, before it waits for anything), so the
+        # answer waited for here is this file's.
         self.browser.wait_for(
             "document.querySelector('#source-help[role=alert]') && document.querySelector('#source-help').textContent.trim()",
             30,
@@ -132,7 +132,7 @@ class NewCheck(Page, unittest.TestCase):
         before = self.library()
         self.assertTrue(before, "the library is read")
         self.open_new_check()
-        # The refused upload's own answer is expected; nothing else may fail.
+        # the refused upload's own answer is expected; nothing else may fail.
         self.allowed = ["/api/import?", "status of 422"]
         cases = {
             "notes.txt": (
@@ -181,7 +181,7 @@ class ProjectsAndSettings(Page, unittest.TestCase):
     NAMES = "[...document.querySelectorAll('#library-content .project-record .record-identity a')].map(a => a.textContent.trim())"
 
     def listed(self, section):
-        """The names the server holds in a section of the library, newest first, as the page orders them."""
+        """the names the server holds in a section of the library, newest first, as the page orders them."""
         rows = sorted(self.world.get("/api/library")[section], key=lambda row: row["updated_at"], reverse=True)
         return [row["name"] for row in rows]
 
@@ -240,11 +240,11 @@ class ProjectsAndSettings(Page, unittest.TestCase):
         self.assertNoErrors()
 
     def test_an_expired_connection_never_also_says_it_is_connected(self):
-        """The expired GitHub card used to say "GitHub is connected." as well.
+        """the expired GitHub card used to say "GitHub is connected." too.
 
-        The "how to connect" block that look/upgrades.js adds under a card (howTo) counted an
-        account as set up as soon as it was chosen. It now goes by the card's own status: an
-        expired, changed or signed-out account is not connected.
+        the "how to connect" block look/upgrades.js adds under a card (howTo) counted an account as set up as
+        soon as it was chosen. now it goes by the card's own status: an expired, changed or signed-out
+        account isn't connected.
         """
         self.open("/settings.html", "document.querySelectorAll('.connection-signals a').length >= 4")
         self.until(self.SIGNALS + "[2]", "GitHub · Expired")
@@ -253,7 +253,7 @@ class ProjectsAndSettings(Page, unittest.TestCase):
         self.assertNotIn("GitHub is connected", self.text("#github-connection"))
 
     def codex_says(self, github, **codex):
-        """What the help block says about Codex when the accounts answer like this."""
+        """what the help block says about Codex when the accounts answer like this."""
         before = {name: dict(CONNECTIONS[name]) for name in ("codex", "github")}
         self.addCleanup(CONNECTIONS.update, before)
         CONNECTIONS.update(codex=codex, github=github)
@@ -263,7 +263,7 @@ class ProjectsAndSettings(Page, unittest.TestCase):
         return "#codex-connection .up-howto"
 
     def test_a_connection_that_cannot_be_checked_is_not_called_connected(self):
-        """With no internet, Settings said "Offline" and also "Everything needed is connected."."""
+        """with no internet, Settings said "Offline" and also "Everything needed is connected."."""
         good = {"connected": True, "ready": True, "state": "connected"}
         for state, status in (
             ("offline", "Offline"),
@@ -278,23 +278,23 @@ class ProjectsAndSettings(Page, unittest.TestCase):
                 said = self.text(block)
                 self.assertIn("Codex is chosen. Its connection could not be checked.", said)
                 self.assertNotIn("is connected", said)
-        # With both connected it is said, and the heading is as it was.
+        # with both connected it's said, and the heading is as it was.
         block = self.codex_says(good, **good)
         self.until("document.querySelector('%s footer em')?.textContent" % block, "Everything needed is connected.")
         self.assertEqual(self.text(block + " header small"), "Connected")
-        # GitHub goes away while the page is open. What the Codex card says has to change too, with no reload.
+        # GitHub goes away while the page is open. what the Codex card says has to change too, no reload.
         CONNECTIONS["github"] = {"connected": False, "ready": False, "state": "offline"}
         self.click_text(".connection-signals a strong", "GitHub")
         self.click_text("#github-connection button", "Check connection")
         self.until(self.SIGNALS + "[2]", "GitHub \u00b7 Offline")
         self.until("Boolean(document.querySelector('%s footer em'))" % block, False)
         self.click_text(".connection-signals a strong", "Codex")
-        # The connection goes away while the page is open. The next check changes what is said, with no reload.
+        # the connection goes away while the page is open. the next check changes what's said, no reload.
         CONNECTIONS["codex"] = {"connected": False, "ready": False, "state": "offline"}
         self.click_text("#codex-connection button", "Check connection")
         self.until("document.querySelector('%s header small').textContent" % block, "Chosen")
         self.assertNotIn("is connected", self.text(block))
-        # Another account that cannot be checked does not change what is said about this one.
+        # another account that can't be checked doesn't change what's said about this one.
         block = self.codex_says({"connected": False, "ready": False, "state": "offline"}, **good)
         self.until("document.querySelector('%s header small').textContent" % block, "Connected")
         self.assertIn("Codex is connected.", self.text(block))

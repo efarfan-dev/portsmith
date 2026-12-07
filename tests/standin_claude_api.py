@@ -1,7 +1,8 @@
-"""A stand-in for Claude's own web address, for testing Portsmith's direct connection (an API key, no Claude Code).
+"""a stand-in for Claude's own web address, for testing Portsmith's direct connection (an API key, no
+Claude Code).
 
-It is a small web server on this computer only. It records what Portsmith sent and answers with a
-stream of events in the same form the real service uses, playing one scenario per server.
+a small web server on this computer only. it records what Portsmith sent and answers with a stream
+of events shaped like the real service's, one scenario per server.
 """
 
 import json

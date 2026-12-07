@@ -1,8 +1,9 @@
-"""A switch the project sets off, with tests built on each side of it, stays off.
+"""a switch the project sets off, with tests built on each side of it, stays off.
 
-argtable3 builds test_shared `if(BUILD_SHARED_LIBS)` and test_static in its `else()`, with BUILD_SHARED_LIBS
-declared OFF. On 3 December its plan turned the switch on for test_shared; test_static, also planned, was
-then never built, and the run stopped because the tests that ran differed from the plan. Read as text only.
+argtable3 builds test_shared `if(BUILD_SHARED_LIBS)` and test_static in its `else()`, with
+BUILD_SHARED_LIBS declared OFF. on 3 Dec its plan turned the switch on for test_shared; test_static,
+also planned, then never got built, and the run stopped because the tests that ran differed from the
+plan. read as text only.
 """
 
 import unittest
