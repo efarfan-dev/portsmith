@@ -1,7 +1,6 @@
-"""The single C/C++ filename policy exposed to every application transport.
+"""the one C/C++ file-name policy everything uses.
 
-Filename roles are hints, never proof of language validity or build inputs.
-Inspection may add evidence-based roles, e.g. a .c included by another file.
+a name is a hint, never proof. inspection can add roles from what it sees (a .c included by another file).
 """
 
 from typing import Any
@@ -49,7 +48,7 @@ LIMITS = {
 
 
 def classify(path: str) -> Any:
-    """Assign file roles that determine how inspection and planning treat a project path."""
+    """file roles: how inspection and planning treat a path."""
     p = PurePosixPath(path)
     suffix = p.suffix.lower()
     language = None
@@ -88,7 +87,7 @@ def classify(path: str) -> Any:
 
 
 def project_material(path: str) -> bool:
-    """Identify which paths count as source or build material for an uploaded project."""
+    """which paths count as source or build material."""
     return classify(path)["kind"] in {
         "source",
         "header",
@@ -100,7 +99,7 @@ def project_material(path: str) -> bool:
 
 
 def describe() -> dict:
-    """Expose the file roles and supported extensions used to judge uploaded projects."""
+    """the file roles and extensions we accept."""
     return {
         "version": VERSION,
         "source_suffixes": SOURCE_SUFFIXES,
@@ -118,11 +117,11 @@ def describe() -> dict:
 
 
 def tests_by_name(rows: Any) -> set[str]:
-    """Code files whose name ends in `_test` or `_tests`, which the saved inspection does not call tests.
+    """code files ending in `_test` or `_tests`, which the saved inspection doesn't call tests.
 
-    `classify` only sees `test_` at the start of a name. What it says is saved with every project, so
-    it is left as it is, and this is asked when something new is decided. When nothing else would be
-    left to repair, such as an upload of one program called `char_test.c`, no file is a test by name.
+    `classify` only sees `test_` at the start, and that's saved with every project, so it stays.
+    this is asked when deciding something new. nothing else left to repair (one program called
+    `char_test.c`) -> no file is a test by name.
     """
     code = {
         row["path"]

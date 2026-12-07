@@ -1,7 +1,7 @@
-"""Durable, cancelable asynchronous entry to existing model services.
+"""background model jobs that survive and can be canceled, on top of the existing services.
 
-The operation reservation precedes the owned thread. Each service still saves
-its exact request before invocation. Interrupted attempts are never resubmitted.
+the job is booked before its thread starts. each service still saves its exact request before
+calling. an interrupted attempt is never sent again.
 """
 
 from typing import Any, Optional
@@ -28,12 +28,12 @@ _lock = Lock()
 
 
 def current() -> Optional[dict[str, Any]]:
-    """Return the background model operation governing the current work."""
+    """the background model job behind the current work."""
     return _context.get()
 
 
 def status(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Read a model operation's saved status, request link, and outcome."""
+    """a model job's saved status, request link and outcome."""
     record = journal.get(workspace, identifier, "model-operation")
     outcome = journal.child(workspace, record, "model-operation-outcome")
     canceled = journal.child(workspace, record, "model-operation-cancellation")
@@ -63,8 +63,8 @@ def status(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def inventory(workspace: Path, project: str, revision: Optional[str] = None) -> list[dict[str, Any]]:
-    """List model operations visible for the selected project or revision."""
-    project_store.open_project(workspace, project, revision)  # refuses a project or revision that is not here
+    """model jobs for a project or revision."""
+    project_store.open_project(workspace, project, revision)  # refuses a project or revision that isn't here
     from mission_control_next.storage import workflow_scope
 
     with project_store._read_connection(workspace) as connection:
@@ -81,7 +81,7 @@ def inventory(workspace: Path, project: str, revision: Optional[str] = None) -> 
 
 
 def cancel(workspace: Path, identifier: str, actor: str) -> dict[str, Any]:
-    """Record the owner's cancellation request for a model operation."""
+    """save the owner's cancel request for a model job."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is canceling this exact request.")
     value = status(workspace, identifier)
@@ -106,7 +106,7 @@ def cancel(workspace: Path, identifier: str, actor: str) -> dict[str, Any]:
 
 
 def schedule(workspace: Path, operation: str, arguments: dict[str, Any], actor: str) -> dict[str, Any]:
-    """Save and start an approved model operation with a recoverable identity."""
+    """save and start an approved model job with an id we can recover."""
     if operation not in OPERATIONS:
         raise ValueError("This operation cannot start an asynchronous model request.")
     if not isinstance(actor, str) or not actor.strip():

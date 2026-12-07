@@ -1,11 +1,11 @@
-"""Draw Portsmith's desktop icons: the P from the side panel, on a tile of the app's dark green glass.
+"""draw Portsmith's desktop icons: the side panel's P on a tile of the app's dark green glass.
 
     python tests/design-previews/app_icon.py
 
-It needs Pillow and Google Chrome on a Mac. In install/ it writes the Mac picture and Portsmith.ico,
-and with the app's images the large icon, which Linux also uses, and the browser tab's icon. The P's shape is the app's own logo file, and its
-colours and lighting are the side panel's, from frontend/look/look-page-details.css. Nothing here
-is needed to run, install or build Portsmith.
+needs Pillow and Google Chrome on a Mac. writes the Mac picture and Portsmith.ico to install/, and
+with the app's images the large icon (Linux uses it too) and the browser tab's icon. the P's shape
+is the app's own logo file; colors and light are the side panel's, from
+frontend/look/look-page-details.css. nothing here is needed to run, install or build Portsmith.
 """
 
 import base64
@@ -23,8 +23,8 @@ IMAGES = ROOT / "src/mission_control_next/frontend/images"
 MARK = IMAGES / "portsmith-mark.png"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 SIZE = 1024
-# A Mac icon leaves a margin for its shadow, and the other systems fill more of the square. Where an
-# icon is drawn very small, the P is larger and the fine lines are left out, so it can be read.
+# a Mac icon leaves room for its shadow; other systems fill more of the square. very small icons get
+# a bigger P and no fine lines, so it can be read.
 MAC = dict(tile=824, letter=0.655, fine=True, shadow=True)
 OTHERS = dict(tile=968, letter=0.675, fine=True, shadow=False)
 SMALL = dict(tile=1012, letter=0.78, fine=False, shadow=False)
@@ -32,10 +32,10 @@ ICO_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 128, 192, 256) 
 
 
 def outline(tile):
-    """The rounded square Mac icons have: straight sides, and corners that ease into them.
+    """the rounded square Mac icons use: straight sides, corners that ease into them.
 
-    Each corner takes 34.2% of a side and follows a curve a little squarer than a circle's, so that
-    halfway round it sits where a circle of Apple's 22.4% radius would.
+    each corner takes 34.2% of a side on a curve a bit squarer than a circle, so halfway round it sits
+    where a circle of Apple's 22.4% radius would.
     """
     half, middle, reach, power = tile / 2, SIZE / 2, tile * 0.342, 2 / 3.255
     points = []
@@ -49,7 +49,7 @@ def outline(tile):
 
 
 def letter():
-    """The logo's shape with clean edges at a large size, cropped to the P, as a data address."""
+    """the logo with clean edges at a large size, cropped to the P, as a data address."""
     shape = Image.open(MARK).getchannel("A")
     shape = shape.crop(shape.getbbox())
     large = shape.resize((shape.width * 8, shape.height * 8), Image.LANCZOS).filter(ImageFilter.GaussianBlur(7))
@@ -64,7 +64,7 @@ def letter():
 
 
 def page(tile, letter_share, fine, shadow):
-    """The icon as a page. Lengths come from the side panel, where the P is 36 pixels wide."""
+    """the icon as a page. lengths come from the side panel, where the P is 36px wide."""
     path, (mark, ratio) = outline(tile), letter()
     wide = tile * letter_share
     high, one = wide / ratio, wide / 36
@@ -101,7 +101,7 @@ linear-gradient(150deg,rgb(214,255,238) 0%,rgb(134,232,194) 30%,rgb(72,194,151) 
 
 
 def draw(style):
-    """Let Chrome draw one icon on a clear background."""
+    """let Chrome draw one icon on a clear background."""
     with tempfile.TemporaryDirectory() as folder:
         html, shot = Path(folder) / "icon.html", Path(folder) / "icon.png"
         html.write_text(page(style["tile"], style["letter"], style["fine"], style["shadow"]), encoding="utf-8")
@@ -126,7 +126,7 @@ def draw(style):
 
 
 def windows_icon(pictures):
-    """One Windows icon file holding every picture, smallest first."""
+    """one Windows icon file with every picture, smallest first."""
     raws = []
     for picture in pictures:
         raw = io.BytesIO()
@@ -141,7 +141,7 @@ def windows_icon(pictures):
 
 
 def main():
-    """Write every icon file."""
+    """write every icon file."""
     install = ROOT / "install"
     draw(MAC).save(install / "portsmith-icon-mac.png", optimize=True)
     large, small = draw(OTHERS), draw(SMALL)

@@ -1,4 +1,4 @@
-"""Unchanged-source analysis and diagnostic projections, using evidence instead of builds."""
+"""analysis of unchanged source and what it shows, from evidence, not builds."""
 
 from copy import deepcopy
 import json
@@ -72,7 +72,7 @@ class AnalysisPlanning(unittest.TestCase):
         plan = fixture.prepare()
         self.assertEqual(analysis.validate_baseline_binding(fixture.workspace, plan), baseline)
 
-        # Keep the result and all its evidence so only the frozen flag can trigger refusal.
+        # keep the result and all its evidence so only the frozen flag can cause a refusal.
         nonfrozen = deepcopy(baseline)
         nonfrozen["result"]["document"]["frozen"] = False
         with patch.object(execution, "reopen", return_value=nonfrozen) as reopen:
@@ -246,7 +246,7 @@ class CompilerEvidence(unittest.TestCase):
                 self.assertEqual(summary["compilation"]["succeeded"], reaped)
 
     def test_each_helpers_compile_database_is_read_up_to_its_own_size(self):
-        """A saved summary is made again when its run is opened, so an earlier run must keep its limit."""
+        """a saved summary is redone when its run opens, so an earlier run has to keep its limit."""
         member, newest = "retained/build/compile_commands.json", self.plan
         earlier = deepcopy(newest)
         request = earlier["request"]

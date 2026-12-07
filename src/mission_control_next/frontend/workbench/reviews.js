@@ -1,4 +1,4 @@
-/* Shows Workbench review dialogs for source sharing, plans, and decisions. */
+/* review dialogs for source sharing, plans and decisions. */
 import { sourceConsentGate } from "../shared/consent.js";
 import * as defaultAPI from "../shared/api-client.js";
 import { memorySummary } from "../source-workspace/memory.js";

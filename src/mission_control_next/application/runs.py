@@ -1,4 +1,4 @@
-"""Plans, approves, executes, and reopens baseline and target work."""
+"""plan, approve, run and reopen baseline and target work."""
 
 from typing import Optional
 from pathlib import Path
@@ -15,7 +15,7 @@ def plan_baseline(
     *,
     renew: bool = False,
 ) -> Json:
-    """Prepare an original-platform check for review against the saved source."""
+    """plan an original-platform check of the saved source, for review."""
     from mission_control_next.baseline_creation.planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options, renew=renew)
@@ -30,7 +30,7 @@ def execute_baseline(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
-    """Start the reviewed original-platform check and optionally wait for it to finish."""
+    """start the reviewed original-platform check; can wait for it."""
     from mission_control_next.workflow.runs.execution import start
     from mission_control_next.workflow.records.journal import get
 
@@ -39,14 +39,14 @@ def execute_baseline(
 
 
 def reconcile_baseline(plan_id: str, run_id: Json = None, workspace: Path = WORKSPACE) -> Json:
-    """Recover the remote run and its evidence for an already prepared baseline."""
+    """pick up the remote run and its evidence for a prepared baseline."""
     from mission_control_next.workflow.runs.execution import reconcile
 
     return reconcile(workspace, plan_id, run_id=run_id)
 
 
 def open_baseline(plan_id: str, workspace: Path = WORKSPACE) -> Json:
-    """Reopen an original-platform plan together with its decision and recorded result."""
+    """reopen an original-platform plan with its decision and result."""
     from mission_control_next.workflow.runs.execution import reopen
 
     return reopen(workspace, plan_id)
@@ -62,7 +62,7 @@ def plan_analysis(
     *,
     renew: bool = False,
 ) -> Json:
-    """Prepare target compiler analysis bound to a preserved original baseline."""
+    """plan target compiler analysis tied to a saved baseline."""
     from mission_control_next.llvm_clang.analysis import prepare
 
     return prepare(
@@ -79,7 +79,7 @@ def execute_analysis(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
-    """Start the approved unchanged-source analysis on its selected target."""
+    """start the approved analysis of the unchanged source on its target."""
     from mission_control_next.workflow.runs.execution import start
     from mission_control_next.workflow.records.journal import get
 
@@ -88,7 +88,7 @@ def execute_analysis(
 
 
 def open_analysis(plan_id: str, workspace: Path = WORKSPACE) -> Json:
-    """Read the retained target analysis and check its original plan association."""
+    """the saved target analysis, checked against its original plan."""
     from mission_control_next.workflow.records.journal import get
 
     get(workspace, plan_id, "analysis-plan")
@@ -98,14 +98,14 @@ def open_analysis(plan_id: str, workspace: Path = WORKSPACE) -> Json:
 def resume_execution(
     plan_id: str, workspace: Path = WORKSPACE, *, timeout_seconds: int = 4500, poll_seconds: int = 10
 ) -> Json:
-    """Continue monitoring a remote operation whose result is still pending."""
+    """keep watching a remote job that hasn't finished."""
     from mission_control_next.workflow.runs.execution import monitor
 
     return monitor(workspace, plan_id, timeout_seconds=timeout_seconds, poll_seconds=poll_seconds)
 
 
 def execution_evidence(plan_id: str, workspace: Path = WORKSPACE) -> Json:
-    """List retained execution artifacts with the sizes and fingerprints needed to identify them."""
+    """saved run files with their sizes and fingerprints."""
     from mission_control_next.workflow.runs.execution import evidence_files
     from mission_control_next.storage.identities import sha256
 
@@ -116,7 +116,7 @@ def execution_evidence(plan_id: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def read_execution_evidence(plan_id: str, path: Json, workspace: Path = WORKSPACE) -> Json:
-    """Return the bytes of a selected file from a retained execution."""
+    """bytes of one file from a saved run."""
     from mission_control_next.workflow.runs.execution import read_evidence
 
     return read_evidence(workspace, plan_id, path)
@@ -130,14 +130,14 @@ def plan_target_build(
     *,
     renew: bool = False,
 ) -> Json:
-    """Prepare the build of the chosen source revision on its selected target."""
+    """plan the build of this revision on its target."""
     from mission_control_next.workflow.runs.target import prepare_build
 
     return prepare_build(workspace, project, analysis_plan=analysis_plan, revision=revision, renew=renew)
 
 
 def plan_verification(build_plan: str, workspace: Path = WORKSPACE, *, renew: bool = False) -> Json:
-    """Prepare checks against the exact retained target build and original expectations."""
+    """plan checks against the saved target build and the original's results."""
     from mission_control_next.workflow.runs.target import prepare_verification
 
     return prepare_verification(workspace, build_plan, renew=renew)
@@ -152,7 +152,7 @@ def execute_target(
     wait: bool = True,
     timeout_seconds: int = 4500,
 ) -> Json:
-    """Start an approved target build or verification request."""
+    """start an approved target build or check."""
     from mission_control_next.workflow.records.journal import get
     from mission_control_next.workflow.runs.execution import start
 
@@ -162,14 +162,14 @@ def execute_target(
 
 
 def review_execution(plan: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
-    """Retain the person's approval of a concrete remote execution request."""
+    """save the person's approval of a remote run request."""
     from mission_control_next.workflow.runs.execution import review
 
     return review(workspace, plan, approved_hash, actor=actor)
 
 
 def renew_target_review(plan: str, workspace: Path = WORKSPACE) -> Json:
-    """Refresh the request window for an approved target scope with the same inputs."""
+    """renew the request window of an approved target, same inputs."""
     from mission_control_next.workflow.runs.reviews import renew_approved_review
 
     return renew_approved_review(workspace, plan)
@@ -178,56 +178,56 @@ def renew_target_review(plan: str, workspace: Path = WORKSPACE) -> Json:
 def check_build_cache(
     project: str, revision: Optional[str] = None, scope: str = "target", workspace: Path = WORKSPACE
 ) -> Json:
-    """Explain whether the current target scope can reuse a retained build."""
+    """can this target reuse a saved build? and why."""
     from mission_control_next.storage.build_cache import check
 
     return check(workspace, project_workspace(project, revision, workspace), scope)
 
 
 def store_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
-    """Retain a completed target build as evidence available for reuse."""
+    """save a finished target build for reuse."""
     from mission_control_next.storage.build_cache import store_build
 
     return store_build(workspace, plan)
 
 
 def lookup_build_cache(identifier: str, expected_key: str, workspace: Path = WORKSPACE) -> Json:
-    """Check a retained cache entry against the exact expected build key."""
+    """check a cache entry against the exact build key expected."""
     from mission_control_next.storage.build_cache import lookup
 
     return lookup(workspace, identifier, expected_key=expected_key)
 
 
 def read_build_cache(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Return the validated archive for a saved target build cache entry."""
+    """the checked zip of a saved build cache entry."""
     from mission_control_next.storage.build_cache import read
 
     return read(workspace, identifier)
 
 
 def find_build_cache(plan: str, workspace: Path = WORKSPACE) -> Json:
-    """Find a retained target build that matches the prepared plan."""
+    """a saved target build that fits the plan."""
     from mission_control_next.storage.build_cache import find
 
     return find(workspace, plan)
 
 
 def reuse_build_cache(plan: str, identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
-    """Record the person's choice to use a verified cached artifact for this plan."""
+    """save the person's choice to use a checked cached build."""
     from mission_control_next.storage.build_cache import adopt
 
     return adopt(workspace, plan, identifier, actor=actor)
 
 
 def prepare_execution_cancellation(plan_id: str, workspace: Path = WORKSPACE) -> Json:
-    """Prepare an exact cancellation review for an active remote operation."""
+    """get the review for canceling a remote job ready."""
     from mission_control_next.workflow.runs.cancellation import prepare
 
     return prepare(workspace, plan_id)
 
 
 def cancel_execution(identifier: str, approved_hash: str, actor: str, workspace: Path = WORKSPACE) -> Json:
-    """Cancel the remote operation identified by the person's approved cancellation review."""
+    """cancel the remote job the person approved canceling."""
     from mission_control_next.workflow.runs.cancellation import cancel
 
     return cancel(workspace, identifier, approved_hash, actor)

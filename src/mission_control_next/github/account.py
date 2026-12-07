@@ -1,4 +1,4 @@
-"""Explicit GitHub authentication; never switch accounts automatically."""
+"""GitHub sign-in, explicit. never switches accounts on its own."""
 
 import json
 import re
@@ -37,9 +37,8 @@ class _AccountClient(_IdentityClient, Protocol):
     ) -> Any: ...
 
 
-# On 5 December 2026 GitHub answered 502 to one status read after another while its machines went on running
-# our builds. Each one stopped a check until a person resumed it, and the message called it "CLI operation
-# stopped without a classified HTTP response".
+# GitHub has answered 502 to status reads again and again while its machines kept building.
+# each one stopped a check until someone resumed it.
 SERVER_ERRORS = ("500", "502", "503", "504")
 SERVER_ERROR = "GitHub's servers had an error"
 NETWORK = "network connection failed"
@@ -47,7 +46,7 @@ UNCLASSIFIED = "CLI operation stopped without a classified HTTP response"
 
 
 class GitHubOperationError(ValueError):
-    """Classified CLI failure; never expose raw diagnostics or token output."""
+    """a named CLI failure. never shows raw output or tokens."""
 
     def __init__(self, args: list[str], code: int, diagnostic: bytes) -> None:
         lower = diagnostic.lower()
@@ -98,10 +97,10 @@ class GitHubOperationError(ValueError):
             else:
                 reason = UNCLASSIFIED
         self.stage, self.exit_code, self.http_status = stage, code, status
-        # True when the failure says nothing about what was asked: GitHub's own servers failed, the
-        # connection did, or the CLI stopped with no answer from GitHub at all. A question that changes
-        # nothing at GitHub may then be asked again (see jobs.GitHub.read). An answer about the request
-        # itself (401, 403, 404, any other status) or a fault on this computer is final.
+        # true when the failure says nothing about the request: GitHub's servers failed, the connection
+        # did, or the CLI stopped with no answer. a question that changes nothing at GitHub can then be
+        # asked again (jobs.GitHub.read). an answer about the request (401, 403, 404, any other status)
+        # or a fault on this computer is final.
         self.may_pass = reason == SERVER_ERROR or (status is None and reason in (NETWORK, UNCLASSIFIED))
         self.diagnostic_sha256 = sha256(diagnostic)
         super().__init__(
@@ -134,7 +133,7 @@ class GitHubAccount:
             raise ValueError("GitHub CLI is unavailable; local inspection remains available.")
 
     def command(self, args: list[str], *, data: Optional[dict[str, Any]] = None, limit: int = 8 * 1048576) -> bytes:
-        env = provider_environment()  # Never inherit GH_TOKEN/GITHUB_TOKEN or switch accounts.
+        env = provider_environment()  # never inherit GH_TOKEN/GITHUB_TOKEN or switch accounts.
         if self.config_dir:
             env["GH_CONFIG_DIR"] = self.config_dir
         if self._token is not None and args[:2] not in (["auth", "status"], ["auth", "token"]):
@@ -151,8 +150,8 @@ class GitHubAccount:
         return raw
 
     def pin(self, login: str) -> None:
-        # Read credentials through the official CLI.
-        # Keep tokens in memory and the child environment only.
+        # read the sign-in through the official CLI.
+        # tokens stay in memory and the child's environment only.
         token = (
             self.command(["auth", "token", "--hostname", "github.com", "--user", login], limit=8192).decode().strip()
         )
@@ -292,7 +291,7 @@ def github_login(workspace: Path) -> dict[str, Any]:
         env["GH_CONFIG_DIR"] = client.config_dir
     result = subprocess.run(
         [
-            cast(str, client.executable),  # Construction already checked that the CLI path exists.
+            cast(str, client.executable),  # the CLI path was checked when this was built.
             "auth",
             "login",
             "--hostname",

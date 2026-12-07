@@ -1,20 +1,20 @@
-/* Styles the shared Portsmith look and its page-specific presentation. */
-/* Portsmith's look. Every rule starts with html[data-upgrades="on"], which look/flag.js always sets.
+/* the shared Portsmith look and its per-page styling. */
+/* Portsmith's look. every rule starts with html[data-upgrades="on"], which look/flag.js always sets.
 
-   Normal declarations follow this cascade from lowest to highest priority:
-   * `@layer base` holds the look's rules together with the app's own style files in frontend/styles/
-     (each of those is wrapped in the same layer, and so is the wide-screen sheet made from them).
-     Inside the layer, everything competes by specificity and order, exactly as it always has.
-   * `@layer look-overrides` holds the normal overrides that win over the base layer.
-   * `@layer look-layout` holds former priority declarations for layout properties that are neither
-     set inline, animated, nor forced by the app's other sheets. They win over both earlier layers.
-   * `@layer look-priority` holds the next former priority declarations, including matching
-     declarations in the app sheets. The selectors, conditions and stylesheet order still
-     govern ties within the layer. Move a property together with its competing shorthands.
-   * `@layer look-edges` keeps border and text-shadow declarations above the earlier layers.
-   Keep !important where a declaration must beat an inline style, an animation, or an app rule
-   that remains important. Some base selectors still carry the retired Clean mode qualifier.
-   Moved selectors use :root in its place to preserve specificity. */
+   normal rules go through these layers, lowest to highest:
+   - `@layer base`: the look's rules plus the app's own sheets in frontend/styles/ (each wrapped in the same
+     layer, and so is the wide-screen sheet made from them). inside it, specificity and order decide, same
+     as always.
+   - `@layer look-overrides`: normal overrides that beat base.
+   - `@layer look-layout`: old !important layout rules that aren't set inline, animated, or forced by the
+     app's other sheets. they beat both layers above.
+   - `@layer look-priority`: the next old !important rules, plus matching ones in the app sheets.
+     selectors, conditions and sheet order still settle ties in the layer. move a property together with
+     its competing shorthands.
+   - `@layer look-edges`: border and text-shadow rules, above all the others.
+   keep !important where a rule has to beat an inline style, an animation, or an app rule that's still
+   important. some base selectors still carry the retired Clean mode qualifier; moved ones use :root in
+   its place to keep the same specificity. */
 @layer base, look-overrides, look-layout, look-priority, look-edges;
 @import "look-properties.css";
 @import "look-foundation.css";

@@ -1,4 +1,4 @@
-"""Durable one-use model attempts and request-local cancellation/progress."""
+"""one-use model attempts that survive, plus per-request cancel and progress."""
 
 from typing import Any, Callable, Iterator
 from pathlib import Path
@@ -18,7 +18,7 @@ _lock = Lock()
 
 
 def cancel(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Request cancellation for a saved model operation without assuming a remote outcome."""
+    """ask to cancel a saved model job. doesn't assume what happened remotely."""
     saved = journal.get(workspace, identifier)
     if saved["kind"] not in (
         "repair-request",
@@ -59,7 +59,7 @@ def cancel(workspace: Path, identifier: str) -> dict[str, Any]:
 
 @contextmanager
 def attempt(workspace: Path, document: Any) -> Iterator[tuple[Event, Callable[..., None]]]:
-    """Track request progress, cancellation, and delivery evidence for one model attempt."""
+    """progress, cancel and delivery evidence for one model attempt."""
     context = document.get("context", document)
     revision = context.get("revision_id")
     matches = [

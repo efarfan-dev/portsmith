@@ -1,11 +1,12 @@
-"""Tests fmt's plan chose that a build machine never builds, and the questions that decide them.
+"""tests fmt's plan picked that a build machine never builds, and the questions that decide them.
 
-On 2 and 3 December fmt's baseline counted as failed because three planned tests were never built:
-cuda-test (`if (CMAKE_CUDA_COMPILER)` sets CUDA_FOUND, and the test needs CUDA_FOUND), and two module tests
-behind FMT_MODULE, whose default follows FMT_USE_MODULES, set ON only for C++20 or a recent AppleClang.
-Planning read CUDA_FOUND and FMT_USE_MODULES as always set. Reading such defaults as unsettled first set
-aside optional-lite's, span-lite's, cxxopts's and argparse's tests too, because they ask "is this the
-top project?" to decide theirs; those questions are now answered. Everything is read as text only.
+on 2 and 3 Dec fmt's baseline counted as failed because three planned tests were never built:
+cuda-test (`if (CMAKE_CUDA_COMPILER)` sets CUDA_FOUND, and the test needs CUDA_FOUND), and two module
+tests behind FMT_MODULE, whose default follows FMT_USE_MODULES, ON only for C++20 or a recent
+AppleClang. planning read CUDA_FOUND and FMT_USE_MODULES as always set. reading such defaults as
+unsettled first set aside optional-lite's, span-lite's, cxxopts's and argparse's tests too, since
+they ask "is this the top project?" to decide theirs; those questions are answered now. it's all
+read as text only.
 """
 
 import unittest
@@ -109,7 +110,7 @@ class TheQuestions(unittest.TestCase):
         self.assertEqual(reading.variable_conditions.get("TOP"), frozenset(), "set as surely as anything plain")
 
     def test_is_this_the_top_project(self):
-        # Asked while the top folder is read, as a project asks it: the branch that runs decides the value.
+        # asked while the top folder is read, like a project asks it: the branch that runs decides the value.
         for condition in (
             "CMAKE_PROJECT_NAME STREQUAL PROJECT_NAME",
             "PROJECT_NAME STREQUAL CMAKE_PROJECT_NAME",
@@ -148,14 +149,14 @@ class AFoundPackage(unittest.TestCase):
         self.assertEqual(self.never_or_maybe(text, set()), ([], []))
         found = text.replace("find_package(Foo)\n", "set(Foo_FOUND TRUE)\n")
         self.assertEqual(self.never_or_maybe(found, {"Foo"}), ([], []))
-        # Set by the build files under a condition planning cannot settle: it may be found, so it may be built.
+        # set by the build files under a condition planning can't settle: it may be found, so it may be built.
         maybe = text.replace("find_package(Foo)\n", "if (HAVE_IT)\n  set(Foo_FOUND TRUE)\nendif ()\n")
         self.assertEqual(self.never_or_maybe(maybe, {"Foo"}), ([], []))
 
     def test_only_a_plain_and_chain_is_read(self):
         text = "project(kit C)\nif (Foo_FOUND OR B)\n  add_test(NAME a COMMAND x)\nendif ()\n"
         self.assertEqual(self.never_or_maybe(text, {"Foo"}), ([], []))
-        # (Foo_FOUND AND B) OR C, as CMake reads it, holds with C alone.
+        # (Foo_FOUND AND B) OR C, the way CMake reads it, holds with C alone.
         text = "project(kit C)\nif (Foo_FOUND AND B OR C)\n  add_test(NAME a COMMAND x)\nendif ()\n"
         self.assertEqual(self.never_or_maybe(text, {"Foo"}), ([], []))
         text = "project(kit C)\nif (B AND Foo_FOUND)\n  add_test(NAME a COMMAND x)\nendif ()\n"

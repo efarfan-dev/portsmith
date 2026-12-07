@@ -1,1 +1,1 @@
-"""Persist projects, revisions, workspace settings, and build data in the user workspace."""
+"""projects, revisions, settings and build data, saved in the workspace."""

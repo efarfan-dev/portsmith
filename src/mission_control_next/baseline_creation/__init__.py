@@ -1,1 +1,1 @@
-"""Build portability check plans and capture expected outputs on the original platform."""
+"""plan portability checks, record expected output on the original platform."""

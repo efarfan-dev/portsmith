@@ -1,10 +1,11 @@
-"""Small stand-ins for system headers, so a file can be read as another computer's compiler would read it.
+"""small stand-ins for system headers, so a file can be read as the other computer's compiler would.
 
-This computer has no system headers for the other one, so reading used to stop at `#include <stdio.h>`.
-These hold only declarations, written here from the C standard. Type sizes come from Clang itself,
-which knows them for every computer we support. Nothing here is built, linked or given to a project.
+this computer has no system headers for the other one, so reading used to stop at
+`#include <stdio.h>`. these hold declarations only, written from the C standard. type sizes come
+from Clang, which knows them for every computer we support. nothing here is built, linked or given
+to a project.
 
-A header that the other computer really does not have gets a stand-in that says so (NOT_HERE).
+a header the other computer really lacks gets a stand-in that says so (NOT_HERE).
 """
 
 import re
@@ -20,8 +21,8 @@ ONE_SLASH = "PORTSMITH_ONE_SLASH"
 OWN_WORDS = (UNIX_PATH, TEXT_MODE, ONE_SLASH)  # what our own declarations say, through Clang
 
 _PATH = "const char *"
-# `fwrite(p, ...)` is read as `fwrite((<compare p with a type of ours>, p), ...)`. Clang then names the
-# type of p, which is how we learn what is saved as raw bytes. It also works in `std::fwrite(...)`.
+# `fwrite(p, ...)` is read as `fwrite((<compare p with a type of ours>, p), ...)`. Clang then names
+# p's type, which is how we learn what's saved as raw bytes. works in `std::fwrite(...)` too.
 _RAW = "#define {0}(p, s, n, f) {0}(((void)((const struct %s *)0 == (p)), (p)), s, n, f)\n" % SAVED
 _TEXT = "(mode[0] == 'r' || mode[0] == 'w' || mode[0] == 'a') && mode[1] != 'b' && (mode[1] == 0 || mode[2] != 'b')"
 _SAYS = ' __attribute__((diagnose_if({0}, "{1}", "warning")))'
@@ -109,7 +110,7 @@ _FUNCTIONS = {
     "errno.h": "",
     "assert.h": "",
 }
-# What the same headers also have on Linux and macOS, and headers that only those have.
+# what the same headers also have on Linux and macOS, plus headers only those have.
 _ALSO_ON_UNIX = {
     "stdio.h": """
         int fileno(FILE *); FILE *fdopen(int, const char *); FILE *popen(const char *, const char *);
@@ -168,7 +169,7 @@ _BEFORE_ON_UNIX = {
     "#define MAP_ANON 32\n#define MAP_FAILED ((void *)-1)\n#define MS_ASYNC 1\n#define MS_SYNC 4\n",
     "sys/time.h": "#include <sys/types.h>\n#include <time.h>\nstruct timeval { time_t tv_sec; int tv_usec; };\n",
 }
-# Written for C and for C++, where the two differ in whether what is returned can be changed.
+# written for C and C++, which differ in whether what's returned can be changed.
 _SEARCHES = """
 #ifdef __cplusplus
 extern "C++" {
@@ -236,7 +237,7 @@ _INTEGERS = "#pragma once\n#include <stdint.h>\n" + "".join(
     + [(family + s, "_%s%s" % (family, s)) for family in ("LEAST", "FAST") for s in ("8", "16", "32", "64")]
 )
 
-# C++ names for the C headers. Every other C++ header is one file with the parts of the library used most.
+# C++ names for the C headers. every other C++ header is one file with the most-used library parts.
 CPP = "portsmith_std"
 _CPP = """algorithm any array atomic barrier bit bitset charconv chrono codecvt compare complex concepts
     condition_variable coroutine deque exception execution filesystem format forward_list fstream functional
@@ -259,7 +260,7 @@ _TYPES = {
 
 
 def _declared(text: str) -> list[str]:
-    """The names of the functions a list of declarations declares."""
+    """names of the functions a list of declarations declares."""
     found = []
     for declaration in text.split(";"):
         name = re.search(r"\(\*(\w+)\(|(\w+)\(", declaration)
@@ -269,7 +270,7 @@ def _declared(text: str) -> list[str]:
 
 
 def _wrapper(name: str) -> str:
-    """`<cstdio>` and the like: the C header, with its names in namespace std as well."""
+    """`<cstdio>` and friends: the C header, with its names in namespace std too."""
     names = [n for n in _TYPES.get(name, "").split()] + _declared(_FUNCTIONS.get(name + ".h", ""))
     if name == "stdio":
         names.append("fopen")
@@ -279,13 +280,13 @@ def _wrapper(name: str) -> str:
 
 
 def _in_c(text: str) -> str:
-    """Declarations as C, one to a line, whichever language reads them."""
+    """declarations as C, one per line, whichever language reads them."""
     lines = re.sub(r"\s+", " ", text).replace("; ", ";\n")
     return '#ifdef __cplusplus\nextern "C" {\n#endif\n%s\n#ifdef __cplusplus\n}\n#endif\n' % lines
 
 
 def standard(system: str, cpu: str = "") -> dict[str, str]:
-    """The stand-ins every file may need, as they are on this operating system, and on a 32-bit processor."""
+    """the stand-ins any file may need, as on this OS, and on a 32-bit CPU."""
     windows = system == "windows"
     headers = {"assert.h": _ASSERT, "inttypes.h": _INTEGERS}
     for name, functions in _FUNCTIONS.items():
@@ -307,14 +308,14 @@ def standard(system: str, cpu: str = "") -> dict[str, str]:
             text += _RAW.format("fwrite") + _RAW.format("fread")
         headers[name] = text
     if not windows:
-        # Not on Windows at all, so it is only here for the computers that have it.
+        # not on Windows at all, so only here for computers that have it.
         headers["sys/types.h"] = (
             "#pragma once\n#include <stddef.h>\ntypedef long ssize_t;\ntypedef %s off_t;\ntypedef int pid_t;\n"
             "typedef unsigned int uid_t;\ntypedef unsigned int gid_t;\ntypedef unsigned %s mode_t;\n"
             % (("long long", "short") if system == "macos" else ("long", "int"))
         )
         if cpu == "i686":
-            # 32-bit x86 Linux: `ssize_t` is an `int` there, as `size_t` is an `unsigned int`.
+            # 32-bit x86 Linux: `ssize_t` is an `int` there, like `size_t` is an `unsigned int`.
             headers["sys/types.h"] = headers["sys/types.h"].replace("typedef long ssize_t;", "typedef int ssize_t;")
         for name, functions in _ALSO_ON_UNIX.items():
             before = "#pragma once\n#include <sys/types.h>\n" + _BEFORE_ON_UNIX.get(name, "")
@@ -328,8 +329,8 @@ def standard(system: str, cpu: str = "") -> dict[str, str]:
     return headers
 
 
-# --- Headers that only some computers have ---------------------------------------------------------------------
-# Only ones we are sure about. A header in none of these lists is never reported as missing.
+# --- headers only some computers have ---------------------------------------------------------------------
+# only ones we're sure of. a header in none of these lists is never reported missing.
 _WINDOWS_ONLY = frozenset(
     """windows.h winsock2.h ws2tcpip.h conio.h direct.h io.h process.h tchar.h share.h crtdbg.h intrin.h
     wincrypt.h bcrypt.h shlwapi.h shlobj.h objbase.h winbase.h windef.h winnt.h excpt.h ntsecapi.h""".split()
@@ -357,7 +358,7 @@ _ARM_ONLY = frozenset("arm_neon.h arm_acle.h arm_sve.h".split())
 
 
 def missing_on(header: str, system: str, cpu: str) -> bool:
-    """True when this computer's standard tools certainly do not have this header."""
+    """true when this computer's standard tools surely lack this header."""
     if (header in _X86_ONLY and cpu not in ("x86_64", "i686")) or (header in _ARM_ONLY and cpu != "arm64"):
         return True
     if system == "windows":
@@ -372,9 +373,9 @@ def missing_on(header: str, system: str, cpu: str) -> bool:
 
 
 def stand_ins(asked: Iterable[str], system: str, cpu: str, ours: Iterable[str] = ()) -> dict[str, str]:
-    """Every stand-in for one computer: the standard ones, and one for each other system header a project asks for.
+    """every stand-in for one computer: the standard ones, plus one per other system header a project asks for.
 
-    `ours` are names that the project's own files have too. One of those never says that it is missing.
+    `ours` = names the project's own files have too. those never say they're missing.
     """
     own = set(ours)
     headers = standard(system, cpu)
@@ -386,7 +387,7 @@ def stand_ins(asked: Iterable[str], system: str, cpu: str, ours: Iterable[str] =
         elif name in _X86_ONLY | _ARM_ONLY | FROM_CLANG:
             continue  # Clang has its own
         else:
-            # It is there. A C++ header has the library's names, and of the others we know nothing more.
+            # it's there. a C++ header has the library's names; of the others we know nothing more.
             headers[name] = "#pragma once\n#include <%s>\n" % ("stddef.h" if "." in name else CPP)
     return headers
 
@@ -395,10 +396,10 @@ FROM_CLANG = frozenset(
     "stdint.h stddef.h limits.h float.h stdarg.h stdalign.h stdatomic.h stdbool.h stdnoreturn.h iso646.h tgmath.h stdckdint.h unwind.h".split()
 )
 
-# --- Functions that only some computers have --------------------------------------------------------------------
-# From headers with the same name on both, so a missing header does not give them away. Reported only when
-# reading as that computer finds no declaration, so a project that writes its own is never reported.
-# Microsoft still has some older names, such as fileno and strdup, so those are not in the list.
+# --- functions only some computers have --------------------------------------------------------------------
+# from headers with the same name on both, so a missing header doesn't give them away. reported only
+# when reading as that computer finds no declaration, so a project that writes its own is never
+# reported. Microsoft still has some older names (fileno, strdup), so those aren't listed.
 _POSIX = frozenset(
     """popen pclose getline getdelim asprintf vasprintf fseeko ftello localtime_r gmtime_r strtok_r
     rand_r setenv unsetenv mkstemp mkdtemp realpath drand48 srand48 strndup stpcpy stpncpy strsep
@@ -418,7 +419,7 @@ _APPLE = frozenset("mach_absolute_time getprogname strnstr malloc_size fgetln re
 
 
 def no_such_function(name: str, system: str) -> bool:
-    """True when this system's standard library certainly does not have this function."""
+    """true when this system's standard library surely lacks this function."""
     if system == "windows":
         return name in _POSIX or name in _GNU or name in _APPLE
     return name in _MICROSOFT or name in (_GNU if system == "macos" else _APPLE - {"arc4random_uniform"})

@@ -1,8 +1,8 @@
-/* Styles guided-check setup and run layouts on New Check and Workbench. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* guided-check setup and run layouts, New Check and Workbench. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Three decisions, one conversation, one execution-reading surface. */
+/* three decisions, one conversation, one run-reading surface. */
 #journey-name {
   font-size: 1.15rem;
   line-height: 1.5;
@@ -339,7 +339,7 @@
 }
 @media(prefers-reduced-motion:no-preference) { .decision-actions button,.file-picker { transition:background-color var(--motion-control),border-color var(--motion-control); } }
 
-/* Keep the reviewed evidence and its decision together, including split panes. */
+/* keep reviewed evidence with its decision, split panes too. */
 .working-area { min-width:0; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--panel); }
 .working-bar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 10px; border-bottom:1px solid var(--line); padding:0 10px; }
 .working-bar .journey-details-nav { margin:0; border:0; gap:2px; }
@@ -376,7 +376,7 @@
   .patch-line { gap:5px; padding-inline:6px; }
 }
 
-/* Guided workspace. The project and workflow stay above both working panes. */
+/* guided workspace: project and workflow stay above both panes. */
 :is(.guided-app,.guided-setup) {
   --canvas: #101711; --panel: #19221b; --line: #344137;
   --text: #edf3e9; --muted: #b2bfb1; --green: #b9e8a4;
@@ -477,8 +477,8 @@
   .guided-app .log-menu {display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:min(480px,90vw);padding:6px 8px;}
 }
 
-/* In a solo session the evidence dock spans the room. Compare gives its
-   space to the other branch without unmounting either branch's controls. */
+/* solo: the evidence dock spans the room. compare gives its space to the other branch without
+   unmounting either branch's controls. */
 .guided-app .branch-shell {display:contents;}
 .guided-app .branch-shell>.working-area {grid-area:dock;min-height:0;min-width:0;}
 .journey-layout-compare #codex-shell {grid-area:left;}
@@ -530,7 +530,7 @@
 .guided-app .journey-layout-compare .output-picker select {width:100%;min-width:0;max-width:100%;}
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 .journey-layout-compare {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);}
 @media (max-width: 1000px) {

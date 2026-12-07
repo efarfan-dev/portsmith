@@ -1,4 +1,4 @@
-"""Project the already approved GitHub run's job steps into local UI events."""
+"""the approved GitHub run's job steps -> local progress events."""
 
 from typing import Any, Optional
 import re
@@ -12,7 +12,7 @@ def _timestamp(value: Any) -> Any:
 
 
 def published_run(client: Any, run: dict, previous: Optional[dict] = None) -> Any:
-    """Read trustworthy job-step progress for the matching GitHub run attempt."""
+    """trustworthy step progress for the matching GitHub run attempt."""
     run_id = run.get("id")
     if (
         type(run_id) is not int
@@ -52,6 +52,6 @@ def published_run(client: Any, run: dict, previous: Optional[dict] = None) -> An
             if len(steps) >= 300:
                 break
     except (KeyError, TypeError, ValueError, AttributeError, OSError, TimeoutError, RuntimeError):
-        # A log read never changes the execution result or its retry policy.
+        # a log read never changes the result or its retry policy.
         steps = prior_steps
     return {**run, "workflow_steps": steps} if steps else run

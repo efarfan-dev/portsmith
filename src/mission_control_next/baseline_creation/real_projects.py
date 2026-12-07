@@ -1,24 +1,21 @@
-"""What a real repository needs before it can be planned like one of the examples.
+"""what a real repo needs before it can be planned like one of the examples.
 
-Six things, all decided from the saved files alone:
+six things, all from the saved files:
 
-* Hidden and settings files (`.github/`, `.gitignore`, `.clang-format`) are left out of what is
-  sent to the build machine, and listed, so they no longer stop the whole project. Data files
-  travel as they are, text or not: a test may read them.
-* A library's tests, declared through its own helper functions and switched on by its own option,
-  are read (see cmake_reading), its test program becomes the program that is built and run, and
-  the option is turned on for the build.
-* A test program the project builds but never lists in CTest is run as it is, when there is
-  exactly one and the project keeps its tests in files of their own.
-* A Conan recipe that asks for no packages only says how to publish the library. It is read as
-  data, never run, and left out of the build.
-* CMake's preset files hold saved settings that a person picks by name. Our build picks none, so
-  they are left out too.
-* A test in a build file that the project's own build never reads does not exist in that build. A
-  test behind a switch that needs an outside package is not built, because the switch stays off.
+* hidden and settings files (`.github/`, `.gitignore`, `.clang-format`) stay off the build machine
+  and get listed, so they don't stop the project. data files go as they are: a test may read them.
+* a library's tests, declared through its own helpers and switched on by its own option, are read
+  (cmake_reading); its test program is what's built and run, and the option is turned on.
+* a test program the project builds but never lists in CTest is run as is, when there's exactly
+  one and the tests live in their own files.
+* a Conan recipe that asks for no packages only says how to publish. read as data, never run,
+  left out of the build.
+* CMake preset files are saved settings you pick by name. our build picks none, so they're out too.
+* a test in a build file the project's build never reads doesn't exist in that build. a test behind
+  a switch that needs an outside package isn't built: the switch stays off.
 
-Each of these is written into the plan as a note. Anything that is not plain is left alone, and
-the plan stops and says what is missing.
+each one goes into the plan as a note. anything not plain is left alone, and the plan stops and
+says what's missing.
 """
 
 import ast
@@ -32,12 +29,12 @@ import mission_control_next.file_handling.policy as file_policy
 from mission_control_next.baseline_creation import cmake_reading
 from mission_control_next.github import wire
 
-PART = r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}"  # the same rule as wire.path
-TARGET = r"[A-Za-z_][A-Za-z0-9_.-]{0,79}"  # the same rule as wire.configuration has for a target
+PART = r"[A-Za-z0-9_][A-Za-z0-9_.+ -]{0,63}"  # same rule as wire.path
+TARGET = r"[A-Za-z_][A-Za-z0-9_.-]{0,79}"  # same rule wire.configuration has for a target
 BUILD_KINDS = ("source", "header", "module", "included_implementation", "build_file", "dependency_manifest")
 
 
-# Each reason a file stays behind, for one file and for several.
+# each reason a file stays behind, for one file and for several.
 MANY = {
     "hidden or settings file": ("hidden or settings file", "hidden or settings files"),
     "name the build machine does not accept": (
@@ -56,18 +53,17 @@ MANY = {
 PRESETS = ("CMakePresets.json", "CMakeUserPresets.json")
 RECIPE = "conanfile.py"
 RECIPE_BYTES = 65536
-# How a recipe asks for other packages, by any of the names Conan 1 and 2 give it.
+# how a recipe asks for other packages, by any name Conan 1 and 2 give it.
 ASKS = re.compile(r"(?:\w+_)?requires(?:_\w+)?|(?:\w+_)?requirements|__\w+")
-# Python's own ways to run text as code, or to reach a name without writing it.
+# Python's ways to run text as code, or reach a name without writing it.
 REACHES = frozenset("exec eval compile setattr getattr vars globals locals type open input".split())
 
 
 def asks_for_no_packages(raw: bytes) -> bool:
-    """True only when a Conan recipe, read as data and never run, plainly asks for no other package.
+    """true only when a Conan recipe, read as data, plainly asks for no other package.
 
-    It must be ordinary classes built on ConanFile and nothing else, must import only Conan and `os`,
-    and must not name any of Conan's ways to ask for a package, even inside text. A recipe that
-    reaches for anything that could add one while it runs is not plain, and the answer is False.
+    plain = ordinary classes on ConanFile and nothing else, imports only Conan and `os`, and names none
+    of Conan's ways to ask for a package, even in text. anything that could add one at run time -> False.
     """
     if len(raw) > RECIPE_BYTES:
         return False
@@ -105,9 +101,9 @@ def asks_for_no_packages(raw: bytes) -> bool:
 
 
 def stays_behind(name: str, raw: Optional[bytes] = None) -> Optional[str]:
-    """Why a file is not sent to the build machine, or None when it is sent.
+    """why a file isn't sent to the build machine, or None when it is.
 
-    A Conan recipe is decided by what is in it, so it only ever stays behind when `raw` is given.
+    a Conan recipe is judged by its content, so it only stays behind when `raw` is given.
     """
     parts = PurePosixPath(name).parts
     if parts[-1] == RECIPE and raw is not None and asks_for_no_packages(raw):
@@ -115,7 +111,7 @@ def stays_behind(name: str, raw: Optional[bytes] = None) -> Optional[str]:
     if any(part.startswith(".") for part in parts) or parts[-1] == "auth.json":
         return "hidden or settings file"
     if name in PRESETS:
-        return "saved CMake settings (presets)"  # only read when a build names one of them; ours never does
+        return "saved CMake settings (presets)"  # only read when a build names one; ours never does
     if file_policy.classify(name).get("kind") in BUILD_KINDS:
         return None  # a file the build may read is never dropped quietly; the build rules decide
     if len(name) > 180 or not all(re.fullmatch(PART, part) for part in parts):
@@ -124,9 +120,10 @@ def stays_behind(name: str, raw: Optional[bytes] = None) -> Optional[str]:
 
 
 def recipes_only_publish(files: dict[str, bytes]) -> bool:
-    """True when every Conan recipe asks for nothing, no package list sits beside them, and no build file uses Conan.
+    """true when every Conan recipe asks for nothing, no package list sits beside them, and no build file
+    uses Conan.
 
-    A recipe's own `test_package` folder tries out the published package; the project's build never enters it.
+    a recipe's own `test_package` folder tries the published package; the project build never goes there.
     """
     recipes = [name for name in files if PurePosixPath(name).name == RECIPE]
     if not recipes or any(PurePosixPath(n).name in wire.DEPENDENCY_MANIFESTS and n not in recipes for n in files):
@@ -142,7 +139,7 @@ def recipes_only_publish(files: dict[str, bytes]) -> bool:
 
 
 def leave_out(files: dict[str, bytes], mapping: dict[str, str]) -> list[dict[str, str]]:
-    """Remove the files that stay behind from both tables and say which, and why."""
+    """drop the files that stay behind from both tables, and say which and why."""
     left = []
     recipes = recipes_only_publish(files)
     for name in sorted(files):
@@ -155,7 +152,7 @@ def leave_out(files: dict[str, bytes], mapping: dict[str, str]) -> list[dict[str
 
 
 def left_out_note(left: list[dict[str, str]]) -> str:
-    """Explain which files the proposed build leaves out and what that omission means."""
+    """which files the build leaves out, and what that means."""
     groups: dict[str, list[str]] = {}
     for row in left:
         groups.setdefault(row["reason"], []).append(row["path"])
@@ -172,11 +169,11 @@ def left_out_note(left: list[dict[str, str]]) -> str:
 
 
 def _programs_not_built(reading: Any, named: list) -> dict[str, list[str]]:
-    """{program: [tests that run it]} for tests whose command is a plain program name the project does not build.
+    """{program: [tests that run it]} for tests whose command is a plain program the project doesn't build.
 
-    xml.c runs two of its tests under valgrind, which the build machines do not have; those two failed the
-    whole baseline until they were taken out. A path, a name still holding `${...}` and CMake's own
-    `$<...>` are not plain names: a script in the project travels with it, and the rest is not known here.
+    xml.c runs two tests under valgrind, which the build machines don't have; they failed the whole
+    baseline until taken out. a path, a name still holding `${...}` and CMake's `$<...>` aren't plain:
+    a script in the project travels with it, the rest isn't known here.
     """
     found: dict[str, list[str]] = {}
     for test in named:
@@ -188,7 +185,7 @@ def _programs_not_built(reading: Any, named: list) -> dict[str, list[str]]:
 
 
 def here_only(declarations: list, library: dict) -> list:
-    """The tests the plain inspection listed, without those the build files build only for another system."""
+    """tests the plain inspection listed, minus those built only for another system."""
     elsewhere, apart = set(library.get("elsewhere", [])), library.get("apart", [])
     if not elsewhere and not apart:
         return declarations
@@ -200,10 +197,10 @@ def here_only(declarations: list, library: dict) -> list:
 
 
 def _separate_projects(reading: Any) -> set[str]:
-    """Folders that a test builds as a project of its own (ctest --build-and-test <folder>) and that the project's
-    own build never reads: magic_enum's test/installed_module, whose own test was planned as a check on
-    3 December although nothing but that one test ever builds it. Read from the top folder and from the
-    test's own folder, since this reader does not follow CMAKE_CURRENT_SOURCE_DIR into a folder."""
+    """folders a test builds as their own project (ctest --build-and-test <folder>) that the project's
+    own build never reads, like magic_enum's test/installed_module. read from the top folder and the
+    test's own folder, since this reader doesn't follow CMAKE_CURRENT_SOURCE_DIR into a folder.
+    """
     folders = set()
     for test in reading.tests:
         arguments = test["arguments"]
@@ -221,10 +218,11 @@ def _separate_projects(reading: Any) -> set[str]:
 
 
 def _apart(reading: Any, declarations: list, places: dict[str, str]) -> list[dict]:
-    """Listed tests in build files that the project's own build never reads, such as a separate project that
-    tries out the installed library. Unless every build file this one brings in was read, only those in a
-    folder another test builds as a project of its own. A test that is also in the project's own build counts
-    as that one. `places` gives the saved name of each file."""
+    """listed tests in build files the project's build never reads, like a separate project that tries
+    the installed library. unless every build file this one brings in was read, only those in a folder
+    another test builds as its own project. a test also in the project's build counts as that one.
+    `places` gives each file's saved name.
+    """
     separate = {places.get(f + "/CMakeLists.txt", f + "/CMakeLists.txt") for f in _separate_projects(reading)}
     read = {places.get(name, name) for name in reading.included}
     ours = set(places.values()) if places else set(reading.files)
@@ -241,9 +239,10 @@ def _apart(reading: Any, declarations: list, places: dict[str, str]) -> list[dic
 
 
 def _behind_packages(reading: Any, named: list, outside: set[str]) -> dict[str, tuple[str, list[str]]]:
-    """{switch: (package, [its tests])} for tests that are only built with a switch that is off by default and
-    that needs an outside package. Empty when that would leave no test at all: then the package is what is
-    missing, and the plan says so."""
+    """{switch: (package, [its tests])} for tests only built with an off-by-default switch that needs an
+    outside package. empty when that would leave no test: then the package is what's missing, and the
+    plan says so.
+    """
     found: dict[str, tuple[str, list[str]]] = {}
     for package, conditions in reading.packages:
         switch = next((c for c in reversed(conditions) if reading.options.get(c) is False), None)
@@ -256,11 +255,11 @@ def _behind_packages(reading: Any, named: list, outside: set[str]) -> dict[str, 
 
 
 def _test_programs(reading: Any, named: list) -> list[str]:
-    """The programs the project builds that its tests run, when there are several: the one built under
-    the fewest conditions first, so the one kept for analysis is the likeliest to exist on every machine.
+    """the programs the project builds that its tests run, when there are several: fewest conditions
+    first, so the one kept for analysis is likeliest to exist on every machine.
 
-    A test that runs something the project does not build (CMake itself, a script) names no program
-    here; it still runs with the rest of the suite.
+    a test running something the project doesn't build (CMake, a script) names no program here; it
+    still runs with the suite.
     """
     order: list[str] = []
     for test in named:
@@ -272,23 +271,24 @@ def _test_programs(reading: Any, named: list) -> list[str]:
     return sorted(order, key=lambda name: (len(reading.executables[name]["conditions"]), order.index(name)))
 
 
-# A project's own switch for running its tests under valgrind (jansson's JANSSON_TEST_WITH_VALGRIND).
+# a project's own switch for running tests under valgrind (jansson's JANSSON_TEST_WITH_VALGRIND).
 VALGRIND = re.compile(r"[A-Za-z0-9_]*(?:VALGRIND|MEMCHECK)[A-Za-z0-9_]*")
 
 
 def valgrind_switch(reading: Any, conditions: list[str]) -> bool:
-    """True when a test is built only under the project's own valgrind switch, declared and off by default."""
+    """true when a test is only built under the project's own valgrind switch, declared and off by default."""
     return any(VALGRIND.fullmatch(c) and reading.options.get(c) is False for c in conditions)
 
 
-# What CMake's own names for the system say about a machine. Anything else in a condition is not decided here.
+# what CMake's own system names say about a machine. anything else in a condition isn't decided here.
 SYSTEMS = {"WIN32": ("windows",), "UNIX": ("linux", "macos"), "APPLE": ("macos",), "LINUX": ("linux",)}
 
 
 def built_for(conditions: list[str], system: Optional[str]) -> bool:
-    """False only when the build files plainly build this for another system: under `if(WIN32)` on Linux,
-    under its `else()` on Windows. A condition that is anything but one of CMake's names for the system,
-    alone or negated, is not decided, and the test counts as built."""
+    """false only when the build files plainly build this for another system: under `if(WIN32)` on Linux,
+    under its `else()` on Windows. any other condition, alone or negated, isn't decided, and the test
+    counts as built.
+    """
     for text in conditions:
         found = re.fullmatch(r"(?i:not)\s*\(?\s*([A-Z0-9]+)\s*\)?|([A-Z0-9]+)", text.strip())
         name = found and (found[1] or found[2])
@@ -297,14 +297,15 @@ def built_for(conditions: list[str], system: Optional[str]) -> bool:
     return True
 
 
-# The CMake generator the build helper uses on each system (github/wire.py): Ninja on Windows, Makefiles elsewhere.
+# the CMake generator the helper uses per system (wire.py): Ninja on Windows, Makefiles elsewhere.
 GENERATOR = re.compile(r"(NOT\s+)?(?:\$\{)?CMAKE_GENERATOR\}?\s+(STREQUAL|MATCHES)\s+([A-Za-z0-9|^$.()]{1,80})")
 
 
 def generator_built(conditions: list[str], system: Optional[str]) -> bool:
-    """False only when a condition is a plain `A AND B ...` and one part asks for a CMake generator the build
-    helper does not use on `system`. magic_enum builds two module tests only with Ninja; on Linux, where the
-    helper uses Makefiles, they were planned as checks that could never run."""
+    """false only when a condition is a plain `A AND B ...` and one part asks for a generator the helper
+    doesn't use on `system`. magic_enum builds two module tests only with Ninja; on Linux (Makefiles)
+    they were planned as checks that could never run.
+    """
     if not system:
         return True
     used = "Ninja" if system == "windows" else "Unix Makefiles"
@@ -328,12 +329,11 @@ TEST_WORDS = {"test", "tests", "unittest", "unittests"}
 
 
 def unlisted_test_program(reading: Any, literal_targets: list, test_files: set[str]) -> Optional[str]:
-    """The one test program a project builds without ever listing a test in CTest, or None when that is not plain.
+    """the one test program a project builds without listing any test in CTest, or None if not plain.
 
-    Its name must say it is a test, and it must be built from the files the project keeps its tests in. It must
-    be built under nothing but the project's own switches, so it is the same on both machines: `if(WIN32)`
-    is not a switch. Two such programs, or one
-    product beside it that is already the program being checked, is a choice for a person.
+    its name must say test, it must be built from the project's test files, and only under the
+    project's own switches, so it's the same on both machines (`if(WIN32)` isn't a switch). two such
+    programs, or one beside a product already being checked, is a person's call.
     """
     found = []
     for name, built in reading.executables.items():
@@ -355,7 +355,7 @@ def unlisted_test_program(reading: Any, literal_targets: list, test_files: set[s
 def _left_out_notes(
     reading: Any, here: list, never: list, under_valgrind: list, there: list, behind: dict, separate: list, apart: list
 ) -> list[str]:
-    """One sentence for each kind of test that is left out of the checks, in the order a plan lists them."""
+    """one sentence per kind of test left out, in the plan's order."""
     notes: list[str] = []
     if here:
         notes.append(
@@ -430,22 +430,23 @@ def _left_out_notes(
     return notes
 
 
-# What libFuzzer is told when it is to make up inputs and keep going: yyjson's test_fuzzer runs its fuzzer
-# with -dict=fuzzer.dict -max_total_time=300. On 3 December that was the one test the plan could name, and
-# the check ran out of time on the runner. Such a test is never the same twice, so it cannot be compared.
+# what libFuzzer gets told when it should make up inputs and keep going (yyjson's test_fuzzer runs
+# -dict=fuzzer.dict -max_total_time=300 and ran the runner out of time). never the same twice, so
+# it can't be compared.
 LIBFUZZER_OPTIONS = ("-max_total_time=", "-runs=", "-dict=", "-fork=", "-jobs=", "-workers=")
 
 
 def fuzzes(arguments: list) -> bool:
-    """Whether a test's arguments tell libFuzzer to make up inputs (a fuzzer run on fixed inputs alone does not)."""
+    """do the arguments tell libFuzzer to make up inputs? (fixed inputs alone don't.)"""
     return any(isinstance(a, str) and a.startswith(LIBFUZZER_OPTIONS) for a in arguments)
 
 
 def _either_way(reading: Any, named: list) -> dict[str, list[str]]:
-    """{switch: [tests]} for tests built only with one of the project's own switches on, when the project sets
-    that switch off and other tests are built only with it off. The switch stays as the project sets it:
-    argtable3's test_static is built in the else() of if(BUILD_SHARED_LIBS), and turning the switch on for
-    test_shared left it out of the build."""
+    """{switch: [tests]} for tests built only with a project switch on, when the project sets it off and
+    other tests are built only with it off. the switch stays as the project sets it: argtable3's
+    test_static is built in the else() of if(BUILD_SHARED_LIBS), and turning it on for test_shared
+    left test_static out.
+    """
     off = set()
     for test in named:
         for condition in test["conditions"]:
@@ -470,18 +471,17 @@ WHOLE_NAME = r"\$\{([A-Za-z0-9_]{1,80})\}"  # one `${NAME}` and nothing else
 
 
 def _copies_a_package_not_fetched(reading: Any, name: str, outside: set[str], unfetched: set[str]) -> bool:
-    """True when the project's build files give `name` one value only: the found-name of a package Portsmith
-    does not fetch, or of one part of it.
+    """true when the build files give `name` only one value: the found-name of a package we don't fetch,
+    or of one part of it.
 
-    jsoncpp writes `set(PYTHONINTERP_FOUND ${Python3_Interpreter_FOUND})` and then `if(PYTHONINTERP_FOUND)`
-    around two of its three tests. With Python3 not fetched, the name is never true and those tests are never
-    built. Every build file is read as text for this, not only the ones the build reaches: a `set` of the
-    name to anything else, anywhere, a `set` of a name put together from pieces, or any other command
-    handed the name, and the answer is no.
+    jsoncpp writes `set(PYTHONINTERP_FOUND ${Python3_Interpreter_FOUND})` then `if(PYTHONINTERP_FOUND)`
+    around two of its three tests. Python3 not fetched -> never true, those tests never built. every
+    build file is read as text for this, not just the ones the build reaches. any other `set` of the
+    name anywhere, a `set` of a name built from pieces, or any other command handed the name -> no.
 
-    `set(${out} ...)`, the way a function hands back a result, is let through: the name it sets had to be
-    handed to it, and a command handed this name is already a no. Not seen: a name put together piece by
-    piece inside one variable and then set through it. Such a test would be built and not compared.
+    `set(${out} ...)`, how a function hands back a result, is let through: its name had to be handed
+    in, and a command handed this name is already a no. not seen: a name built piece by piece in one
+    variable, then set through it. that test would be built and not compared.
     """
     if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,79}", name):
         return False
@@ -497,7 +497,7 @@ def _copies_a_package_not_fetched(reading: Any, name: str, outside: set[str], un
             if command == "find_package" and tokens:
                 asked_for.add(str(tokens[0]))
             if command == "set" and tokens and "$" in tokens[0] and not re.fullmatch(WHOLE_NAME, tokens[0]):
-                return False  # a name put together from pieces could be this one
+                return False  # a name built from pieces could be this one
             if command == "set" and tokens and tokens[0] == name:
                 values = [token for token in tokens[1:] if token != "PARENT_SCOPE"]
                 held = re.fullmatch(WHOLE_NAME, values[0]) if len(values) == 1 else None
@@ -509,17 +509,17 @@ def _copies_a_package_not_fetched(reading: Any, name: str, outside: set[str], un
                     return False
                 copies += 1
             elif command not in READS_A_NAME and name in tokens:
-                return False  # option(), list(), unset(), a function of the project's: each may change it
-    # The found-name of a package that is found some other way is that package's to set.
+                return False  # option(), list(), unset(), a project function: any of them may change it
+    # the found-name of a package found some other way is that package's to set.
     found_otherwise = any(name in (package + "_FOUND", package.upper() + "_FOUND") for package in asked_for - outside)
     return copies > 0 and not found_otherwise
 
 
 def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[str], list[str]]:
-    """Tests built only when a package Portsmith does not fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`;
-    jsoncpp's two tests behind a name it copies from Python3's found-name),
-    and tests built only with a switch whose default the project works out under conditions planning cannot
-    settle (fmt's module-test, `if (FMT_MODULE)`, whose default follows FMT_USE_MODULES)."""
+    """tests built only when a package we don't fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`;
+    jsoncpp's two tests behind a name copied from Python3's found-name), and tests behind a switch whose
+    default depends on things planning can't settle (fmt's module-test, `if (FMT_MODULE)`).
+    """
     unfetched = {package.upper() + "_FOUND" for package in outside} | {package + "_FOUND" for package in outside}
     never, maybe = [], []
     for test in named:
@@ -545,7 +545,7 @@ def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[
 def _set_aside_notes(
     packaging: list, fuzzing: list, generated: list, either: dict, never_found: list, maybe: list
 ) -> list:
-    """One sentence for the tests set aside because they are not the kind that can be compared."""
+    """one sentence for tests set aside because they can't be compared."""
     notes = []
     if packaging:
         notes.append(
@@ -630,18 +630,18 @@ def library_tests(
     places: Optional[dict[str, str]] = None,
     outside: Optional[set[str]] = None,
 ) -> dict:
-    """What reading the build files adds to a plan. Empty when it adds nothing.
+    """what reading the build files adds to a plan. empty when nothing.
 
-    elsewhere:    tests the build files do not build for `system`, or for `target_system` when it is given:
-                  a test one of the two machines does not have cannot be compared, so it is not a check.
-                  A test that is only built with a switch that needs an outside package is here too.
-    apart:        build files with tests that the project's own build never reads.
-    declarations: tests found by following helper functions that the plain inspection did not list.
-    options:      the project's own switches to turn on so those tests are built.
-    program:      the test program, when the project has no single literal executable.
-    test_program: its name, when the build files show it is built only together with the tests.
-    test_run:     a test program the project builds and never lists in CTest, run as it is.
-    notes:        one sentence for each of the above, for the person reviewing the plan.
+    elsewhere:    tests not built for `system`, or for `target_system` when given: a test one machine
+                  doesn't have can't be compared, so it's no check. tests behind a switch that needs
+                  an outside package too.
+    apart:        build files with tests the project's build never reads.
+    declarations: tests found by following helper functions, missed by the plain inspection.
+    options:      project switches to turn on so those tests get built.
+    program:      the test program, when there's no single literal program.
+    test_program: its name, when the build files show it's only built with the tests.
+    test_run:     a test program built but never listed in CTest, run as is.
+    notes:        one sentence per item above, for whoever reviews the plan.
     """
     try:
         reading = cmake_reading.read(files, {name for name in (system, target_system) if name})
@@ -660,29 +660,28 @@ def library_tests(
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and not built_for(t["conditions"], system)
     ]
-    # Built for this system and not for the one the check is against: mio's Windows tests, checked against Linux.
+    # built for this system, not the one we check against: mio's Windows tests, checked against Linux.
     there = [
         name
         for t in named
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here and target_system and not built_for(t["conditions"], target_system)
     ]
-    # Tests that exist only when the project's own valgrind switch is on, which it is not by default.
-    # jansson's memcheck__ tests ran its tests under valgrind, which the build machines do not have, and
-    # turning the switch on to build them made half its first ten checks fail before anything was compared.
+    # tests that exist only with the project's valgrind switch on (off by default). jansson's memcheck__
+    # tests: the build machines have no valgrind, and turning it on failed half the first ten checks.
     under_valgrind = [
         name
         for t in named
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here + there and valgrind_switch(reading, t["conditions"])
     ]
-    # Declared only in a branch that never runs with the build machines' compilers: optional-lite's
-    # `else()` for a compiler with no standard-version flags. The text of the build files still lists them.
+    # declared only in a branch that never runs with the build machines' compilers: optional-lite's
+    # `else()` for a compiler with no standard-version flags. the text still lists them.
     declared = {cmake_reading.test_name(t["arguments"]) for t in reading.tests}
     never = sorted({name for name in reading.never_built if name not in declared})
-    # A test that configures and builds a separate CMake project (ctest --build-and-test), such as fmt's
-    # find-package-test: it checks how the project is packaged, not what its code computes, and it takes
-    # settings from the project's own CI. On 2 December fmt's four such tests failed before anything ran.
+    # a test that configures and builds a separate CMake project (ctest --build-and-test), like fmt's
+    # find-package-test: it checks packaging, not what the code computes, and takes settings from the
+    # project's own CI.
     packaging = [
         name
         for t in named
@@ -695,7 +694,7 @@ def library_tests(
         for name in [cmake_reading.test_name(t["arguments"])]
         if name and name not in here + there + under_valgrind + never + packaging and fuzzes(t["arguments"])
     ]
-    # Built only with a CMake generator one of the two build machines does not use: magic_enum's module tests.
+    # built only with a generator one of the two machines doesn't use: magic_enum's module tests.
     generated = [
         name
         for t in named
@@ -765,7 +764,7 @@ def library_tests(
             "input, and has to finish without an error." % unlisted
         )
     built = reading.executables.get(program) if program else None
-    # A project with one named product keeps that product, even when its tests run another program.
+    # a project with one named product keeps it, even when its tests run another program.
     selected = chosen_target or unlisted or (literal_targets[0] if len(literal_targets) == 1 else program)
     if isinstance(selected, str) and (selected_build := reading.executables.get(selected)):
         output = cmake_reading.runtime_executable(selected, selected_build)
@@ -790,8 +789,8 @@ def library_tests(
                 "The project's tests run through its test program, %s; that is what is checked." % program
             )
     if program and built and (several or set(built["conditions"]) & set(conditions)):
-        # Built only when the tests are, or one of several programs the tests run: a test runner,
-        # not the project's product, so it is checked through the tests and not with made-up inputs.
+        # built only with the tests, or one of several programs the tests run: a test runner, not the
+        # product, so it's checked through the tests, not with made-up inputs.
         result["test_program"] = program
     if built:
         conditions += built["conditions"]
@@ -807,4 +806,4 @@ def library_tests(
             "Some tests sit behind a condition that a switch cannot meet (%s); they may not be built."
             % "; ".join(sorted(set(unread))[:3])
         )
-    return result if len(result) > 1 or result["notes"] else {}  # "notes" alone, and empty, adds nothing
+    return result if len(result) > 1 or result["notes"] else {}  # "notes" alone and empty adds nothing

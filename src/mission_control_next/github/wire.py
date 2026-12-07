@@ -1,7 +1,7 @@
-"""Data-only, reusable Clang execution contract. Uploaded code runs on GitHub only.
+"""the data-only Clang run contract. uploaded code runs on GitHub only.
 
-Legacy fixture readers remain separate so historical evidence keeps its original
-meaning. This profile admits bounded source/configuration, never fixture names.
+old fixture readers stay apart so old evidence keeps its meaning. this profile takes bounded
+source and config, never fixture names.
 """
 
 import base64
@@ -18,7 +18,7 @@ from mission_control_next.github.data import identity
 from mission_control_next.github.data import manifest
 
 PROFILE = "project-execution-ci-v1"
-REPOSITORY = None  # No normal-user destination default. Historical requests retain theirs.
+REPOSITORY = None  # no default destination for normal users. old requests keep theirs.
 WORKFLOW = ".github/workflows/byteorder-repaired-build.yml"
 PREFIX = "reviewed project execution "
 WORKSPACE = "/tmp/mission-control-project"
@@ -51,8 +51,8 @@ TRIPLES = {
     "windows-x64": "x86_64-pc-windows-msvc",
     "windows-arm64": "aarch64-pc-windows-msvc",
 }
-# A platform that has no machine of its own at GitHub is built, and its tests are run, on another one (v31):
-# 32-bit x86 Linux on the 64-bit x86 Linux machine, which runs a 32-bit program as it is.
+# a platform with no GitHub machine of its own is built and tested on another one (v31):
+# 32-bit x86 Linux on the 64-bit x86 Linux machine, which runs 32-bit programs as is.
 BUILT_ON = {"linux-x86": "linux-x64"}
 _UP_TO_V17 = dict(
     job_minutes=60,
@@ -65,8 +65,8 @@ _UP_TO_V17 = dict(
     retries=0,
 )
 _V18 = dict(_UP_TO_V17, include_dirs=20)
-# A project of real size: up to 4000 files, 2 MiB a file, 16 MiB in all. A result holds the source
-# twice, in its report and as files, so 16 MiB of source is about 38 MiB before anything is built.
+# real-size projects: up to 4000 files, 2 MiB a file, 16 MiB in all. a result holds the source twice
+# (report + files), so 16 MiB of source is about 38 MiB before any build.
 _V19 = dict(
     _V18,
     source_bytes=16 * 1048576,
@@ -76,79 +76,69 @@ _V19 = dict(
     artifact_files=8192,
     tests=25,
 )
-# v23 keeps what a passing test prints up to 64 KiB, where CTest by itself keeps 1,024 bytes, and its record
-# of one test run up to 2 MiB. What CTest cut off was never compared: on 3 December that was what 16 of fmt's
-# 23 tests printed, and 5 of cJSON's 22.
+# v23 keeps a passing test's output up to 64 KiB (CTest alone keeps 1,024 bytes), and one test run's
+# record up to 2 MiB. what CTest cut off was never compared.
 _V23 = dict(_V19, passed_output_bytes=65536, junit_bytes=2 * 1048576)
-# v24 runs each check of the original a second time, after all of them. What a test prints differently on the
-# same machine (a measured time, a random seed, an address) is then known, and is not taken for a difference
-# between the two machines. The second run decides nothing else: whether a check passed is its first run.
+# v24 runs each original check a second time, after all of them. what a test prints differently on
+# the same machine (a time, a seed, an address) is then known and not taken for a machine difference.
+# the second run decides nothing else: pass or fail is the first run.
 _V24 = dict(_V23, original_test_runs=2)
-# v25 can build a Windows CMake project with Microsoft's own compiler, when a person chooses that for a check.
-# The Clang used on Windows, clang-cl, calls itself Clang, so a project that adds -Wall for Clang gets every
-# warning there is: cJSON's -Werror then stopped its build, and argh's build printed more than a log holds.
-# The people who build those projects on Windows use Microsoft's compiler and never meet this.
+# v25 can build a Windows CMake project with Microsoft's compiler, when someone picks it for a check.
+# clang-cl calls itself Clang, so a project that adds -Wall for Clang gets every warning there is
+# (cJSON's -Werror stopped its build). people who build those on Windows use Microsoft's compiler.
 _V25 = dict(_V24, windows_compilers=2)
-# v26 can run a Windows check with the build's own library folders on its path, when a person chooses that
-# for a check. On Linux a build writes into each program where its libraries are; on Windows nothing does. On
-# 4 December 2026 three of cJSON's 22 tests could not start on Windows (exit code 0xC0000135): they use a DLL
-# of cJSON's own that the build had put in another folder. At most this many folders are added.
+# v26 can run a Windows check with the build's own library folders on its path, when picked.
+# Linux builds write library paths into each program; Windows doesn't, so tests using the project's
+# own DLL couldn't start (0xC0000135). at most this many folders.
 _V26 = dict(_V25, windows_library_folders=32)
-# v28 reads the CMake the build helper installs as one place. A project may start a test with CMake itself
-# (`add_test(NAME x COMMAND ${CMAKE_COMMAND} -P check.cmake)`), and CTest then lists the full name of our
-# CMake, which is in another folder on each system. On 5 December 2026 all six of cxxopts' tests passed on
-# Windows and printed the same, and the check still stopped: two of them are started this way. That folder is
-# ours, as the build folder is. It is read as this many places.
+# v28 reads the CMake the helper installs as one place. a project can start a test with CMake itself
+# (`add_test(NAME x COMMAND ${CMAKE_COMMAND} -P check.cmake)`), and CTest then lists our CMake's full
+# path, which differs per system. that folder is ours, like the build folder. read as this many places.
 _V28 = dict(_V26, helper_cmake_places=1)
-# v29 knows the build helper's folder on a Mac by both of its names. The helper works in
-# /private/tmp/mission-control-project there. /tmp is a link to /private/tmp on every Mac, and CMake and
-# CTest name the folder by the link: /tmp/mission-control-project. On 5 December 2026 libhydrogen, the first
-# library checked to a Mac, built, passed its test and printed the same, and the check stopped: the Mac's
-# list of tests named a program in /tmp/mission-control-project, which was not read as our folder. No
-# library with CTest tests could finish a check to a Mac. The folder has this many names there.
+# v29 knows the helper's Mac folder by both names. the helper works in /private/tmp/mission-control-project;
+# /tmp links to /private/tmp on every Mac, and CMake and CTest use the link name. before this no CTest
+# library could finish a check to a Mac. the folder has this many names there.
 _V29 = dict(_V28, mac_folder_names=2)
-# v30 can put valgrind on a Linux build machine, when a person chooses that for a check. Some projects run
-# part of their tests under valgrind: xml.c runs two of its six that way. GitHub's Linux machines do not have
-# it, CTest could not start those tests, and the check stopped at its original run (5 December 2026). It is
-# installed from Ubuntu's own packages, by two commands the plan shows. This many tools can be asked for.
+# v30 can put valgrind on a Linux build machine, when picked. some projects run tests under it
+# (xml.c runs two of six that way) and GitHub's Linux machines don't have it. installed from Ubuntu's
+# own packages by two commands the plan shows. this many tools can be asked for.
 _V30 = dict(_V29, linux_tools=1)
-# The one tool there is, and how a Linux build machine gets it.
+# the one tool, and how a Linux build machine gets it.
 LINUX_TOOLS = {
     "valgrind": [
         ["sudo", "apt-get", "update"],
         ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "valgrind"],
     ]
 }
-# v31 can build and test for 32-bit x86 Linux. Code that keeps a pointer in an `int`, or counts on `long`
-# having 64 bits, works on every 64-bit machine and breaks on a 32-bit one, and until now no check could run
-# there. GitHub has no 32-bit machine. Its 64-bit x86 Linux machine runs a 32-bit program as it is, and
-# Ubuntu's Clang there has the 32-bit sanitizer library; what is missing is the 32-bit C and C++ libraries,
-# which two commands the plan shows install from Ubuntu's own packages. This many 32-bit platforms.
+# v31 can build and test for 32-bit x86 Linux. code that keeps a pointer in an `int` or counts on a
+# 64-bit `long` breaks there. GitHub has no 32-bit machine, but its 64-bit x86 Linux one runs 32-bit
+# programs as is, and its Clang has the 32-bit sanitizer library. the 32-bit C and C++ libraries come
+# from Ubuntu's packages by two commands the plan shows. this many 32-bit platforms.
 LIMITS = dict(_V30, linux_32_bit=1)
-# What the 64-bit Linux machine needs before it can build a 32-bit program, and how it gets it.
+# what the 64-bit Linux machine needs before it can build 32-bit, and how it gets it.
 LINUX_32_BIT = (
     ["sudo", "apt-get", "update"],
     ["sudo", "apt-get", "install", "-y", "--no-install-recommends", "gcc-multilib", "g++-multilib"],
 )
-# The most a record of one test run may hold, for every reader of one in the app. A record made by a
-# helper before v23 is never larger than 256 KiB, so it is read exactly as it was.
+# most a test run record may hold, for every reader in the app. records from helpers before v23
+# are never over 256 KiB, so they read the same.
 JUNIT_BYTES = LIMITS["junit_bytes"]
-# The limits a check's page shows. They are the same eight for every release of the helper.
+# the limits a check's page shows: the same eight for every helper release.
 SHOWN_LIMITS = tuple(_UP_TO_V17)
 SOURCE_FILES = LIMITS["source_files"]
 SOURCE_FILE_BYTES = LIMITS["source_file_bytes"]
-# GitHub's manual-dispatch message holds about 60 KiB. A reviewed request that fits travels in
-# it; a larger one is uploaded to the build repository first and fetched by its fingerprint
-# (github/jobs.py: GitHub.dispatch; worker: tools/ci/project_execution.py: reviewed_request).
-# C/C++ files a build may name, and how long their list may be as one command argument.
+# the dispatch message holds about 60 KiB. a request that fits rides in it; a bigger one is uploaded
+# to the build repo first and fetched by fingerprint (jobs.py: GitHub.dispatch; worker:
+# tools/ci/project_execution.py: reviewed_request). C/C++ files a build may name, and how long
+# their list may be as one argument.
 SOURCE_UNITS = 256
 SOURCE_UNITS_TEXT = 20000
 INLINE_REQUEST = 60000
 REFERENCE_BYTES = 24 * 1048576
 REQUEST_BYTES = 32 * 1048576
-# App side only (the worker's own copy has no need of it): limits of earlier reviewed workers.
-# A request reviewed for one of those workers keeps its limits. It runs at that worker's immutable
-# tag, which enforces them, so the app must go on recognising such requests after the limits rise.
+# app side only (the worker's copy doesn't need it): limits of older reviewed workers.
+# a request reviewed for one keeps its limits; it runs at that worker's fixed tag, which enforces
+# them, so the app must still recognize such requests after limits go up.
 _UP_TO_V11 = dict(
     job_minutes=60,
     build_seconds=180,
@@ -159,23 +149,22 @@ _UP_TO_V11 = dict(
     artifact_bytes=32 * 1048576,
     retries=0,
 )
-# Workers v12 and v13 already took projects of real size, but cut any command off once it had
-# printed 16 KiB. A verbose build of a few dozen files prints more than that.
+# v12 and v13 took real-size projects but cut any command off at 16 KiB of output.
+# a verbose build of a few dozen files prints more than that.
 _UP_TO_V13 = dict(_UP_TO_V11, build_seconds=900, check_seconds=300, source_bytes=4 * 1048576)
-# Up to v17 the commands were different too, not only the limits. v18 and v18b build and test exactly as
-# v19 does, so a request made for them keeps its smaller limits and today's commands.
+# up to v17 the commands differed too, not just limits. v18 and v18b build and test exactly like
+# v19, so their requests keep the smaller limits and today's commands.
 _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=15), _UP_TO_V13, _UP_TO_V17)
-# v19 to v22 build and test as v23 does, but for one argument: they let CTest keep 1,024 bytes of what a
-# passing test prints. A request made for one of them keeps its limits and that command (`whole_output`).
-# v23 ran each check of the original once: a request made for it keeps its limits and has no second runs.
-# v24 builds and tests as v25 does, and knows one compiler on Windows: a request made for it names no other.
-# v25 builds and tests as v26 does, and leaves the path of a Windows check as it finds it.
-# v26 has every limit and command v27 has. It reads CTest's results in the machine's own encoding, and its
-# LLVM step stops at a file the project's build did not compile; a request made for it is read as before.
-# v26 and v27 build and test as v28 does, and compare the CMake they install by its full name on each machine.
-# v28 builds and tests as v29 does, and knows its folder on a Mac by one name only.
-# v29 builds and tests as v30 does, and cannot put a tool on a Linux build machine.
-# v30 builds and tests as v31 does, and cannot build for 32-bit Linux.
+# v19-v22 build and test like v23 except CTest keeps 1,024 bytes of passing output (`whole_output`).
+# v23 ran each original check once: no second runs.
+# v24 builds like v25, one compiler on Windows: names no other.
+# v25 builds like v26, leaves a Windows check's path alone.
+# v26 has v27's limits and commands; reads CTest results in the machine's encoding, and its LLVM step
+# stops at a file the build didn't compile. read as before.
+# v26 and v27 build like v28, and compare the CMake they install by full name per machine.
+# v28 builds like v29, knows its Mac folder by one name.
+# v29 builds like v30, can't put a tool on a Linux machine.
+# v30 builds like v31, can't build 32-bit Linux.
 EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29, _V30)
 PHASES = {
     "original": "baseline",
@@ -185,15 +174,15 @@ PHASES = {
     "target-check": "target tests",
 }
 WORKER_RELEASE = "native-linux-32-bit-v31"
-# One CMake on every runner, installed by the build helper from Kitware's published build and
-# checked by its fingerprint (worker_template/.github/workflows/). 3.31 is the last series that
-# still configures projects written for CMake older than 3.5 (CMake 4.0 refuses them), so an old
-# project's own policy settings stay as it wrote them. The worker refuses to build with any other.
+# one CMake on every runner, installed by the helper from Kitware's build and checked by fingerprint
+# (worker_template/.github/workflows/). 3.31 is the last series that still configures projects
+# written for CMake < 3.5 (4.0 refuses them), so old projects keep their own policy settings.
+# the worker builds with no other.
 CMAKE_VERSION = "3.31.10"
 SOURCE = {".c", ".cc", ".cpp", ".cxx"}
 HEADERS = {".h", ".hh", ".hpp", ".hxx"}
-# Files that are read as text here or by the build tools: these must be UTF-8. Anything else is the
-# project's data (an image, a binary test input) and travels as the bytes it is.
+# files read as text here or by the build tools: must be UTF-8. anything else is the project's data
+# (an image, a binary test input) and travels as raw bytes.
 TEXT_SUFFIXES = SOURCE | HEADERS | {".cmake", ".mk", ".inc", ".inl", ".ipp", ".tpp", ".ixx", ".cppm"}
 TEXT_NAMES = {
     "CMakeLists.txt",
@@ -266,7 +255,7 @@ def platform_id(value):
 
 
 def built_on(platform):
-    """The machine a platform is built and tested on: itself, but for one built on another's machine (v31)."""
+    """the machine a platform builds and tests on: itself, unless it's built on another's (v31)."""
     key = platform_id(platform)
     return PLATFORMS[BUILT_ON.get(key, key)]
 
@@ -281,9 +270,9 @@ _PACKAGE_NAME = re.compile(r"[A-Za-z0-9_.+-]+")
 
 
 def _cmake_declarations(text, wanted=("find_package", "project", "add_library")):
-    """Read literal commands as data, including arguments across lines and past comments.
+    """read literal commands as data, including arguments over several lines and past comments.
 
-    With `wanted` None, every command is read, with or without arguments.
+    `wanted` None -> read every command, with or without arguments.
     """
     position, depth, command = 0, 0, ""
     while token := _CMAKE_TOKENS.search(text, position):
@@ -322,25 +311,23 @@ def _cmake_declarations(text, wanted=("find_package", "project", "add_library"))
 
 
 _OFF = ("OFF", "NO", "FALSE", "0")
-# Commands that only read a switch. Anything else that names one might set it, so it is not known to be off.
+# commands that only read a switch. anything else naming one might set it, so it's not known off.
 _ONLY_READ = ("if", "elseif", "else", "endif", "add_feature_info", "mark_as_advanced", "message")
-# Set only by CMake's Xcode generator. The build machines use Ninja or Unix Makefiles, so it is never set (v22):
+# set only by CMake's Xcode generator. the build machines use Ninja or Makefiles, so never set (v22):
 # yyjson asks for XCTest, REQUIRED, under if(XCODE) inside its tests switch.
 _GENERATOR_ONLY = ("XCODE",)
 GENERATOR_ONLY = _GENERATOR_ONLY  # app side only: planning words a package these keep off differently
 
 
 def _cmake_switches_off(texts, options):
-    """The switches that stay off, as {(where it is known, its name)}: "" for every file, or one file.
+    """switches that stay off, as {(where it's known, name)}: "" = every file, or one file.
 
-    A switch is off when the project declares it with option(), off by default, the reviewed options do
-    not turn it on, and no other command in any build file names it. One declared with
-    cmake_dependent_option() must be off both when its condition holds and when it does not. A name
-    still holding ${...} can mean different things in different files, so it is only known in the
-    file that declares it. A name built with ${...} somewhere else could be any name that starts and
-    ends the same way. XCODE is off by the same rule, as if declared off in every file. This only
-    decides what is worth trying: the configure step also tells CMake
-    not to look for these packages, and then a required one stops it with an error.
+    off = declared with option(), off by default, not turned on by the reviewed options, and named by
+    no other command in any build file. a cmake_dependent_option() must be off whether its condition
+    holds or not. a name still holding ${...} can differ per file, so it's only known in the file that
+    declares it. a name built with ${...} elsewhere could be any name with the same start and end.
+    XCODE is off by the same rule. this only decides what's worth trying: configure also tells CMake
+    not to look for these packages, so a required one stops it with an error.
     """
     declared, named, built = {}, set(), set()
     for file, text in texts.items():
@@ -357,9 +344,9 @@ def _cmake_switches_off(texts, options):
             if off is not None:
                 declared.setdefault(args[0], []).append((file, off))
             for argument in used:
-                # Also a name inside a longer argument, such as -DSWITCH=ON or "SWITCH;OTHER".
+                # a name inside a longer argument counts too, like -DSWITCH=ON or "SWITCH;OTHER".
                 argument = argument.replace("-D", " ")
-                # ${NAME} reads NAME's value and can never set NAME: magic_enum passes its switch on as
+                # ${NAME} reads NAME and can never set it: magic_enum passes its switch on as
                 # "-DMAGIC_ENUM_EXPECT_FMT=${MAGIC_ENUM_MODULE_WITH_FMT}" (v21).
                 named.update(
                     re.findall(r"[A-Za-z_][A-Za-z0-9_]*", re.sub(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}", " ", argument))
@@ -372,7 +359,7 @@ def _cmake_switches_off(texts, options):
     turned_on = {option.partition("=")[0] for option in options if not option.endswith("=OFF")}
     unfinished = sum("${" in name for name in declared)
     if len(declared) * len(built) + unfinished * (len(declared) + len(named) + len(turned_on)) > 1000000:
-        return set()  # far more than anyone writes, and comparing them all would be very slow
+        return set()  # way more than anyone writes, and comparing them all would be slow
     result = set()
     for name, rows in declared.items():
         if name in named or name in turned_on or not all(off for _, off in rows):
@@ -385,7 +372,7 @@ def _cmake_switches_off(texts, options):
         elif not any(name.startswith(start) and name.endswith(end) for start, end in built):
             result.add(("", name))
     for name in _GENERATOR_ONLY:
-        # Off by the same rule as a switch, unless the project declares, sets or builds a name like it.
+        # off by the same rule as a switch, unless the project declares, sets or builds a name like it.
         if name not in declared and name not in named and name not in turned_on:
             if not any(name.startswith(start) and name.endswith(end) for start, end in built):
                 result.add(("", name))
@@ -393,8 +380,8 @@ def _cmake_switches_off(texts, options):
 
 
 def _cmake_package_calls(file, text, off):
-    """Every find_package call in a file: its arguments, its text, and the switch that keeps it from running."""
-    blocks = [None]  # for each open if(), the outermost switch that is off, counting those around it
+    """every find_package call in a file: arguments, text, and the switch that keeps it from running."""
+    blocks = [None]  # per open if(), the outermost off switch, counting those around it
     for command, args, tail in _cmake_declarations(text, None):
         if command == "if":
             name = args[0] if len(args) == 1 else None
@@ -407,13 +394,13 @@ def _cmake_package_calls(file, text, off):
             yield args, tail, blocks[-1]
 
 
-# Commands that bring in build files some other way than a written-out add_subdirectory(). With any of them,
-# which build files are read is not known, and no folder is kept off.
+# commands that bring in build files other than a written-out add_subdirectory(). with any of
+# them we don't know which files are read, so no folder is kept off.
 _BRINGS_IN = ("subdirs", "cmake_language", "fetchcontent_makeavailable", "fetchcontent_populate", "externalproject_add")
 
 
 def _cmake_build_file(parent, written):
-    """The CMakeLists.txt that add_subdirectory(written) names from the build file `parent`, or None."""
+    """the CMakeLists.txt that add_subdirectory(written) names from `parent`, or None."""
     if not written or written.startswith("/") or ":" in written or "$" in written or "\\" in written:
         return None
     parts = list(PurePosixPath(parent).parent.parts)
@@ -428,14 +415,13 @@ def _cmake_build_file(parent, written):
 
 
 def _cmake_files_kept_off(texts, off):
-    """The build files that only a switch that is off brings in, as {file: switch}.
+    """build files only an off switch brings in, as {file: switch}.
 
-    CMake reads a folder's CMakeLists.txt only when an add_subdirectory() names that folder. A file whose every
-    such call is inside an if() for a switch that is off, or in a file that is itself kept off, is never read,
-    and nor is anything it asks for. This is only known when every add_subdirectory() writes its folder out,
-    none sits in a function() or macro() or a .cmake file, and nothing brings in build files another way;
-    otherwise nothing is kept off. As with packages behind a switch, CMake is also told not to look for those
-    packages, so a wrong answer here stops the build with an error.
+    CMake reads a folder's CMakeLists.txt only when an add_subdirectory() names it. a file whose every
+    such call sits inside an if() for an off switch, or in a file that's itself kept off, is never read,
+    nor anything it asks for. only known when every add_subdirectory() writes its folder out, none is
+    in a function(), macro() or .cmake file, and nothing brings files in another way; else nothing is
+    kept off. CMake is told not to look for those packages too, so a wrong answer stops the build.
     """
     children = {}  # parent file -> [(child file, switch or None)]
     for file, text in texts.items():
@@ -478,7 +464,7 @@ def _cmake_files_kept_off(texts, off):
 
 
 def _cmake_packages(files, *, earlier=False, options=()):
-    """List outside packages, whether the helper must leave their resolution to review, and those a switch keeps off."""
+    """outside packages, whether the helper must leave them to review, and those a switch keeps off."""
     root = files.get("CMakeLists.txt", b"").decode()
     if earlier:
         own = {
@@ -517,7 +503,7 @@ def _cmake_packages(files, *, earlier=False, options=()):
 
     required = any(needed for package, needed in packages if outside(package))
     if required and not earlier:
-        # Only a project that would stop here is read again, for switches that keep those packages off.
+        # only a project that would stop here gets read again for switches that keep those packages off.
         off = _cmake_switches_off(texts, options)
         folders = _cmake_files_kept_off(texts, off) if off else {}
         calls = (
@@ -543,7 +529,7 @@ DEPENDENCY_MANIFESTS = ("conanfile.txt", "conanfile.py", "conan.lock", "vcpkg.js
 
 
 def dependency_metadata(files, manager=None, *, earlier=False, options=()):
-    """Inspect declarations as data; no install, Python recipe import or lookup."""
+    """read declarations as data; no install, no recipe import, no lookup."""
     original_files = files
     if manager == "conan":
         files = {n: v for n, v in files.items() if n not in ("vcpkg.json", "vcpkg-configuration.json")}
@@ -749,7 +735,7 @@ def configuration(files, value, *, earlier=False):
         == {"system", "target", "executable", "sources", "include_dirs", "c_standard", "cxx_standard", "definitions"},
         "Unknown build configuration fields.",
     )
-    # A project's own ON/OFF switches, such as the one that builds its tests. Never a command option.
+    # a project's own ON/OFF switches, like the one that builds its tests. never a command option.
     require(
         "options" not in b
         or (
@@ -836,8 +822,8 @@ def configuration(files, value, *, earlier=False):
             and metadata["pinned"],
             "vcpkg execution requires its exact existing builtin-baseline commit and root CMake.",
         )
-    # Microsoft's own compiler for the Windows build (helper v25). It has no undefined-behaviour sanitizer and
-    # writes no LLVM, and a test harness is compiled by Clang, so it is for a plain CMake project only.
+    # Microsoft's compiler for the Windows build (v25). no UB sanitizer, no LLVM output, and a test
+    # harness is built by Clang, so plain CMake projects only.
     require(
         "compiler" not in b
         or (
@@ -850,14 +836,14 @@ def configuration(files, value, *, earlier=False):
         "Microsoft's compiler can be chosen only for a CMake project that gets no libraries through Conan or "
         "vcpkg and has no test harness or build mode of ours.",
     )
-    # A Windows check with the build's own library folders on its path (helper v26). Only the build's: the one
-    # value there is names the build folder, and a CMake build is the only kind that makes such libraries here.
+    # a Windows check with the build's own library folders on its path (v26). only the build's: the one
+    # value names the build folder, and only a CMake build makes such libraries here.
     require(
         "library_path" not in b or (b["library_path"] == "build" and b["system"] == "cmake"),
         "Only the build's own library folders can be put on the path of a Windows check, for a CMake project.",
     )
-    # A tool the project's own tests are started with, put on a Linux build machine (helper v30). Only
-    # valgrind, and only for a CMake project: its tests are CTest's, which is where such a test is found.
+    # a tool the project's tests start with, put on a Linux build machine (v30). only valgrind, only
+    # for CMake projects: their tests are CTest's, where such a test lives.
     require(
         "tools" not in b or (b["tools"] == ["valgrind"] and b["system"] == "cmake"),
         "Only valgrind can be put on a Linux build machine, for a CMake project.",
@@ -983,8 +969,8 @@ def executable_name(name, platform):
 
 
 def conan_profile(platform, config, clang_major):
-    """Native compiler/CRT identity; Windows LLVM uses MSVC, never libstdc++."""
-    platform_id(platform)  # refuses a platform Portsmith does not support
+    """native compiler and C runtime identity; Windows LLVM uses MSVC, never libstdc++."""
+    platform_id(platform)  # refuses a platform we don't support
     values = dict(
         os="Windows" if platform["os"] == "windows" else "Macos" if platform["os"] == "macos" else "Linux",
         arch="armv8" if platform["cpu"] == "arm64" else "x86_64",
@@ -1005,26 +991,25 @@ def conan_profile(platform, config, clang_major):
 
 
 def cmake_driver(config, platform):
-    """The Clang driver a CMake project is configured with on this platform.
+    """the Clang driver a CMake project is configured with here.
 
-    On Windows that is clang-cl, Clang's Microsoft-compatible driver. CMake then sets MSVC, and the
-    project takes the settings its own Windows users get (cwalk, for one, defines
-    _CRT_SECURE_NO_WARNINGS only when MSVC is set). It is still Clang. A project whose libraries come
-    through vcpkg or Conan keeps clang: the Conan profile and toolchain name clang, and neither setup
-    has been shown to stay consistent under clang-cl. Direct builds are not CMake and keep clang too.
+    on Windows that's clang-cl, Clang's Microsoft-style driver. CMake then sets MSVC and the project
+    takes the settings its Windows users get (cwalk only defines _CRT_SECURE_NO_WARNINGS under MSVC).
+    still Clang. projects whose libraries come through vcpkg or Conan keep clang: their profiles name
+    clang and haven't been shown to hold up under clang-cl. direct builds aren't CMake, keep clang too.
     """
     windows = platform["os"] == "windows"
     if windows and config["build"]["system"] == "cmake" and config["dependencies"]["manager"] == "none":
-        # "cl" is Microsoft's own compiler, when a person chose it for this check (helper v25).
+        # "cl" is Microsoft's own compiler, when someone picked it for this check (v25).
         return "cl" if config["build"].get("compiler") == "msvc" else "clang-cl"
     return "clang"
 
 
 def toolchain(config, platform, earlier=False):
-    """The reviewed toolchain of a request. `earlier` gives the form helpers up to v15 reviewed.
+    """a request's reviewed toolchain. `earlier` = the shape helpers up to v15 reviewed.
 
-    That form has no CMake pin and no driver. A request saved with it keeps its own commands
-    (steps(..., toolchain=...)), so a saved run reads as it did when it was made.
+    that shape has no CMake pin and no driver. a request saved with it keeps its own commands
+    (steps(..., toolchain=...)), so a saved run reads as it did.
     """
     value = dict(
         policy="Native preinstalled Clang/LLVM, CMake; reviewed dependency setup only. Binaries built from source, not retained IR.",
@@ -1041,7 +1026,7 @@ def toolchain(config, platform, earlier=False):
     )
     value["commands"] += [["ctest", "--version"], *([["clang-cl", "--version"]] if driver == "clang-cl" else [])]
     if driver == "cl":
-        # Asked with no argument, cl names itself and its version and compiles nothing.
+        # with no argument, cl prints its name and version and compiles nothing.
         value["policy"] = (
             "Microsoft's C/C++ compiler from the preinstalled Visual Studio tools, chosen for this check; CMake "
             + CMAKE_VERSION
@@ -1069,7 +1054,7 @@ def cacheable_packages(files, config, platform):
 
 
 def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=False, whole_output=False):
-    """Deterministic commands; all uploaded build instructions execute remotely."""
+    """fixed commands; every uploaded build instruction runs remotely."""
     configuration(files, config, earlier=earlier)
     normalize(checks)
     require(
@@ -1087,8 +1072,8 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
     def add(name, argv, kind="build", stdin=""):
         result.append(dict(name=name, argv=argv, phase=kind, stdin=stdin))
 
-    # A 32-bit build (v31) is of a project that needs no outside library: Conan and vcpkg would fetch 64-bit
-    # ones. And valgrind is not put beside it: nobody has run a 32-bit program under it here.
+    # a 32-bit build (v31) is only for projects with no outside library: Conan and vcpkg would fetch
+    # 64-bit ones. and no valgrind beside it: nobody has run a 32-bit program under it here.
     require(
         key not in BUILT_ON or d["manager"] == "none",
         "A project that needs outside libraries cannot be built for 32-bit Linux yet.",
@@ -1098,11 +1083,11 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
         "valgrind is not installed beside a 32-bit build yet.",
     )
     if phase != "target-verify":
-        # The 32-bit C and C++ libraries come first of all (v31): nothing can be configured without them.
+        # 32-bit C and C++ libraries first (v31): nothing configures without them.
         for at, argv in enumerate(LINUX_32_BIT if key in BUILT_ON else ()):
             add("32-bit-libraries" + ("-list" if not at else ""), list(argv), "dependency")
-        # A tool a person chose for this check (v30) is installed first, on a Linux machine only: the same
-        # plan is the target's, and a Windows or Mac target has no such package.
+        # a tool picked for this check (v30) is installed first, on Linux only: the same plan is the
+        # target's, and a Windows or Mac target has no such package.
         for tool in b.get("tools", []) if platform["os"] == "linux" else []:
             for at, argv in enumerate(LINUX_TOOLS[tool]):
                 add("tool-" + tool + ("-list" if not at else ""), list(argv), "dependency")
@@ -1118,7 +1103,7 @@ def _steps(files, config, checks, platform, phase, driver="clang", *, earlier=Fa
 
 
 def _dependency_steps(d, root, windows, add, src, files, config, platform):
-    """The steps that fetch a project's libraries through Conan or vcpkg, at the versions it pins."""
+    """steps that fetch the project's libraries through Conan or vcpkg, at its pinned versions."""
     if d["manager"] == "conan":
         python = root + ("/tools/Scripts/python.exe" if windows else "/tools/bin/python")
         add("dependency-tools", ["python" if windows else "python3", "-m", "venv", root + "/tools"], "dependency")
@@ -1202,7 +1187,7 @@ def _dependency_steps(d, root, windows, add, src, files, config, platform):
 
 
 def _compiler_flags(b, key, windows, config):
-    """The compiler options every build of this project gets on this platform."""
+    """compiler options every build of this project gets here."""
     flags = ["-O2", "-Wall", "-Wextra", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
     if key in ("macos-arm64", "linux-x64", "windows-arm64", "linux-x86"):
         flags.append("--target=" + TRIPLES[key])
@@ -1214,12 +1199,11 @@ def _compiler_flags(b, key, windows, config):
 
 
 def _clang_cl_flags(b, key, config):
-    """The options of _compiler_flags in clang-cl's spelling, for a CMake project built with clang-cl.
+    """_compiler_flags in clang-cl's spelling, for a CMake project built with clang-cl.
 
-    clang-cl reads -Wall as /Wall, which is -Weverything, and ignores -O0; /W4 is -Wall -Wextra.
-    Definitions, --target, colour and the sanitizer options are the same words (LLVM's clang-cl
-    option list). The UBSan runtime is named in each object, and the build helper puts Clang's
-    runtime folder on the linker's LIB path, since CMake runs the linker itself.
+    clang-cl reads -Wall as /Wall (= -Weverything) and ignores -O0; /W4 is -Wall -Wextra. definitions,
+    --target, color and sanitizer options are the same words. the UBSan runtime is named in each object,
+    and the helper puts Clang's runtime folder on the linker's LIB path, since CMake runs the linker.
     """
     flags = ["/O2", "/W4", "-fno-color-diagnostics", *["-D" + v for v in b["definitions"]]]
     if key == "windows-arm64":
@@ -1230,20 +1214,21 @@ def _clang_cl_flags(b, key, config):
 
 
 def _cl_flags(b):
-    """What Microsoft's compiler is given beyond the project's own settings: the reviewed definitions, and
-    nothing else. Its warnings and optimization are the project's and CMake's, as for the project's own
-    Windows users. It has no undefined-behaviour sanitizer, so none is asked for."""
+    """what Microsoft's compiler gets beyond the project's own settings: the reviewed definitions, nothing
+    else. warnings and optimization are the project's and CMake's, like its own Windows users get.
+    no UB sanitizer there, so none asked for.
+    """
     return ["-D" + v for v in b["definitions"]]
 
 
 def _configure_steps(
     b, src, build, windows, flags, d, root, platform, files, config, add, phase, checks, clang, driver, earlier
 ):
-    """The steps that configure the build: CMake when the project uses it, a direct compile otherwise."""
+    """configure: CMake when the project uses it, a direct compile otherwise."""
     if b["system"] == "cmake":
         if driver == "clang-cl":
-            # _INIT, not the flags themselves: CMake adds its own Windows defaults to these (such as
-            # /EHsc, without which C++ exceptions are off), exactly as for a project's own users.
+            # _INIT, not the flags themselves: CMake adds its Windows defaults (like /EHsc, without which C++
+            # exceptions are off), same as for the project's own users.
             cl = " ".join(_clang_cl_flags(b, platform_id(platform), config))
             compilers = ["-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl"]
             options = ["-DCMAKE_C_FLAGS_INIT=" + cl, "-DCMAKE_CXX_FLAGS_INIT=" + cl]
@@ -1325,7 +1310,7 @@ def _configure_steps(
 
 
 def _harness_and_build_steps(phase, config, add, b, flags, src, root, build, platform):
-    """The steps that build the project and any test harnesses that go with it."""
+    """build the project and any test harnesses with it."""
     if phase != "target-analysis":
         for h in config.get("test_harnesses", []):
             add(
@@ -1348,15 +1333,15 @@ def _harness_and_build_steps(phase, config, add, b, flags, src, root, build, pla
 
 
 def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang", key=None):
-    """The steps that write out LLVM's intermediate form for inspection. Nothing is run.
+    """write out LLVM's intermediate form for inspection. nothing runs.
 
-    None for a build made with Microsoft's compiler: its compile commands are not Clang's.
+    None for a Microsoft-compiler build: its compile commands aren't Clang's.
     """
     if driver == "cl":
         return
     if phase == "target-analysis" or (windows and phase == "target-check"):
-        # LLVM is generated from source on this target. These IR files are
-        # diagnostic artifacts, never claimed as the input of target builds.
+        # LLVM is made from source on this target. these IR files are for diagnosis only,
+        # never claimed as the input of target builds.
         for i, name in enumerate(b["sources"]):
             compiler = "clang" if name.endswith(".c") else "clang++"
             (
@@ -1369,7 +1354,7 @@ def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang", key=No
                         "-g",
                         "-O0",
                         "-fno-color-diagnostics",
-                        # For a platform built on another's machine, LLVM's form is that platform's too.
+                        # for a platform built on another's machine, the LLVM form is that platform's too.
                         *(["--target=" + TRIPLES[key]] if key in BUILT_ON else []),
                         "-std=" + b["c_standard" if compiler == "clang" else "cxx_standard"],
                         *["-D" + v for v in b["definitions"]],
@@ -1400,7 +1385,7 @@ def _analysis_steps(phase, windows, b, d, add, src, root, driver="clang", key=No
 
 
 def _check_steps(phase, checks, add, build, root, b, config, platform, whole_output=False):
-    """The steps that run the reviewed checks: the project's own tests and any saved input cases."""
+    """run the reviewed checks: the project's own tests and any saved input cases."""
     if phase in ("original", "target-verify", "target-check"):
         for c in checks:
             if c["command"][0] == "{ctest}":
@@ -1441,8 +1426,8 @@ def _check_steps(phase, checks, add, build, root, b, config, platform, whole_out
                 )
 
 
-# ---- What a check prints differently on the same machine (v24) ----
-# A field is a run of letters, digits and . _ : + -, so a number, a time of day or an address is one field.
+# ---- what a check prints differently on the same machine (v24) ----
+# a field = a run of letters, digits and . _ : + -, so a number, a time or an address is one field.
 _FIELD = re.compile(r"([0-9A-Za-z_.:+\-]+)")
 SET_ASIDE_LINES = 3
 
@@ -1453,10 +1438,10 @@ def _line_set_aside(first, again, target):
     if first == again:
         return False
     a, b, t = _FIELD.split(first), _FIELD.split(again), _FIELD.split(target)
-    # The same shape twice: the target may differ only in the fields that differed by themselves.
+    # same shape twice: the target may differ only where the two runs differed by themselves.
     if len(a) == len(b):
         return len(t) == len(a) and all(x == z or x != y for x, y, z in zip(a, b, t))
-    # Another shape the second time: the target must keep what both runs begin and end with.
+    # different shape the second time: the target must keep what both runs start and end with.
     most = min(len(first), len(again))
     head = 0
     while head < most and first[head] == again[head]:
@@ -1470,11 +1455,11 @@ def _line_set_aside(first, again, target):
 
 
 def set_aside(first, again, target):
-    """Whether `target` differs from `first` only where `again`, a second run on the first's machine, does too.
+    """does `target` differ from `first` only where `again` (a second run on first's machine) does too?
 
-    None when anything else differs. Otherwise the first lines that show it, each as [first, again, target]
-    and cut to 160 characters; [] when the two are the same. Line by line, so a line more or less is a
-    difference, and so is a line ending.
+    None if anything else differs. otherwise the first lines that show it, each [first, again, target],
+    cut to 160 chars; [] when they're the same. line by line, so an extra line or a line ending is a
+    difference.
     """
     if first == target:
         return []
@@ -1495,11 +1480,10 @@ def set_aside(first, again, target):
 
 
 def mac_short_folder(report):
-    """The other name of the build helper's folder on a Mac: the folder without `/private` before it. None for
-    a report of any other system, and where the folder is not under /private/tmp.
+    """the other name of the helper's Mac folder: without `/private` in front. None for other systems,
+    and when the folder isn't under /private/tmp.
 
-    /tmp is a link to /private/tmp on every Mac. The helper works in the folder by its full name, and CMake
-    and CTest name it by the link.
+    /tmp links to /private/tmp on every Mac. the helper uses the full name; CMake and CTest use the link.
     """
     plan = report["request"]["capture_plan"]
     workspace = plan["runner"]["workspace"]
@@ -1509,27 +1493,27 @@ def mac_short_folder(report):
 
 
 def by_its_full_name(text, workspace, short):
-    """`text` with the helper's folder written by its full name wherever it is named by the link.
+    """`text` with the helper's folder written by its full name wherever the link name is used.
 
-    Only a whole folder name is read: at the start of the text or after a character that cannot be part of a
-    file's name, and followed by `/`, the end, or such a character. /var/tmp/mission-control-project and
-    /tmp/mission-control-project2 are other folders.
+    only whole folder names: at the start or after a char that can't be in a file name, and followed by
+    `/`, the end, or such a char. /var/tmp/mission-control-project and /tmp/mission-control-project2
+    are other folders.
     """
     if not short or not isinstance(text, str) or short not in text:
         return text
     return re.sub(r"(?<![\w./-])" + re.escape(short) + r"(?=/|$|[^\w.-])", lambda _: workspace, text)
 
 
-# The tools that come with the CMake the build helper installs, in one folder.
+# tools that come with the helper's CMake, in one folder.
 HELPER_TOOLS = ("cmake", "ctest", "cpack")
 
 
 def helper_cmake_place(report):
-    """Where the build helper's own CMake is on the machine of this report: its folder, and whether the
-    machine is Windows. None when the report does not name it.
+    """where the helper's own CMake is on this report's machine: its folder, and whether it's Windows.
+    None when the report doesn't say.
 
-    The report names the CMake the helper found and ran (`environment.tools`). On Windows a file's name is
-    the same in either capitals and with either slash, so the folder is kept in small letters with `/`.
+    the report names the CMake the helper found and ran (`environment.tools`). Windows file names ignore
+    case and slash direction, so the folder is kept lowercase with `/`.
     """
     tools = (report.get("environment") or {}).get("tools")
     found = tools.get("cmake") if isinstance(tools, dict) else None
@@ -1545,8 +1529,9 @@ def helper_cmake_place(report):
 
 
 def helper_tool(word, place):
-    """`{helper-cmake}` (or ctest, cpack) when this word is that tool in the helper's own CMake folder,
-    whole; None for every other word, and where the folder is not known."""
+    """`{helper-cmake}` (or ctest, cpack) when this word is that tool in the helper's CMake folder, whole;
+    None for any other word, or when the folder isn't known.
+    """
     if not place or not isinstance(word, str):
         return None
     folder, windows = place
@@ -1558,13 +1543,13 @@ def helper_tool(word, place):
 
 
 def second_runs(report):
-    """What each check gave on its second run of the original, keyed by the check's own name."""
+    """each check's result on its second original run, by check name."""
     stages = (report.get("response") or {}).get("stages", report.get("stages", []))
     return {s["name"][: -len("-again")]: s for s in stages if s["phase"] == "repeat" and s["name"].endswith("-again")}
 
 
 def _again(commands):
-    """Each check a second time, after all of them. Only the name, the phase and CTest's record file differ."""
+    """each check again, after all of them. only name, phase and CTest's record file differ."""
     again = []
     for c in commands:
         if c["phase"] != "check":
@@ -1579,12 +1564,11 @@ def _again(commands):
 
 
 def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=False, whole_output=False, twice=False):
-    """The commands for a plan. `toolchain` is a saved request's: one made before v16 keeps clang.
+    """the commands for a plan. `toolchain` is a saved request's: one from before v16 keeps clang.
 
-    `whole_output` is for a helper from v23 on, which keeps what a passing test prints up to 64 KiB. It is
-    off unless the helper that will run the commands is known to be one, so every plan shown for an
-    earlier helper, and every saved one, reads as it did. `twice` is the same for a helper from v24 on,
-    which runs each check of the original a second time.
+    `whole_output` is for helpers from v23 (keep passing output up to 64 KiB). off unless we know the
+    helper running it is one, so every plan for an older helper, and every saved one, reads the same.
+    `twice` is the same for v24+, which runs each original check a second time.
     """
     configuration(files, config, earlier=earlier)
     normalize(checks)
@@ -1620,8 +1604,8 @@ def steps(files, config, checks, platform, phase, *, toolchain=None, earlier=Fal
                     )
                 return argument
 
-            # Only the executable is a path in a check. Its remaining argv are
-            # frozen user input bytes and must never undergo path substitution.
+            # only the executable is a path in a check. the rest of argv is frozen user input and never
+            # gets path substitution.
             command["argv"] = (
                 [relocate(command["argv"][0]), *command["argv"][1:]]
                 if command["phase"] == "check"
@@ -1776,26 +1760,26 @@ def validate(value, *, historical=True):
     expected = describe(files, p["checks"], p["platform"], p["nonce"], r["config"], earlier=earlier)
     if r.get("limits") in EARLIER_LIMITS:
         expected = dict(expected, limits=r["limits"])
-    # A request reviewed for a helper up to v15 has its toolchain without the CMake pin or driver.
+    # a request reviewed for a helper up to v15 has no CMake pin or driver in its toolchain.
     if isinstance(r, dict) and r.get("toolchain") == toolchain(r["config"], p["platform"], earlier=True):
         expected = dict(expected, toolchain=r["toolchain"])
     require(r == expected, "Commands, dependencies, configuration or platform changed.")
-    # Only a request made for a helper from v25 on may name Microsoft's compiler: an earlier one has no such build.
+    # only a request for v25+ may name Microsoft's compiler: older ones have no such build.
     require(
         "compiler" not in r["config"]["build"] or "windows_compilers" in r["limits"],
         "This request names Microsoft's compiler, which its build helper does not have.",
     )
-    # Nor may a request made for a helper before v26 ask for the build's library folders on a check's path.
+    # nor may a request for a helper before v26 ask for library folders on a check's path.
     require(
         "library_path" not in r["config"]["build"] or "windows_library_folders" in r["limits"],
         "This request asks for the build's library folders on a check's path, which its build helper cannot do.",
     )
-    # Nor may a request made for a helper before v30 ask for a tool on its build machine.
+    # nor may a request for a helper before v30 ask for a tool on its build machine.
     require(
         "tools" not in r["config"]["build"] or "linux_tools" in r["limits"],
         "This request asks for a tool on the build machine, which its build helper cannot install.",
     )
-    # Nor may a request made for a helper before v31 be for a platform built on another's machine.
+    # nor may a request for a helper before v31 be for a platform built on another's machine.
     require(
         platform_id(p["platform"]) not in BUILT_ON or "linux_32_bit" in r["limits"],
         "This request is for 32-bit Linux, which its build helper cannot build.",
@@ -1869,12 +1853,12 @@ def validate(value, *, historical=True):
 
 
 def fits_the_dispatch_message(value):
-    """Whether a reviewed request can travel inside GitHub's manual-dispatch message."""
+    """can this request ride inside the dispatch message?"""
     return len(base64.b64encode(encode(value))) <= INLINE_REQUEST
 
 
 def packed(value):
-    """A reviewed request too large for the dispatch message, packed for upload to the build repository."""
+    """a request too big for the dispatch message, packed for upload to the build repo."""
     import zlib
 
     raw = zlib.compress(encode(value), 9)
@@ -1883,7 +1867,7 @@ def packed(value):
 
 
 def reference(blob, raw):
-    """What the dispatch message carries in place of an uploaded request: where it is, and its fingerprint."""
+    """what the dispatch message carries instead of an uploaded request: where it is and its fingerprint."""
     require(
         bool(re.fullmatch("[a-f0-9]{40}", str(blob))), "GitHub returned no usable identity for the uploaded request."
     )
@@ -1891,7 +1875,7 @@ def reference(blob, raw):
 
 
 def upload_ref(value):
-    """The name that keeps an uploaded request in the build repository until its run has been collected."""
+    """the name that keeps an uploaded request in the build repo until its run is collected."""
     return "refs/portsmith/requests/" + value["review_sha256"][:32]
 
 
@@ -1929,7 +1913,7 @@ def approved_steps(request):
 
 
 def evidence_failure_message(kind, path):
-    """The public sentence for a bounded failure while collecting worker outputs."""
+    """the public sentence for a bounded failure while collecting worker output."""
     require(
         isinstance(path, str)
         and 0 < len(path) <= 512
@@ -1946,7 +1930,7 @@ def evidence_failure_message(kind, path):
 
 
 def verify_evidence_failure(response, retained):
-    """Verify a receipt that stopped without retaining any deliverables."""
+    """check a receipt that stopped without keeping any deliverables."""
     if "evidence_failure" not in response:
         return None
     failure = response["evidence_failure"]
@@ -2052,8 +2036,8 @@ def verify_response(request, report, files):
                 files.get("retained/source/" + entry["path"]) == source[entry["path"]],
                 "Retained source differs from accepted source.",
             )
-    # Files the project's own build wrote into its source folder (a generated header, say). Every
-    # submitted file is unchanged, as checked above; these are extra, and each one is retained.
+    # files the project's own build wrote into its source folder (a generated header, say). every
+    # submitted file is unchanged, as checked above; these are extra, and each is kept.
     added = response.get("source_added")
     if added is not None:
         prefix = "retained/source/"

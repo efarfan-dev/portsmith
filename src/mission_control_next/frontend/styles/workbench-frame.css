@@ -1,9 +1,9 @@
-/* Styles the Workbench header, layout frame, and narrow layouts. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench header, layout frame and narrow layouts. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* The rail, project header and view picker belong to the window. Each reader
-   owns its overflow, including the report when no run is selected. */
+/* rail, project header and view picker belong to the window. each reader owns its overflow, the
+   report too when no run is picked. */
 html:has(body.guided-app #journey-layout) {height:100%;overflow:hidden;}
 body.guided-app:has(#journey-layout) {
   --workbench-gap:12px;
@@ -70,7 +70,7 @@ body.guided-app #journey-layout .branch-shell:has(.working-area[data-view=Output
   min-height:0;row-gap:4px;padding-block:10px;
 }
 body.guided-app #journey-layout .step-workbench .decision-scroll {height:auto;min-height:0;max-height:none;}
-/* One set of row tracks aligns both readers even when the runs are at different stages. */
+/* one set of row tracks lines up both readers even at different stages. */
 body.guided-app #journey-layout.journey-layout-compare {
   row-gap:0;
 }
@@ -123,7 +123,7 @@ body.guided-app #journey-layout .step-workbench .verified-reading {
 }
 body.guided-app #journey-layout .step-workbench:has(.verified-reading) .processor figcaption {visibility:hidden;}
 body.guided-app #journey-layout .step-workbench .verified-reading+p {color:#adbec4;font-weight:450;}
-/* A smaller faceplate leaves the transcript as the largest part of the terminal. */
+/* a smaller faceplate leaves the transcript the biggest part of the terminal. */
 body.guided-app .terminal-pane .console-face {
   min-height:0;gap:10px;padding:7px 12px;border-block:0;border-bottom:1px solid #34535e;
   background:linear-gradient(102deg,#173b43,#0c212a 72%);
@@ -194,14 +194,14 @@ body[data-page] .model-picker[data-lane=comparison] .effort-options input:checke
 }
 
 .run-surfaces {display:none;}
-/* Ordinary reader panes shrink below their intrinsic log or file length. */
+/* normal reader panes shrink below their log or file length. */
 body.guided-app #journey-layout .working-area {grid-template-rows:auto minmax(0,1fr);}
 body.guided-app #journey-layout .working-area .working-bar {min-height:0;padding-block:3px;row-gap:2px;}
 body.guided-app #journey-layout .working-area .console-face {min-height:0;}
 body.guided-app .console-mast h2 {height:auto;min-height:0;padding:0;margin:0;}
 body.guided-app .terminal-toolbar .output-picker {min-width:8ch;}
 body.guided-app .terminal-toolbar .output-picker label {min-width:0;}
-/* Preserve both controls and transcript in a laptop-height window. */
+/* keep both controls and transcript in a laptop-height window. */
 @media(max-height:800px) {
   body.guided-app main.app-main .project-masthead>.mast-identity {padding-block:6px;}
   body.guided-app .project-masthead .console-core {width:36px;}
@@ -301,8 +301,8 @@ body.guided-app .terminal-toolbar .output-picker label {min-width:0;}
   body.guided-app .project-masthead:not([data-expanded]) .mast-identity {grid-column:1/-1;}
   body.guided-app #journey-layout .working-area .journey-details-nav svg {display:none;}
 }
-/* On very short screens the stage rail is available from Stage details.
-   The project and selected run stay identifiable while reading evidence. */
+/* very short screens: the stage rail is in Stage details. project and picked run stay
+   identifiable while reading evidence. */
 @media(max-height:600px) {
   body.guided-app #journey-layout .branch-shell[data-surface=evidence]>.workflow-track {display:none;}
 }
@@ -347,7 +347,7 @@ body.guided-app .terminal-toolbar .output-picker label {min-width:0;}
   .branch-shell:has(.working-area[data-view=Output])>.step-workbench .processor {width:min(100%,178px);justify-self:end;}
 }
 
-/* Keep etched detail around the die and leave a clear reading surface. */
+/* etched detail round the die, a clear reading surface. */
 body.guided-app #journey-layout :is(#codex-workbench,#claude-workbench),
 body.guided-app .comparison-verdict {
   --panel-grid:linear-gradient(#a9ccce06 1px,transparent 1px),linear-gradient(90deg,#a9ccce06 1px,transparent 1px);
@@ -369,7 +369,7 @@ body.guided-app #journey-layout .step-workbench .processor .chip-side {color:#92
   body.guided-app #journey-layout.journey-layout-compare .step-workbench .processor-face {width:min(100%,132px);}
 }
 
-/* Command, output and exit share a quiet ruled row in the transcript. */
+/* command, output and exit share a quiet ruled row in the transcript. */
 body.guided-app .dock-output .terminal-output {
   padding:7px 13px 10px;background:#091a21;color:#d1e1e3;
   font:450 .82rem/1.5 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
@@ -400,7 +400,7 @@ body.guided-app .terminal-output .command-record :is(.exit-ok,.exit-error) {
 body.guided-app .dock-output .log-menu {background:#10262e;}
 body.guided-app .log-menu .command-picker {flex:1 1 18ch;width:auto;min-width:0;max-width:32ch;}
 
-/* Evidence uses the same column alignment in the dock and the expanded report. */
+/* evidence uses the same columns in the dock and the expanded report. */
 .checks-pane .check-scroll caption code,.report-shared-field code {color:#d9e6e9;font-family:var(--console-mono);}
 .compare-checks svg {width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;}
 
@@ -471,7 +471,7 @@ body.guided-app .check-report .report-search {background:var(--reader-inset);bor
 }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:auto auto clamp(170px,19dvh,214px) minmax(0,1fr);}
 @media(max-width:650px),(max-height:800px) {

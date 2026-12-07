@@ -1,8 +1,8 @@
-/* Styles Workbench's original baseline review, check list, and source previews. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench: original baseline review, check list, source previews. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Baseline uses the same smoked glass, metallic rim and routed trace as the project masthead. */
+/* baseline uses the masthead's smoked glass, metal rim and routed trace. */
 #main-content.workbench-workspace #journey-layout .branch-shell[data-stage=baseline] {
   --baseline-accent:var(--lane-number,#9ee7cc);
 
@@ -52,7 +52,7 @@
   #main-content #journey-layout .branch-shell[data-stage=baseline] .lane-clock {order:2;}
 }
 
-/* The two platforms share four tracks so platform names and tallies stay aligned. */
+/* the two platforms share four tracks so names and tallies line up. */
 @media(max-width:600px) {
   #main-content.workbench-workspace #journey-layout .branch-shell[data-stage=baseline] > :is(#codex-workbench,#claude-workbench):has(.baseline-brief) {
     max-height:none;flex-shrink:0;
@@ -61,7 +61,7 @@
     .baseline-choices button {padding-inline:7px;}
     .baseline-choices .primary svg {display:none;}
   }
-  /* On a short reader the whole instrument scrolls together, including the tallies. */
+  /* on a short reader the whole instrument scrolls together, tallies too. */
   #main-content.workbench-workspace #journey-layout .working-area[data-view=Checks] {min-height:15rem;}
 }
 @media(prefers-reduced-motion:no-preference) {
@@ -69,7 +69,7 @@
   #journey-layout .baseline-choices .primary:is(:hover,:focus-visible) svg {transform:translateX(2px);}
 }
 
-/* A shared frame keeps editing the selection and approving its execution visually connected. */
+/* one frame ties editing the selection to approving its run. */
 body.guided-app dialog.mc-dialog.baseline-review[open] {
   --review-inset:clamp(14px,2vw,22px);
   --review-line:#8db39d38;

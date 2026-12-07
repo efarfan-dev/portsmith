@@ -1,4 +1,4 @@
-/* Mounts the Settings page and its connection controls. */
+/* mounts the Settings page and its connection controls. */
 import { mountShell } from "../shared/app-shell.js";
 import { button, el } from "../shared/ui.js";
 import { mountSettingsPage } from "./settings.js";
@@ -6,9 +6,9 @@ import { animationOn, chatOn, setAnimationOn, setChatOn } from "../shared/chat-s
 import { setWeatherOn, weatherOn } from "../shared/weather-setting.js";
 import { backgroundOn, setBackgroundOn } from "../shared/background-setting.js";
 
-/* App: the chat, its animation, its weather and the background behind every page, each on or off,
-   kept in this browser. The animation matters only while the chat is on, and the weather only while
-   the animation is on (it is drawn in the scene), so a switch that would change nothing is greyed out. */
+/* App: the chat, its animation, its weather and the moving background, each on or off, kept in this
+   browser. the animation only matters with the chat on, the weather only with the animation on (it's
+   drawn in the scene), so a switch that would change nothing is greyed out. */
 const chatSwitch = document.getElementById("chat-switch");
 const animationSwitch = document.getElementById("animation-switch");
 const weatherSwitch = document.getElementById("weather-switch");

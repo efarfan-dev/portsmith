@@ -1,4 +1,4 @@
-"""Check that existing Python files differ from a Git revision only in documentation."""
+"""check that Python files differ from a Git revision only in docs and comments."""
 
 import argparse
 import ast
@@ -11,7 +11,7 @@ CHECKER = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
 
 class Documentation(ast.NodeTransformer):
-    """Discard docstrings and ignore the source positions of type ignore comments."""
+    """drop docstrings and ignore where type-ignore comments sit."""
 
     def visit_Module(self, node):
         if ast.get_docstring(node, clean=False) is not None:
@@ -26,23 +26,23 @@ class Documentation(ast.NodeTransformer):
 
 
 def signature(source, filename):
-    """Represent executable syntax and type comments without documentation or positions."""
+    """the code and type comments, without docs or positions."""
     tree = ast.parse(source, filename=filename, type_comments=True)
     return ast.dump(Documentation().visit(tree), include_attributes=False)
 
 
 def git(*arguments):
-    """Read Git metadata or file contents without changing the worktree."""
+    """read Git info or file contents without touching the worktree."""
     return subprocess.check_output(["git", *arguments], cwd=ROOT)
 
 
 def python_paths(raw):
-    """Return the Python paths in a null-delimited Git listing."""
+    """the Python paths in a null-separated Git listing."""
     return {path for path in raw.decode("utf-8").split("\0") if path.endswith(".py")}
 
 
 def main():
-    """Check the worktree against the given Git revision and report every difference."""
+    """check the worktree against the given revision and report every difference."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--before", default="main", help="Git revision to compare with")
     before = git("rev-parse", "--verify", parser.parse_args().before + "^{commit}").decode().strip()

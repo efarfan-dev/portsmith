@@ -1,7 +1,7 @@
-"""Two independent namespaces of the same application workflow, never two engines.
+"""two separate namespaces of the same app workflow, never two engines.
 
-The common original/frozen references are explicitly attributed as reused tool
-work. Models, proposals, reviews, private revisions and target receipts stay apart.
+the shared original/frozen references are marked as reused tool work. models, proposals, reviews,
+private revisions and target receipts stay apart.
 """
 
 from typing import Any
@@ -66,7 +66,7 @@ OPERATIONS = READ_OPERATIONS | {
 
 
 def availability(workspace: Path, refresh: bool = False) -> Any:
-    """Report whether both provider connections support starting a comparison."""
+    """do both provider connections allow starting a comparison?"""
     config = settings.load(workspace)
     selected = config.get("claude")
     if refresh:
@@ -99,7 +99,7 @@ def availability(workspace: Path, refresh: bool = False) -> Any:
 
 
 def set_mode(workspace: Path, enabled: Any) -> Any:
-    """Save the owner's preference for showing provider comparisons."""
+    """save the owner's choice to show provider comparisons."""
     if type(enabled) is not bool:
         raise ValueError("Choose comparison mode on or off explicitly.")
     if enabled:
@@ -124,7 +124,7 @@ def _all_records(workspace: Path, project: str) -> Any:
 
 
 def sessions(workspace: Path, project: str) -> Any:
-    """List the saved comparisons belonging to the selected project."""
+    """saved comparisons of a project."""
     with scopes.suspend():
         project_store.open_project(workspace, project)
         return [
@@ -145,7 +145,7 @@ def _descendants(records: Any, roots: Any) -> Any:
 
 
 def prepare(workspace: Path, project: str, revision: Any = None, attempt: Any = None) -> Any:
-    """Show the common comparison conditions and participating model accounts for approval."""
+    """show the shared comparison conditions and the model accounts in it, for approval."""
     if attempt is not None and (
         not isinstance(attempt, str) or len(attempt) != 32 or any(c not in "0123456789abcdef" for c in attempt)
     ):
@@ -267,7 +267,7 @@ def prepare(workspace: Path, project: str, revision: Any = None, attempt: Any = 
 def create(
     workspace: Path, project: str, approved_hash: Any, actor: Any, revision: Any = None, attempt: Any = None
 ) -> Any:
-    """Start a saved comparison with independently scoped provider branches."""
+    """start a saved comparison with separately scoped provider branches."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who prepared the independent workflow branches.")
     prepared = prepare(workspace, project, revision, attempt)
@@ -282,7 +282,7 @@ def create(
         raise ValueError("Claude model changed; review the comparison conditions again.")
     context = prepared["context"]
     context["connections"] = dict(claude=selected, codex=deepcopy(settings.load(workspace).get("codex")))
-    # Reuse an identical prepared comparison; do not create another attempt on reload.
+    # reuse an identical prepared comparison; no new attempt on reload.
     signature = identity(context)
     with scopes.suspend():
         old = next((r for r in reversed(sessions(workspace, project)) if r["document"]["signature"] == signature), None)
@@ -346,7 +346,7 @@ def create(
 
 
 def scope(workspace: Path, session: Any, provider: Any) -> Any:
-    """Recover the approved project context for one provider's comparison branch."""
+    """the approved project context for one provider's branch."""
     if provider not in ("codex", "claude"):
         raise ValueError("Choose the Codex or Claude branch.")
     with scopes.suspend():
@@ -363,7 +363,7 @@ def scope(workspace: Path, session: Any, provider: Any) -> Any:
 
 
 def open_branch(workspace: Path, session: Any, provider: Any) -> Any:
-    """Read one provider's working revision and progress inside its comparison branch."""
+    """one provider's working revision and progress inside its branch."""
     from mission_control_next import application as app
 
     with scopes.use(scope(workspace, session, provider)) as current:
@@ -385,7 +385,7 @@ def open_branch(workspace: Path, session: Any, provider: Any) -> Any:
 
 
 def dependency_comparison(workspace: Path, project: str, original: Any, model: Any) -> Any:
-    """Reuse bounded static inspection; header hints never imply installation."""
+    """reuse the bounded static inspection; header hints never mean installing."""
     from mission_control_next.file_handling.archives import pack
     from mission_control_next.file_handling.validation import validate_upload
     from mission_control_next.project_analysis.inspection import inspect_project
@@ -430,7 +430,7 @@ def dependency_comparison(workspace: Path, project: str, original: Any, model: A
 
 
 def open_session(workspace: Path, session: Any) -> Any:
-    """Read both branches and whether their results support a comparison."""
+    """both branches, and whether their results allow a comparison."""
     with scopes.suspend():
         record = journal.get(workspace, session, "comparison-session")
     branches = {p: open_branch(workspace, session, p) for p in ("codex", "claude")}
@@ -493,7 +493,7 @@ def open_session(workspace: Path, session: Any) -> Any:
 
 
 def perform(workspace: Path, session: Any, provider: Any, operation: Any, arguments: Any) -> Any:
-    """Apply a permitted operation within the selected provider's comparison branch."""
+    """apply an allowed operation inside the picked provider's branch."""
     from mission_control_next.web_api import server as api
 
     if operation not in OPERATIONS:
@@ -556,12 +556,12 @@ def perform(workspace: Path, session: Any, provider: Any, operation: Any, argume
 
 
 def material(context: Any) -> Any:
-    """Extract the common request content used to establish equivalent starting conditions."""
+    """the shared request content that sets equal starting conditions."""
     return {k: v for k, v in context.items() if k not in ("model", "client", "comparison_scope")}
 
 
 def check_initial_context(workspace: Any, document: Any) -> Any:
-    """Verify that the first model request matches the approved comparison conditions."""
+    """does the first model request match the approved conditions?"""
     current = scopes.active()
     context = document.get("context", document)
     if (
@@ -571,7 +571,7 @@ def check_initial_context(workspace: Any, document: Any) -> Any:
         or document.get("user_answers")
     ):
         return
-    # Compare only initial, same-role information. No peer proposal is read or sent.
+    # compare only first, same-role info. no peer proposal is read or sent.
     with scopes.suspend():
         records = _all_records(workspace, current["project_id"])
     for record in records:

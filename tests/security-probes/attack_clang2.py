@@ -1,4 +1,4 @@
-"""Second round against the fixed inspection: ways around the new word rules."""
+"""second round against the fixed inspection: ways round the new word rules."""
 
 import sys, json
 from mission_control_next.llvm_clang import local_analysis

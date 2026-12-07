@@ -1,7 +1,7 @@
-"""Deterministic projections of authenticated compiler streams and retained IR.
+"""fixed views of signed-in compiler output and saved IR.
 
-No compiler, build instruction or submitted source executes in this module.
-Every finding keeps its raw stream/line reference; IR never asserts portability.
+no compiler, build step or uploaded source runs here. every finding keeps its raw stream and line;
+IR never claims anything about portability.
 """
 
 from typing import Any
@@ -16,20 +16,20 @@ from mission_control_next.storage.identities import sha256
 from mission_control_next.storage.project_store import IntegrityError
 
 
-# The most compile commands read back from one build: one per source file a project of the largest
-# size its build helper admitted could have. Helpers before v19 admitted 2,000 files and did not
-# write that in the request.
+# most compile commands read back from one build: one per source file of the biggest project the
+# helper took. helpers before v19 took 2,000 files and didn't write that in the request.
 CONTEXTS = 2000
 
 
 def most_contexts(capture: Any) -> Any:
-    """The limit of the helper this run was made for. A saved summary is made again and compared
-    each time it is opened, so a run must always be read with its own limit, never today's."""
+    """the limit of the helper this run was made for. a saved summary is rebuilt and compared each time
+    it opens, so read a run with its own limit, never today's.
+    """
     return capture["runner"].get("limits", {}).get("source_files", CONTEXTS)
 
 
 def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2) -> Any:
-    """Project Clang diagnostics and limitations into the analysis view shown to the owner."""
+    """Clang messages -> the analysis view the owner sees."""
     if projection_version not in (1, 2):
         raise IntegrityError("Unsupported analysis projection version.")
     request = plan["request"]
@@ -124,8 +124,8 @@ def summarize(plan: Any, report: Any, files: Any, *, projection_version: int = 2
 
     for i, stage in enumerate(stages):
         for stream in ("stdout", "stderr"):
-            # Read replay diagnostics from JSON stderr, not JSON field lines.
-            # Keep version 1 for immutable historical summaries.
+            # read replay messages from JSON stderr, not JSON field lines.
+            # keep version 1 for old saved summaries.
             if (
                 projection_version >= 2
                 and stream == "stdout"
@@ -236,7 +236,7 @@ def _compile_contexts(
     root: Any,
     database_state: Any,
 ) -> Any:
-    """Read the compile databases a build left behind: which file was compiled with which options."""
+    """the compile databases a build left: which file was compiled with which options."""
     most = most_contexts(capture)
     mebibytes = 1 if most <= CONTEXTS else 4
     for member, raw in databases:
@@ -321,14 +321,14 @@ def _llvm_ir_units(
     reference: Any,
     diagnostics: Any,
 ) -> None:
-    """Match each LLVM intermediate file the run kept to the source file and command that produced it."""
+    """match each kept LLVM file to the source file and command that made it."""
     for name, raw in files.items():
         if name.startswith("retained/ir/") and name.endswith("commands.json"):
             rows = wire.decode(raw)
             if not isinstance(rows, list) or len(rows) > most_contexts(capture):
                 raise IntegrityError("Invalid bounded IR command evidence.")
             ir_records.extend(rows)
-    # A failed replay may only report completed invocations on stdout.
+    # a failed replay may only report finished calls on stdout.
     if not ir_records:
         import json
 
@@ -347,8 +347,8 @@ def _llvm_ir_units(
     for stage in stages:
         if stage["phase"] == "analysis" and "-emit-llvm" in stage["argv"]:
             ir_records.append(dict(stage, cwd=None))
-    # A v21 helper keeps an .ll file only while it fits, and names the others here (see retain_ir there).
-    # No earlier helper writes this file, so a missing .ll in an earlier run is still an integrity error.
+    # a v21 helper keeps an .ll only while it fits and names the rest here (retain_ir there).
+    # no earlier helper writes this file, so a missing .ll in an earlier run is still an integrity error.
     left_out = set(files.get("retained/ir-left-out.txt", b"").decode().split())
     for row in ir_records:
         argv = row["argv"]
@@ -365,7 +365,7 @@ def _llvm_ir_units(
         ir.append(
             {
                 **({"left_out": True} if left else {}),
-                # A file the project's own build did not compile (helper v27): the LLVM step went on past it.
+                # a file the project's own build didn't compile (v27): the LLVM step went on past it.
                 **({"not_built": True} if row.get("not_built") is True else {}),
                 "source": reference(sources[-1], cwd=row.get("cwd")) if sources else None,
                 "member": member,
@@ -378,7 +378,7 @@ def _llvm_ir_units(
                 "child_reaped": row.get("child_reaped"),
             }
         )
-        # Keep compiler locations tied to the raw replay stream.
+        # keep compiler locations tied to the raw replay stream.
         for index, stage in enumerate(stages):
             if stage["phase"] == "analysis" and stage["name"].endswith("llvm-evidence"):
                 diagnostics(row.get("stderr", ""), index, "stdout", scope="IR replay record stderr", cwd=row.get("cwd"))
@@ -396,7 +396,7 @@ def _outcome_of(
     build_ok: Any,
     completed: Any,
 ) -> Any:
-    """Name how the analysis ended, and say why no intermediate files exist when there are none."""
+    """how the analysis ended, and why there are no IR files when there are none."""
     if failed and (failed.get("reason") or not failed["child_reaped"]):
         outcome = "execution_resource_or_cleanup_failure"
         completed = False

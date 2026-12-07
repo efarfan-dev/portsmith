@@ -1,4 +1,4 @@
-/* Shows the baseline commands, case choices, and approval controls in Workbench. */
+/* baseline commands, case picks and approval controls in the Workbench. */
 import * as api from "../shared/api-client.js";
 import { el, button, link, dialog } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
@@ -7,7 +7,7 @@ import { evidenceDialog } from "./evidence-dialog.js";
 
 function checkRows(plan) {
   if (plan.baseline_cases) return plan.baseline_cases;
-  // Retained runs keep the membership of their approved plan.
+  // saved runs keep the members of their approved plan.
   const declared = plan.inspection.tests.declarations.filter(d => d.system === "ctest");
   const suite = declared.map(d => {
     const name = d.arguments[d.arguments.includes("NAME") ? d.arguments.indexOf("NAME")+1 : 0];
@@ -248,8 +248,8 @@ function reviewChecks(opener, value, controls, run) {
       return;
     }
     modal.body.append(baselineScope(value, envName(value.plan.original)));
-    // The commands the connected build helper will run: the plan's own, and with a helper from v23 on the
-    // same ones with what a passing test prints kept up to 64 KiB.
+    // the commands the connected helper will run: the plan's own, and from v23 the same ones with passing
+    // output kept up to 64 KiB.
     const commands = scope.commands?.length ? scope.commands : value.plan.commands;
     if (commands?.length) modal.body.append(reviewCommands(commands, "Execution commands",{preview:true}));
     modal.body.append(checklist);
@@ -280,9 +280,9 @@ function recipient(value) {
   return "Analysis sends the source and project memory to "+(value.selected_provider === "claude" ? "Claude" : "Codex")+".";
 }
 
-// "Skip baseline" reads like a small step back, but with a model connected the run carries
-// straight on and sends the source to that model at once. That deserves one clear question
-// first. With no model connected nothing leaves the computer, so it goes ahead as before.
+// "Skip baseline" looks like a small step back, but with a model connected the run goes straight on and
+// sends the source to that model. that's worth one clear question first. no model connected ->
+// nothing leaves the computer, so it goes ahead as before.
 function skipBaseline(opener, value, decide) {
   if (!value.provider_selected) return decide("baseline_skip");
   const model = value.selected_provider === "claude" ? "Claude" : "Codex";

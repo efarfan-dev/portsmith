@@ -1,4 +1,4 @@
-/* Runs the manual review and execution controls on the older Workspace page. */
+/* manual review and run controls on the older Workspace page. */
 import * as defaultAPI from "../shared/api-client.js";
 import { prepareView, restoreReadingPosition, saveReadingPosition } from "../shared/view-tools.js";
 import { notice as globalNotice } from "../shared/ui.js";

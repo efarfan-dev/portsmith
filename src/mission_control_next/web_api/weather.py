@@ -1,19 +1,16 @@
-"""Weather for the chat's side panel.
+"""weather for the chat's side panel.
 
-This is the one place where Portsmith contacts the internet on its own, so what it sends is kept
-small and written down here:
+the one place Portsmith goes online on its own, so what it sends is kept small and written here:
 
-* Where. If `weather.json` in the workspace's private folder names a place
-  ({"name", "latitude", "longitude", "unit"}), that place is used and nothing is looked up.
-  Otherwise the place is found from the internet connection, to city level, by asking a public
-  lookup service where this connection is. The answer is remembered for a day.
-* What. One request to open-meteo.com (free, no account) with the place's coordinates rounded to
-  two decimals, at most once every ten minutes.
+* where. `weather.json` in the workspace's private folder names a place
+  ({"name", "latitude", "longitude", "unit"}) -> use it, look nothing up. otherwise ask a public
+  lookup service where this connection is (city level), and remember it for a day.
+* what. one request to open-meteo.com (free, no account) with the coordinates rounded to two
+  decimals, at most every ten minutes.
 
-Nothing about the user or their projects is sent to either service: the lookup request has no
-content at all, and the forecast request carries only the rounded coordinates and the units.
-Setting the environment variable PORTSMITH_WEATHER=off stops both requests. So does turning Weather
-off in Settings: that browser's chat then never asks (frontend/shared/weather-setting.js).
+nothing about you or your projects goes to either service: the lookup sends nothing, the forecast
+only the rounded coordinates and units. PORTSMITH_WEATHER=off stops both, and so does turning
+Weather off in Settings (frontend/shared/weather-setting.js).
 """
 
 import json
@@ -66,12 +63,12 @@ _sky: dict[str, Any] = {"at": 0.0, "key": None, "data": None}
 
 
 def switched_off() -> bool:
-    """Read the environment switch that disables the chat's weather display."""
+    """the environment switch that turns the weather off."""
     return os.environ.get("PORTSMITH_WEATHER", "").strip().lower() in ("off", "0", "no", "false")
 
 
 def place_file(workspace: Path) -> Path:
-    """Locate the workspace's retained weather location."""
+    """where the workspace's saved weather place is."""
     return Path(workspace).resolve() / ".local" / "weather.json"
 
 
@@ -82,7 +79,7 @@ def _fetch(url: str, seconds: float) -> Any:
 
 
 def locate() -> Optional[dict[str, Any]]:
-    """City-level place for this connection, or None."""
+    """city-level place for this connection, or None."""
     for url in LOOKUPS:
         try:
             found = _fetch(url, 6)
@@ -102,7 +99,7 @@ def locate() -> Optional[dict[str, Any]]:
 
 
 def place(workspace: Path) -> Optional[dict[str, Any]]:
-    """Load the location used for the chat forecast, reusing the saved location when available."""
+    """the place for the forecast; reuse the saved one when we can."""
     file = place_file(workspace)
     saved: Optional[dict[str, Any]] = None
     try:
@@ -112,7 +109,7 @@ def place(workspace: Path) -> Optional[dict[str, Any]]:
         str(saved["name"])  # type: ignore[index]
     except (OSError, ValueError, KeyError, TypeError):
         saved = None
-    # A place the user set by hand has no "found_at" and is never replaced.
+    # a place set by hand has no "found_at" and is never replaced.
     if saved and ("found_at" not in saved or time.time() - float(saved["found_at"]) < REMEMBER_PLACE_SECONDS):
         return saved
     found = locate()
@@ -122,15 +119,15 @@ def place(workspace: Path) -> Optional[dict[str, Any]]:
             file.write_text(json.dumps(found), encoding="utf-8")
             protect(file)
         except (OSError, subprocess.SubprocessError, KeyError, ValueError):
-            # Remembering the place is a convenience. On Windows the file is made private by a
-            # system tool, which can fail in its own ways; none of them may cost the weather.
+            # remembering the place is just a convenience. on Windows a system tool makes the file private
+            # and can fail in its own ways; none of them may cost the weather.
             pass
         return found
-    return saved  # an older found place is better than none when the lookup fails
+    return saved  # an older found place beats none when the lookup fails
 
 
 def now(workspace: Path) -> dict[str, Any]:
-    """What the chat's weather panel shows. Never raises: no weather is not a fault."""
+    """what the weather panel shows. never raises: no weather isn't a fault."""
     if switched_off():
         return {"set": False, "off": True}
     spot = place(workspace)

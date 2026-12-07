@@ -1,8 +1,7 @@
-"""The actions a page may ask for, by name, and the one function that carries each out.
+"""actions a page may ask for, by name, and the one function behind each.
 
-A request can only name an operation from the list in `operations`; it cannot reach any other
-function. Before an operation runs, its arguments are checked against that function's own
-signature and type hints (see api_requests.check_arguments).
+a request can only name something in `operations`, nothing else. arguments are checked against
+that function's own signature and type hints first (requests.check_arguments).
 """
 
 from pathlib import Path
@@ -16,7 +15,7 @@ from mission_control_next.workflow.guided import portable_baseline
 
 
 def operations() -> dict[str, Callable[..., Any]]:
-    """Explicit callable surface; request data cannot select arbitrary methods."""
+    """the full list. request data can't pick any other method."""
     from mission_control_next.ai.shared import login
     from mission_control_next.ai.shared import english_source
 
@@ -116,7 +115,7 @@ def operations() -> dict[str, Callable[..., Any]]:
 
 
 def call(workspace: Path, operation: str, arguments: Any) -> Any:
-    """Dispatch a validated browser action with the workspace and scope selected for the request."""
+    """run a checked browser action with the request's workspace and scope."""
     function = operations().get(operation)
     if function is None:
         raise ValueError("Unknown operation; use the documented application services.")
@@ -148,7 +147,7 @@ def call(workspace: Path, operation: str, arguments: Any) -> Any:
 
 
 def public_result(workspace: Path, operation: str, value: Any, arguments: Any = None) -> Any:
-    """What the page is shown of an operation's result. Sign-in results are reduced to public facts."""
+    """what the page gets back. sign-in results cut down to public facts."""
     from mission_control_next.storage.settings import load
 
     if operation in (

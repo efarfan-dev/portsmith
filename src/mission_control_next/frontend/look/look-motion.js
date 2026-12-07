@@ -1,16 +1,12 @@
-/* Coordinates tab and navigation transitions across Portsmith pages. */
+/* tab and page transitions across pages. */
 
 export function setupTabs({ h, scan }) {
-  /* ---------- Switching tabs ----------
-     Every set of tabs switches the same way: the panels on show fade out (a tenth of a second),
-     the app switches, and the new panels fade in (about a fifth). Short, with nothing sliding and
-     nothing shown through anything else, as the usual guidance for tab switches recommends.
-     Each glass panel is faded by itself. An earlier version let the browser animate a picture of
-     the whole area instead ("view transitions"); looking at it frame by frame showed the glass
-     losing its blur and turning see-through for the length of the switch, then snapping back.
-     Fading the panels themselves keeps the glass whole, and works in every browser.
-     The tab sets: Terminal/Files/Changes/Checks, the comparison views (Overview, Primary run,
-     Comparison run, Side by side), the Projects lists, and the Connections accounts. */
+  /* ---------- switching tabs ----------
+     every tab set switches the same way: panels fade out (a tenth of a second), the app switches, new
+     panels fade in (about a fifth). short, nothing sliding, nothing shown through anything, as usual
+     guidance says. each glass panel fades on its own: "view transitions" made the glass lose its blur and
+     go see-through mid-switch. fading the panels keeps the glass whole and works everywhere.
+     tab sets: Terminal/Files/Changes/Checks, the comparison views, the Projects lists, the Connections accounts. */
   const TABSETS = [
     {tab: ".working-bar .journey-details-nav > button", parts: tab => [tab.closest(".working-area")?.querySelector(".shelf-panel")]},
     {tab: ".comparison-toolbar button:not(.replay-launch)", parts: () => [...document.querySelectorAll("#comparison-overview :is(.comparison-verdict, .comparison-panel), #journey-layout > .branch-shell > :is(.step-workbench, .lane-identity, .working-area)")]},
@@ -22,7 +18,7 @@ export function setupTabs({ h, scan }) {
   let switching = false, passing = false;
   const shown = parts => parts.filter(part => part && part.isConnected && part.getClientRects().length);
   const settled = roots => new Promise(done => {
-    /* The app may finish the switch a moment after the click: wait until things stop changing. */
+    /* the app may finish the switch just after the click: wait until things stop changing. */
     let quiet, limit;
     const finish = () => {watch.disconnect(); clearTimeout(quiet); clearTimeout(limit); try {scan();} catch {} done();};
     const watch = new MutationObserver(() => {clearTimeout(quiet); quiet = setTimeout(finish, 40);});
@@ -49,11 +45,11 @@ export function setupTabs({ h, scan }) {
       switching = false;
     }, OUT);
   }, true);
-  /* Once a page has arrived, panels that appear later (by switching tabs) are not faded in a
-     second time by the page's own slower entrance: the switch above is the one transition. */
+  /* once a page has arrived, panels that show up later (tab switches) don't get the page's slower entrance
+     again: the switch above is the one transition. */
   setTimeout(() => document.documentElement.classList.add("up-settled"), 1400);
 
-  /* The lit marker under the Workbench tabs: one marker that glides to the chosen tab. */
+  /* the lit marker under the Workbench tabs: one marker gliding to the picked tab. */
   function tabInk() {
     if (document.body.dataset.page !== "workspace") return;
     const jobs = [];
@@ -63,8 +59,8 @@ export function setupTabs({ h, scan }) {
       const tabs = [...nav.querySelectorAll(":scope > button")], on = tabs.find(tab => tab.getAttribute("aria-selected") === "true");
       jobs.push([ink, on, on ? on.offsetWidth : 0, on ? on.offsetLeft : 0]);
     }
-    /* Measure every tab bar first, then move the underlines, and write only what is different:
-       measuring after a write makes the browser lay the whole page out again each time. */
+    /* measure every tab bar first, then move the underlines, writing only what changed: measuring after a
+       write makes the browser lay out the page again each time. */
     for (const [ink, on, width, left] of jobs) {
       if (!on) {setStyle(ink, "opacity", "0"); continue;}
       if (!width) continue;
@@ -87,12 +83,11 @@ export function setupTabs({ h, scan }) {
 
 export function setupNavigationFade() {
 
-  /* Tabs inside a page fade in with CSS alone (see "Tabs inside a page" in upgrades.css), so a
-    click is never held or lost while something is fading. */
+  /* tabs inside a page fade in with CSS alone ("Tabs inside a page" in upgrades.css), so a click is never
+     held or lost mid-fade. */
 
-  /* Moving to another page: the panels fade out, the browser goes to the page, and that page's
-    panels fade in (CSS). Nothing here ever holds input: a second link clicked while the first
-    fade is running simply becomes the destination. Links the app handles itself are left alone. */
+  /* to another page: panels fade out, the browser goes, the new page's panels fade in (CSS). nothing holds
+     input: a second link clicked mid-fade just becomes the destination. links the app handles are left alone. */
   let leavingTo = null;
   document.addEventListener("click", e => {
    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

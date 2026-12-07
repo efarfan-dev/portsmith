@@ -1,5 +1,5 @@
-# Bootstrap functions for the extracted installer and the release entry point.
-# Load these commands from the running PowerShell even if another version set PSModulePath.
+# bootstrap functions for the unpacked installer and the release entry point.
+# load these commands from the running PowerShell even if another version set PSModulePath.
 Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Management.psd1')) -Scope Local -ErrorAction Stop
 Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1')) -Scope Local -ErrorAction Stop
 
@@ -43,13 +43,13 @@ function Find-PortsmithPython {
     foreach ($candidate in @($env:PORTSMITH_PYTHON, 'python', 'python3')) {
         if (!$candidate) { continue }
         $application = Get-Command $candidate -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        # Avoid invoking the Microsoft Store app execution alias.
+        # don't hit the Microsoft Store app alias.
         if ($application -and $application.Source -notmatch '[\\/]Microsoft[\\/]WindowsApps[\\/]' -and
             (Test-PortsmithPython $application.Source)) {
             return $application.Source
         }
     }
-    # Listing installed runtimes cannot start the Python Install Manager's automatic download.
+    # listing installed runtimes can't start the Python Install Manager's auto download.
     $launcher = Get-Command py -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($launcher) {
         foreach ($line in (& $launcher.Source -0p 2>$null)) {
@@ -101,7 +101,7 @@ function Install-PortsmithPython {
     if ($env:PORTSMITH_NO_BOOTSTRAP -eq '1') {
         throw 'No usable Python was found and the Portsmith Python download was declined.'
     }
-    # GitHub release asset SHA-256 for uv 0.13.10.
+    # GitHub's release SHA-256 for uv 0.13.10.
     $architecture = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     switch ($architecture) {
         'ARM64' { $target = 'aarch64-pc-windows-msvc'; $digest = 'f223bcd3fa010174ffeeb885cc1d5334bb81388640c65baa5b8b42b47017337e' }

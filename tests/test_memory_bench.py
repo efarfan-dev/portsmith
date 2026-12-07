@@ -1,4 +1,4 @@
-"""The memory bench compares requests, proposals, and preserved bytes end to end."""
+"""the memory bench compares requests, proposals and kept bytes end to end."""
 
 import tempfile
 import unittest

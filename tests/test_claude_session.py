@@ -1,9 +1,9 @@
 """Portsmith's session with Claude Code, played against a stand-in.
 
-Portsmith starts Claude Code with every tool switched off, gives it one turn, and reads its
-answer from a stream of events. These tests put standin_claude.py in Claude Code's place and
-check that a proper answer comes back whole, and that anything outside the agreed limits (a
-tool, another model, a failed or garbled run) is refused instead of being taken as an answer.
+Portsmith starts Claude Code with every tool off, gives it one turn, and reads its answer from a
+stream of events. these self-tests put standin_claude.py in Claude Code's place and check that a
+proper answer comes back whole, and that anything outside the agreed limits (a tool, another model,
+a failed or garbled run) is refused, not taken as an answer.
 """
 
 import json
@@ -31,7 +31,7 @@ class ClaudeSession(unittest.TestCase):
         self.addCleanup(self.folder.cleanup)
 
     def program(self, scenario):
-        """A file Portsmith can start as if it were Claude Code, playing one scenario."""
+        """a file Portsmith can start as if it were Claude Code, playing one scenario."""
         script = Path(self.folder.name) / ("claude-" + scenario)
         script.write_text('#!/bin/sh\nexec "%s" "%s" %s "$@"\n' % (sys.executable, STAND_IN, scenario))
         script.chmod(script.stat().st_mode | stat.S_IXUSR)
@@ -62,7 +62,7 @@ class ClaudeSession(unittest.TestCase):
                 progress=progress,
             )
 
-    # ----- a proper answer -----
+    # ---- a proper answer ----
 
     def test_a_complete_answer_comes_back_whole_with_what_was_used(self):
         reply, used = self.ask("answers")
@@ -87,7 +87,7 @@ class ClaudeSession(unittest.TestCase):
         self.assertEqual(reply["decision"], "patch")
 
     def test_an_answer_with_a_sentence_around_it_is_still_read(self):
-        # A real revise request came back unreadable: Claude answers the reviewer first.
+        # a real revise request came back unreadable: Claude answers the reviewer first.
         for scenario in ("talks_first", "talks_first_no_fence"):
             reply, used = self.ask(scenario)
             self.assertEqual(reply, {"decision": "patch", "explanation": "Stand-in answer.", "edits": []})
@@ -100,7 +100,7 @@ class ClaudeSession(unittest.TestCase):
         self.assertIn("Claude Code reported message usage", said)
         self.assertIn("Claude Code reported request billing", said)
 
-    # ----- runs that must not produce an answer -----
+    # ---- runs that mustn't give an answer ----
 
     def refused(self, scenario, saying, kind=ValueError):
         with self.assertRaises(kind) as stopped:

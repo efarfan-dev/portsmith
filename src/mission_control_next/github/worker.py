@@ -1,4 +1,4 @@
-"""One generic worker per selected private repository; reviewed publication only."""
+"""one worker per picked private repo. only published after review."""
 
 import mission_control_next.github.account as github_account
 import mission_control_next.github.repository as repository
@@ -18,20 +18,15 @@ from mission_control_next.storage.identities import sha256
 import mission_control_next.github.wire as wire
 
 
-# Earlier releases that still run new checks. v30 runs every check v31 does, but cannot build for 32-bit
-# Linux. v29 also cannot put valgrind on a Linux build machine. v28 also knows its own folder on a Mac by one name only, so a library with CTest
-# tests cannot finish a check to a Mac. v27 also compares the CMake it
-# installs by its full name on each machine, so a test that a project starts with CMake counts as a
-# difference, and it stops with no result when a step prints bytes that are not UTF-8. v26 also stops on Windows with no
-# result when CTest's results hold text that is not in the machine's own encoding, and its LLVM step stops at
-# a file the project's own build does not compile. v25 also cannot put the build's own
-# library folders on the path of a Windows check. v24 also has one compiler on Windows:
-# a project that clang-cl's reading of -Wall stops cannot be built there with Microsoft's own. v23 also runs
-# each check of the original once, so output that changes by itself is not known. v22 also lets CTest keep 1,024 bytes
-# of what a passing test prints, so longer output is not compared. v21 only refuses a project with a required package that only
-# CMake's Xcode generator asks for, keeps every build file or stops, and stops an analysis step that prints
-# too much. v19 also refuses a project with a required package behind a switch that is off. v18b refuses
-# those too, has smaller limits, and runs up to ten chosen tests.
+# older releases that still run new checks, and what each can't do on top of the one after it:
+# v30 no 32-bit Linux. v29 no valgrind on Linux. v28 knows its Mac folder by one name only, so no
+# CTest library to a Mac. v27 counts a CMake-started test as a difference, stops on non-UTF-8 output.
+# v26 stops on Windows when CTest's results aren't in the machine's encoding, and its LLVM step stops
+# at a file the build doesn't compile. v25 can't put the build's library folders on a Windows path.
+# v24 has one Windows compiler. v23 runs each original check once. v22 keeps only 1,024 bytes of a
+# passing test's output. v21 refuses only Xcode-only required packages, keeps every build file or
+# stops, stops a chatty analysis step. v19 also refuses a required package behind an off switch.
+# v18b refuses those too, smaller limits, up to ten chosen tests.
 V30 = "native-linux-tools-v30"
 V29 = "native-mac-folder-one-place-v29"
 V28 = "native-cmake-one-place-v28"
@@ -101,8 +96,9 @@ def bundle(repository, *, legacy=False, release=None):
 
 
 def _compiled(files, release):
-    """An archived helper's rules as a module. Only immutable package-owned archives reach compile;
-    connection/source text is never executable. The data serializer is identical and local."""
+    """an archived helper's rules as a module. only our own fixed archives get compiled;
+    connection or source text never runs. the data serializer is the same local one.
+    """
     import types
 
     raw = files["backend/app/project_ci.py"].decode()
@@ -117,14 +113,14 @@ def _compiled(files, release):
 
 @functools.lru_cache(maxsize=4)
 def archived_rules(release):
-    """An earlier helper's own rules, to ask what it would accept before a check is sent to it."""
+    """an older helper's own rules, to ask what it would take before sending it a check."""
     if release not in ARCHIVES:
         raise ValueError("Unknown archived worker version.")
     return _compiled(bundle("portsmith/rules", release=release), release)
 
 
 def protocol(binding):
-    """Replay shipped, digest-matched producer rules; never execute uploaded code."""
+    """replay our shipped, digest-matched rules; never run uploaded code."""
     repository_name = binding["repository"]["full_name"]
     candidates = [(release, bundle(repository_name, release=release)) for release in (None, *ARCHIVES)]
     for release, files in candidates:
@@ -133,13 +129,13 @@ def protocol(binding):
         if release is None:
             return wire
         module = _compiled(files, release)
-        # Archived producers bind the repository when their template is rendered.
+        # archived releases fill in the repo when their template is rendered.
         archived_request = module.request
 
         def request(plan, commit, phase, *, build=None, repository=None):
             if repository is not None and repository != repository_name:
                 raise ValueError("The request must use the reviewed worker repository.")
-            # The loop returns on this pass, so the name cannot change under this function.
+            # the loop returns on this pass, so the name can't change under us.
             return archived_request(plan, commit, phase, build=build)  # noqa: B023
 
         module.request = request
@@ -186,7 +182,7 @@ def check(workspace, commit=None, *, client=None, persist=True):
 
 
 def known_upgrade(repository_name, old, current):
-    """A supported worker upgrade retains old immutable attempt pins."""
+    """a supported worker upgrade keeps old attempt pins."""
     if not old or not current:
         return False
 
@@ -318,7 +314,7 @@ def _publish(workspace, review, *, client=None):
 
     def record(**values):
         state.update(values)
-        # Atomic publication journal contains identifiers only, never credentials.
+        # the publish journal holds ids only, never credentials.
         temporary = receipt.with_suffix(".tmp")
         temporary.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         temporary.chmod(0o600)

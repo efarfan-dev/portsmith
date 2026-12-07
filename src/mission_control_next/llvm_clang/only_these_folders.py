@@ -1,16 +1,17 @@
-"""Tell this computer's Clang that nothing exists but the folders it is given.
+"""tell this computer's Clang nothing exists but the folders it's given.
 
-Before Clang is started, the include check reads a project's text and refuses anything that could name a file
-outside the project. To do that it must agree with Clang about what is a comment, a string and a line, and it
-does not always: after `#error x /*` Clang has no comment open and the check thinks it has. Clang is then
-asked which files it opened, and a reading that opened one outside is thrown away. But `__has_include` opens
-nothing. It only says whether a file is there, so that second check cannot see it.
+before Clang starts, the include check reads the text and refuses anything that could name a file
+outside the project. for that it has to agree with Clang on what's a comment, a string and a line,
+and it doesn't always (after `#error x /*` Clang has no comment open, the check thinks it has).
+Clang is then asked which files it opened, and a reading that opened one outside is thrown away.
+but `__has_include` opens nothing, it only says whether a file is there, so that second check
+can't see it.
 
-Clang can be handed a list of folders and told there is nothing else on the computer (`-ivfsoverlay`, with no
-fall-through). A name outside those folders is then not there for `#include`, `__has_include`, `#embed` or a
-pragma, however the text asks. This does not depend on reading the text the way Clang does.
+Clang can get a list of folders and be told nothing else exists (`-ivfsoverlay`, no fall-through).
+a name outside them is then not there for `#include`, `__has_include`, `#embed` or a pragma, however
+the text asks. doesn't depend on reading text like Clang does.
 
-A Clang that cannot be told this is used as before, and `works` says so.
+a Clang that can't be told this is used as before, and `works` says so.
 """
 
 from collections.abc import Iterable
@@ -25,7 +26,7 @@ from mission_control_next.ai.shared.process_io import capture, compiler_environm
 from mission_control_next.storage.identities import sha256
 
 SWITCH = "-ivfsoverlay"
-# What a saved result shows in place of the list's own file, which is in a temporary folder of this computer.
+# what a saved result shows instead of the list's own file, which sits in a temp folder here.
 SHOWN = "{only-these-folders}"
 
 _lock = threading.Lock()
@@ -35,15 +36,13 @@ Folder = Union[str, Path]
 
 
 def listing(folders: Iterable[Folder]) -> str:
-    """The list Clang is given: each folder stands for itself, and nothing else is there.
+    """the list Clang gets: each folder stands for itself, nothing else is there.
 
-    A folder inside another one on the list is left out, because the outer one already holds it. Each is
-    written both as it was given and with its links followed: Clang looks a header up by the name it was
-    told, and that can be either.
+    a folder inside another on the list is dropped; the outer one holds it. each is written as given
+    and with links followed: Clang looks a header up by the name it was told, which can be either.
 
-    Clang goes on naming a file as the source did ("use-external-names" off). Left on, a file included as
-    "contrib/../zconf.h" is named "zconf.h" in every message, and a new result would read differently from
-    one made without the list.
+    Clang keeps naming a file as the source did ("use-external-names" off). left on, a file included
+    as "contrib/../zconf.h" is called "zconf.h" everywhere, and new results read differently.
     """
     names: list[str] = []
     for folder in folders:
@@ -60,10 +59,10 @@ def listing(folders: Iterable[Folder]) -> str:
 
 
 def works(compiler: str) -> bool:
-    """Whether this Clang keeps to such a list. Tried once for each compiler, with two files of our own.
+    """does this Clang keep to such a list? tried once per compiler, with two files of our own.
 
-    One folder is on the list and one is not. Clang must find the header in the first, and must say the file
-    in the second is not there. Anything else, and the list is not used with this compiler.
+    one folder on the list, one not. Clang must find the header in the first and say the file in the
+    second isn't there. anything else -> the list isn't used with this compiler.
     """
     with _lock:
         if compiler not in _works:
@@ -80,7 +79,7 @@ def _tried(compiler: str) -> bool:
             outside.mkdir()
             (inside / "there.h").write_text("#define PORTSMITH_INSIDE 1\n", encoding="utf-8")
             (outside / "hidden.h").write_text("#define PORTSMITH_OUTSIDE 1\n", encoding="utf-8")
-            hidden = json.dumps(str(outside / "hidden.h"))  # a C string spells a path as JSON does
+            hidden = json.dumps(str(outside / "hidden.h"))  # a C string spells a path the way JSON does
             (inside / "asks.c").write_text(
                 '#include "there.h"\n'
                 "#ifndef PORTSMITH_INSIDE\n#error the folder on the list was not read\n#endif\n"
@@ -99,9 +98,9 @@ def _tried(compiler: str) -> bool:
 
 
 def switches(compiler: str, beside: Folder, *folders: Folder) -> list[str]:
-    """What to add to a Clang command so that only these folders exist for it. Nothing, when it cannot be told.
+    """what to add to a Clang command so only these folders exist for it. nothing if it can't be told.
 
-    The list is written into `beside`, a folder that is not on it.
+    the list goes into `beside`, a folder not on it.
     """
     if not works(compiler):
         return []
@@ -114,7 +113,7 @@ def switches(compiler: str, beside: Folder, *folders: Folder) -> list[str]:
 
 
 def shown(argv: Iterable[str]) -> list[str]:
-    """A command as a saved result shows it: the list's file is in a temporary folder, so it is not named."""
+    """a command as a saved result shows it: the list's file is in a temp folder, so it isn't named."""
     out: list[str] = []
     for value in argv:
         out.append(SHOWN if out and out[-1] == SWITCH else value)

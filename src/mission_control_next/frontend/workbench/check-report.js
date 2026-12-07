@@ -1,4 +1,4 @@
-/* Opens Workbench's check report with recorded cases and evidence links. */
+/* the check report, with recorded cases and evidence links. */
 import { commonField, outputField } from "./check-observations.js";
 import { evidenceDialog } from "./evidence-dialog.js";
 import { checkPairs, checkSummary, targetCheckFailed, comparisonWords, LINE_ENDINGS_NOTE, byItselfNote, TEST_TIMES_NOTE, sourceFolderNote, valgrindLinesNote, PROGRAM_SUFFIX_NOTE } from "./check-tracks.js";
@@ -6,7 +6,7 @@ import { icon } from "../shared/icons.js";
 import { el, link } from "../shared/ui.js";
 
 function comparisonLabel(row) {
-  // The same words as the Checks view gives a check that has something to say for itself.
+  // same words the Checks view gives a check that has something to say for itself.
   const words = comparisonWords(row);
   if (words) return words;
   if (row?.status === "matched") return "Matched";
@@ -164,7 +164,7 @@ export function openCheckReport(opener, runs, platformName, {failedOnly = false}
     const identity = col.run.provider_model || col.run.selected_model || col.run.selected_provider;
     const model = [comparing && col.title, identity, col.run.selected_effort && col.run.selected_effort+" effort"].filter(Boolean);
     const label = el("span",model.join(" · ") || col.original+" → "+col.target);
-    // A run built without the sanitizer says so wherever its results are read.
+    // a run built without the sanitizer says so wherever its results are read.
     if (col.run.sanitizer_off) {
       label.append(" · Sanitizer off");
       label.title = "Built and tested without the sanitizer, at the person's choice.";

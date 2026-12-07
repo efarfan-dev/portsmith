@@ -1,4 +1,4 @@
-"""Saved review and execution records must keep their original scope and one-use claims."""
+"""saved review and execution records have to keep their original scope and one-use claims."""
 
 from io import BytesIO
 from types import SimpleNamespace

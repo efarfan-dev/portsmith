@@ -1,8 +1,8 @@
-/* Styles Workbench's decision, model, and evidence dialogs. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench: decision, model and evidence dialogs. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Recorded executions, run plans, and command explanations share the evidence typography. */
+/* recorded runs, plans and command explanations share the evidence type. */
 .guided-app dialog :is(.history-reader,.baseline-review .dialog-body,.target-build-review .dialog-body) h3 {
   margin:0 0 8px;
   color:var(--text);
@@ -96,7 +96,7 @@ body.guided-app .history-reader .history-links a,body.guided-app .history-reader
 }
 body.guided-app .history-reader .history-downloads summary {cursor:pointer;padding:12px 0 3px;font:600 .84rem/1.35 var(--console-sans);}
 body.guided-app .history-reader .history-downloads:not([open]) summary {padding-bottom:8px;}
-/* Command evidence and its question share one scrollable reading surface. */
+/* command evidence and its question share one scrolling reading surface. */
 body[data-page] dialog.mc-dialog.evidence-dialog:is(.guided-explainer,.question-review) {
   box-sizing:border-box;width:min(38rem,calc(100% - 24px));height:fit-content;max-height:calc(100dvh - 24px);margin:auto;overflow:hidden;
   &[open] {display:flex;flex-direction:column;}

@@ -1,8 +1,8 @@
-/* Styles shared dialogs, consent forms, and review panels across pages. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* shared dialogs, consent forms and review panels. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Shared dialog chrome. Each tool keeps its own content and scrolling regions. */
+/* shared dialog chrome; each tool keeps its own content and scroll areas. */
 body[data-page] .mc-dialog {border-color:#3b606d;border-radius:12px;box-shadow:0 20px 76px #020c12a6;}
 body[data-page] .mc-dialog::backdrop {background:rgb(3 12 17 / 69%);}
 body[data-page] .mc-dialog .dialog-heading {align-items:center;flex:none;gap:16px;}
@@ -194,13 +194,13 @@ body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {
 }
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 body[data-page] .mc-dialog button.primary:disabled:not([aria-busy=true]) {color:#b2c9cf;}
 body[data-page] .execution-review .review-actions .primary:disabled {color:#b2c9cf;}
 }
 
-/* Borders and text shadows that need precedence over the app's base styles. */
+/* borders and text shadows that must beat the app's base styles. */
 @layer look-edges {
   .execution-review .review-disclosure+.review-disclosure {border-top: 1px solid #2d4953;}
 }

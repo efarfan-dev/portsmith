@@ -1,21 +1,21 @@
-"""Build helper v30: valgrind can be put on the Linux build machines, when a person chooses that for a check.
+"""build helper v30: valgrind can go on the Linux build machines, when a person picks that for a check.
 
-xml.c runs two of its six tests under valgrind. GitHub's Linux machines do not have valgrind. On 5 December
-2026 CTest could not start those two tests, the other four passed, and the check stopped at its original run:
+xml.c runs two of its six tests under valgrind. GitHub's Linux machines don't have valgrind. on 5 Dec
+2026 CTest couldn't start those two, the other four passed, and the check stopped at its original run:
 
     2 of 6 tests did not run on the original: xml-test-c-valgrind, xml-test-cpp-valgrind. CTest could not
     find the program "valgrind".
 
-A person can go on without such tests (test_tests_the_original_lacks). Where both machines are Linux there is
-now a second choice: have valgrind installed on the build machines for this check, so that the tests run. It
-is installed from Ubuntu's own packages by two commands the plan shows, and the result says so.
+a person can go on without such tests (test_tests_the_original_lacks). where both machines are Linux
+there's now a second choice: install valgrind on the build machines for this check so the tests run.
+it comes from Ubuntu's own packages by two commands the plan shows, and the result says so.
 
-These self-tests hold v30 to that and try to get more past it: another tool, a machine that is not Linux, a
-project that is not built with CMake, a helper before v30, a check whose missing program is not valgrind, a
-choice with a reason or options, and an install that fails.
+these self-tests hold v30 to that and try to get more past it: another tool, a machine that isn't
+Linux, a project not built with CMake, a helper before v30, a check whose missing program isn't
+valgrind, a choice with a reason or options, and an install that fails.
 
-The runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code; nothing
-is built, nothing is installed and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code;
+nothing's built, nothing's installed, nobody's asked.
 """
 
 import copy
@@ -58,7 +58,7 @@ def with_tools(config, value=("valgrind",)):
     return chosen
 
 
-# The files of v30 as they were installed in the build repository on 6 December 2026 (commit 2bb60f69).
+# v30's files as installed in the build repo on 6 Dec 2026 (commit 2bb60f69).
 INSTALLED_V30 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "a2c0a1a22904394147ff270354bf9b31b4d75251a5f1439326ffa441f7422a79",
@@ -72,7 +72,7 @@ INSTALLED_V30 = {
 
 class TheRelease(unittest.TestCase):
     def test_v30_and_v29_are_archives_and_v30_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v30 was the newest helper. v31 came after it, so v30 is an archive too."""
+        """when this was written v30 was the newest helper. v31 came after, so v30 is an archive too."""
         from mission_control_next.storage.identities import sha256
 
         self.assertIn(V30, worker.ARCHIVES)
@@ -153,7 +153,7 @@ class WhoHasToUpdate(unittest.TestCase):
 
 
 class TheSetting(unittest.TestCase):
-    """What a plan may ask for, and the commands it then has, by the app's rules and by the helper's."""
+    """what a plan can ask for, and the commands it then has, by the app's rules and the helper's."""
 
     def names(self, request):
         return [step["name"] for step in wire.approved_steps(request)]
@@ -205,7 +205,7 @@ class TheSetting(unittest.TestCase):
             with self.subTest(label):
                 chosen = wire.approved_steps(a_request(wire, files, with_tools(config), checks, LINUX))
                 usual = wire.approved_steps(a_request(wire, files, config, checks, LINUX))
-                # A project built in several of our modes is built once for each, and each build begins so.
+                # a project built in several of our modes is built once for each, and each build starts like this.
                 tools = [s for s in chosen if "tool-valgrind" in s["name"]]
                 self.assertEqual(
                     [s["argv"] for s in tools], [LIST, INSTALL] * max(1, len(config.get("build_modes", [])))
@@ -259,10 +259,10 @@ class TheSetting(unittest.TestCase):
 
 
 class ThroughTheHelpersOwnCode(unittest.TestCase):
-    """The real v30 helper carries out a request, with GitHub and every program played."""
+    """the real v30 helper runs a request, with GitHub and every program played."""
 
     def carried_out(self, config, platform=LINUX, install=0):
-        """(the steps that ran, in order; the run's report). `install` is how the install command ends."""
+        """(the steps that ran, in order; the run's report). `install` = how the install command ends."""
         files, _ = plain()
         request = a_request(wire, files, config, [RUN[0]], platform)
         ran = []
@@ -306,8 +306,9 @@ class ThroughTheHelpersOwnCode(unittest.TestCase):
 
 
 def under_valgrind(programs=None):
-    """As xml.c: two of the project's tests are started with valgrind. A Linux machine starts them once the
-    plan has valgrind installed there; no other machine ever does."""
+    """like xml.c: two of the project's tests start with valgrind. a Linux machine starts them once the plan
+    has valgrind installed there; no other machine ever does.
+    """
     programs = {"t04": "valgrind", "t05": "valgrind"} if programs is None else programs
     every = lacks.machines(TESTS)
 
@@ -336,7 +337,7 @@ def under_valgrind(programs=None):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class InstallingValgrindForACheck(unittest.TestCase):
-    """A library checked through its own tests from Linux x64 to Linux ARM64, on the stand-in machines."""
+    """a library checked through its own tests from Linux x64 to Linux ARM64, on the stand-in machines."""
 
     TARGET = "linux-arm64"
     status = lacks.GoingOnWithoutThem.status
@@ -439,7 +440,7 @@ class InstallingValgrindForACheck(unittest.TestCase):
                 self.decide("baseline_with_valgrind")
 
     def test_not_offered_a_second_time_once_the_plan_asks_for_it(self):
-        """If the tests still cannot start with valgrind installed, installing it again is no way forward."""
+        """if the tests still can't start with valgrind installed, installing it again is no way forward."""
         self.settle(under_valgrind())
         self.decide("baseline_with_valgrind")
         never = lacks.needs({"t04": "valgrind", "t05": "valgrind"})
@@ -452,7 +453,7 @@ class InstallingValgrindForACheck(unittest.TestCase):
 
 
 class NotBetweenLinuxAndAnotherSystem(unittest.TestCase):
-    """Where the target is Windows, the tests could never run there: only going on without them is offered."""
+    """where the target is Windows the tests could never run there: only going on without them is offered."""
 
     status = lacks.GoingOnWithoutThem.status
     decide = lacks.GoingOnWithoutThem.decide
@@ -472,7 +473,7 @@ class NotBetweenLinuxAndAnotherSystem(unittest.TestCase):
 
 
 class WhenItCanBeInstalled(unittest.TestCase):
-    """The one question by itself, with a plan and a check made by hand."""
+    """the one question on its own, with a hand-made plan and check."""
 
     LACKING = dict(record="r1", tests=["t04", "t05"], program="valgrind")
 

@@ -1,4 +1,4 @@
-"""Locate desktop tools and start Portsmith's own child processes."""
+"""find desktop tools, start Portsmith's own child processes."""
 
 import os
 from pathlib import Path
@@ -9,22 +9,22 @@ INTERNAL = "--portsmith-process"
 
 
 def frozen():
-    """Whether the current interpreter is the packaged Portsmith executable."""
+    """is this the packaged Portsmith executable?"""
     return bool(getattr(sys, "frozen", False))
 
 
 def module_command(module, *arguments):
-    """Run a Portsmith child with the source interpreter or the packaged executable."""
+    """run a Portsmith child with the source Python or the packaged executable."""
     return [sys.executable, INTERNAL if frozen() else "-m", module, *arguments]
 
 
 def probe_command(module, script, isolation):
-    """Keep the source probe's interpreter options and route the frozen probe internally."""
+    """keep the probe's Python options; the packaged probe runs inside."""
     return module_command(module) if frozen() else [sys.executable, isolation, str(script)]
 
 
 def desktop_path():
-    """Append common system, package-manager, and per-user tool locations."""
+    """add the usual system, package-manager and per-user tool folders."""
     search = [path for path in os.get_exec_path() if path and Path(path).is_absolute()]
     home = Path.home()
     locations = [home / ".local/bin", home / ".volta/bin", home / ".npm-global/bin"]

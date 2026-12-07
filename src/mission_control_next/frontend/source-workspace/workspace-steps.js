@@ -1,4 +1,4 @@
-/* Renders the manual Workspace step header and active operations. */
+/* the manual Workspace step header and running operations. */
 import { workflowStatus } from "../shared/view-tools.js";
 import { actorInput, approvalInput, button, details, dialog, el, json, run } from "../shared/ui.js";
 

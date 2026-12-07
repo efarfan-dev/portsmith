@@ -1,21 +1,17 @@
-"""What a check's report says first: the answer, why, what changed, and each check by name.
+"""what a check's report says first: the answer, why, what changed, and each check by name.
 
-We read three saved reports the way a user would (mio, Mustache, termcolor; 3 December 2026). They were
-short and honest, and they hid the answer. termcolor's said "Tests failed" when its one test had passed on
-both machines and only the line endings differed. mio's, our best result, never quoted the failure or showed
-the one line that changed. Two thirds of a page was limits.
+we read three saved reports like a user would (mio, Mustache, termcolor). short, honest, and they
+hid the answer: termcolor's said "Tests failed" when its one test passed on both machines and only
+line endings differed; mio's never quoted the failure. two thirds of a page was limits.
 
-This module holds what such a report was missing. Everything here is read from the check's saved records;
-nothing is worked out again and nothing is run.
+this is what those reports were missing. all read from the check's saved records; nothing worked
+out again, nothing run.
 
-A check keeps the report format it started with (`FORMAT`, in its root record), so a check saved before this
-reads exactly as it did.
+a check keeps the format it started with (`FORMAT`, in its root record), so older ones read the same.
 
-The second format (6 December 2026) came from reading the report of the first real check that went on
-without tests one machine lacks and finished with an accepted difference (span-lite). For a check that had
-finished, "Why" said three times only that a run "did not pass", and "What ran" said the same of the run
-whose one difference a person had accepted. A report of this format says what stopped each run in the words
-the check itself used, what the person chose then, and that an accepted run differs only as accepted.
+second format: for a finished check "Why" said three times that a run "did not pass", even the run
+whose one difference a person accepted. now it says what stopped each run in the check's own words,
+what the person chose, and that an accepted run differs only as accepted.
 """
 
 import re
@@ -26,28 +22,27 @@ from mission_control_next.reports import outcomes
 FORMAT = "answer-first-v3"
 FIRST_FORMAT = "answer-first-v1"
 SECOND_FORMAT = "answer-first-v2"
-GENERATOR_VERSION = "journey-report-v11-answer-first"  # of the first format, whose reports are kept as they are
+GENERATOR_VERSION = "journey-report-v11-answer-first"  # of the first format, whose reports stay as they are
 _GENERATORS = {
     FIRST_FORMAT: GENERATOR_VERSION,
     SECOND_FORMAT: "journey-report-v12-says-why",
     FORMAT: "journey-report-v13-says-the-choice",
 }
 
-CHECK_ROWS = 40  # checks listed by name; a longer list ends with how many more there are
+CHECK_ROWS = 40  # checks listed by name; a longer list ends with how many more
 DIFFERENCES = 5  # checks whose first differing line is quoted
-DIFF_LINES = 80  # lines of an accepted change shown; the whole change is in the ZIP
+DIFF_LINES = 80  # lines of an accepted change shown; the whole change is in the zip
 ERROR_LINES = 12  # lines quoted from the step that stopped a run
 FAILED_NAMES = 12  # failed checks named in the cause
 FINDINGS = 10  # findings from before the build
-LINE = 160  # characters of one quoted line
+LINE = 160  # chars of one quoted line
 
 LIMITS_HEADING = "What this does not show"
-# The older report's sentence for a check finished with no final test result. Under this format the runs are
-# listed one by one, and a check whose target did run is not said to have skipped it.
+# the older report's sentence for a check with no final test result. here the runs are listed one
+# by one, and a check whose target did run isn't said to have skipped it.
 _SKIPPED = "Final target build/tests were deliberately skipped. This source is not runtime verified."
-# The older report says this whenever the target did not match. It is misleading where the two were compared:
-# the first real report made this way (termcolor, 4 December 2026) quoted the line that differs and then said
-# there was no "original comparison".
+# the older report says this whenever the target didn't match. misleading where the two were
+# compared: termcolor's quoted the differing line, then said there was no "original comparison".
 _NOT_ESTABLISHED = (
     "No original-to-target behavioral equivalence is established. "
     "Passing target tests alone does not provide an original comparison."
@@ -58,48 +53,48 @@ COMPARED = (
 )
 _ZIP = "The ZIP contains "
 _ERROR = re.compile(r"\berror\b|\bFAILED\b|\*\*\*Failed|runtime error:|Assertion|undefined reference")
-_SPACE = "\u00a0"  # a paragraph folds ordinary spaces together; code keeps its columns with this one
+_SPACE = "\u00a0"  # a paragraph folds normal spaces; code keeps its columns with this one
 
 
 def applies(root: Any) -> bool:
-    """A check started under one of these formats. One that reviews a translation keeps the report it has."""
+    """a check started under one of these formats. one reviewing a translation keeps its report."""
     return root["document"].get("report") in _GENERATORS and not root["document"].get("translation_review")
 
 
 def says_why(root: Any) -> bool:
-    """A check started under the second format or a later one, whose report says what stopped each run."""
+    """a check under the second format or later, whose report says what stopped each run."""
     return applies(root) and root["document"]["report"] in (SECOND_FORMAT, FORMAT)
 
 
 def says_the_choice(root: Any) -> bool:
-    """A check started under the third format. The first real report of the second (xml.c with valgrind,
-    6 December 2026) did not say what the person chose after a stop for a missing program, and quoted
-    CTest's heading alone. A report of the third format does the first and not the second; one of the
-    second reads as it was made."""
+    """a check under the third format. the first real second-format report (xml.c with valgrind) didn't
+    say what the person chose after a missing-program stop, and quoted CTest's heading alone. the third
+    does the first and not the second; second-format reports read as made.
+    """
     return applies(root) and root["document"]["report"] == FORMAT
 
 
 def generator_version(root: Any) -> str:
-    """The version of the report a check of one of these formats gets."""
+    """the report version a check of one of these formats gets."""
     return _GENERATORS[root["document"]["report"]]
 
 
 def seen(text: Any) -> str:
-    """One quoted line of output with what cannot be seen written out: \\n, \\r, \\t and a space at the end."""
+    """one quoted line with the invisible bits written out: \\n, \\r, \\t and a trailing space."""
     text = str(text)[:LINE]
     text = text.replace("\\", "\\\\").replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
     return text[:-1] + "\\x20" if text.endswith(" ") else text
 
 
 def columns(text: Any) -> str:
-    """A line of code or of a table, with its spaces kept as they are."""
+    """a line of code or of a table, spaces kept as they are."""
     return str(text)[: LINE * 2].replace("\t", "    ").replace(" ", _SPACE) or _SPACE
 
 
 def first_difference(original: Any, target: Any) -> Optional[tuple[int, str, str]]:
-    """Where two outputs first differ: the line's number and that line on each side (None when they are equal).
+    """where two outputs first differ: line number and that line on each side (None if equal).
 
-    Lines keep their endings, so "hello\\n" against "hello\\r\\n" shows as a difference in the ending.
+    lines keep their endings, so "hello\\n" vs "hello\\r\\n" shows as an ending difference.
     """
     if not isinstance(original, str) or not isinstance(target, str) or original == target:
         return None
@@ -116,7 +111,7 @@ def first_difference(original: Any, target: Any) -> Optional[tuple[int, str, str
 
 
 def runs(value: Any, root: Any) -> list[dict[str, Any]]:
-    """Every recorded run in order: which machine, what source, and how it ended."""
+    """every recorded run in order: which machine, what source, how it ended."""
     original, target = (value.get("plan") or {}).get("original"), root["document"].get("target")
     rows = []
     for record in value.get("executions", []):
@@ -141,9 +136,9 @@ def _stopping_step(result: Any) -> Any:
 
 
 def cause(result: Any) -> Optional[dict[str, Any]]:
-    """Why a run did not pass, in the words its own records give: what stopped it, and the lines that say so.
+    """why a run didn't pass, in its own records' words: what stopped it, and the lines that say so.
 
-    None for a run that passed. `kind` is one of evidence, sanitizer, build, check, stopped or differs.
+    None for a run that passed. `kind`: evidence, sanitizer, build, check, stopped or differs.
     """
     if not result or result.get("passed"):
         return None
@@ -176,15 +171,15 @@ def cause(result: Any) -> Optional[dict[str, Any]]:
     return dict(kind="check", words=words, lines=quoted)
 
 
-# --- The second format: what stopped each run, in the words the check itself used ----------------------------
+# --- second format: what stopped each run, in the check's own words ----------------------------
 ON_THE_WAY = "What stopped the check on the way"
 WENT_ON = "A person then chose to go on without %s."
 INSTALLED = "A person then chose to have %s installed on the build machines."
 ACCEPTED_RUN = ("every test passed", "; %s, accepted")  # how the run ended, and after its count of checks
 LACKS = ("stopped", ": this machine has no test named %s")
 NO_PROGRAM = ("stopped", ": this machine has no program “%s” to start %s with")
-# CTest's heading over its list of failed tests. Quoted alone, as the first real report of this format had it
-# (xml.c, 6 December 2026), it says nothing: the tests are named in the sentence above it.
+# CTest's heading over its failed-test list. quoted alone it says nothing: the tests are named in
+# the sentence above it.
 _ONLY_A_HEADING = "The following tests FAILED:"
 LEFT_OUT = "left out"
 NOT_COMPARED = "not compared: left out at a person's choice"
@@ -192,8 +187,8 @@ ONLY_AS_ACCEPTED = (
     "Every test that ran passed on both machines and printed the same. The one difference between the two runs "
     "is named above, and a person accepted it. Nothing here shows more than those tests do."
 )
-# What came back for a request to a model. The first format said "response received" of each: in Mustache's
-# real report (3 December 2026) that was said of an answer refused for its form and of a question alike.
+# what came back from a model request. the first format said "response received" for all of them,
+# an answer refused for its form and a question alike.
 ANSWERS = {
     "patch": "it proposed a change",
     "needs_information": "it asked a question instead of proposing a change",
@@ -211,7 +206,7 @@ def _named(names: Any) -> str:
 
 
 def accepted_run(value: Any, shown: Any) -> Optional[str]:
-    """The record of the target run whose one difference a person accepted, when the check ended that way."""
+    """the target run whose one difference a person accepted, when the check ended that way."""
     accepted = (shown or {}).get("accepted_difference")
     if not accepted:
         return None
@@ -228,13 +223,13 @@ def accepted_run(value: Any, shown: Any) -> Optional[str]:
 
 
 def stops(value: Any, planned: Any, shown: Any = None, choice: bool = False) -> dict[str, dict[str, Any]]:
-    """For each run that did not pass, by its record: what the check said had stopped it, the tests it found
-    that machine to lack, which of those a person then went on without, and whether its one difference was
-    accepted. `planned` gives the checks each run was sent with ({record: checks}); a run without them, or
-    whose records do not say why, has no words of its own and keeps the general cause.
+    """for each run that didn't pass, by record: what the check said stopped it, the tests it found that
+    machine lacks, which of those a person went on without, and whether its one difference was accepted.
+    `planned` = checks each run was sent with ({record: checks}); a run without them, or whose records
+    don't say why, keeps the general cause.
 
-    With `choice` (the third format) a run stopped for want of a program also says which program and which
-    tests, and whether a person then had it installed or went on without those tests.
+    with `choice` (third format) a run stopped for a missing program also says which program and which
+    tests, and whether a person had it installed or went on without those tests.
     """
     from mission_control_next.workflow.guided import journey, why_stopped
 
@@ -250,7 +245,7 @@ def stops(value: Any, planned: Any, shown: Any = None, choice: bool = False) -> 
         on_target = doc["label"] == "Target tests"
         words = (why_stopped.of_the_target if on_target else why_stopped.of_the_original)(doc, checks)
         lacks = why_stopped.tests_the_machine_lacks(doc, checks)
-        # Tests CTest could not start for want of a program the machine does not have, such as valgrind.
+        # tests CTest couldn't start for want of a program the machine lacks, like valgrind.
         unstarted, program = why_stopped.tests_whose_program_is_missing(doc, checks) if choice else ([], None)
         short = journey.ACCEPTED_SHORT.get(str(kind)) if record["id"] == accepted else None
         told[record["id"]] = dict(
@@ -267,8 +262,9 @@ def stops(value: Any, planned: Any, shown: Any = None, choice: bool = False) -> 
 
 
 def attempt_words(attempt: Any, decision: Any) -> str:
-    """One request to a model, with what came back: a reason nothing of its answer was used, or what the
-    answer was (`decision`, from the answer's own record), or the state the request is in."""
+    """one model request and what came back: why none of its answer was used, or what the answer was
+    (`decision`, from its own record), or the request's state.
+    """
     reported = attempt["reported_model"] or "no model name"
     asked = "Repair attempt %s: %s was asked; the provider reported %s" % (
         attempt["number"],
@@ -281,8 +277,9 @@ def attempt_words(attempt: Any, decision: Any) -> str:
 
 
 def plain_lead(detail: str) -> str:
-    """The first paragraph without our own name for a project's tests, and without the sentence that says a
-    second time what the only difference is."""
+    """the first paragraph minus our own name for a project's tests, and minus the sentence that repeats
+    what the only difference is.
+    """
     if detail.startswith(_ZIP + "the original source. Only "):
         detail = _SAID_TWICE.sub("", detail, count=1)
     # "differs in <our name for its tests>" says no more than "differs": the tests are all there is.
@@ -291,7 +288,7 @@ def plain_lead(detail: str) -> str:
 
 
 def left_out_rows(value: Any) -> list[dict[str, str]]:
-    """A row for each test a person chose to go on without: it is not among the checks, and the table says so."""
+    """a row per test a person chose to go on without: not a check, and the table says so."""
     names = (value.get("tests_left_out") or {}).get("tests") or []
     return [dict(name=str(name), original=LEFT_OUT, target=LEFT_OUT, printed=NOT_COMPARED) for name in names]
 
@@ -301,7 +298,7 @@ def _outputs(result: Any, rules: Any) -> dict[str, tuple]:
 
 
 def differences(original: Any, target: Any) -> list[dict[str, Any]]:
-    """For each check whose output differs, the first line that differs, on each machine."""
+    """for each differing check, the first differing line on each machine."""
     proof = (target or {}).get("output_comparison") or {}
     rules = proof.get("rules")
     left, right = _outputs(original, rules), _outputs(target, rules)
@@ -322,7 +319,7 @@ def differences(original: Any, target: Any) -> list[dict[str, Any]]:
 
 
 def check_rows(original: Any, target: Any) -> list[dict[str, str]]:
-    """Each check by name: how it ended on each machine and whether what it printed was the same."""
+    """each check by name: how it ended on each machine and whether its output matched."""
     proof = (target or {}).get("output_comparison") or {}
     before = {c["name"]: c["status"] for c in outcomes.check_statuses(original)} if original else {}
     after = {c["name"]: c["status"] for c in outcomes.check_statuses(target)} if target else {}
@@ -356,7 +353,7 @@ def _latest(value: Any, label: str, revision: Any = None) -> Any:
 
 
 def display(value: Any, root: Any) -> dict[str, Any]:
-    """The heading and detail of a check that has not been packaged yet, such as one whose target just failed."""
+    """heading and detail of a check not packaged yet, like one whose target just failed."""
     recorded = value.get("recorded_outcome")
     if recorded:
         return recorded
@@ -375,11 +372,11 @@ def display(value: Any, root: Any) -> dict[str, Any]:
 
 
 def lead(detail: str, names: tuple) -> str:
-    """The outcome's detail without the start of what each machine printed.
+    """the outcome's detail minus the start of what each machine printed.
 
-    The older report begins a difference with up to 140 characters from each machine. In the first real report
-    made this way the two starts read the same, were cut in the middle of a word and filled half a page; the
-    line that differs is quoted under "Why". The rest of the detail is kept word for word.
+    the older report opens a difference with up to 140 chars from each machine. in practice the two
+    starts read the same, got cut mid-word and filled half a page; the differing line is quoted under
+    "Why". the rest of the detail stays word for word.
     """
     start = names[0] + " returned "
     most = len(start) + len(names[1] + " returned ") + 2 * (140 + 2)
@@ -388,8 +385,9 @@ def lead(detail: str, names: tuple) -> str:
 
 
 def summary(value: Any, root: Any, planned: Any = None, shown: Any = None) -> dict[str, Any]:
-    """What a tool can read: every run, the cause of each that did not pass, and each check by name. Under the
-    second format also what the check said had stopped each run (`stopped`) and the tests left out."""
+    """what a tool can read: every run, why each failed one failed, each check by name. under the second
+    format also what stopped each run (`stopped`) and the tests left out.
+    """
     original = _latest(value, "Original baseline")
     target = _latest(value, "Target tests", value["candidate_revision"])
     failed = [
@@ -413,14 +411,13 @@ def summary(value: Any, root: Any, planned: Any = None, shown: Any = None) -> di
 
 
 def limits(p: Any, heading: Any, value: Any, only_as_accepted: bool = False) -> Any:
-    """How the older report's limits are written under this format: the same sentences, under a plain heading.
+    """the older report's limits in this format: same sentences, under a plain heading.
 
-    What the older report wrote before its limits heading comes after it here, so the limits are one section.
-    Two sentences are left out where they would mislead. A check whose target did run is not said to have
-    skipped its final tests: the runs are listed above, each with how it ended. And the page's own prompt
-    ("Connect a provider ...") is not a limit, where the cause of the failure is already given above.
-    One is said differently: a target that was compared with the original and did not match is not said to
-    have no "original comparison" (`COMPARED`).
+    whatever came before the old limits heading comes after it here, so limits are one section. two
+    sentences dropped where they'd mislead: a target that ran isn't said to have skipped its final tests,
+    and the page's own prompt ("Connect a provider ...") isn't a limit when the failure's cause is given
+    above. one said differently: a target compared and not matching isn't said to have no "original
+    comparison" (`COMPARED`).
     """
     target = _latest(value, "Target tests", value["candidate_revision"])
     ran = target is not None
@@ -460,15 +457,15 @@ def _write_why(
     stopped: Any = None,
     choice: bool = False,
 ) -> None:
-    """Every run that did not pass, in order, so that a failure a later change fixed is still told.
+    """every run that didn't pass, in order, so a failure a later change fixed is still told.
 
-    `stopped` is given under the second format (`stops`): a run is then told in the check's own words, with
-    what the person chose after it, and the run whose one difference was accepted is not told as a failure.
+    `stopped` comes with the second format (`stops`): a run is told in the check's own words, with what
+    the person chose after it, and the accepted run isn't told as a failure.
     """
     settled = bool(target and target.get("passed"))
     title = "What went wrong before the change" if settled else "Why"
     if stopped is not None:
-        # A check that ended well without any change was stopped on the way, and nothing was changed.
+        # ended well with no change: stopped on the way, nothing changed.
         ended_well = settled or any(said["accepted"] for said in stopped.values())
         changed = any(row["changed"] for row in listed)
         title = "What went wrong before the change" if settled and changed else ON_THE_WAY if ended_well else "Why"
@@ -486,11 +483,11 @@ def _write_why(
             continue
         said = (stopped or {}).get(record["id"]) or {}
         if said.get("accepted"):
-            continue  # told in the first paragraph and under "What ran": it differs only as accepted
+            continue  # told in the first paragraph and under "What ran": differs only as accepted
         begin()
         source = " with the accepted change" if row["changed"] else ""
-        # The check's own words take the place of the general ones for a difference, a failed test and a
-        # failed build. A stopped step, the sanitizer and lost evidence keep the words they had.
+        # the check's own words replace the general ones for a difference, a failed test and a failed build.
+        # a stopped step, the sanitizer and lost evidence keep their words.
         words = said["words"] if said.get("words") and why["kind"] in _SAID_BY_THE_CHECK else why["words"]
         p("%s on %s%s did not pass. %s" % (row["label"], row["machine"], source, words))
         for line in why["lines"]:
@@ -614,10 +611,10 @@ def write(
     planned: Any = None,
     answers: Any = None,
 ) -> None:
-    """The report before its limits: the answer, why, the change, the runs, each check, and what reading found.
+    """the report before its limits: answer, why, the change, the runs, each check, what reading found.
 
-    `planned` is the checks each run was sent with, by its record, and `answers` what each request to a model
-    came back as, by the request. Both are read under the second format only.
+    `planned` = checks each run was sent with, by record; `answers` = what each model request came back
+    as, by request. both read under the second format only.
     """
     keys = ((value.get("plan") or {}).get("original"), root["document"].get("target"))
     names = (outcomes.platform_name(keys[0]), outcomes.platform_name(keys[1]))

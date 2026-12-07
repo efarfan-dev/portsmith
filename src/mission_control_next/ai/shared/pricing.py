@@ -1,4 +1,4 @@
-"""Estimate standard API token costs from local receipts. Rates checked 2026-11-25.
+"""rough API token cost from local receipts. rates checked 2026-11-25.
 
 https://developers.openai.com/api/docs/models/gpt-6.1-sol
 https://platform.claude.com/docs/en/about-claude/pricing
@@ -11,7 +11,7 @@ from mission_control_next.ai.shared.usage import amount, count
 
 
 class Rates(NamedTuple):
-    """Record price rates for the distinct categories of model token usage."""
+    """price per kind of token."""
 
     input: float
     output: float
@@ -20,7 +20,7 @@ class Rates(NamedTuple):
     long_write: float
 
 
-# USD per million tokens. Only exact model identifiers select a rate.
+# USD per million tokens. only an exact model id picks a rate.
 RATES = {
     ("codex", "gpt-6.1-sol"): Rates(2, 10, 0.10, 2.50, 5),
     ("claude", "claude-fable-5-2"): Rates(8, 40, 0.20, 10, 16),
@@ -31,14 +31,14 @@ RATES = {
 
 
 def claude_quote(model: Any, usage: Any, provider_usd: Any, complete: Any) -> Any:
-    """Estimate Claude spend and indicate when usage evidence is incomplete."""
+    """rough Claude spend, and whether the usage evidence is complete."""
     counts = usage if isinstance(usage, dict) else {}
     partial = not complete or any(count(counts.get(k)) is None for k in ("input_tokens", "output_tokens"))
     return token_cost("claude", model, usage, provider_usd, partial=partial)
 
 
 def token_cost(provider: Any, model: Any, usage: Any, provider_usd: Any, *, partial: Any = False) -> Any:
-    """Keep a provider quote intact. Otherwise price disjoint input and output counts."""
+    """keep a provider's own quote. otherwise price input and output apart."""
     reported = amount(provider_usd)
     if reported is not None:
         return dict(usd=reported, basis="provider")
@@ -66,7 +66,7 @@ def token_cost(provider: Any, model: Any, usage: Any, provider_usd: Any, *, part
         long_write = count(usage.get("long_cache_write_tokens", 0))
     if None in (incoming, outgoing, read, written, long_write) or long_write > written:
         return dict(usd=None, basis="missing_usage")
-    # OpenAI includes cache reads and writes in input. Claude reports them separately.
+    # OpenAI counts cache reads and writes in input. Claude reports them apart.
     ordinary = incoming - read - written if provider == "codex" else incoming
     if ordinary < 0:
         return dict(usd=None, basis="missing_usage")

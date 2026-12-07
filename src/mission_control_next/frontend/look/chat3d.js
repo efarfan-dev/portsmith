@@ -1,4 +1,4 @@
-/* Draws the floating explanation chat used across Portsmith pages. */
+/* the floating explanation chat used across pages. */
 import { drawDeepSpace } from "./chat-space.js";
 import { drawFarSphere, drawNearSphere } from "./chat-sphere.js";
 import { drawCore } from "./chat-core.js";
@@ -6,14 +6,12 @@ import { drawConversation, finishProjection } from "./chat-readouts.js";
 import { drawInstruments } from "./chat-instruments.js";
 import { follow, idle } from "./pace.js";
 import { weatherOn } from "/shared/weather-setting.js";
-/* The chat's projection, as one picture, in the manner of a film hologram.
-   The conversation sits in the middle of a single field. Behind it hangs the core: a globe of
-   points with a glowing nucleus, gyroscope rings and a ring of instruments. The message box is
-   the projector's base, with a cone of light rising from it. Down each side are small instruments
-   that show real things about this session: the thread, the voice, the rings' angles, the time,
-   the state, and how much you are typing. Everything assembles itself when the chat opens.
-   It reads the dialog's real state (ready / thinking / speaking) and the real voice level.
-   Presentation only: it never changes the conversation. */
+/* the chat's projection as one picture, like a film hologram. the conversation sits mid-field; behind
+   it hangs the core: a globe of points with a glowing nucleus, gyroscope rings and a ring of instruments.
+   the message box is the projector's base, a cone of light rising from it. down each side, small
+   instruments showing real things about this session. it all assembles when the chat opens. reads
+   the dialog's real state (ready / thinking / speaking) and real voice level. display only: never
+   changes the conversation. */
 const TAU = Math.PI * 2;
 const mint = a => `rgba(200,238,219,${a})`, pale = a => `rgba(237,253,244,${a})`, jade = a => `rgba(101,198,163,${a})`, aqua = a => `rgba(120,255,235,${a})`;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = v => 1 - Math.pow(1 - clamp(v), 3);
@@ -24,52 +22,48 @@ export function mountChat(dialog) {
   const c = document.createElement("canvas");
   c.className = "up-field"; c.setAttribute("aria-hidden", "true");
   dialog.prepend(c);
-  /* One sheet over the whole chat, words and picture alike: the scan lines, the drifting band of
-     weaker signal and the dips in brightness. Because it covers both, they read as one projection. */
+  /* one sheet over the whole chat, words and picture alike: scan lines, the drifting weak band, brightness
+     dips. covering both makes them read as one projection. */
   const veil = document.createElement("div");
   veil.className = "up-veil"; veil.setAttribute("aria-hidden", "true");
-  /* A second, sparse layer in front of the words: soft lights and dust close to the eye. With
-     light passing both behind and in front of the conversation, it sits inside the projection. */
+  /* a second sparse layer in front of the words: soft lights and dust near the eye. with light behind and
+     in front of the conversation, it sits inside the projection. */
   const f = document.createElement("canvas");
   f.className = "up-field-front"; f.setAttribute("aria-hidden", "true");
   const front = f.getContext("2d");
   dialog.append(f, veil);
   const main = c.getContext("2d");
-  let ctx = main;                  // what the drawing helpers draw on: the picture, or one panel's own plate while that panel is being redrawn
+  let ctx = main;                  // what the drawing helpers draw on: the picture, or one panel's plate while it's being redrawn
   const bloomC = document.createElement("canvas"), bloom = bloomC.getContext("2d");   // a small soft copy, laid back over the picture as glow
-  const halfC = document.createElement("canvas"), half = halfC.getContext("2d");      // one half-size copy of each finished frame; the glow and the doubled image are both made from it
+  const halfC = document.createElement("canvas"), half = halfC.getContext("2d");      // one half-size copy of each finished frame; glow and doubled image both come from it
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
-  /* Stars: each also knows a place on a shell round the core (thinking) and on the voice wave (speaking). */
+  /* stars: each also knows a spot on a shell round the core (thinking) and on the voice wave (speaking). */
   const stars = Array.from({length: 1000}, (_, i) => ({x: Math.random() * 2 - 1, y: Math.random() * 2 - 1, z: Math.random() * .9 + .1,
     th: Math.random() * TAU, ph: Math.acos(Math.random() * 2 - 1), band: i % 5 < 2, u: Math.random()}));
   const N = 1100, core = [];
-  /* The core is a sphere of particles. They are spread evenly over it by stepping round a spiral
-     at the golden angle (the pattern of seeds in a sunflower), so there are no rows, clumps or
-     poles. Each particle remembers how far it is pushed out from the surface, and moves there
-     with a little give, so the surface ripples instead of jumping. A second, smaller sphere of
-     particles turns the other way inside it. */
+  /* the core is a sphere of particles, spread evenly by stepping round a golden-angle spiral (sunflower
+     seeds), so no rows, clumps or poles. each remembers how far it's pushed out and eases there, so the
+     surface ripples instead of jumping. a second, smaller sphere turns the other way inside. */
   const ORB = 2800, orb = new Float32Array(ORB * 4), orbD = new Float32Array(ORB), orbS = new Float32Array(ORB * 3);
   for (let i = 0; i < ORB; i++) {const y = 1 - (i + .5) / ORB * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963229728653; orb[i * 4] = Math.cos(th) * r; orb[i * 4 + 1] = y; orb[i * 4 + 2] = Math.sin(th) * r; orb[i * 4 + 3] = Math.random();}
-  /* The shape the particles flow into while it is thinking: a ring. Each particle has its own
-     place on the ring, worked out once from where it sits on the sphere, so the sphere's poles sink
-     inward and its waist swells out, and the whole thing turns into a ring without tearing. */
+  /* what the particles flow into while thinking: a ring. each has its own spot on the ring, worked out once
+     from where it sits, so the poles sink, the waist swells, and it becomes a ring without tearing. */
   const ringP = new Float32Array(ORB * 3);
   for (let i = 0; i < ORB; i++) {
     const lon = Math.atan2(orb[i * 4 + 2], orb[i * 4]), v = Math.asin(orb[i * 4 + 1]) * 2, tube = .8 + .33 * Math.cos(v);
     ringP[i * 3] = Math.cos(lon) * tube; ringP[i * 3 + 1] = .33 * Math.sin(v); ringP[i * 3 + 2] = Math.sin(lon) * tube;
   }
-  /* A thin haze of particles a little way outside the sphere, drifting the other way, and a knot of
-     bright particles swirling at its heart: three depths of particles in all, each moving against
-     the next, which is what lets the eye judge the space between them. */
+  /* a thin haze just outside the sphere drifting the other way, and a knot of bright particles swirling at
+     its heart: three depths, each moving against the next, so the eye can judge the space between. */
   const HAZE = 460, hazeP = new Float32Array(HAZE * 4);
   for (let i = 0; i < HAZE; i++) {const y = Math.random() * 2 - 1, r = Math.sqrt(1 - y * y), th = Math.random() * TAU, far4 = 1.1 + Math.pow(Math.random(), 1.6) * .3; hazeP[i * 4] = Math.cos(th) * r * far4; hazeP[i * 4 + 1] = y * far4; hazeP[i * 4 + 2] = Math.sin(th) * r * far4; hazeP[i * 4 + 3] = Math.random();}
   const HEART = 240, heartP = new Float32Array(HEART * 4);
   for (let i = 0; i < HEART; i++) {const y = Math.random() * 2 - 1, r = Math.sqrt(1 - y * y), th = Math.random() * TAU; heartP[i * 4] = Math.cos(th) * r; heartP[i * 4 + 1] = y; heartP[i * 4 + 2] = Math.sin(th) * r; heartP[i * 4 + 3] = .25 + Math.pow(Math.random(), 1.5) * .75;}
-  let tapX = 0, tapY = 0, tapZ = 0, tapOn = false;      // the particle under the pointer, for the shockwave when you click
+  let tapX = 0, tapY = 0, tapZ = 0, tapOn = false;      // the particle under the pointer, for the click shockwave
   const INNER = 640, innerP = new Float32Array(INNER * 3);
   for (let i = 0; i < INNER; i++) {const y = 1 - (i + .5) / INNER * 2, r = Math.sqrt(1 - y * y), th = i * 2.399963229728653; innerP[i * 3] = Math.cos(th) * r; innerP[i * 3 + 1] = y; innerP[i * 3 + 2] = Math.sin(th) * r;}
-  /* A web joining some of the particles to their nearest neighbours, worked out once */
+  /* a web joining some particles to their nearest neighbors, worked out once */
   const webE = [];
   {
     const pick2 = []; for (let i = 0; i < ORB; i += 9) pick2.push(i);
@@ -84,21 +78,21 @@ export function mountChat(dialog) {
       for (const b of [b1, b2]) {const key = a < b ? a * 4096 + b : b * 4096 + a; if (b >= 0 && !seen.has(key)) {seen.add(key); webE.push(a, b);}}
     }
   }
-  /* Which way the sphere is turned. It turns slowly by itself; dragging on any empty part of the
-     chat turns it by hand, and it carries on a little after you let go. */
+  /* which way the sphere is turned. it turns slowly by itself; dragging any empty part of the chat turns it
+     by hand, and it coasts a bit after you let go. */
   const rotM = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   let dragVX = 0, dragVY = 0, dragging = false, dragX = 0, dragY = 0;
   const glowPts = new Float32Array(300);
-  /* Ripples that spread over the sphere from a point, like a stone dropped in water: [x, y, z of the point, when it began, how strong] */
+  /* ripples spreading from a point, like a stone in water: [x, y, z of the point, start time, strength] */
   const ripples = [];
   let rippleDue = 2.5, lastBurst = -9;
-  const shearC = new Float32Array(64), shearS = new Float32Array(64);        // the surface currents: how far each band of latitude has slid round, this frame
-  /* A few bright bodies in orbit close round the sphere, each on its own tilted path, each drawing a tail behind it */
-  const comets = [[1.16, .9, .5, 0], [1.24, -.7, 1.9, 2.1], [1.32, .55, 3.4, 4.2], [1.2, -1.05, 4.6, 1.2]];     // [how far out, how fast, the tilt of its path, where it starts]
+  const shearC = new Float32Array(64), shearS = new Float32Array(64);        // surface currents: how far each latitude band slid round, this frame
+  /* a few bright bodies orbiting close, each on its own tilted path, each with a tail */
+  const comets = [[1.16, .9, .5, 0], [1.24, -.7, 1.9, 2.1], [1.32, .55, 3.4, 4.2], [1.2, -1.05, 4.6, 1.2]];     // [how far out, how fast, the path's tilt, where it starts]
   dialog.addEventListener("pointerdown", e => {
     if (e.button !== 0 || e.target.closest?.(".chat-turn, button, textarea, input, a, select, .dialog-heading, .chat-composer")) return;
     dragging = true; dragX = e.clientX; dragY = e.clientY; dialog.classList.add("up-turning");
-    if (tapOn) ripples.push([tapX, tapY, tapZ, t, .26]);                    // clicking the sphere sends a shockwave out from that spot
+    if (tapOn) ripples.push([tapX, tapY, tapZ, t, .26]);                    // clicking the sphere sends a shockwave from that spot
   });
   addEventListener("pointerup", () => {if (dragging) {dragging = false; dialog.classList.remove("up-turning");}});
   for (let i = 0; i < N; i++) {           // even spread of points over a sphere; each starts scattered and gathers on opening
@@ -106,12 +100,12 @@ export function mountChat(dialog) {
     core.push({x: Math.cos(th) * r, y, z: Math.sin(th) * r, n: Math.random(), lon: Math.atan2(Math.sin(th), Math.cos(th)),
       sx: (Math.random() * 2 - 1) * 4, sy: (Math.random() * 2 - 1) * 3, d: Math.random() * .5});
   }
-  /* The nucleus: a twenty-sided frame at the heart of the core */
+  /* the nucleus: a twenty-sided frame at the core's heart */
   const G = (1 + Math.sqrt(5)) / 2, norm = Math.hypot(1, G);
   const verts = [[0, 1, G], [0, 1, -G], [0, -1, G], [0, -1, -G], [1, G, 0], [1, -G, 0], [-1, G, 0], [-1, -G, 0], [G, 0, 1], [G, 0, -1], [-G, 0, 1], [-G, 0, -1]].map(v => v.map(n => n / norm));
   const edges = [];
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) if (Math.abs(Math.hypot(verts[i][0] - verts[j][0], verts[i][1] - verts[j][1], verts[i][2] - verts[j][2]) - 2 / norm) < .01) edges.push([i, j]);
-  /* A faceted shell round the globe: the twenty-sided frame with every face split in four */
+  /* a faceted shell round the globe: the twenty-sided frame with each face split in four */
   const shellV = verts.map(v => v.slice()), shellE = [], seenE = new Set(), midOf = new Map();
   const mid = (i, j) => {
     const key = i < j ? i + "_" + j : j + "_" + i;
@@ -124,11 +118,10 @@ export function mountChat(dialog) {
     const a = mid(i, j), b = mid(j, k), d = mid(i, k);
     for (const [p, q] of [[i, a], [a, j], [j, b], [b, k], [k, d], [d, i], [a, b], [b, d], [d, a]]) link(p, q);
   }
-  /* Soft out-of-focus lights drifting close to the eye, for depth */
+  /* soft out-of-focus lights drifting near the eye, for depth */
   const bokeh = Array.from({length: 12}, (_, i) => ({x: Math.random(), y: Math.random(), r: 22 + Math.random() * 46, vx: (Math.random() - .5) * .006, vy: (Math.random() - .5) * .004, a: .025 + Math.random() * .035}));
-  /* Endless space. The core sits at the heart of a wide spiral of stars that turns slowly round it
-     and runs out past the edges of the frame; behind that, clouds of faint colour and two sheets
-     of distant stars turn at their own speeds, so the eye reads depth without end. */
+  /* endless space. the core sits in a wide slow-turning spiral of stars running past the frame's edges;
+     behind that, faint color clouds and two sheets of far stars at their own speeds, so depth never ends. */
   const GAL = 1900, galaxy = [], nearBuf = new Float32Array(GAL * 4);
   for (let i = 0; i < GAL; i++) {
     const u = Math.pow(Math.random(), .8), r = 2.35 + u * 2.6;
@@ -158,10 +151,10 @@ export function mountChat(dialog) {
     }
   }
   let deepFill = null, shootAt = 5, shoot = null, lx = 0, ly = 0;
-  /* For the six instruments: weather particles, the model's signal paths, and this picture's own frame rate */
+  /* for the six instruments: weather particles, the model's signal paths, and this picture's frame rate */
   const wx = Array.from({length: 72}, () => ({u: Math.random(), v: Math.random(), s: Math.random()}));
-  /* Every kind of sky the weather panel can show. Clicking the panel steps through them as a
-     preview; it goes back to the real sky by itself. [kind, name, daytime, wind] */
+  /* every sky the weather panel can show. clicking the panel steps through them as a preview; it returns
+     to the real sky by itself. [kind, name, daytime, wind] */
   const DEMOS = [["clear", "Clear", true, 6], ["clear", "Clear night", false, 4], ["cloud", "Partly cloudy", true, 10], ["cloud", "Overcast", true, 12], ["fog", "Fog", true, 3],
     ["rain", "Light drizzle", true, 8], ["rain", "Rain", true, 14], ["rain", "Heavy rain", true, 26], ["snow", "Light snow", true, 5], ["snow", "Heavy snow", true, 16],
     ["storm", "Thunderstorm", false, 22], ["storm", "Thunderstorm, hail", false, 28]];
@@ -169,7 +162,7 @@ export function mountChat(dialog) {
   const LAYERS = [3, 5, 5, 2], netGlow = LAYERS.map(n => new Float32Array(n)), pulses = [];
   const fpsHist = new Array(44).fill(0);
   let fpsSum = 0, fpsN = 0, fpsAt = 0, boltUntil = 0, pulseDue = 0;
-  const soft = document.createElement("canvas"); soft.width = soft.height = 48;            // a point of light out of focus, for whatever passes close to the eye
+  const soft = document.createElement("canvas"); soft.width = soft.height = 48;            // an out-of-focus point of light, for whatever passes near the eye
   {
     const k = soft.getContext("2d"), g = k.createRadialGradient(24, 24, 0, 24, 24, 24);
     g.addColorStop(0, "rgba(232,252,243,.95)"); g.addColorStop(.45, "rgba(190,240,220,.5)"); g.addColorStop(.8, "rgba(150,225,200,.16)"); g.addColorStop(1, "rgba(150,225,200,0)");
@@ -188,8 +181,8 @@ export function mountChat(dialog) {
   }
   const islands = [[.1, .2, 54, .5, .42, .5], [.86, .13, 34, -.7, .6, .42], [.72, .8, 70, 1.1, .3, .34], [.2, .74, 30, 2.2, .7, .4], [.5, .07, 24, .2, .5, .32], [.93, .52, 44, -1.6, .36, .36], [.36, .9, 22, .9, .55, .3]];
   const dust = Array.from({length: 34}, () => ({x: Math.random(), y: Math.random(), z: .35 + Math.random() * .65, vx: (Math.random() - .5) * .004, vy: -(.002 + Math.random() * .005), n: Math.random()}));
-  /* Small panes of data that circle the core */
-  /* A ring of particles circling the core in the plane of its equator; the nearer ones move faster */
+  /* small panes of data circling the core */
+  /* a ring of particles circling the core in its equator's plane; nearer ones move faster */
   const halo = Array.from({length: 320}, () => {const r = 1.82 + Math.pow(Math.random(), 1.6) * .5; return {a: Math.random() * TAU, r, y: (Math.random() - .5) * .05, sp: .32 / Math.pow(r, 1.5), n: Math.random()};});
   const shards = Array.from({length: 8}, (_, i) => ({r: 1.95 + (i % 3) * .3, y: -.78 + i * .22, a0: i * .83, sp: (.09 + (i % 4) * .03) * (i % 2 ? -1 : 1),
     w: 42 + (i % 3) * 16, h: 24 + (i % 2) * 12, lines: [.85 - (i % 3) * .12, .5 + (i % 2) * .2, .66]}));
@@ -197,18 +190,17 @@ export function mountChat(dialog) {
   let t = 0, last = performance.now(), spin = 0, gyro = 0, mixT = 0, mixS = 0, lvl = 0, px = 0, py = 0, tx = 0, ty = 0, mx = .5;
   let glitchAt = 4, glitchEnd = 0, energy = 0, burst = -9, opened = 0, wasOpen = false, turns = 0, tick = 0, histAt = 0;
   const sparks = [], hist = new Array(64).fill(0);
-  /* How much is drawn adapts to the machine: 2 = everything, 1 = no glow passes, 0 = fewer points
-     and a plain-resolution picture. It steps down if frames run slow and back up when they run fast. */
+  /* how much is drawn adapts to the machine: 2 = everything, 1 = no glow passes, 0 = fewer points and a
+     plain-res picture. steps down when frames run slow, back up when they run fast. */
   let quality = 2, slowFrames = 0, calm = 0, locked = false, lastCost = 0, costSum = 0, costN = 0, running = true, settleAt = performance.now(), pace = 16, trial = null, heldPace = 0;
   document.addEventListener("visibilitychange", () => {settleAt = performance.now();});
-  try {                            // start where this machine settled last time; failing that, guess from its processor and memory
+  try {                            // start where this machine settled last time; else guess from its CPU and memory
     const saved = localStorage.getItem("portsmith-chat-quality");
     quality = saved !== null && saved !== "" && +saved >= 0 && +saved <= 2 ? +saved : ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 ? 1 : 2);
   } catch {}
   const keep = () => {try {localStorage.setItem("portsmith-chat-quality", String(quality));} catch {}};
-  /* Each side panel is drawn on its own small plate a few times a second, and the plate is then
-     wrapped into the picture every frame. Redrawing six panels of text and lines on every frame
-     was a large share of the work for no visible gain. */
+  /* each side panel is drawn on its own small plate a few times a second, then wrapped into the picture
+     every frame. redrawing six panels of text and lines every frame was a big cost for nothing visible. */
   const panelC = Array.from({length: 6}, () => {const cv = document.createElement("canvas"); return {cv, k: cv.getContext("2d"), at: -1};});
   let composerEl = null, boxC = null, frameC = null;
   const disc = document.createElement("canvas"); disc.width = disc.height = 128;       // one soft light, drawn once and reused
@@ -217,8 +209,8 @@ export function mountChat(dialog) {
     g.addColorStop(0, "rgba(101,198,163,1)"); g.addColorStop(.6, "rgba(101,198,163,.5)"); g.addColorStop(1, "rgba(101,198,163,0)");
     d.fillStyle = g; d.fillRect(0, 0, 128, 128);
   }
-  /* Real things for the side panels: this project's run and model (read from the page behind the
-     chat), this Mac's battery and connection, and the weather for this connection's city (or the place set in weather.json). */
+  /* real things for the side panels: this project's run and model (from the page behind the chat), this
+     Mac's battery and connection, and the weather for this connection's city (or weather.json's place). */
   let page = {}, power = null, sky = null, skyAt = -1e9;
   const readPage = () => {
     const shell = [...document.querySelectorAll(".branch-shell")].find(s => s.getClientRects().length) || document;
@@ -231,14 +223,14 @@ export function mountChat(dialog) {
       replies: dialog.querySelectorAll(".chat-turn:not(.from-user)").length};
   };
   navigator.getBattery?.().then(b => {power = b;}).catch(() => {});
-  /* The app runs on Windows and Linux as well as on a Mac, so the machine is named for what it is. */
+  /* the app runs on Windows and Linux too, so the machine is named for what it is. */
   const HERE = (() => {const name = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase(); return name.includes("mac") ? "THIS MAC" : name.includes("win") ? "THIS PC" : "THIS COMPUTER";})();
-  /* The clock uses this computer's own time zone; this is its short name, such as EST or CET. */
+  /* the clock uses this computer's time zone; this is its short name, like EST or CET. */
   let zone = "", twelve = false;
   try {twelve = new Intl.DateTimeFormat(undefined, {hour: "numeric"}).resolvedOptions().hour12 === true;} catch {}
   try {zone = new Intl.DateTimeFormat(undefined, {timeZoneName: "short"}).formatToParts(new Date()).find(p => p.type === "timeZoneName")?.value || "";} catch {}
-  /* The side panels are a picture. Run, model and clock repeat what the page already says in words;
-     the weather is only in the picture, so it is also written here for a screen reader. */
+  /* the side panels are a picture. run, model and clock repeat what the page says in words; the weather
+     is only in the picture, so it's also written here for screen readers. */
   const skyWords = document.createElement("p");
   skyWords.className = "up-sr"; skyWords.dataset.role = "weather-in-words";
   dialog.append(skyWords);
@@ -249,8 +241,8 @@ export function mountChat(dialog) {
       : "Weather in " + sky.name + ": " + deg(sky.temp) + ", " + String(sky.label).toLowerCase() + ". Feels like " + deg(sky.feels)
         + ". Wind " + Math.round(sky.wind) + " " + String(sky.wind_unit).toLowerCase() + ". Today " + deg(sky.low) + " to " + deg(sky.high) + ".";
   };
-  /* Turned off in Settings, the chat never asks, so neither service is contacted. An answer that
-     arrives after it was turned off is dropped. Turned on or off, here or in another tab, it is read again. */
+  /* turned off in Settings, the chat never asks, so neither service is contacted. an answer arriving after
+     it was turned off is dropped. on or off, here or in another tab, it's read again. */
   const readSky = () => {
     skyAt = performance.now();
     if (!weatherOn()) {sky = {set: false, off: true, settings: true}; saySky(); return;}
@@ -258,15 +250,15 @@ export function mountChat(dialog) {
   };
   addEventListener("portsmith-weather", () => {if (dialog.isConnected) readSky();});
   let pointX = -1e4, pointY = -1e4, fresh = null, lastState = 0, stateAt = -9, typing = 1;
-  let activeAt = performance.now(), restful = false;        // when the person last did something here, and whether the picture itself is at rest
+  let activeAt = performance.now(), restful = false;        // when the person last did something here, and whether the picture is at rest
   for (const kind of ["pointermove", "pointerdown", "keydown", "input", "wheel"]) dialog.addEventListener(kind, () => {activeAt = performance.now();}, {passive: true, capture: true});
   let dimUntil = 0;
   const motes = [];          // sparks thrown off the globe by the voice
-  /* Where the messages are on screen, so the picture can join onto them. Read again only when
-     something moves: a new message, a scroll, a change of size. */
+  /* where the messages are on screen, so the picture can join onto them. read again only when something
+     moves: a new message, a scroll, a resize. */
   let turnList = [], threadBox = null, turnsDirty = true, dimmed = false, tearing = false, focusMix = 0, coverMix = 0, threadEl = null, leanX = 0, leanY = 0;
   dialog.addEventListener("scroll", () => {turnsDirty = true;}, true);
-  let links = [];            // pairs of points on the globe that light up together while it thinks
+  let links = [];            // pairs of points on the globe that light together while it thinks
   dialog.addEventListener("pointermove", e => {
     const r = dialog.getBoundingClientRect();
     mx = (e.clientX - r.left) / r.width; tx = mx * 2 - 1; ty = (e.clientY - r.top) / r.height * 2 - 1;
@@ -281,7 +273,7 @@ export function mountChat(dialog) {
   });
   dialog.addEventListener("pointerleave", () => {tx = 0; ty = 0; pointX = pointY = -1e4;});
   const MARKS = "01<>/\\[]{}=+*#%";
-  /* It reacts to you: every keystroke sends a spark up the cone, every new message sends a wave out. */
+  /* it reacts to you: every keystroke sends a spark up the cone, every new message sends a wave out. */
   dialog.addEventListener("input", e => {
     if (!e.target.matches?.(".chat-composer textarea")) return;
     energy = Math.min(.6, energy + .1);       // typing stirs the core gently; each key used to make it pulse brightly
@@ -294,7 +286,7 @@ export function mountChat(dialog) {
 
   const ring = (x, y, rx, ry, rot, a, w = 1) => {ctx.strokeStyle = mint(a); ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, TAU); ctx.stroke();};
   const arc = (x, y, r, a0, a1, style, w = 1) => {ctx.strokeStyle = style; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();};
-  const pt = size => ctx === main || size >= 16 ? size : Math.max(9.2, size * 1.1);       // on the side panels, small type is drawn a little larger and never below a readable size
+  const pt = size => ctx === main || size >= 16 ? size : Math.max(9.2, size * 1.1);       // on the side panels, small type is drawn a bit bigger and never below readable
   const text = (s, x, y, size, style, align = "left", weight = 600) => {
     if (typing < 1) {const keep = Math.floor(s.length * typing); s = s.slice(0, keep) + [...s.slice(keep)].map(ch => ch === " " ? " " : MARKS[(Math.random() * MARKS.length) | 0]).join("");}
     ctx.font = `${weight} ${pt(size)}px ${MONO}`; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillStyle = style; ctx.fillText(s, x, y);};
@@ -317,15 +309,14 @@ export function mountChat(dialog) {
       if (dimmed) {dimmed = false; veil.classList.remove("dim");}
       return;
     }
-    /* 60 pictures a second is plenty for motion this slow, and half the work of 120; a machine
-       that is struggling gets a steady 30. So does the chat at rest: when nothing is being said,
-       thought, typed, dragged or pointed at for a few seconds, the slow drift is drawn 30 times a
-       second, which is half the work for the same picture. Any movement brings 60 straight back.
-       While frames are arriving late it does not rest until that has been dealt with. */
+    /* 60 fps is plenty for motion this slow, and half the work of 120; a struggling machine gets a steady
+       30. so does the chat at rest: nothing said, thought, typed, dragged or pointed at for a few seconds ->
+       the slow drift draws at 30, half the work, same picture. any movement brings 60 straight back. while
+       frames are late it doesn't rest until that's dealt with. */
     const judging = trial || (slowFrames > 0 && quality > 0 && !locked);
     const resting = restful && !judging && now - activeAt > 3000;
-    /* When nobody has used the page for two minutes the picture holds still and is drawn once a
-       second, which keeps its clock right. It goes on from the same place when they come back. */
+    /* nobody using the page for two minutes -> the picture holds still and draws once a second, which keeps
+       its clock right. it carries on from the same place when they're back. */
     const asleep = restful && !judging && idle();
     const gap = asleep ? 1000 : quality === 0 || resting ? 31 : 15;
     if (now - last < gap) {requestAnimationFrame(frame); return;}
@@ -334,14 +325,12 @@ export function mountChat(dialog) {
     const w = c.clientWidth, h = c.clientHeight, dpr = quality === 2 ? Math.min(devicePixelRatio || 1, 1.5) : 1, Q = quality === 2 ? 1 : 0;
     const took = now - last;
     pace += (Math.min(took, 100) - pace) * .06;                   // the usual gap between frames, smoothed
-    if (took > 150 || now - settleAt < 2500) {slowFrames = 0; trial = null;}     // a hitch is not a slow machine: opening, resizing the window and coming back from another tab are all ignored
+    if (took > 150 || now - settleAt < 2500) {slowFrames = 0; trial = null;}     // a hitch isn't a slow machine: opening, resizing and coming back from another tab are ignored
     else {
-      /* Step down only when frames keep arriving late for seconds on end. But late frames do not
-         always mean a slow machine: a laptop saving power holds every page to about 30 frames a
-         second whatever it draws. So a step down is a trial: if the frames come no faster at the
-         lower level, the picture was never the cause, and the fuller picture is restored for good.
-         A chat at rest is drawn slowly on purpose, so it says nothing about the machine: it is
-         never counted as slow, and never as fast enough for more. */
+      /* step down only when frames stay late for seconds on end. late frames don't always mean slow: a laptop
+         saving power holds every page to about 30 fps whatever it draws. so a step down is a trial: if frames
+         come no faster at the lower level, the picture was never the cause, and the full picture comes back
+         for good. a resting chat is drawn slowly on purpose, so it never counts as slow, or as fast enough. */
       const limit = quality === 0 ? 55 : Math.max(26, heldPace * 1.35);     // once the display is known to be held back, "late" is judged against the pace it allows
       if (!resting) {
         slowFrames = took > limit ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -349,10 +338,10 @@ export function mountChat(dialog) {
       }
       if (trial) {
         if (++trial.n > 100) {
-          if (pace > trial.pace * .8) {quality = trial.from; heldPace = trial.pace; slowFrames = 0; calm = 0;}     // no faster at the lower level: the display is held back, so show the full picture
+          if (pace > trial.pace * .8) {quality = trial.from; heldPace = trial.pace; slowFrames = 0; calm = 0;}     // no faster at the lower level: the display's held back, so show the full picture
           keep(); trial = null;
         }
-      } else if (slowFrames > 90 && quality === 1 && pace < 40 && !locked) {heldPace = pace; slowFrames = 0;}     // level 0 draws about 30 a second, so it would be no faster than this
+      } else if (slowFrames > 90 && quality === 1 && pace < 40 && !locked) {heldPace = pace; slowFrames = 0;}     // level 0 draws about 30 a second, so it'd be no faster than this
       else if (slowFrames > 90 && quality > 0 && !locked) {trial = {from: quality, pace, n: 0}; quality--; slowFrames = 0; calm = 0;}
       else if (calm > 300 && quality < 2 && !locked) {quality++; calm = 0; keep();}
     }
@@ -366,7 +355,7 @@ export function mountChat(dialog) {
       lvl += ((speaking ? (window.__upVoice?.level || .3) : 0) - lvl) * .25;
       mixT += ((thinking ? 1 : 0) - mixT) * .05; mixS += ((speaking ? 1 : 0) - mixS) * .08;
       lx += (tx - lx) * .05; ly += (ty - ly) * .05;
-      px = lx + (reduce.matches ? 0 : Math.sin(t * .1) * .34); py = ly + (reduce.matches ? 0 : Math.sin(t * .073 + 1.3) * .24);   // the view drifts a little on its own
+      px = lx + (reduce.matches ? 0 : Math.sin(t * .1) * .34); py = ly + (reduce.matches ? 0 : Math.sin(t * .073 + 1.3) * .24);   // the view drifts a little by itself
       spin += dt * (.085 + mixT * .7 + mixS * .12); gyro += dt * (.7 + mixT * 2.8 + energy * 1.2); energy *= .94;
       if (t - histAt > .07) {histAt = t; hist.push(lvl); hist.shift();}
       if (tick++ % 60 === 0) readPage();
@@ -374,13 +363,13 @@ export function mountChat(dialog) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "lighter";
 
-      /* One centre for everything. The message box is the projector's base. */
+      /* one center for everything. the message box is the projector's base. */
       if (!threadEl || !threadEl.isConnected) threadEl = dialog.querySelector(".chat-thread");
       if (threadEl && !reduce.matches) {            // the words lean with the picture as the pointer moves, in half-pixel steps so they stay sharp
         const ox = Math.round(lx * 5) / 2, oy = Math.round(ly * 3) / 2;
         if (ox !== leanX || oy !== leanY) {leanX = ox; leanY = oy; threadEl.style.setProperty("--up-px", ox); threadEl.style.setProperty("--up-py", oy); turnsDirty = true;}
       }
-      const reread = turnsDirty || !frameC || t - burst < 1.2 || tick % 30 === 0 || t < glitchEnd + .2;     // places on the page are measured only when something has moved
+      const reread = turnsDirty || !frameC || t - burst < 1.2 || tick % 30 === 0 || t < glitchEnd + .2;     // page positions are measured only when something moved
       if (reread) {composerEl = dialog.querySelector(".chat-composer"); boxC = composerEl ? composerEl.getBoundingClientRect() : null; frameC = c.getBoundingClientRect();}
       const composer = composerEl, box = boxC, frameRect = frameC;
       focusMix += ((composer?.matches(":focus-within") ? 1 : 0) - focusMix) * .1;
@@ -489,8 +478,8 @@ export function mountChat(dialog) {
     requestAnimationFrame(frame);
   }
   new MutationObserver(() => {if (dialog.open && !running) {running = true; last = settleAt = performance.now(); requestAnimationFrame(frame);}}).observe(dialog, {attributes: true, attributeFilter: ["open"]});
-  c.upFrame = frame;      // lets the picture be stepped by hand when checking it in a tab that is not in front
-  c.upLevel = () => quality;      // for checking which level it has chosen
+  c.upFrame = frame;      // lets the picture be stepped by hand when checking it in a background tab
+  c.upLevel = () => quality;      // for checking which level it picked
   c.upQuality = q => {quality = q; locked = true; trial = null; slowFrames = 0; calm = 0;};      // for checking each level by hand
   requestAnimationFrame(frame);
 }

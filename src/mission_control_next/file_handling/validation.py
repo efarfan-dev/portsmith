@@ -1,4 +1,4 @@
-"""Bounded upload validation only: no extraction, project inspection or storage."""
+"""upload checks only: nothing unpacked, inspected or stored here."""
 
 from typing import Any
 from dataclasses import dataclass
@@ -21,38 +21,37 @@ from mission_control_next.storage.identities import source_tree
 
 
 class UploadError(ValueError):
-    """Signal that an uploaded file cannot safely be accepted as project material."""
+    """this upload can't be taken as project material."""
 
     pass
 
 
 @dataclass(frozen=True)
 class ValidatedUpload:
-    """Hold the accepted contents and provenance of a project upload."""
+    """what we accepted from an upload, and where it came from."""
 
     filename: str
     kind: str
     original: bytes
     files: Mapping[str, bytes]
     directories: Tuple[str, ...]
-    # {path: {"from": encoding, "prints": bool}} for source files that arrived in an older encoding and
-    # are kept as UTF-8 copies. `original` is the upload exactly as it arrived.
+    # {path: {"from": encoding, "prints": bool}} for files kept as UTF-8 copies.
+    # `original` is the upload as it arrived.
     converted: Mapping[str, Any] = MappingProxyType({})
-    # {the link: the file it points at} for links in a ZIP that point at a file inside the project. Each is
-    # kept as a copy of that file. `original` still holds the links as they arrived.
+    # {link: file it points at} for links to files inside the project. each kept as a copy of that file.
+    # `original` still has the links as they arrived.
     links: Mapping[str, str] = MappingProxyType({})
-    # {the link: what it points at, in words} for links that point at a folder or at nothing in the
-    # project. They are not in `files`.
+    # {link: what it points at, in words} for links to a folder or to nothing. not in `files`.
     links_left_out: Mapping[str, str] = MappingProxyType({})
 
     @property
     def tree(self) -> dict:
-        """Describe the accepted file tree for revision tracking and verification."""
+        """the accepted file tree."""
         return source_tree(self.files, self.directories)
 
     @property
     def tree_sha256(self) -> str:
-        """Identify the accepted file tree so later records can verify its source."""
+        """fingerprint of the accepted tree, so later records can check their source."""
         return identity(self.tree)
 
 
@@ -75,13 +74,12 @@ SECRET_FILES = (
     ".dockercfg",
 )
 SECRET_SUFFIXES = (".p12", ".pfx", ".jks", ".keystore", ".ppk", ".kdbx")
-# A private key stored as a file: its opening line followed by the encoded key itself. The same
-# words inside C source (a parser's constant, a quoted test key) do not match.
+# a private key saved as a file: its first line, then the key. the same words inside C source don't match.
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----[ \t]*\r?\n(?:[A-Za-z0-9+/=]{32,}[ \t]*\r?\n)")
 
 
 def member_path(name: str) -> Any:
-    """Require an archive member path that can be used safely inside a project."""
+    """a zip member path that's safe to use inside a project."""
     if not isinstance(name, str) or not name or len(name.encode("utf-8")) > policy.LIMITS["path_bytes"]:
         raise UploadError("A file in that upload has no name or a name that is too long. Rename it and upload again.")
     parts = name.split("/")
@@ -96,9 +94,8 @@ def member_path(name: str) -> Any:
         raise UploadError(
             "A file name in that upload points outside the project folder or holds characters that cannot be used. Rename it, or make the ZIP again from inside the project folder, and upload again."
         )
-    # Everything in a project can later be sent to the chosen model and to the GitHub repository
-    # that runs the checks, so files and folders that normally hold sign-ins or private keys are
-    # refused at the door. Certificates and other public material are not on this list.
+    # anything here can later go to the model and to the GitHub repo, so files that usually hold
+    # sign-ins or private keys are refused at the door. certificates and public stuff are fine.
     if (
         any(part.casefold() in SECRET_FOLDERS for part in parts)
         or parts[-1].casefold() in SECRET_FILES
@@ -114,7 +111,7 @@ def member_path(name: str) -> Any:
 
 
 def collision_key(name: str) -> Any:
-    """Identify paths that would collide on case-insensitive or normalizing filesystems."""
+    """paths that would clash on a disk that ignores case or normalizes names."""
     return unicodedata.normalize("NFC", name).casefold()
 
 
@@ -150,18 +147,15 @@ def _validate_contents(files: dict) -> Any:
                 )
 
 
-# A link in a ZIP holds the path it points at. json-c's ZIP from GitHub has 24: `tests/test4.test` and 23 more
-# all point at `test_basic.test` beside them. On 6 December 2026 that stopped two of ten libraries we had never
-# seen (json-c and libexpat) at the door, for nothing about their code.
-LINK_BYTES = 1024  # the longest path a link may hold
-LINK_HOPS = 8  # a link may point at a link; this many are followed
+# a link in a zip holds the path it points at. json-c has 24 of them, all to one test script.
+LINK_BYTES = 1024  # longest path a link may hold
+LINK_HOPS = 8  # a link may point at a link; follow this many
 
 
 def _points_at(link: str, held: bytes) -> Any:
-    """The path inside the project that a link points at. None when it holds no path we can read.
+    """the path inside the project a link points at. None if we can't read it.
 
-    Raises when it points outside the project: an absolute path, another drive, or up past the top folder.
-    A project that reaches outside itself is refused, as a file named that way is.
+    points outside (absolute path, another drive, up past the top) -> raise. same as a file named that way.
     """
     try:
         text = held.decode("utf-8")
@@ -183,12 +177,12 @@ def _points_at(link: str, held: bytes) -> Any:
 
 
 def _follow_links(held: dict, files: dict, directories: list) -> tuple:
-    """({link: the file it stands for}, {link: what else it points at}) for the links of one ZIP.
+    """({link: file it stands for}, {link: what else it points at}) for one zip's links.
 
-    A link is followed only inside the ZIP's own list of files. Nothing on this computer is looked at.
+    only followed inside the zip's own file list. nothing on this computer is looked at.
     """
     followed, left_out = {}, {}
-    # A ZIP need not list its folders: every folder a file is in counts as one.
+    # a zip may skip its folders, so every file's parent counts as one.
     folders = set(directories) | {str(parent) for name in files for parent in PurePosixPath(name).parents}
     for link in held:
         target, seen = _points_at(link, held[link]), {link}
@@ -207,7 +201,7 @@ def _follow_links(held: dict, files: dict, directories: list) -> tuple:
 
 
 def validate_upload(filename: Any, raw: Any) -> Any:
-    """Check the upload and return only the accepted source, directories, and provenance."""
+    """check the upload, return only the accepted source, folders and where they came from."""
     if not isinstance(filename, str) or PurePosixPath(filename).name != filename:
         raise UploadError("That file name could not be used. Rename the file with a simple name and upload it again.")
     member_path(filename)
@@ -223,7 +217,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
         if len(raw) > policy.LIMITS["file_bytes"]:
             raise UploadError("That file is larger than 8 MB. Choose a smaller file, or put the project in a ZIP.")
         if not raw.strip():
-            # An empty file used to be accepted and became a project with nothing in it to check.
+            # an empty file used to become an empty project.
             raise UploadError("That file is empty: " + filename + ". Choose a C or C++ file that has code in it.")
         files = {filename: raw}
         upload_kind = "file"
@@ -264,7 +258,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                             "That ZIP is password-protected or packed in a way Portsmith cannot open. Save it again as a normal ZIP with no password."
                         )
                     names[key] = "directory" if entry.is_dir() else "file"
-                    # Reject case-clashing parents, such as A/x.c and a/y.h.
+                    # refuse case-clashing parents, like A/x.c and a/y.h.
                     for path in (PurePosixPath(name), *PurePosixPath(name).parents):
                         spelling = str(path)
                         if spelling == ".":
@@ -281,7 +275,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                         directories.append(name)
                         continue
                     if is_link:
-                        # Kept aside until every real file is known: a link may come before what it points at.
+                        # held back until we know every real file: a link can come before its target.
                         with archive.open(entry) as stream:
                             held[name] = stream.read(LINK_BYTES + 1)
                         continue
@@ -301,7 +295,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                     files[name] = data
                 followed, left_out = _follow_links(held, files, directories)
                 for link, target in followed.items():
-                    # A link counts as the file it stands for: its bytes are in the project a second time.
+                    # a link counts as the file it stands for: its bytes are in the project twice.
                     expanded += len(files[target])
                     if expanded > policy.LIMITS["expanded_bytes"]:
                         raise UploadError(
@@ -348,7 +342,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
 
 
 def read_upload(path: Any) -> Any:
-    """Read a local upload through the same safety checks as browser submissions."""
+    """read a local upload through the same checks as the browser."""
     path = Path(path)
     if not stat.S_ISREG(path.lstat().st_mode):
         raise UploadError("Choose a real file, not a folder or a shortcut. To upload a folder, put it in a ZIP first.")

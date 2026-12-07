@@ -1,4 +1,4 @@
-"""Serve the browser screens and their assets from the installed application."""
+"""serve the browser screens and their files from the installed app."""
 
 from typing import Optional
 import json
@@ -14,8 +14,8 @@ PAGES = {
     "journey.html": "workbench",
     "workspace.html": "source-workspace",
 }
-# Older browser modules used flat URLs. Forward their exports to the same
-# canonical modules as the current pages so both share one instance.
+# older browser modules used flat URLs. forward their exports to the same modules the current pages
+# use, so both share one instance.
 LEGACY_SCRIPTS = {
     script.name: "/" + script.relative_to(ROOT).as_posix()
     for folder in (*PAGES.values(), "shared")
@@ -25,18 +25,17 @@ EXAMPLE_DOWNLOADS = {"examples/mio.zip", "examples/shopping-total.zip", "example
 PUBLIC_EXTENSIONS = {".html", ".js", ".css", ".json", ".txt", ".woff2", ".webp", ".png"}
 
 
-# ---- The look -----------------------------------------------------------------------------
-# Portsmith's look lives in the "look" folder and is loaded by every page from addresses that
-# start with /__up/. Besides its own files, each page gets one generated stylesheet: the app's
-# wide-screen rules (its min-width:1280px blocks) for that page, re-issued without the width
-# condition, so the side-panel layout holds at any window width.
+# ---- the look -----------------------------------------------------------------------------
+# Portsmith's look lives in "look" and every page loads it from /__up/ addresses. each page also gets
+# one generated stylesheet: the app's wide-screen rules (its min-width:1280px blocks) for that page,
+# minus the width condition, so the side-panel layout holds at any window width.
 LOOK_PREFIX = "__up/"
 _WIDE_BLOCK = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 _STYLE_LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
 
 
 def wide_rules(page: str) -> Optional[str]:
-    """The generated wide-screen stylesheet for one page ("journey", "index", ...), or None."""
+    """the generated wide-screen stylesheet for one page ("journey", "index", ...), or None."""
     if page + ".html" not in PAGES:
         return None
     html = (ROOT / PAGES[page + ".html"] / (page + ".html")).read_text(encoding="utf-8")
@@ -63,11 +62,11 @@ def wide_rules(page: str) -> Optional[str]:
 
 
 def _file_named(name: str) -> Optional[Path]:
-    r"""The file with exactly this name, found by going through our own folders, or None.
+    r"""the file with exactly this name, found by walking our own folders, or None.
 
-    The name comes from a web address, which any website can choose, so it never becomes a path.
-    On Windows a name can be a file on another computer ("\\host\share\x.png"). Only working out
-    where that is contacts the computer, so a check of the finished path would be too late.
+    the name comes from a web address any site can pick, so it never becomes a path. on Windows a name
+    can point at another computer (a UNC path), and just working out where it is contacts that computer,
+    so checking the finished path would be too late.
     """
     found = ROOT
     for part in name.split("/"):
@@ -77,13 +76,13 @@ def _file_named(name: str) -> Optional[Path]:
         if not inside:
             return None
         found = inside[0]
-    # A link inside our folders could still lead out of them.
+    # a link inside our folders could still lead out of them.
     found = found.resolve()
     return found if ROOT in found.parents and found.is_file() else None
 
 
 def read_asset(path: str) -> Optional[tuple]:
-    """Return public file bytes and their media type, or None for an unknown URL."""
+    """public file bytes and their media type, or None for an unknown URL."""
     name = path.lstrip("/") or "index.html"
     if name.startswith(LOOK_PREFIX):
         wide = re.fullmatch(r"wide-([a-z]+)\.css", name[len(LOOK_PREFIX) :])

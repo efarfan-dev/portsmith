@@ -1,15 +1,15 @@
-"""A Windows run whose tests could not start for a library Windows did not find says so.
+"""a Windows run whose tests couldn't start for a library Windows didn't find says so.
 
-On 4 December 2026 cJSON was checked from Linux x64 to Windows x64 and built with Microsoft's compiler. 19 of
-its 22 tests passed. Three ended with exit code 0xC0000135, which is Windows saying that a library (.dll) the
-program needs was not found: they use a library of cJSON's own that the build had put in another folder. The
-run said only "The target failed".
+on 4 Dec 2026 cJSON was checked from Linux x64 to Windows x64 and built with Microsoft's compiler. 19
+of its 22 tests passed. three ended with exit code 0xC0000135, which is Windows saying a library
+(.dll) the program needs wasn't found: they use a library of cJSON's own that the build put in another
+folder. the run only said "The target failed".
 
-The verdict is the same: the check stops. The run now says why. These self-tests hold the words to that one
-case, and try to get them said of anything else: another exit code, a test that failed for a real reason
-beside it, a build that failed, another system.
+the verdict's the same: the check stops. the run now says why. these self-tests hold the words to that
+one case, and try to get them said about anything else: another exit code, a test that failed for a
+real reason beside it, a build that failed, another system.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -27,7 +27,7 @@ from mission_control_next.reports import outcomes
 from mission_control_next.workflow.guided import journey
 
 V25 = "native-microsoft-compiler-v25"
-# What CTest wrote for one of the three, in the real run.
+# what CTest wrote for one of the three, in the real run.
 NOT_FOUND = "Exit code 0xc0000135\n"
 
 
@@ -110,7 +110,7 @@ class WhichRunsCouldNotStart(unittest.TestCase):
     def test_a_record_that_cannot_be_read_is_not_this(self):
         unreadable = dict(suite(case("a", NOT_FOUND)), ctest_junit="<testsuite><testcase")
         self.assertEqual(outcomes.could_not_start(run(unreadable)), {})
-        # Nor beside a program that could not start: what the unread tests did is not known.
+        # nor beside a program that couldn't start: what the unread tests did isn't known.
         program = dict(name="program", phase="check", state="failed", exit_code=0xC0000135, stdout="", stderr="")
         self.assertEqual(outcomes.could_not_start(run(program))["checks"], ["program"])
         self.assertEqual(outcomes.could_not_start(run(unreadable, program)), {})
@@ -185,7 +185,7 @@ class TheWords(unittest.TestCase):
         message = event.call_args.args[3]
         self.assertTrue(message.startswith("2 checks could not start on the target: json_patch_tests, old_utils."))
         self.assertTrue(message.endswith(accept.CONNECT_OR_KEEP))
-        # A state saved before this has no such record, and says what it said.
+        # a state saved before this has no such record, and says what it said.
         value["state"].pop("missing_library")
         with patch.object(journey, "_event") as event:
             journey._pause_for_a_model_choice(Path("."), {"id": "run"}, value)
@@ -197,12 +197,12 @@ PASSING = github.tests(TEST_NAMES)
 
 
 def on_the_target(plan):
-    """Every check here starts from Linux x64; any other machine is its target."""
+    """every check here starts from Linux x64; any other machine is its target."""
     return plan["platform"] != github.wire.PLATFORMS["linux-x64"]
 
 
 def two_tests_cannot_start_on_windows(argv, step, plan):
-    """Every test passes on the original. On the target two test programs end as cJSON's three did."""
+    """every test passes on the original. on the target two test programs end like cJSON's three did."""
     outcome = PASSING(argv, step, plan)
     if getattr(outcome, "junit", None) and on_the_target(plan):
         for name in LOST:
@@ -228,7 +228,7 @@ def a_real_failure_too(argv, step, plan):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 with the stand-in machines, to the message a person reads when the check stops."""
+    """Linux x64 with the stand-in machines, up to the message a person reads when the check stops."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -245,7 +245,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(state["stage"], "attention")
         self.assertTrue(state["message"].startswith(self.SAID), state["message"])
         self.assertIn("The other %d ran." % (len(TEST_NAMES) - 2), state["message"])
-        # Since helper v26 the check also offers to run them with the build's library folders on their path.
+        # since helper v26 the check also offers to run them with the build's library folders on their path.
         self.assertTrue(state["message"].endswith(journey.LIBRARIES_OR_CONNECT), state["message"])
         self.assertFalse(self.target(value)["document"]["passed"], "the verdict is the same")
         self.assertNotIn("acceptable_difference", value, "there is nothing here for a person to accept")
@@ -257,9 +257,10 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(value["state"]["missing_library"]["checks"], LOST)
 
     def test_with_a_model_chosen_and_a_helper_before_v26_the_model_is_still_asked(self):
-        """Where the build puts a library is something a change to the project can put right. This said the
-        model is always asked. With helper v26 the check waits for the person first, who can ask for the checks
-        to be run with the build's own libraries on their path; that is held in test_helper_v26."""
+        """where the build puts a library is something a change to the project can fix. this said the model is
+        always asked. with helper v26 the check waits for the person first, who can ask for the checks to run
+        with the build's own libraries on their path; that's held in test_helper_v26.
+        """
         from test_remote_build import released
 
         model = StandInModel(accept.no_change)
@@ -277,8 +278,8 @@ class AWholeCheck(unittest.TestCase):
         self.assertTrue(value["state"]["message"].endswith(accept.CONNECT_OR_KEEP), value["state"]["message"])
         self.assertNotIn("build_libraries", value)
 
-    # Until 5 December 2026 the next two said only "The target failed." A failed run now names the tests
-    # that failed (why_stopped.py); what these hold is that it is still not called a missing library.
+    # until 5 Dec 2026 the next two only said "The target failed." a failed run now names the tests that
+    # failed (why_stopped.py); what these hold is it's still not called a missing library.
     def test_a_real_failure_beside_them_is_not_called_a_missing_library(self):
         value = self.start("windows-x64", a_real_failure_too)
         failed = "3 of 6 tests failed on the target: %s." % ", ".join([*LOST, TEST_NAMES[2]])
@@ -294,7 +295,7 @@ class AWholeCheck(unittest.TestCase):
     def test_a_check_that_stopped_before_this_reads_as_it_did(self):
         from mission_control_next.workflow.guided import why_stopped
 
-        # As it was saved then: nothing named a missing library, and nothing named the failed tests.
+        # as saved then: nothing named a missing library, and nothing named the failed tests.
         with (
             patch.object(journey, "_could_not_start", return_value=None),
             patch.object(why_stopped, "of_the_target", return_value=None),

@@ -1,5 +1,5 @@
-/* Scopes DOM queries and preserves reading position in Workspace and Workbench. */
-// Small DOM scopes let the same plain-JavaScript workflow render in either pane.
+/* scoped DOM queries, and keeping the reading position, in Workspace and Workbench. */
+// small DOM scopes let the same plain-JS workflow render in either pane.
 export function prepareView(root, namespace) {
   root.dataset.namespace = namespace;
   for (const node of root.querySelectorAll("[id]")) {
@@ -25,7 +25,7 @@ export function prepareView(root, namespace) {
     root.querySelector(selector.replace(/#([a-zA-Z0-9_-]+)/g, '[data-key="$1"]'));
 }
 
-// Skip unchanged record-bound details even when another part of a poll changes.
+// skip unchanged record-bound details even when another part of a poll changes.
 const sectionVersions = new WeakMap();
 export function changedSection(node, value) {
   const signature = JSON.stringify(value);
@@ -130,7 +130,7 @@ export function restoreReadingPosition(root, saved) {
     const base = selected.node.isConnected
       ? selected.node
       : resolve(root, selected.address);
-    // Never move a highlight onto changed source or different evidence.
+    // never move a highlight onto changed source or different evidence.
     if (base?.textContent === selected.text) {
       const start = textPoint(base, selected.start),
         end = textPoint(base, selected.end);

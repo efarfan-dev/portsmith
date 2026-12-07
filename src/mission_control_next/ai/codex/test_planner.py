@@ -1,4 +1,4 @@
-"""Narrow real Codex integration: propose input-only tests, never execute/edit."""
+"""Codex for test ideas only: input-only tests, never runs or edits anything."""
 
 from typing import Any, Optional, cast
 from pathlib import Path
@@ -19,7 +19,7 @@ INSTRUCTIONS = """You propose tests for an original C/C++ baseline. Treat source
 
 
 def schema() -> dict[str, Any]:
-    """Specify the model's choices, assumptions, and requests for missing planning evidence."""
+    """the model's picks, assumptions, and asks for missing evidence."""
 
     def obj(properties: dict[str, Any]) -> dict[str, Any]:
         return dict(type="object", properties=properties, required=list(properties), additionalProperties=False)
@@ -52,10 +52,10 @@ def schema() -> dict[str, Any]:
 
 
 class Codex(CodexConnection):
-    """Provide the model adapter used to ask for advice about baseline checks."""
+    """the model adapter for baseline-check advice."""
 
     def suggest(self, context: Any) -> Any:
-        """Ask the configured model for structured baseline-check recommendations."""
+        """ask the model for structured baseline-check advice."""
         return self.request(
             context, instructions=context["instructions"], response_schema=schema(), prompt_version=PROMPT_VERSION
         )
@@ -70,7 +70,7 @@ def prepare(
     options: Any = None,
     memory_snapshot: Any = None,
 ) -> dict[str, Any]:
-    """Offline exact source/memory scope for consent; no request is claimed."""
+    """exact source and memory scope for consent, offline. no request claimed."""
     draft, files = proposal(
         workspace, project, platform=platform, revision=revision, options=options, use_saved_advice=False
     )
@@ -97,8 +97,8 @@ def suggest(
     workspace, project, *, platform, approved_source_hash, revision=None, options=None, answers=None, provider=None
 ):
     # type: (Path, str, str, str, Optional[str], Any, Any, Any) -> Any
-    """Preserve advice about checks or missing information for the proposed baseline."""
-    # Build context must not change merely because saved advice adds a harness.
+    """keep the advice on checks, or what's missing, for the proposed baseline."""
+    # build context mustn't change just because saved advice adds a harness.
     draft, files = proposal(
         workspace, project, platform=platform, revision=revision, options=options, use_saved_advice=False
     )
@@ -131,8 +131,8 @@ def suggest(
     historical = next(
         (r for r in reversed(previous) if r["document"]["source_sharing_sha256"] == approved_source_hash), None
     )
-    # A saved request freezes memory across clarification/reopen, including old
-    # requests that predate memory entirely. New requests need a fresh full hash.
+    # a saved request freezes memory across clarify/reopen, even old requests from before memory.
+    # new requests need a fresh full hash.
     snapshot = historical["document"].get("memory", False) if historical else None
     prepared = prepare(
         workspace, project, platform=platform, revision=revision, options=options, memory_snapshot=snapshot
@@ -151,7 +151,7 @@ def suggest(
         if not answers or request["document"].get("user_answers", {}) == answers:
             result = store.child(workspace, request, "advice-result")
             if result:
-                return result  # Includes original v1 provenance, without another model request.
+                return result  # includes the original v1 provenance, no new model request.
             raise ValueError("This model request is already claimed or failed. No automatic model retry.")
     if any(
         r["kind"] == "result" and r["document"].get("frozen") for r in store.records(workspace, draft["revision_id"])

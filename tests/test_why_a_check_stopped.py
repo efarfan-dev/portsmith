@@ -1,20 +1,20 @@
-"""A check that stops says why, from the run's own records.
+"""a check that stops says why, from the run's own records.
 
-On 5 December 2026 we checked 16 real libraries from Linux x64 to Windows x64. Eight checks stopped, and six
-of them gave no reason: "The target failed", "Original baseline did not pass", "GitHub finished without a
-final worker receipt". Each reason was in the run's records, and each had to be dug out by hand:
+on 5 Dec 2026 we checked 16 real libraries from Linux x64 to Windows x64. eight checks stopped, and
+six gave no reason: "The target failed", "Original baseline did not pass", "GitHub finished without a
+final worker receipt". each reason was in the run's records, and each had to be dug out by hand:
 
-- optional-lite and span-lite: the plan named a test their projects add only on Windows;
+- optional-lite and span-lite: the plan named a test their projects only add on Windows;
 - xml.c: two tests need valgrind, and the Linux machine has none;
 - magic_enum: our own step after the build stopped at a file the project never compiles;
 - cxxopts: every test passed and printed the same, and one test is started by the CMake our helper installs;
 - tinyxml2: the build helper itself stopped with an error.
 
-These self-tests play each of those on the stand-in machines and hold the message to it. They also try to
-get the words where they do not belong: over a reason Portsmith already gave, on a run that passed, on a
-check saved before this, and as a way to pass something that failed.
+these self-tests play each of those on the stand-in machines and hold the message to it. they also
+try to get the words where they don't belong: over a reason Portsmith already gave, on a run that
+passed, on a check saved before this, and as a way to pass something that failed.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -55,7 +55,7 @@ def on_windows(plan):
 
 
 def two_tests_need_valgrind(argv, step, plan):
-    """As xml.c: CTest cannot find valgrind, and does not run the two tests that need it."""
+    """like xml.c: CTest can't find valgrind, and doesn't run the two tests that need it."""
     outcome = accept.PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         for name in NEED_VALGRIND:
@@ -77,7 +77,7 @@ def one_fails_and_two_need_valgrind(argv, step, plan):
 
 
 def our_step_stops_on_the_target(argv, step, plan):
-    """As magic_enum: the project builds, and the LLVM step then meets a file that must not compile."""
+    """like magic_enum: the project builds, then the LLVM step hits a file that must not compile."""
     if step["phase"] == "analysis" and on_windows(plan):
         went = dict(
             argv=["clang-cl", "--", "C:\\mission-control-project\\source\\src\\a.cpp"], exit_code=0, reason=None
@@ -89,8 +89,9 @@ def our_step_stops_on_the_target(argv, step, plan):
 
 
 def one_test_is_started_by_our_cmake(argv, step, plan):
-    """As cxxopts: every test passes and prints the same. Five are the project's own programs, with .exe on
-    Windows; the last is started by the CMake the build helper installed, in a folder of its own."""
+    """like cxxopts: every test passes and prints the same. five are the project's own programs, with .exe
+    on Windows; the last is started by the CMake the build helper installed, in a folder of its own.
+    """
     if step["phase"] == "inventory":
         root = plan["runner"]["workspace"]
         suffix = ".exe" if on_windows(plan) else ""
@@ -134,7 +135,7 @@ def whole_check(cls):
 
 @whole_check
 class TheOriginalRun(unittest.TestCase):
-    """From Linux x64, to the message a person reads when the original run does not pass."""
+    """Linux x64, up to the message a person reads when the original run doesn't pass."""
 
     setUp = original_run.SanitizerChoice.setUp
     status = original_run.SanitizerChoice.status
@@ -181,8 +182,9 @@ class TheOriginalRun(unittest.TestCase):
         self.assertNotIn("tests failed on the original", said)
 
     def test_a_build_that_fails_says_its_first_error(self):
-        """Until 6 December 2026 this said a build that fails is worded as it was. It quotes the compiler now
-        (test_a_failed_build_says_why)."""
+        """until 6 Dec 2026 this said a failed build is worded as it was. it quotes the compiler now
+        (test_a_failed_build_says_why).
+        """
         self.assertEqual(
             self.said(github.tests(TEST_NAMES, build_fails=True)),
             "Original baseline did not pass. The project did not build on the original. The first error: "
@@ -207,7 +209,7 @@ class TheOriginalRun(unittest.TestCase):
 
 @whole_check
 class TheTargetRun(unittest.TestCase):
-    """From Linux x64 with the stand-in machines, to the message a person reads when the target run fails."""
+    """Linux x64 with the stand-in machines, up to the message a person reads when the target run fails."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -335,7 +337,7 @@ class TheTargetRun(unittest.TestCase):
 
 @whole_check
 class APlanThatNamesItsTests(unittest.TestCase):
-    """A library checked through its own tests, each named in the plan, as optional-lite's were."""
+    """a library checked through its own tests, each named in the plan, like optional-lite's were."""
 
     setUp = accept.AcceptingADifference.setUp
     status = accept.AcceptingADifference.status
@@ -354,13 +356,13 @@ class APlanThatNamesItsTests(unittest.TestCase):
             project["project"]["id"], "linux-x64", "windows-x64", "", "codex", None, None, self.workspace
         )
         self.run_id = value["root"]["id"]
-        # A plan that leaves one of the project's tests out names the ones it keeps.
+        # a plan that leaves one of the project's tests out names the ones it keeps.
         value = self.decide("baseline_delete", id="ctest:t06")
         self.assertEqual(value["plan"]["checks"][0]["command"], ["{ctest}", *LIBRARY_TESTS], "the plan names each test")
         self.decide("baseline_capture", inspect_only=True)
 
     def all_but_the_last(self, where):
-        """The project adds its last test on one system only. Every test a machine has passes."""
+        """the project adds its last test on one system only. every test a machine has passes."""
 
         def script(argv, step, plan):
             names = LIBRARY_TESTS[:-1] if on_windows(plan) == (where == "windows") else LIBRARY_TESTS
@@ -402,7 +404,7 @@ class APlanThatNamesItsTests(unittest.TestCase):
 
 
 class NoResultsFromTheTarget(github.StandInGitHub):
-    """A stand-in GitHub whose second run, the target's, leaves no results package at all."""
+    """a stand-in GitHub whose second run, the target's, leaves no results package at all."""
 
     def __init__(self, *given):
         super().__init__(*given)
@@ -410,7 +412,7 @@ class NoResultsFromTheTarget(github.StandInGitHub):
 
 
 class WhatTheRecordsSay(unittest.TestCase):
-    """Each reader on small records, and what it must not take for its case."""
+    """each reader on small records, and what it mustn't take for its case."""
 
     def suite(self, statuses, listed=None, stdout="", wanted=None):
         names = list(statuses)
@@ -496,7 +498,7 @@ class WhatTheRecordsSay(unittest.TestCase):
             (build, dict(stopped, name="suite-again", phase="repeat")),
             (build,),
             (dict(stopped, name="suite-inventory", phase="inventory"),),
-            # A step stopped for time or for what it printed has its own words elsewhere.
+            # a step stopped for time or for what it printed has its own words elsewhere.
             (build, dict(stopped, name="llvm-evidence", phase="analysis", reason="CLI_OUTPUT_LIMIT")),
         ):
             with self.subTest(steps):

@@ -1,4 +1,4 @@
-"""Run a freestanding Clang object probe within a restricted Linux filesystem."""
+"""run a freestanding Clang object probe in a locked-down Linux filesystem."""
 
 import ctypes
 import os
@@ -10,8 +10,8 @@ from typing import Any, cast
 
 
 def restrict_files(directory: Path) -> None:
-    """Limit the object inspection process to files it is allowed to read or write."""
-    # Linux UAPI landlock.h. These syscall numbers are shared by the two release architectures.
+    """limit the probe to the files it may read or write."""
+    # Linux UAPI landlock.h. these syscall numbers are the same on both release architectures.
     if platform.machine().lower() not in ("x86_64", "amd64", "aarch64", "arm64"):
         raise OSError("This host has no supported object-probe sandbox.")
     libc = ctypes.CDLL(None, use_errno=True)
@@ -41,7 +41,7 @@ def restrict_files(directory: Path) -> None:
             (Path("/dev/null"), (1 << 1) | (1 << 2)),
             (directory, (1 << 2) | (1 << 3)),
         ]
-        # The output is pre-created and the compiler is the only process allowed to write it.
+        # the output is made first, and only the compiler may write it.
         entries.append((directory / "probe.o", (1 << 1) | (1 << 2) | (1 << 14)))
         for path, access in entries:
             if path.exists():

@@ -1,16 +1,17 @@
-"""The run history says when a finished check's difference was accepted, and by whom.
+"""the run history says when a finished check's difference was accepted, and by whom.
 
-A check's place in the run history is written once, when it finishes, from its runs alone. The runs do not
-know what a person decided. So on 5 December 2026 the first real check to finish with an accepted difference
-(cJSON, Linux x64 to Windows x64) stood in the run history as "22/22 target checks passed on Windows x64",
-and its target line read "Passed". Nothing there said the run differed and a person accepted that.
+a check's place in the run history is written once, when it finishes, from its runs alone. the runs
+don't know what a person decided. so on 5 Dec 2026 the first real check to finish with an accepted
+difference (cJSON, Linux x64 to Windows x64) stood in the run history as "22/22 target checks passed
+on Windows x64", and its target line said "Passed". nothing said the run differed and a person
+accepted that.
 
-Now a check that finishes this way keeps, in its last state, what its result says of the acceptance, and the
-run history takes it from there. These self-tests hold the run history to the result, word for word, and try
-to get more out of it than happened: a match, an acceptance for a check that had none, other words for a
-check that was saved before this.
+now a check that finishes this way keeps, in its last state, what its result says about the
+acceptance, and the run history takes it from there. these self-tests hold the run history to the
+result word for word, and try to get more out of it than happened: a match, an acceptance for a
+check that had none, other words for a check saved before this.
 
-The whole checks use the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+the whole checks use the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -37,7 +38,7 @@ BEFORE = (
     PERSON + " said before the run that a difference only in " + ENDINGS + " is accepted. "
     "The target differs from the original only in that, in input_1."
 )
-# Every key a finished check's last state had before this, and has now when nothing was accepted.
+# every key a finished check's last state had before this, and has now when nothing was accepted.
 LAST_STATE = {
     "journey_id",
     "stage",
@@ -52,8 +53,8 @@ LAST_STATE = {
     "previous_state",
 }
 
-# The page's code makes its lines with the browser's `document`. Node has none, so a small one stands in for
-# it here: an element keeps its tag, its text and its class, and nothing else.
+# the page's code makes its lines with the browser's `document`. node has none, so a small one stands
+# in: an element keeps its tag, text and class, nothing else.
 PAGE = r"""
 import {readFileSync} from 'node:fs';
 globalThis.document = {createElement: tag => ({tag, textContent: '', className: ''})};
@@ -67,7 +68,7 @@ console.log(JSON.stringify({
 
 
 def page(row):
-    """What the Run history page makes of one finished check: its two lines, and the top of its own page."""
+    """what the Run history page makes of one finished check: its two lines, and the top of its own page."""
     done = subprocess.run(
         ["node", "--input-type=module", "-e", PAGE, ROWS_CODE.as_uri()],
         input=json.dumps(row),
@@ -86,7 +87,7 @@ def page(row):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class WhatTheRunHistoryKeeps(unittest.TestCase):
-    """From Linux x64 with the stand-in machines, to the check's place in the run history."""
+    """Linux x64 with the stand-in machines, up to the check's place in the run history."""
 
     setUp = accept.AcceptingADifference.setUp
     status = accept.AcceptingADifference.status
@@ -101,11 +102,11 @@ class WhatTheRunHistoryKeeps(unittest.TestCase):
     finish = ahead.SaidWhenTheRunWasApproved.finish
 
     def entry(self):
-        """The check's own page in the run history."""
+        """the check's own page in the run history."""
         return library.result(self.workspace, self.run_id)
 
     def listed(self):
-        """The check's row in the list of finished checks."""
+        """the check's row in the list of finished checks."""
         return next(row for row in library.inventory(self.workspace)["history"] if row["id"] == self.run_id)
 
     def last_state(self):
@@ -116,11 +117,11 @@ class WhatTheRunHistoryKeeps(unittest.TestCase):
         return self.take(self.stopped())
 
     def matched(self):
-        """A check whose target printed what the original printed, with line endings ticked all the same."""
+        """a check whose target printed what the original did, with line endings ticked anyway."""
         return self.finish(self.begin(folder.names_its_source, ahead=["line_endings"]))
 
     def as_saved_before_this(self, finish):
-        """Finish a check the way it finished before the run history kept an acceptance."""
+        """finish a check the way it finished before the run history kept an acceptance."""
         with patch.object(journey, "_kept_for_run_history", return_value={}):
             return finish()
 
@@ -218,7 +219,7 @@ class WhatTheRunHistoryKeeps(unittest.TestCase):
         self.assertEqual([row for row in library.inventory(self.workspace)["history"] if row["id"] == self.run_id], [])
 
     def test_the_run_history_takes_it_only_from_the_state_that_finished_the_check(self):
-        """A state on the way that names an acceptance does not put one into the run history."""
+        """a state on the way that names an acceptance doesn't put one in the run history."""
         self.accepted_after()
         state = self.last_state()
         before = self.entry()
@@ -244,7 +245,7 @@ class WhatTheRunHistoryKeeps(unittest.TestCase):
         self.assertEqual(entry["recorded_outcome"]["heading"], "input_1 differed on Windows x64")
         self.assertNotIn("accepted_difference", entry["recorded_outcome"])
         self.assertEqual(entry["outcome"], HEADING, "its outcome already named the acceptance, and still does")
-        # Its own result, in the workbench, says what it always said.
+        # its own result in the workbench says what it always said.
         self.assertEqual(self.status()["recorded_outcome"]["heading"], HEADING)
         self.assertIn(AFTER, self.status()["recorded_outcome"]["detail"])
 
@@ -297,7 +298,7 @@ class WhatTheRunHistoryKeeps(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "runs the page's own code; needs node")
     def test_the_page_does_not_make_up_words_for_a_record_that_has_none(self):
-        """A match is said before an acceptance, and a record without the words is not given any."""
+        """a match is said before an acceptance, and a record without the words isn't given any."""
         self.accepted_after()
         entry = self.entry()
         bare = json.loads(json.dumps(entry))

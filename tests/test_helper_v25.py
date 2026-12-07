@@ -1,18 +1,18 @@
-"""Build helper v25: a Windows build that Clang's warnings stopped can be made with Microsoft's own compiler.
+"""build helper v25: a Windows build Clang's warnings stopped can be made with Microsoft's own compiler.
 
-The Clang used on Windows, clang-cl, calls itself Clang. A project that adds -Wall for Clang then gets every
-warning there is. On 2 and 3 December 2026 that stopped cJSON's build (-Werror) and flooded argh's, and
-cwalk met a warning its Windows users never see. The people who build those projects on Windows use
+the Clang used on Windows, clang-cl, calls itself Clang, so a project that adds -Wall for Clang gets
+every warning there is. on 2 and 3 Dec 2026 that stopped cJSON's build (-Werror), flooded argh's, and
+cwalk hit a warning its Windows users never see. people who build those projects on Windows use
 Microsoft's compiler.
 
-With v25 a person can ask for the Windows build to be made again with that compiler. These self-tests hold
-the choice to what it is: one more compiler for a plain CMake project on Windows, chosen by a person after
-such a stop, with no sanitizer, said plainly. They try to get it used anywhere else: on another system, for
-a project with a harness or a package manager, by an earlier helper, for a build that failed for a real
-reason, in a check that stopped before the choice existed.
+with v25 a person can ask for the Windows build to be redone with that compiler. these self-tests hold
+the choice to what it is: one more compiler for a plain CMake project on Windows, picked by a person
+after such a stop, with no sanitizer, said plainly. they try to get it used anywhere else: another
+system, a project with a harness or a package manager, an earlier helper, a build that failed for a
+real reason, a check that stopped before the choice existed.
 
-The machines are the stand-in GitHub (standin_github.py), which runs the helper's own code with tools that
-are played. Nothing is built, no real compiler is started, and nobody is asked.
+the machines are the stand-in GitHub (standin_github.py), which runs the helper's own code with
+played tools. nothing's built, no real compiler starts, nobody's asked.
 """
 
 import copy
@@ -38,7 +38,7 @@ from mission_control_next.workflow.guided import journey
 
 V25 = "native-microsoft-compiler-v25"
 V24 = "native-tests-run-twice-v24"
-# v25 as it was installed on the build repository on 4 December 2026. It was archived when v26 was written.
+# v25 as installed on the build repo on 4 Dec 2026. archived when v26 was written.
 INSTALLED_V25 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "9880d8537d07e57011f1834cc17a388ff91e14510716663c2c3ae4daf3b72b47",
@@ -58,14 +58,14 @@ def with_msvc(config, **build):
 
 
 def plain():
-    """A CMake project in C with a CTest suite and nothing of ours added: the kind cJSON and cwalk are."""
+    """a CMake project in C with a CTest suite and nothing of ours added: the kind cJSON and cwalk are."""
     _, files, config, _ = fixtures()[0]
     return files, config
 
 
 class TheRelease(unittest.TestCase):
     def test_v25_and_v24_are_archives_and_v25_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v25 was the newest helper. v26 came after it, so v25 is an archive too."""
+        """when this was written v25 was the newest helper. v26 came after, so v25 is an archive too."""
         self.assertIn(V25, worker.ARCHIVES)
         self.assertIn(V24, worker.ARCHIVES)
         self.assertEqual(released(V25).WORKER_RELEASE, V25)
@@ -202,7 +202,7 @@ class TheCommands(unittest.TestCase):
                 module.ci.configuration(harness[0], with_msvc(harness[1]))
 
     def test_a_request_with_an_earlier_helpers_limits_cannot_name_it(self):
-        """Made whole, as a request is, but with v24's limits: v24 has no such compiler to run it with."""
+        """made whole, like a request is, but with v24's limits: v24 has no such compiler to run it with."""
         _, config = plain()
         self.assertEqual(wire.validate(self.request(with_msvc(config))), plain()[0])
         with patch.object(wire, "LIMITS", dict(released(V24).LIMITS)):
@@ -214,7 +214,7 @@ class TheCommands(unittest.TestCase):
 
 
 class ThroughTheHelpersOwnCode(unittest.TestCase):
-    """The real v25 helper carries out a Windows request, with GitHub and the tools played."""
+    """the real v25 helper runs a Windows request, with GitHub and the tools played."""
 
     def run_windows(self, config):
         files, _ = plain()
@@ -280,7 +280,7 @@ _PASSING = github.tests(TEST_NAMES)
 
 
 def PASSING(argv, step, plan):
-    """Every test passes and prints the same on every machine."""
+    """every test passes and prints the same on every machine."""
     outcome = _PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         outcome.junit = outcome.junit.replace('status="run">', 'status="run"><system-out>ok\n</system-out>')
@@ -292,7 +292,7 @@ def driver(plan):
 
 
 def stopped_by_clangs_warnings(argv, step, plan):
-    """Every test passes everywhere. On Windows the clang-cl build stops as cJSON's did; a cl build goes through."""
+    """every test passes everywhere. on Windows the clang-cl build stops like cJSON's did; a cl build goes through."""
     if step["name"] == "build" and driver(plan) == "clang-cl":
         return github.Outcome(exit_code=1, stdout=WERROR.encode())
     return PASSING(argv, step, plan)
@@ -310,7 +310,7 @@ def a_real_error(argv, step, plan):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     start = accept.AcceptingADifference.start
@@ -351,7 +351,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertNotIn("microsoft_compiler", chosen, "nothing is left to choose")
         self.assertNotIn("retained_failure", chosen["execution_scope"], "the next run is not the failed one again")
         root = journey.journal.get(self.workspace, self.run_id, "journey")
-        # Chosen, and not yet built: the run Clang's warnings stopped is not said to be Microsoft's.
+        # picked, not built yet: the run Clang's warnings stopped isn't said to be Microsoft's.
         records = journey.journal.records(self.workspace, root["revision_id"])
         said = {"recorded_outcome": {"detail": "as it was"}}
         journey._say_which_compiler_built_windows(said, first, records)
@@ -394,7 +394,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertNotIn("compiler", value["plan"]["configuration"]["build"])
 
     def test_a_failed_run_of_unchanged_source_is_still_not_repeated(self):
-        """Only another compiler, chosen after the failure, makes the next run a new one."""
+        """only another compiler, picked after the failure, makes the next run a new one."""
         value = self.start("windows-x64", a_real_error)
         self.assertEqual(self.decide("keep_after_analysis")["state"]["stage"], "tests")
         self.assertTrue(self.status()["execution_scope"]["retained_failure"])
@@ -425,7 +425,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(self.status()["state"], value["state"])
 
     def test_a_helper_without_that_compiler_is_not_asked_for_it(self):
-        """With v24 connected the check stops as it always did, and offers nothing it cannot do."""
+        """with v24 connected the check stops like it always did, and offers nothing it can't do."""
         with patch.object(journey, "connected_limits", return_value=dict(released(V24).LIMITS)):
             value = self.stopped()
             self.assertTrue(value["state"]["message"].endswith(accept.CONNECT_OR_KEEP), value["state"]["message"])
@@ -433,18 +433,18 @@ class AWholeCheck(unittest.TestCase):
             self.refuses(value)
 
     def test_a_check_that_stopped_before_this_reads_as_it_did(self):
-        """Saved before the choice existed: the same stop, the same words, and no offer now."""
+        """saved before the choice existed: same stop, same words, no offer now."""
         with patch.object(journey, "_microsoft_compiler_can_build", return_value={}):
             older = self.stopped()
         self.assertTrue(older["state"]["message"].endswith(accept.CONNECT_OR_KEEP), older["state"]["message"])
         self.assertIn("reads -Wall as every warning there is", older["state"]["message"])
         self.assertNotIn("microsoft_compiler", older["state"])
         self.refuses(older)
-        # The same check made now is offered it, so this self-test can fail.
+        # the same check made now is offered it, so this self-test can fail.
         self.assertTrue(self.stopped()["microsoft_compiler"])
 
     def test_a_reviewed_failure_saved_before_this_reads_as_it_did(self):
-        """Such a state keeps which run Clang's warnings stopped. That alone is not an offer."""
+        """such a state keeps which run Clang's warnings stopped. that alone isn't an offer."""
         with patch.object(journey, "_microsoft_compiler_can_build", return_value={}):
             older = self.stopped(review=True)
         self.assertEqual(older["state"]["stage"], "attention")
@@ -457,7 +457,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(now["microsoft_compiler"]["kind"], "werror")
 
     def test_an_offer_that_no_longer_holds_is_withdrawn(self):
-        """The state says it was offered. It is still worked out again from the run and the helper now."""
+        """the state says it was offered. it's still worked out again from the run and the helper now."""
         value = self.stopped()
         self.assertTrue(value["microsoft_compiler"])
         with patch.object(journey, "connected_limits", return_value=dict(released(V24).LIMITS)):
@@ -469,7 +469,7 @@ class AWholeCheck(unittest.TestCase):
         args = (value["state"], value["executions"], value["candidate_revision"], value["plan"])
         self.assertIsNone(journey._microsoft_compiler_offer(self.workspace, shared, *args))
         self.assertIsNotNone(journey._microsoft_compiler_offer(self.workspace, root, *args))
-        # Nor does a record count that is not this run's, or not the way this run stopped, or not a record.
+        # nor does a record count that isn't this run's, or isn't how this run stopped, or isn't a record.
         recorded = value["state"]["microsoft_compiler"]
         for wrong in (dict(recorded, record="another-run"), dict(recorded, kind="log"), True, "yes"):
             with self.subTest(wrong=wrong):

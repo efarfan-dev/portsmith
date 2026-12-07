@@ -1,4 +1,4 @@
-"""Per-user launcher for the installed loopback application."""
+"""per-user launcher for the installed local app."""
 
 import argparse
 import hmac
@@ -15,13 +15,13 @@ import webbrowser
 from mission_control_next import __version__
 from mission_control_next.startup.processes import desktop_path, module_command
 
-# The folder this copy of Portsmith runs from. A server started from another folder, or from an
-# earlier version, may answer on the port while the files it serves are gone or out of date.
+# the folder this copy runs from. a server from another folder or an older version may still
+# answer on the port with its files gone or stale.
 PROGRAM = str(Path(__file__).resolve().parent.parent)
 
 
 def default_home():
-    """Choose the desktop app's data directory for the current operating system."""
+    """the desktop app's data folder for this OS."""
     if sys.platform == "darwin":
         return Path.home() / "Library/Application Support/Mission Control Next"
     if os.name == "nt":
@@ -30,7 +30,7 @@ def default_home():
 
 
 def workspace_for(home):
-    """Find the selected workspace or the existing default used by this installation."""
+    """the chosen workspace, or the default this install already has."""
     selected = home / "launcher-workspace.json"
     if selected.is_file() and not selected.is_symlink():
         value = json.loads(selected.read_text(encoding="utf-8"))
@@ -41,7 +41,7 @@ def workspace_for(home):
 
 
 def remote(port, path, secret=None):
-    """Send a local launcher request to the running Portsmith service."""
+    """send a launcher request to the running service."""
     opener = request.build_opener(request.ProxyHandler({}))
     headers = {}
     if secret:
@@ -56,7 +56,7 @@ def remote(port, path, secret=None):
 
 
 def running(file, port):
-    """Find the loopback Portsmith service when its launcher record is still valid."""
+    """the local service, if its launcher record is still good."""
     try:
         local = json.loads(file.read_text(encoding="utf-8"))
         actual = remote(port, "identity")
@@ -68,12 +68,12 @@ def running(file, port):
 
 
 def same_program(entry):
-    """Tell whether a running server is this version, started from this copy's own folder."""
+    """is that server this version, started from this copy's folder?"""
     return entry.get("version") == __version__ and entry.get("program") == PROGRAM
 
 
 def replace_old(control, port, entry):
-    """Stop a server left by another copy or version so this one can serve the port."""
+    """stop a server left by another copy or version so this one can have the port."""
     remote(port, "stop", entry["secret"])
     for _ in range(100):
         if not running(control, port):
@@ -83,7 +83,7 @@ def replace_old(control, port, entry):
 
 
 def desktop_server(home, workspace, port, entry):
-    """Find an already-running server for the selected workspace's desktop entry."""
+    """a server already running for the workspace's desktop entry."""
     if entry and entry["workspace"] == str(workspace):
         return port, entry
     for file in sorted(home.glob("server-*.json")):
@@ -100,7 +100,7 @@ def desktop_server(home, workspace, port, entry):
 
 
 def serve(home, workspace, port, control):
-    """Host a local workspace for the launcher and report its connection details."""
+    """host a workspace for the launcher, report how to reach it."""
     from fastapi import Request
     from starlette.background import BackgroundTask
     from starlette.responses import JSONResponse
@@ -152,7 +152,7 @@ def serve(home, workspace, port, control):
 
 
 def main():
-    """Start, stop, or inspect the workspace service for the desktop launcher."""
+    """start, stop or check the workspace service for the desktop launcher."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", nargs="?", choices=["start", "stop", "status", "_serve"], default="start")
     cli.add_argument("--home", type=Path, default=default_home())
@@ -193,8 +193,8 @@ def main():
         print("Stopped" if entry else "No managed server")
         return
     if entry and not same_program(entry):
-        # An earlier version or another copy of Portsmith still holds the port. Its pages may be
-        # gone or out of date, so this copy takes over instead of opening the browser on it.
+        # an older version or another copy still has the port, and its pages may be gone or stale,
+        # so take over instead of opening the browser on it.
         try:
             stopped = replace_old(control, args.port, entry)
         except (OSError, ValueError, KeyError):
@@ -248,7 +248,7 @@ def main():
     url = f"http://127.0.0.1:{args.port}/"
     print(url, flush=True)
     if not args.no_browser:
-        # The desktop app asks for the short opening. The page plays it once (look/opening.js).
+        # the desktop app asks for the short opening; the page plays it once (look/opening.js).
         webbrowser.open(url + "#opening" if args.desktop else url)
 
 

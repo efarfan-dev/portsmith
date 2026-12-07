@@ -1,12 +1,12 @@
-"""A stand-in for the Claude Code program, for checks of Portsmith's session with it.
+"""a stand-in for the Claude Code program, for self-tests of Portsmith's session with it.
 
-Portsmith starts Claude Code with its tools switched off, hands it one request, and reads back a
-stream of JSON events. Run as a program, this file plays Claude Code's side from a script:
+Portsmith starts Claude Code with its tools off, hands it one request, and reads back a stream of
+JSON events. run as a program, this file plays Claude Code's side from a script:
 
     python standin_claude.py SCENARIO [the options Portsmith passes to Claude Code]
 
-It also refuses to start if Portsmith ever asked for tools, more than one turn, or permission
-prompts, so a check fails the moment those protections are loosened.
+it also refuses to start if Portsmith ever asked for tools, more than one turn, or permission
+prompts, so a test fails the moment those protections get loosened.
 """
 
 import json

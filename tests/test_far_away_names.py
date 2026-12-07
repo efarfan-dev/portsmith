@@ -1,15 +1,15 @@
-r"""A name from outside must never make Portsmith contact another computer.
+r"""a name from outside must never make Portsmith contact another computer.
 
-On Windows, "\\host\share\file" is a file on another computer. Looking for it, or only working out
-where it is, contacts that computer, and Windows may send sign-in details along. A check made after
-that is too late. Two kinds of name come from outside:
+on Windows, "\\host\share\file" is a file on another computer. looking for it, or just working out
+where it is, contacts that computer, and Windows may send sign-in details along. a check after that
+is too late. two kinds of name come from outside:
 
-* web addresses. Any website that is open in the browser can ask for one, as a picture.
-* names in Clang's messages. "#line" lets an uploaded file choose them.
+* web addresses. any website open in the browser can ask for one, as a picture.
+* names in Clang's messages. "#line" lets an uploaded file pick them.
 
-These tests record every path that Python is asked to look at, and fail if one has the other
-computer's name in it. So they also find the fault on a Mac or on Linux, where nothing is contacted.
-The computer's name ends in ".invalid", which is reserved and never exists.
+these self-tests record every path Python is asked to look at, and fail if one has the other
+computer's name in it. so they also find the fault on a Mac or Linux, where nothing's contacted.
+the computer's name ends in ".invalid", which is reserved and never exists.
 """
 
 import builtins
@@ -52,7 +52,7 @@ NAMES = (
 
 
 class Watched:
-    """Records every path that Python looks at, opens or works out, as text."""
+    """records every path Python looks at, opens or works out, as text."""
 
     MODULES = (
         (os, ("stat", "lstat", "listdir", "scandir", "open", "readlink")),
@@ -90,7 +90,7 @@ class Watched:
 
 class ThisTestItself(unittest.TestCase):
     def test_it_sees_every_way_of_looking_at_a_file(self):
-        """A recorder that misses one of them would pass whatever the app does."""
+        """a recorder that misses one of them would pass whatever the app does."""
         name = "/nowhere/%s/x" % HOST
         for look in (
             lambda: Path(name).resolve(),
@@ -159,7 +159,7 @@ class PageFiles(unittest.TestCase):
                 self.assertIsNone(frontend.read_asset(path))
 
     def test_every_public_file_is_still_served_as_it_is(self):
-        """The same bytes as before, at its own address and at the shorter ones that pages use."""
+        """the same bytes as before, at its own address and the shorter ones pages use."""
         served = 0
         for file in sorted(frontend.ROOT.rglob("*")):
             name = file.relative_to(frontend.ROOT).as_posix()
@@ -225,7 +225,7 @@ class NamesFromClang(unittest.TestCase):
             self.assertEqual(outside, (root.parent / "other.c").resolve(), "the caller decides about other folders")
 
     def test_windows_rules(self):
-        """Some organisations keep a person's folders on a server. Clang's names there must still work."""
+        """some organizations keep a person's folders on a server. Clang's names there still have to work."""
         home = r"\\server.example\home\me\AppData\Local\Temp\mc-static-1"
         for name, roots, far in (
             (home + r"\src\a.c", [home], False),
@@ -251,7 +251,7 @@ class NamesFromClang(unittest.TestCase):
                     self.assertTrue(reported_paths.far(name, [home, r"C:\Temp", "/tmp/x"], rules))
 
 
-# These ask an account tool, the internet or the computer's hardware, and none takes a file's name.
+# these ask an account tool, the internet or the hardware, and none takes a file's name.
 NOT_ASKED = {
     "/api/weather",
     "/api/connections",
@@ -262,7 +262,7 @@ NOT_ASKED = {
 
 @unittest.skipUnless(Server, "needs the app's installed packages: run `python3 install/mission_control.py test`")
 class EveryWebAddress(unittest.TestCase):
-    """The whole app, asked as a website can ask it: with a picture's request, so without an Origin."""
+    """the whole app, asked the way a website can ask: with a picture's request, so no Origin."""
 
     @classmethod
     def setUpClass(cls):
@@ -307,7 +307,7 @@ class EveryWebAddress(unittest.TestCase):
                 self.assertEqual((status, watched.far), (404, []))
 
     def test_the_address_is_read_as_it_was_sent(self):
-        """`request.url` is built again from its parts: there, a "?" in a name starts the options."""
+        """`request.url` is rebuilt from its parts: there, a "?" in a name starts the options."""
         asked = []
         with patch.object(reads, "read_asset", lambda path: asked.append(path)):
             for address, path in (("/a%3Fb=1&b=2", "/a?b=1&b=2"), ("/a%23b", "/a#b"), ("/%3F%3F%2FUNC", "/??/UNC")):

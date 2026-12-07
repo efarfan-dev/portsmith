@@ -1,4 +1,4 @@
-/* Renders the saved workflow and its visible panels in the older Workspace. */
+/* the saved workflow and its visible panels in the older Workspace. */
 import { changedSection } from "../shared/view-tools.js";
 import { button, clear, details, el, json, link, platforms, run } from "../shared/ui.js";
 import { lockEnvironment, mountEnvironment } from "../shared/environments.js";
@@ -81,7 +81,7 @@ export function createWorkspaceRender(workspaceContext) {
           workspaceContext.configurationDirty = true;
         }
       } catch {
-        /* Browser storage is optional. */
+        /* browser storage is optional. */
       }
     }
     workspaceContext.$("#configuration-status").textContent = workspaceContext.configurationDirty

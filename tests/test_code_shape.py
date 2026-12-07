@@ -1,7 +1,7 @@
-"""The shape of the Python code itself: layout, well-known mistakes, and function length.
+"""the shape of the Python code itself: layout, well-known mistakes, function length.
 
-These do not test behaviour. They keep the code readable for the next person: one layout, no
-names that are never used, and long functions that only ever get shorter.
+these don't test behavior. they keep the code readable for the next person: one layout, no unused
+names, and long functions that only ever get shorter.
 """
 
 import ast
@@ -12,10 +12,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src" / "mission_control_next"
-# Text that is used as data and so is never reformatted (see pyproject.toml).
+# text used as data, so never reformatted (see pyproject.toml).
 FROZEN = ("worker_template", "capture_kit.py", "portable_format.py")
 
-# Long functions are being split up. These two numbers may only go down.
+# long functions are being split up. these two numbers can only go down.
 LONGEST_ALLOWED = 196
 OVER_200_LINES_ALLOWED = 0
 
@@ -30,7 +30,7 @@ def functions():
 
 
 def always_sets(statements, name):
-    """True when running these statements gives `name` a value on every path (errs toward False)."""
+    """true when running these statements gives `name` a value on every path (leans toward False)."""
 
     def branch(block):
         return always_sets(block, name) or isinstance(block[-1], (ast.Raise, ast.Return))
@@ -77,8 +77,9 @@ class CodeShape(unittest.TestCase):
                     self.assertLessEqual(length, 70)
 
     def test_no_helper_hands_back_a_value_it_may_never_have_set(self):
-        """A helper that returns `x` must set `x` on every path, or receive it. Otherwise one rare
-        path ends in an error nobody saw coming. Splitting long functions makes this easy to get wrong."""
+        """a helper that returns `x` must set `x` on every path, or be given it. otherwise one rare path ends
+        in an error nobody saw coming. splitting long functions makes this easy to get wrong.
+        """
         known = {("storage/project_store.py", "_report")}  # sets it in a try whose other path raises
         risky = []
         for path in sorted(SOURCE.rglob("*.py")):
@@ -109,12 +110,12 @@ class CodeShape(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("mypy"), "needs mypy:  pip install mypy")
     def test_the_typed_files_agree_with_their_own_type_hints(self):
-        """The server, service and Codex session files state what every function takes and returns.
+        """the server, service and Codex session files say what every function takes and returns.
 
-        The list of files is in pyproject.toml. It only grows.
+        the list of files is in pyproject.toml. it only grows.
 
-        Checked as each system we run on reads the code, not only the one the self-tests are on: two
-        mistakes that only a Linux reading shows once passed every check on a Mac and failed on GitHub.
+        checked as each system we run on reads the code, not just the one the self-tests are on: two
+        mistakes only a Linux reading shows once passed every check on a Mac and failed on GitHub.
         """
         for system in ("linux", "darwin"):
             with self.subTest(system=system):

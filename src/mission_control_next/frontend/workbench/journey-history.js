@@ -1,4 +1,4 @@
-/* Presents saved execution history and machine details in Workbench. */
+/* saved run history and machine details. */
 import * as api from "../shared/api-client.js";
 import { button, el, link } from "../shared/ui.js";
 import { executionLabel } from "./workbench-view.js";
@@ -17,8 +17,8 @@ export function createJourneyHistory(journeyContext) {
     Upload:[], Baseline:["baseline","baseline_running"], Analyze:["analyzing","provider_selection"],
     Repair:["proposing"], Review:["changes","tests"], Build:["inspecting_candidate","testing"], Verify:["packaging","complete"],
   };
-  // What this computer's Clang says about the two machines. Facts about the machines, not findings
-  // about the project; asked once per page, and only when the check is between two different ones.
+  // what this computer's Clang says about the two machines. facts about machines, not findings about the
+  // project; asked once per page, only when the two are different.
   let machines, machinesAsked = false;
   function machineNotes() {
     const original = journeyContext.value.plan?.original, target = journeyContext.value.root.document.target;
@@ -42,7 +42,7 @@ export function createJourneyHistory(journeyContext) {
       const list = el("ul", null, "history-notes");
       for (const item of machines.differences) {
         const line = el("li");
-        // A type name arrives between backticks; show it as code.
+        // a type name comes between backticks; show it as code.
         item.sentence.split("`").forEach((part, i) => part && line.append(i % 2 ? el("code", part) : part));
         list.append(line);
       }
@@ -62,7 +62,7 @@ export function createJourneyHistory(journeyContext) {
     stepReading.replaceChildren(heading);
     const event = journeyContext.value.events.findLast(e => eventStages[label].includes(e.document.stage));
     if (event?.document.message) stepReading.append(el("p", event.document.message));
-    // What Portsmith decided for a real repository: files left out, tests read, switches turned on.
+    // what we decided for a real repo: files left out, tests read, switches turned on.
     if (label === "Baseline" && journeyContext.value.plan?.notes?.length) {
       const notes = el("ul", null, "history-notes");
       for (const note of journeyContext.value.plan.notes) notes.append(el("li", note));

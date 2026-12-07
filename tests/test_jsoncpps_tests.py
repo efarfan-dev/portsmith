@@ -1,16 +1,16 @@
 """jsoncpp's three tests: one program, and two that a Python script runs.
 
-On 6 December 2026 jsoncpp was one of ten libraries Portsmith had never seen, and its plan stopped at
-"multiple or no literal targets". Two things in its build files were read wrongly:
+on 6 Dec 2026 jsoncpp was one of ten libraries Portsmith had never seen, and its plan stopped at
+"multiple or no literal targets". two things in its build files were read wrong:
 
 * `add_test(NAME jsoncpp_test COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:jsoncpp_test>)`.
-  The first word is CMake's own name for an emulator. Our builds set none, so CMake drops it and the test
-  runs jsoncpp_test. We read the word as the program.
-* `set(PYTHONINTERP_FOUND ${Python3_Interpreter_FOUND})`, then `if(PYTHONINTERP_FOUND)` around the other
-  two tests. Python3 is a package Portsmith does not fetch, so those two are never built. We read them
-  as tests that are.
+  the first word is CMake's own name for an emulator. our builds set none, so CMake drops it and the
+  test runs jsoncpp_test. we read the word as the program.
+* `set(PYTHONINTERP_FOUND ${Python3_Interpreter_FOUND})`, then `if(PYTHONINTERP_FOUND)` round the
+  other two tests. Python3 is a package Portsmith doesn't fetch, so those two never get built. we
+  read them as tests that do.
 
-Everything here is read as text only. Nothing is built.
+it's all read as text only. nothing's built.
 """
 
 import tempfile
@@ -80,22 +80,22 @@ class TheWholePlan(unittest.TestCase):
         self.assertEqual(proposal["tests_elsewhere"], ["readerwriter"])
 
     def test_script_tests_that_are_built_still_stop_the_plan(self):
-        # Not behind anything: the build makes them, and one program does not run them all. We do not
-        # plan that yet, and a plan that pretended to would be wrong.
+        # not behind anything: the build makes them, and one program doesn't run them all. we don't plan that
+        # yet, and a plan pretending to would be wrong.
         always = RUNNER.replace("if(PYTHONINTERP_FOUND)\n", "").replace("endif()\n", "")
         proposal, _ = plan(like_jsoncpp(runner=always))
         self.assertTrue(any("multiple or no literal targets" in m for m in proposal["missing_configuration"]))
         self.assertFalse(proposal.get("tests_elsewhere"))
 
     def test_a_name_the_project_gives_another_value_keeps_its_tests(self):
-        # The same name set to ON in a file the build never reads: we cannot say the tests are never built.
+        # the same name set ON in a file the build never reads: we can't say the tests are never built.
         proposal, _ = plan(like_jsoncpp(**{"cmake/extra.cmake": b"set(PYTHONINTERP_FOUND ON)\n"}))
         self.assertFalse(proposal.get("tests_elsewhere"))
         self.assertTrue(any("multiple or no literal targets" in m for m in proposal["missing_configuration"]))
 
 
 def started(files, target="linux-arm64"):
-    """The plan of a check started from these files, as the page shows it. Nothing is built or run."""
+    """the plan of a check started from these files, as the page shows it. nothing's built or run."""
     with tempfile.TemporaryDirectory() as folder:
         workspace = Path(folder)
         app.initialize(workspace)
@@ -104,7 +104,7 @@ def started(files, target="linux-arm64"):
 
 
 def declared(*command, target="kit-test"):
-    """As little of a plan as the list of checks reads: one declared test and the program that is built."""
+    """as little of a plan as the list of checks reads: one declared test and the program that's built."""
     test = {"system": "ctest", "path": "CMakeLists.txt", "line": 3, "arguments": ["NAME", "unit", "COMMAND", *command]}
     return {
         "inspection": {"tests": {"declarations": [test]}},
@@ -115,8 +115,9 @@ def declared(*command, target="kit-test"):
 
 
 class TheChecks(unittest.TestCase):
-    """Found on 6 December 2026 by planning jsoncpp through the running app: the plan was ready, and beside
-    its one test the list of checks held four with made-up input. The list read the command by itself."""
+    """found on 6 Dec 2026 by planning jsoncpp through the running app: the plan was ready, and beside its
+    one test the list of checks had four with made-up input. the list read the command on its own.
+    """
 
     def test_the_one_test_and_nothing_made_up(self):
         for target in ("linux-arm64", "windows-x64"):
@@ -132,14 +133,14 @@ class TheChecks(unittest.TestCase):
         self.assertTrue(guided_checks.own_tests_only(declared("kit-test")), "as it was")
 
     def test_only_that_word(self):
-        # Another wrapper may be a real program: then the test does not run the test program directly.
+        # another wrapper could be a real program: then the test doesn't run the test program directly.
         self.assertFalse(guided_checks.own_tests_only(declared("${SOME_WRAPPER}", "kit-test")))
         self.assertFalse(guided_checks.own_tests_only(declared("sh", EMULATOR, "kit-test")))
         self.assertFalse(guided_checks.own_tests_only(declared(EMULATOR, "other-program")))
         self.assertFalse(guided_checks.own_tests_only(declared(EMULATOR)))
 
     def test_made_up_arguments_start_from_the_command_after_the_word(self):
-        # For a program that is the project's product: a declared `kit 3` suggests `kit 4`, not the word.
+        # for a program that's the project's product: a declared `kit 3` suggests `kit 4`, not the word.
         product = dict(declared(EMULATOR, "kit", "3", target="kit"), test_program=None)
         first = next(guided_checks.candidates(product, {}))
         self.assertEqual(first[0], ["4"])
@@ -177,7 +178,7 @@ class TheEmulatorWord(unittest.TestCase):
         self.assertEqual(self.program(EMULATOR + "/qemu", "kit-test"), EMULATOR + "/qemu")
 
     def test_a_project_that_sets_an_emulator_keeps_it(self):
-        # Then the word is not empty: the test runs the emulator, and the emulator is not the project's.
+        # then the word isn't empty: the test runs the emulator, and the emulator isn't the project's.
         text = "project(kit C)\nset(CMAKE_CROSSCOMPILING_EMULATOR qemu-arm)\nadd_executable(kit-test test.c)\n"
         text += "add_test(NAME unit COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:kit-test>)\n"
         reading = read(text)
@@ -211,7 +212,7 @@ class ACopiedFoundName(unittest.TestCase):
         named = [t for t in reading.tests if cmake_reading.test_name(t["arguments"])]
         both = {"Python3", "PythonInterp"}
         self.assertEqual(real_projects._never_or_maybe(reading, named, both), (["readerwriter"], []))
-        # With the older package found some other way, its own found-name may be true: the tests stay.
+        # with the older package found some other way, its own found-name may be true: the tests stay.
         self.assertEqual(real_projects._never_or_maybe(reading, named, {"Python3"}), ([], []))
 
     def test_not_when_the_package_is_fetched(self):
@@ -253,10 +254,10 @@ class ACopiedFoundName(unittest.TestCase):
             with self.subTest(other=other):
                 self.assertEqual(self.never(BEHIND % (copy + "\n" + other)), [])
                 self.assertEqual(self.never(BEHIND % (other + "\n" + copy)), [])
-        # In a build file the build never reaches, too: we read them all.
+        # in a build file the build never reaches, too: we read them all.
         self.assertEqual(self.never(BEHIND % copy, **{"cmake/other.cmake": b"set(HAVE_FOO ON)\n"}), [])
         self.assertEqual(self.never(BEHIND % copy, **{"old/CMakeLists.txt": b"set(HAVE_FOO ON)\n"}), [])
-        # A file that is no build file is not read for this.
+        # a file that isn't a build file isn't read for this.
         self.assertEqual(self.never(BEHIND % copy, **{"notes.txt": b"set(HAVE_FOO ON)\n"}), ["a"])
 
     def test_a_function_that_hands_back_a_result_is_let_through(self):
@@ -264,20 +265,20 @@ class ACopiedFoundName(unittest.TestCase):
         helper = b'function(join out first)\n  set(${out} "${first}" PARENT_SCOPE)\nendfunction()\n'
         copy = "set(HAVE_FOO ${Foo_FOUND})"
         self.assertEqual(self.never(BEHIND % copy, **{"cmake/join.cmake": helper}), ["a"])
-        # Handed our name, it could set it.
+        # handed our name, it could set it.
         self.assertEqual(self.never(BEHIND % (copy + "\njoin(HAVE_FOO yes)"), **{"cmake/join.cmake": helper}), [])
 
     def test_not_when_the_found_name_itself_is_the_projects(self):
         text = BEHIND % "set(Foo_FOUND TRUE)\nset(HAVE_FOO ${Foo_FOUND})"
         self.assertEqual(self.never(text), [])
-        # Set by the project where planning cannot tell whether that runs: it may be found.
+        # set by the project where planning can't tell whether that runs: it may be found.
         maybe = BEHIND % "if (X)\n  set(Foo_FOUND TRUE)\nendif ()\nset(HAVE_FOO ${Foo_FOUND})"
         self.assertEqual(self.never(maybe), [])
         part = BEHIND % "if (X)\n  set(Foo_Lib_FOUND TRUE)\nendif ()\nset(HAVE_FOO ${Foo_Lib_FOUND})"
         self.assertEqual(self.never(part), [])
 
     def test_not_a_name_the_project_never_sets(self):
-        # It may be given when the build is asked for. That is the older rule's to say, not this one's.
+        # it may be given when the build's asked for. that's the older rule's call, not this one's.
         self.assertEqual(self.never(BEHIND % ""), [])
         self.assertEqual(self.never(BEHIND % "set(OTHER ${Foo_FOUND})"), [])
 

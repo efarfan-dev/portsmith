@@ -1,7 +1,7 @@
-"""Libraries whose tests CTest does not know about, Conan recipes that only publish, and which files are tests.
+"""libraries whose tests CTest doesn't know about, Conan recipes that only publish, and which files are tests.
 
-Each rule here lets a project through that used to be stopped, or keeps a file from being changed. So
-most of these tests try to fool it: what is not plain must still stop, and no failed test may pass.
+each rule here lets through a project that used to be stopped, or keeps a file from being changed. so
+most of these self-tests try to fool it: what isn't plain still has to stop, and no failed test may pass.
 """
 
 import tempfile
@@ -109,7 +109,7 @@ class ATestProgramCTestDoesNotList(Workspace):
                 guided_checks.prepare(plan, {}, operation, "input:project_test_program")
 
     def test_an_error_exit_is_a_failed_test(self):
-        """A program's exit code is normally just something it did. For a test program it is the result."""
+        """a program's exit code is normally just something it did. for a test program it's the result."""
         plan = self.plan(project())
         self.assertEqual(plan["existing_test_files"], ["tally-main/tests/tests.c"])
         capture = dict(
@@ -332,10 +332,10 @@ class WhichFilesAreTestsByName(Workspace):
 
 
 class FilesTooLargeForAModelToReplace(Workspace):
-    """A model fixed mio in two files. One was 59 KB, so the whole answer, which was right, was refused.
+    """a model fixed mio in two files. one was 59 KB, so the whole answer, which was right, got refused.
 
-    Until 2 December 2026 such a file was made read-only and named to the model. Now it is offered for
-    exact replacements only (test_exact_replacements.py): a whole replacement of it would still be refused.
+    until 2 Dec 2026 such a file was made read-only and named to the model. now it's offered for exact
+    replacements only (test_exact_replacements.py): a whole replacement of it would still be refused.
     """
 
     BIG = b"/* " + b"x" * 40000 + b" */\nint big(void);\n"

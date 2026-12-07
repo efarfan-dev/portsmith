@@ -1,22 +1,22 @@
-"""A check may go on without a test its plan names and the original machine does not have.
+"""a check can go on without a test its plan names and the original machine doesn't have.
 
-optional-lite and span-lite build one more test where the compiler is Microsoft's or reads as it does:
-test-cpplatest. A plan for a Windows target names it. The original, on Linux, has no such test. On
-5 December 2026 each of those checks stopped at its original run:
+optional-lite and span-lite build one more test where the compiler is Microsoft's or reads like it:
+test-cpplatest. a plan for a Windows target names it. the original, on Linux, has no such test. on 5
+Dec 2026 each of those checks stopped at its original run:
 
     Original baseline did not pass. The plan names test-cpplatest, and CTest on the original has no test of
     that name. The 4 it has all passed.
 
-and could go no further, although nothing was wrong with the four tests Linux has.
+and couldn't go further, though nothing was wrong with the four tests Linux has.
 
-A person may now go on without such a test. The plan then names the tests both machines can have, the
-original is run again, and the result says which tests were left out and who chose that.
+now a person can go on without such a test. the plan then names the tests both machines can have, the
+original runs again, and the result says which tests were left out and who chose that.
 
-These self-tests hold the offer to that case and try to get it made for more: a test that failed, a test
-the plan lacks, every test missing, a check that stopped before the offer existed, a run that is no longer
-the latest. They also try to finish a check without its result saying what was left out.
+these self-tests hold the offer to that case and try to get it made for more: a test that failed, a
+test the plan lacks, every test missing, a check that stopped before the offer existed, a run that's
+not the latest anymore. they also try to finish a check without its result saying what was left out.
 
-The runs are played by the stand-in GitHub (standin_github.py); nothing is built and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py); nothing's built, nobody's asked.
 """
 
 import importlib.util
@@ -49,8 +49,9 @@ LEFT_OUT = (
 
 
 def machines(linux, windows=TESTS, failing=(), unplanned=()):
-    """Each machine has these tests of the project. CTest lists and runs those of them that the plan names,
-    as the real one does when it is given the names; `unplanned` are listed whatever the plan names."""
+    """each machine has these tests of the project. CTest lists and runs the ones the plan names, like the
+    real one does when given the names; `unplanned` are listed whatever the plan names.
+    """
 
     def script(argv, step, plan):
         have = windows if plan["platform"]["os"] == "windows" else linux
@@ -67,7 +68,7 @@ def machines(linux, windows=TESTS, failing=(), unplanned=()):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class GoingOnWithoutThem(unittest.TestCase):
-    """A library checked through its own tests from Linux x64 to Windows x64, each test named in the plan."""
+    """a library checked through its own tests from Linux x64 to Windows x64, each test named in the plan."""
 
     status = original_run.SanitizerChoice.status
     decide = original_run.SanitizerChoice.decide
@@ -101,7 +102,7 @@ class GoingOnWithoutThem(unittest.TestCase):
         )
         self.run_id = started["root"]["id"]
         self.client = github.StandInGitHub(self.workspace, connected, machines(TESTS))
-        # A plan that leaves one of the project's tests out names the ones it keeps.
+        # a plan that leaves one of the project's tests out names the ones it keeps.
         value = self.decide("baseline_delete", options={"id": "ctest:t06"})
         self.assertEqual(value["plan"]["checks"][0]["command"], ["{ctest}", *TESTS])
         self.decide("baseline_capture", options={"inspect_only": True})
@@ -226,7 +227,7 @@ class GoingOnWithoutThem(unittest.TestCase):
         self.assertEqual(self.named(), TESTS)
 
     def test_a_check_that_stopped_before_this_reads_as_it_did_and_is_offered_nothing(self):
-        """The offer is made where the state that stopped the check recorded it, and nowhere else."""
+        """the offer is made where the state that stopped the check recorded it, and nowhere else."""
         with patch.object(journey, "_tests_the_original_lacks", return_value={}):
             value = self.settle(machines(TESTS[:-1]))
         self.assertEqual(value["state"]["message"], STOPPED.format(tests="t05", count=4))
@@ -261,8 +262,9 @@ NOT_ON_WINDOWS = (
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class TheTargetLacksATest(unittest.TestCase):
-    """As optional-lite on real machines (6 December 2026): Windows has no test-cpp11, and Linux has no
-    test-cpplatest. Each system has a test the other lacks, by the project's own build files."""
+    """like optional-lite on real machines (6 Dec 2026): Windows has no test-cpp11, and Linux has no
+    test-cpplatest. each system has a test the other lacks, by the project's own build files.
+    """
 
     status = GoingOnWithoutThem.status
     decide = GoingOnWithoutThem.decide
@@ -329,8 +331,9 @@ class TheTargetLacksATest(unittest.TestCase):
         self.assertEqual(done["tests_left_out"]["choices"], [dict(tests=["t05"]), dict(tests=["t02"], where="target")])
 
     def test_two_people_who_each_left_a_test_out_are_both_named(self):
-        """As span-lite on real machines: one person pressed the button in the page, another answered the
-        second stop. The result named only the second."""
+        """like span-lite on real machines: one person pressed the button in the page, another answered the
+        second stop. the result only named the second.
+        """
         on_linux = [name for name in TESTS if name != "t05"]
         on_windows = [name for name in TESTS if name != "t02"]
         self.settle(machines(on_linux, on_windows))
@@ -348,7 +351,7 @@ class TheTargetLacksATest(unittest.TestCase):
         self.assertEqual(again["tests_left_out"]["actor"], "Ada and " + PERSON)
 
     def test_a_bare_record_of_a_run_is_read_without_complaint(self):
-        """Some self-tests, and perhaps a caller one day, hand over a run that names no check at all."""
+        """some self-tests, and maybe a caller one day, hand over a run that names no check at all."""
         self.assertEqual(journey._tests_the_target_lacks(Path("."), {"id": "run"}, dict(passed=False), None), {})
 
     def test_no_offer_at_the_target_for_anything_else(self):
@@ -360,7 +363,7 @@ class TheTargetLacksATest(unittest.TestCase):
             with self.subTest(label):
                 self.setUp()
                 self.client.script = script
-                # A test that fails on both machines stops the check at its original run: fail on Windows only.
+                # a test that fails on both machines stops the check at its original run: fail on Windows only.
                 self.client.script = only_on_windows(script)
                 value = self.to_the_end()
                 self.assertEqual(value["state"]["stage"], "attention")
@@ -408,8 +411,9 @@ WITHOUT_VALGRIND = (
 
 
 def needs(programs, failing=()):
-    """As xml.c on our machines: every machine has every test, and CTest on Linux cannot start the tests named
-    in `programs`, because it finds no such program (each test's own). Written the way CTest writes it."""
+    """like xml.c on our machines: every machine has every test, and CTest on Linux can't start the tests
+    named in `programs`, since it finds no such program (each test's own). written the way CTest writes it.
+    """
     every = machines(TESTS, failing=failing)
 
     def script(argv, step, plan):
@@ -434,7 +438,7 @@ def needs(programs, failing=()):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class TestsThatNeedAProgramTheOriginalLacks(unittest.TestCase):
-    """As xml.c: two of the project's tests are started with valgrind, which the build machines do not have."""
+    """like xml.c: two of the project's tests start with valgrind, which the build machines don't have."""
 
     status = GoingOnWithoutThem.status
     decide = GoingOnWithoutThem.decide
@@ -498,7 +502,7 @@ class TestsThatNeedAProgramTheOriginalLacks(unittest.TestCase):
 
 
 class WhatMayBeLeftOut(unittest.TestCase):
-    """The pieces by themselves, with records made by hand."""
+    """the pieces on their own, with hand-made records."""
 
     PLAN = dict(own_tests_only=True, checks=[dict(name="existing_ctest_suite", command=["{ctest}", *TESTS])])
     ROOT = {"id": "run", "document": {}}
@@ -544,7 +548,7 @@ class WhatMayBeLeftOut(unittest.TestCase):
                 self.assertIsNone(self.offer(**given))
 
     def result(self, statuses, listed=None, **more):
-        """A failed original run as the app keeps it: the tests CTest listed, and how each ended."""
+        """a failed original run as the app keeps it: the tests CTest listed, and how each ended."""
         listed = list(statuses) if listed is None else listed
         cases = "".join(
             '<testcase name="%s" status="%s">%s</testcase>'
@@ -599,7 +603,7 @@ class WhatMayBeLeftOut(unittest.TestCase):
                 self.assertEqual(self.lacking(**given), {})
 
     def started(self, statuses, programs, **more):
-        """A failed original run in which CTest could not start the tests in `programs`."""
+        """a failed original run where CTest couldn't start the tests in `programs`."""
         result = self.result(statuses, **more)
         junit = result["stages"][0]["ctest_junit"]
         for name, program in programs.items():
@@ -713,7 +717,7 @@ class WhatMayBeLeftOut(unittest.TestCase):
             with self.subTest(label):
                 given = dict(dict(state=self.at_target(), runs=self.target_runs()), **given)
                 self.assertIsNone(self.offer(**given))
-        # And a target's mark is not an offer at the original's step either.
+        # and a target's mark isn't an offer at the original's step either.
         self.assertIsNone(
             self.offer(state=self.stopped(tests_not_there=dict(record="r1", tests=["t05"], where="target")))
         )

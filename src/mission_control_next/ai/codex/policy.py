@@ -1,4 +1,4 @@
-"""Reviewed tools-disabled client feature policy, extracted without runtime imports."""
+"""the reviewed "no tools" client policy, read without importing anything."""
 
 DISABLED = (
     "shell_tool",

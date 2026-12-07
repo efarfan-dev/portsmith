@@ -1,4 +1,4 @@
-"""Private execution repository selection and saved worker binding."""
+"""picking the private build repo, and its saved worker binding."""
 
 from typing import Any
 from pathlib import Path
@@ -54,7 +54,7 @@ def select_repository(workspace: Path, name: Any, *, client: Any = None) -> Any:
 
 
 def execution_binding(workspace: Path, required: bool = True) -> Any:
-    # Use saved bindings for planning; recheck accounts before remote work.
+    # plan from saved bindings; recheck accounts before remote work.
     selected = load(workspace)["github"]
     if selected and selected["active"] and selected.get("repository") and selected.get("worker"):
         return selected

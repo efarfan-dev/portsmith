@@ -1,29 +1,31 @@
-"""Build helper v28: the CMake the helper installs is one place, and a step may print bytes that are not UTF-8.
+"""build helper v28: the CMake the helper installs is one place, and a step can print bytes that aren't UTF-8.
 
-On 5 December 2026 we checked 16 real libraries from Linux x64 to Windows x64 with helper v26. cxxopts built,
-all six of its tests passed on Windows and printed what they printed on Linux, and the check still stopped.
-Two of the six are started by CMake itself:
+on 5 Dec 2026 we checked 16 real libraries from Linux x64 to Windows x64 with helper v26. cxxopts
+built, all six tests passed on Windows and printed what they printed on Linux, and the check still
+stopped. two of the six are started by CMake itself:
 
     cmake -DPROGRAM=<build>/test/options_test_noexceptions -P <source>/test/check_no_exceptions.cmake
 
-CTest lists the full name of that CMake. It is the one the build helper installs, and it is in another folder
-on each system:
+CTest lists that CMake's full name. it's the one the build helper installs, in a different folder on
+each system:
 
     /home/runner/work/_temp/portsmith-cmake/lib/python3.12/site-packages/cmake/data/bin/cmake
     D:/a/_temp/portsmith-cmake/Lib/site-packages/cmake/data/bin/cmake.exe
 
-That folder is ours, as the build folder is. v28 reads our CMake as one place. The program handed to it is one
-of the project's own test programs, with the .exe Windows adds; a person may accept that as before.
+that folder's ours, like the build folder. v28 reads our CMake as one place. the program handed to it
+is one of the project's own test programs, with the .exe Windows adds; a person can accept that as
+before.
 
-The same day a step that printed a byte that was not UTF-8 would have stopped the helper with a Python error.
+the same day, a step that printed a non-UTF-8 byte would've stopped the helper with a Python error.
 v28 keeps such a byte as its number, and holds text that then reads the same to what was really printed.
 
-These self-tests hold v28 to those things and try to get more past it: another CMake, ours on one machine
-only, a name that only begins like ours, an .exe on an argument that is not a built program, a report that
-does not say where its CMake is, a helper before v28, and a byte against its own number written out.
+these self-tests hold v28 to those things and try to get more past it: another CMake, ours on one
+machine only, a name that just starts like ours, an .exe on an argument that isn't a built program, a
+report that doesn't say where its CMake is, a helper before v28, and a byte against its own number
+written out.
 
-The runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code; nothing
-is built and nobody is asked.
+runs are played by the stand-in GitHub (standin_github.py), which runs the helper's own code;
+nothing's built, nobody's asked.
 """
 
 import contextlib
@@ -55,10 +57,10 @@ from mission_control_next.workflow.runs import verification
 V28 = "native-cmake-one-place-v28"
 V27 = "native-results-as-written-v27"
 LINUX, WINDOWS = wire.PLATFORMS["linux-x64"], wire.PLATFORMS["windows-x64"]
-# Where the build helper's CMake was on the real machines of 5 December 2026, as CTest listed it there.
+# where the helper's CMake was on the real machines of 5 Dec 2026, as CTest listed it there.
 ON_LINUX = "/home/runner/work/_temp/portsmith-cmake/lib/python3.12/site-packages/cmake/data/bin/"
 ON_WINDOWS = "D:/a/_temp/portsmith-cmake/Lib/site-packages/cmake/data/bin/"
-# And as each run's report named it: on Windows with the other slash and the suffix in capitals.
+# and as each run's report named it: on Windows with the other slash and the suffix in capitals.
 REPORTED_ON_WINDOWS = "D:\\a\\_temp\\portsmith-cmake\\Lib\\site-packages\\cmake\\data\\bin\\"
 OURS = (ON_LINUX + "cmake", ON_WINDOWS + "cmake.exe")
 ELSEWHERE = ("/usr/bin/cmake", "C:/Program Files/CMake/bin/cmake.exe")
@@ -66,7 +68,7 @@ ONLY_THE_EXE = "Only the .exe on test programs differs on Windows x64 · accepte
 
 
 def where(name, plan):
-    """Where a stand-in runner has the helper's CMake, as that system's own `which` writes it."""
+    """where a stand-in runner has the helper's CMake, as that system's own `which` writes it."""
     if name not in ("cmake", "ctest"):
         return shutil.which(name)
     return REPORTED_ON_WINDOWS + name + ".EXE" if plan["platform"]["os"] == "windows" else ON_LINUX + name
@@ -77,11 +79,11 @@ def nowhere(name, plan):
 
 
 def started_by(linux, windows, *, exe=False, found=where):
-    """Every test passes and prints the same on both machines. CTest lists the first test as started by
-    `linux` on Linux and by `windows` on Windows, with a script of the project's own.
+    """every test passes and prints the same on both machines. CTest lists the first test as started by
+    `linux` on Linux and `windows` on Windows, with a script of the project's own.
 
-    With `exe`, as cxxopts: that test is handed its program in an argument, and the other tests are their own
-    programs, each with .exe on Windows. Without it CTest lists the other tests by name only.
+    with `exe`, like cxxopts: that test is handed its program in an argument, and the other tests are
+    their own programs, each with .exe on Windows. without it CTest lists the other tests by name only.
     """
 
     def played(argv, step, plan):
@@ -125,7 +127,7 @@ def whole_check(cls):
     return cls
 
 
-# The files of v28 as they were installed in the build repository on 5 December 2026 (commit b14f4704).
+# v28's files as installed in the build repo on 5 Dec 2026 (commit b14f4704).
 INSTALLED_V28 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "b358d34c480ddab1a0224b876ed61443df1888d0cf9d789b1750b32a1e83759c",
@@ -139,7 +141,7 @@ INSTALLED_V28 = {
 
 class TheRelease(unittest.TestCase):
     def test_v28_and_v27_are_archives_and_v28_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v28 was the newest helper. v29 came after it, so v28 is an archive too."""
+        """when this was written v28 was the newest helper. v29 came after, so v28 is an archive too."""
         from mission_control_next.storage.identities import sha256
 
         self.assertIn(V28, worker.ARCHIVES)
@@ -175,7 +177,7 @@ class TheRelease(unittest.TestCase):
                 )
 
     def test_the_new_helper_does_not_run_a_request_made_for_v27(self):
-        """Each helper runs the requests made for it. A workspace keeps the helper it connected."""
+        """each helper runs the requests made for it. a workspace keeps the helper it connected."""
         _, files, config, _ = fixtures()[0]
         request = a_request(released(V27), files, config, SUITE + RUN, LINUX)
         with self.assertRaisesRegex(ValueError, "earlier build helper|changed"):
@@ -200,7 +202,7 @@ class WhoHasToUpdate(unittest.TestCase):
                 self.assertFalse(self.start()["execution_scope"]["needs_check_worker"])
 
     def test_a_check_is_sent_to_a_v27_helper_with_that_helpers_own_limits(self):
-        """So its two lists of tests are compared as v27 compares them, with each machine's CMake in full."""
+        """so its two lists of tests are compared like v27 compares them, with each machine's CMake in full."""
         from test_whole_check import PERSON
 
         from mission_control_next import application
@@ -234,7 +236,7 @@ class WhoHasToUpdate(unittest.TestCase):
 
 
 def both_rules():
-    """The app's own rules and the helper's copy of them, which must read every word alike."""
+    """the app's own rules and the helper's copy of them, which must read every word alike."""
     with github._worker(github.REPOSITORY["full_name"]) as (module, _):
         yield "the app", wire
         yield "the helper", module.ci
@@ -248,7 +250,7 @@ def a_report(path, system="linux"):
 
 
 class WhichWordsAreOurCMake(unittest.TestCase):
-    """The two small readers every comparison uses, in the app and in the helper."""
+    """the two small readers every comparison uses, in the app and in the helper."""
 
     def test_on_linux_only_the_exact_name_in_our_folder(self):
         for who, rules in both_rules():
@@ -345,7 +347,7 @@ def relisted(report, word, at=0, argument=0):
 
 @whole_check
 class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
-    """From Linux x64 to Windows x64 with the stand-in machines, to the result a person reads."""
+    """Linux x64 to Windows x64 with the stand-in machines, up to the result a person reads."""
 
     setUp = accept.AcceptingADifference.setUp
     status = accept.AcceptingADifference.status
@@ -360,7 +362,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         return row[side]["inventory"][0]["command"]
 
     def reports(self):
-        """The original's report and the target's, as the stand-in machines made them."""
+        """the original's report and the target's, as the stand-in machines made them."""
         made = []
         for _, raw in sorted(self.client.artifacts.items()):
             with zipfile.ZipFile(io.BytesIO(raw)) as package:
@@ -369,7 +371,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         return original, next(r for r in reversed(made) if r["request"]["phase"] == "target-check")
 
     def compared(self, original, target, limits=None):
-        """The suite's row as the app compares the two reports, which the helper must compare alike."""
+        """the suite's row as the app compares the two reports, which the helper must compare alike."""
         request = copy.deepcopy(target["request"])
         if limits is not None:
             request["capture_plan"]["runner"]["limits"] = dict(limits)
@@ -393,7 +395,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         self.assertIn(verification.CMAKE_ONE_PLACE, target["comparison"]["policy"])
 
     def test_the_report_keeps_the_real_name_of_each_machines_cmake(self):
-        """Nothing is rewritten in what a run recorded: the place is read at comparison only."""
+        """nothing's rewritten in what a run recorded: the place is only read when comparing."""
         self.finish(self.begin(started_by(*OURS)))
         original, target = self.reports()
         self.assertEqual(original["environment"]["tools"]["cmake"]["path"], ON_LINUX + "cmake")
@@ -416,8 +418,9 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "runs the page's own code; needs node")
     def test_as_cxxopts_the_page_says_why_each_test_counts_as_different(self):
-        """The first real run of this (cxxopts, 5 December 2026) finished, and the page showed the two tests
-        that CMake starts as "Different" and no more: it read the .exe only on a command's first word."""
+        """the first real run of this (cxxopts, 5 Dec 2026) finished, and the page showed the two tests CMake
+        starts as "Different" and nothing more: it read the .exe only on a command's first word.
+        """
         done = self.finish(self.begin(started_by(*OURS, exe=True), ahead=["program_suffix"]))
         rows = folder.rows(done)
         self.assertEqual(sorted(rows), sorted(TEST_NAMES))
@@ -452,7 +455,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         self.assertEqual((offered["kind"], offered["checks"]), ("program_suffix", ["existing_ctest_suite"]))
 
     def test_another_cmake_is_still_a_difference(self):
-        """A CMake the project found for itself is part of how its tests are started."""
+        """a CMake the project found for itself is part of how its tests start."""
         value = self.finish(self.begin(started_by(*ELSEWHERE), ahead=["program_suffix", "line_endings"]))
         self.assertEqual(value["state"]["stage"], "attention")
         self.assertNotIn("acceptable_difference", value)
@@ -475,7 +478,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         self.assertEqual((self.first_command(value, "expected")[0], self.first_command(value, "actual")[0]), OURS)
 
     def test_every_other_word_is_compared_as_before(self):
-        """Many shapes of one finished run, compared again by the app and by the helper's own code."""
+        """lots of shapes of one finished run, compared again by the app and by the helper's own code."""
         self.finish(self.begin(started_by(*OURS)))
         original, target = self.reports()
         self.assertTrue(self.compared(original, target)["matched"], "as the run was")
@@ -512,7 +515,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         self.assertEqual(both["checks"][0]["actual"]["inventory"][0]["command"][0], "{helper-ctest}")
 
     def test_a_helper_before_v28_compares_as_it_did(self):
-        """A request made for v27 has v27's limits. Its comparison is the one v27 made, word for word."""
+        """a request made for v27 has v27's limits. its comparison is the one v27 made, word for word."""
         self.finish(self.begin(started_by(*OURS)))
         original, target = self.reports()
         before = self.compared(original, target, limits=released(V27).LIMITS)
@@ -526,7 +529,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
         self.assertTrue(before["policy"].endswith("on its own second run is set aside."))
 
     def test_a_run_that_differs_is_still_refused_when_its_own_comparison_says_otherwise(self):
-        """The app does not take the helper's word: it compares again, and the two must agree."""
+        """the app doesn't take the helper's word: it compares again, and the two must agree."""
         self.finish(self.begin(started_by(*OURS)))
         original, target = self.reports()
         claimed = self.compared(original, target)
@@ -535,7 +538,7 @@ class ATestStartedByTheCMakeWeInstall(unittest.TestCase):
 
 
 class AnExeOnAProgramNamedInAnArgument(unittest.TestCase):
-    """Which runs differ only in the .exe on the project's own test programs (the app's reading of a run)."""
+    """which runs differ only in the .exe on the project's own test programs (the app's reading of a run)."""
 
     BUILT = "{workspace}/build/test/options_test"
 
@@ -588,8 +591,9 @@ class AnExeOnAProgramNamedInAnArgument(unittest.TestCase):
                 self.assertEqual(self.check(linux, windows), [])
 
     def test_the_first_word_is_read_as_it_always_was(self):
-        """The program a test starts need not be in the build folder for its .exe to be read past: that was
-        so before, and a check that stopped for it was offered it."""
+        """the program a test starts needn't be in the build folder for its .exe to be read past: that was so
+        before, and a check that stopped for it was offered it.
+        """
         for linux, windows in (("tool", "tool.exe"), ("/opt/tools/run", "/opt/tools/run.exe")):
             with self.subTest(linux):
                 expected, actual = [suffix.entry("x", linux)], [suffix.entry("x", windows)]
@@ -609,9 +613,10 @@ class AnExeOnAProgramNamedInAnArgument(unittest.TestCase):
 
 
 def program_prints(original, target, again=None):
-    """CTest's tests pass and print the same on both machines; the program's own check prints these bytes on
-    Linux and on Windows.
-    `again` is what Linux prints the second time it is run (the same, unless given)."""
+    """CTest's tests pass and print the same on both machines; the program's own check prints these bytes
+    on Linux and on Windows.
+    `again` = what Linux prints the second time it runs (the same, unless given).
+    """
     plain = folder.prints_the_same
 
     def script(argv, step, plan):
@@ -629,7 +634,7 @@ LATIN = b"caf\xe9 \x81\xff\n"
 
 @whole_check
 class AStepThatPrintsBytesThatAreNotUtf8(unittest.TestCase):
-    """From Linux x64 to Windows x64 on the stand-in machines, with the helper's own reading of each step."""
+    """Linux x64 to Windows x64 on the stand-in machines, with the helper's own reading of each step."""
 
     setUp = accept.AcceptingADifference.setUp
     status = accept.AcceptingADifference.status
@@ -665,7 +670,7 @@ class AStepThatPrintsBytesThatAreNotUtf8(unittest.TestCase):
         self.assertEqual(self.printed(value)["stdout"], "caf\\xe9 \\x82\\xff\n")
 
     def test_a_byte_and_its_number_written_out_are_a_difference(self):
-        """`\\x81` kept for a byte reads the same as those four characters. What was printed is not the same."""
+        """`\\x81` kept for a byte reads the same as those four characters. what was printed isn't the same."""
         value = self.finish(self.begin(program_prints(b"a\x81\n", b"a\\x81\n"), input_check=True))
         self.assertEqual(self.printed(value)["stdout"], self.printed(value, "Original baseline")["stdout"])
         self.assertEqual(value["state"]["stage"], "attention")
@@ -722,7 +727,7 @@ class AStepThatPrintsBytesThatAreNotUtf8(unittest.TestCase):
         self.assertFalse(self.target(value)["document"]["matched"])
 
     def test_a_record_with_no_fingerprint_is_compared_by_its_text_as_before(self):
-        """Nothing we know of saved one. If one was, it reads as it did, and is not held to what it lacks."""
+        """nothing we know of saved one. if one did, it reads as it did, and isn't held to what it lacks."""
         self.finish(self.begin(program_prints(b"hello\n", b"hello\n"), input_check=True))
         original, target = self.reports()
         for changed in (original, target):
@@ -761,10 +766,10 @@ def numbers(first, second, rules=V8):
 
 
 class AKeptByteIsNotANumber(unittest.TestCase):
-    """Comparison rules v8. A byte that is not UTF-8 is kept as `\\x81`; its two digits are not a number."""
+    """comparison rules v8. a non-UTF-8 byte is kept as `\\x81`; its two digits aren't a number."""
 
     def test_results_were_made_under_v8_and_the_newest_rules_still_hold_it(self):
-        """When this was written v8 was the newest. v9 came after it and keeps everything v8 does."""
+        """when this was written v8 was the newest. v9 came after and keeps everything v8 does."""
         self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         for first, second in (("caf\\x81\n", "caf\\x82\n"), ("took 5 ms caf\\xe9\n", "took 7 ms caf\\xe9\n")):
             self.assertEqual(numbers(first, second, outcomes.OUTPUT_RULES), numbers(first, second))
@@ -820,7 +825,7 @@ class AKeptByteIsNotANumber(unittest.TestCase):
 
 
 class TheLlvmStepKeepsWhatACompilerPrints(unittest.TestCase):
-    """The step that compiles each file again records what the compiler printed, whatever its bytes."""
+    """the step that compiles each file again records what the compiler printed, whatever its bytes."""
 
     def test_a_compiler_that_prints_in_another_encoding_does_not_stop_the_helper(self):
         with github._worker(github.REPOSITORY["full_name"]) as (module, _), tempfile.TemporaryDirectory() as scratch:

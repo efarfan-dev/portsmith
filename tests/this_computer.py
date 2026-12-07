@@ -1,9 +1,9 @@
-"""Print what this computer answers when Portsmith asks it things. For finding faults on one system.
+"""print what this computer answers when Portsmith asks it things. for finding faults on one system.
 
     PYTHONPATH=src python tests/this_computer.py
 
-It reads only the built-in Thermal Drift example and a temporary file of its own. It builds and
-runs nobody's code, makes no AI request, and contacts nothing.
+it only reads the built-in Thermal Drift example and a temp file of its own. it builds and runs
+nobody's code, makes no AI request, and contacts nothing.
 """
 
 import io

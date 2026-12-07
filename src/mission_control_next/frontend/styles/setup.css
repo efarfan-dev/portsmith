@@ -1,6 +1,6 @@
-/* Styles the New Check form, upload area, and platform controls. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* New Check: form, upload area, platform controls. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
 .guided-setup .source-intake #source-help {
   margin: 8px 0 0;
@@ -19,7 +19,7 @@
   .guided-setup .intake-grid .inspect-actions {align-items: flex-start;}
 }
 
-/* The upload surface keeps the large processor and the Workbench's reading typography. */
+/* the upload surface keeps the big processor and the Workbench's reading type. */
 body.guided-setup .app-main .source-intake h1 {
   text-transform: none; font: 560 clamp(1.4rem, 2.4vw, 2.2rem)/1.12 var(--console-sans);
 }

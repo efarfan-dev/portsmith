@@ -1,12 +1,12 @@
-"""The exact build and test commands Portsmith plans for each operating system and CPU.
+"""the exact build and test commands Portsmith plans for each OS and CPU.
 
-Portsmith never builds a project on this computer: it plans a list of commands, a person reviews
-it, and a GitHub runner of the right kind carries it out. These tests look at that list. They
-show that a project's own CMake and CTest files are used as they are on every platform, and that
-a library a project needs (through vcpkg or Conan) is fetched at the exact version it pins.
+Portsmith never builds a project on this computer: it plans a list of commands, a person reviews it,
+and a GitHub runner of the right kind does it. these self-tests look at that list. they show that a
+project's own CMake and CTest files are used as is on every platform, and that a library a project
+needs (through vcpkg or Conan) is fetched at the exact version it pins.
 
-Nothing is built and nobody is contacted. Whether a real runner then succeeds is a separate
-question that only a real remote run answers.
+nothing's built, nobody's contacted. whether a real runner then succeeds is a separate question only
+a real remote run answers.
 """
 
 import io
@@ -38,7 +38,7 @@ CONAN_MANIFEST = "[requires]\nfmt/10.2.1\n\n[generators]\nCMakeDeps\nCMakeToolch
 
 
 def greeter(**extra_files):
-    """A tiny project that needs the fmt library, as a ZIP, plus any extra files."""
+    """a tiny project that needs fmt, as a ZIP, plus any extra files."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("greeter/CMakeLists.txt", CMAKE_WITH_A_LIBRARY)
@@ -66,7 +66,7 @@ class PlannedCommands(unittest.TestCase):
         cls.folder.cleanup()
 
     def plan(self, label, name, raw):
-        """The reviewed plan for a project and the project's files exactly as they will be sent."""
+        """the reviewed plan for a project, and its files exactly as they'll be sent."""
         if label not in self.plans:
             project = app.import_submission(name, raw, label, self.workspace, draft=True)["project"]["id"]
             run = app.start_journey(project, "unknown", "linux-arm64", "", "codex", None, None, self.workspace)
@@ -94,8 +94,8 @@ class CMakeNinjaCTest(PlannedCommands):
 
                     configure = by_name["configure"]
                     self.assertEqual(configure[:5], ["cmake", "-S", root + "/source", "-B", root + "/build"])
-                    # On Windows a CMake project with no vcpkg or Conan is built with clang-cl, Clang's
-                    # Microsoft-compatible driver, so CMake sets MSVC as it does for the project's own users.
+                    # on Windows a CMake project with no vcpkg or Conan is built with clang-cl, Clang's Microsoft-style
+                    # driver, so CMake sets MSVC like it does for the project's own users.
                     if platform.startswith("windows"):
                         self.assertIn("-DCMAKE_C_COMPILER=clang-cl", configure)
                         self.assertIn("-DCMAKE_CXX_COMPILER=clang-cl", configure)
@@ -127,8 +127,8 @@ class CMakeNinjaCTest(PlannedCommands):
             root = wire.execution_root(wire.PLATFORMS[platform])
             steps = self.steps(plan, files, platform)
             if platform in wire.BUILT_ON:
-                # A 32-bit build (helper v31) begins with the two commands that install the 32-bit libraries
-                # from Ubuntu's packages. They are plain program calls too, and the only ones outside the folder.
+                # a 32-bit build (helper v31) starts with the two commands that install the 32-bit libraries from
+                # Ubuntu's packages. plain program calls too, and the only ones outside the folder.
                 self.assertEqual([step["argv"] for step in steps[:2]], [list(argv) for argv in wire.LINUX_32_BIT])
                 steps = steps[2:]
             for step in steps:
@@ -156,7 +156,7 @@ class CMakeNinjaCTest(PlannedCommands):
 
 class LibrariesThroughVcpkgAndConan(PlannedCommands):
     def test_the_top_level_build_is_the_project_when_others_sit_inside_it(self):
-        # A real repository (cargs) has its own CMakeLists.txt and another under demo/.
+        # a real repo (cargs) has its own CMakeLists.txt and another under demo/.
         def repository(*folders):
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as archive:
@@ -193,8 +193,8 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         with self.assertRaises(ValueError):
             app.start_journey(project["id"], "unknown", "linux-arm64", "", "codex", None, None, self.workspace)
         self.assertEqual(journey.roots(self.workspace, project["id"]), [])
-        # A bare record left by an earlier version is passed over: it is in no list, the app
-        # still starts with it there, and opening it gives a plain reason.
+        # a bare record left by an earlier version is skipped: it's in no list, the app still starts with it
+        # there, and opening it gives a plain reason.
         _, _, _ = project_store._load(self.workspace, project["id"], None)
         revision = project_store.open_project(self.workspace, project["id"], None)["revision"]["id"]
         leftover = journal.append(
@@ -211,8 +211,9 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         self.assertIn("never planned", str(refused.exception))
 
     def refused_for_32_bit(self, plan, files, platform):
-        """A project that needs outside libraries is not built for 32-bit Linux (helper v31): Conan and vcpkg
-        would fetch 64-bit ones."""
+        """a project that needs outside libraries isn't built for 32-bit Linux (helper v31): Conan and vcpkg
+        would fetch 64-bit ones.
+        """
         with self.assertRaisesRegex(ValueError, "outside libraries cannot be built for 32-bit Linux"):
             self.steps(plan, files, platform)
 
@@ -222,7 +223,7 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
         for platform in wire.PLATFORMS:
             with self.subTest(platform):
                 fetched = [step["name"] for step in self.steps(plan, files, platform) if step["phase"] == "dependency"]
-                # Nothing of the project's is fetched. A 32-bit build installs the 32-bit libraries (v31).
+                # nothing of the project's is fetched. a 32-bit build installs the 32-bit libraries (v31).
                 ours = ["32-bit-libraries-list", "32-bit-libraries"] if platform in wire.BUILT_ON else []
                 self.assertEqual(fetched, ours)
 
@@ -250,7 +251,7 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
                     phases.index("build"),
                     "the library is fetched before the project is configured",
                 )
-                # A project whose libraries come through vcpkg keeps clang, on Windows too.
+                # a project whose libraries come through vcpkg keeps clang, on Windows too.
                 self.assertIn("-DCMAKE_C_COMPILER=clang", by_name["configure"])
                 self.assertIn("-DCMAKE_CXX_COMPILER=clang++", by_name["configure"])
         windows = {step["name"]: step["argv"] for step in self.steps(plan, files, "windows-x64")}
@@ -273,7 +274,7 @@ class LibrariesThroughVcpkgAndConan(PlannedCommands):
                 install = by_name["dependencies"]
                 self.assertEqual(install[1:3], ["install", root + "/source/conanfile.txt"])
                 self.assertEqual(install[install.index("--profile:host") + 1], root + "/conan-profile")
-                # The Conan profile names clang, so the project keeps clang, on Windows too.
+                # the Conan profile names clang, so the project keeps clang, on Windows too.
                 self.assertIn("-DCMAKE_C_COMPILER=clang", by_name["configure"])
                 self.assertIn("-DCMAKE_CXX_COMPILER=clang++", by_name["configure"])
 

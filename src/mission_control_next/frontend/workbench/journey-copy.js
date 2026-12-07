@@ -1,5 +1,5 @@
-/* Supplies status and decision text for guided-check views in Workbench. */
-// Factual summaries shared by the inline decisions and presentation contracts.
+/* status and decision text for guided-check views. */
+// plain summaries shared by the inline decisions and display contracts.
 export function targetTestScope(executions, originalRequested = false) {
   const originals = executions.filter(r => r.document.label === "Original baseline");
   if (originals.some(r => r.document.passed)) return "Run one bounded target build and the accepted checks, then compare with the recorded original baseline.";

@@ -1,4 +1,4 @@
-"""Prepares, requests, and reopens model advice, annotations, and explanations."""
+"""ask for, and reopen, model advice, notes and explanations."""
 
 from typing import Optional
 from pathlib import Path
@@ -8,7 +8,7 @@ from mission_control_next.application.workspace import Json, WORKSPACE
 def prepare_test_advice(
     project: str, platform: Json, revision: Optional[str] = None, options: Json = None, workspace: Path = WORKSPACE
 ) -> Json:
-    """Assemble the original-platform evidence that bounds a model's test advice."""
+    """the original-platform evidence that limits a model's test advice."""
     from mission_control_next.ai.codex.test_planner import prepare
 
     return prepare(workspace, project, platform=platform, revision=revision, options=options)
@@ -22,14 +22,14 @@ def retrieve_memory(
     max_bytes: Json = 12288,
     workspace: Path = WORKSPACE,
 ) -> Json:
-    """Find relevant retained project decisions and evidence within the requested limits."""
+    """saved project decisions and evidence that fit, within the limits asked."""
     from mission_control_next.storage.memory import retrieve
 
     return retrieve(workspace, project, revision=revision, query=query, max_items=max_items, max_bytes=max_bytes)
 
 
 def memory_source(project: str, revision: Optional[str], record: Json, workspace: Path = WORKSPACE) -> Json:
-    """Resolve a project memory item to its retained source record."""
+    """the saved record behind a memory item."""
     from mission_control_next.storage.memory import source
 
     return source(workspace, project, revision, record)
@@ -38,7 +38,7 @@ def memory_source(project: str, revision: Optional[str], record: Json, workspace
 def codex_request_context(
     project: str, identifier: str, revision: Optional[str] = None, workspace: Path = WORKSPACE
 ) -> Json:
-    """Read the exact context preserved with a prior Codex request."""
+    """the exact context saved with an earlier Codex request."""
     from mission_control_next.ai.shared.context_memory import saved_request
 
     return saved_request(workspace, project, identifier, revision)
@@ -54,7 +54,7 @@ def suggest_tests(
     *,
     answers: Json = None,
 ) -> Json:
-    """Ask for test advice using the exact source context approved by the person."""
+    """ask for test advice with the exact context the person approved."""
     from mission_control_next.ai.codex.test_planner import suggest
 
     return suggest(
@@ -69,7 +69,7 @@ def suggest_tests(
 
 
 def open_translation(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Reopen the model's retained proposal for translating source text."""
+    """reopen the model's saved translation proposal."""
     from mission_control_next.ai.shared.translation import reopen
 
     return reopen(workspace, identifier)
@@ -78,7 +78,7 @@ def open_translation(identifier: str, workspace: Path = WORKSPACE) -> Json:
 def prepare_annotations(
     project: str, revision: Optional[str] = None, paths: Optional[list[str]] = None, workspace: Path = WORKSPACE
 ) -> Json:
-    """Collect a reviewable source context for a model's reading annotations."""
+    """gather source context for reading notes, for review."""
     from mission_control_next.ai.shared.reading_view import prepare
 
     return prepare(workspace, project, revision=revision, paths=paths)
@@ -92,35 +92,35 @@ def request_annotations(
     paths: Optional[list[str]] = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
-    """Request annotations for the source context the person reviewed."""
+    """ask for notes on the context the person reviewed."""
     from mission_control_next.ai.shared.reading_view import request
 
     return request(workspace, project, approved_source_hash, actor=actor, revision=revision, paths=paths)
 
 
 def open_annotations(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Reopen the reading annotations retained for a source revision."""
+    """reopen the saved reading notes of a revision."""
     from mission_control_next.ai.shared.reading_view import reopen
 
     return reopen(workspace, identifier)
 
 
 def cancel_model_request(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Stop an active legacy model request by its retained identifier."""
+    """stop a running older-style model request by its id."""
     from mission_control_next.ai.shared.runtime import cancel
 
     return cancel(workspace, identifier)
 
 
 def cancel_model_operation(identifier: str, actor: str, workspace: Path = WORKSPACE) -> Json:
-    """Record who canceled the selected model operation before interrupting it."""
+    """save who canceled a model job, then stop it."""
     from mission_control_next.ai.shared.model_operations import cancel
 
     return cancel(workspace, identifier, actor)
 
 
 def model_operation(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Read the current state of a model operation for callers following its progress."""
+    """current state of a model job, for whoever is following it."""
     from mission_control_next.ai.shared.model_operations import status
 
     return status(workspace, identifier)
@@ -139,7 +139,7 @@ def prepare_explanation(
     followup: Json = None,
     greeting: Json = None,
 ) -> Json:
-    """Assemble the source selection and retained evidence relevant to the person's question."""
+    """gather the source and saved evidence that fit the person's question."""
     from mission_control_next.ai.shared.explanation import prepare
 
     return prepare(
@@ -171,7 +171,7 @@ def request_explanation(
     followup: Json = None,
     greeting: Json = None,
 ) -> Json:
-    """Send the approved question and context to the model and retain its answer."""
+    """send the approved question and context, save the answer."""
     from mission_control_next.ai.shared.explanation import request
 
     return request(
@@ -191,7 +191,7 @@ def request_explanation(
 
 
 def open_explanation(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Reopen the saved answer and evidence links for a source question."""
+    """reopen the saved answer and its evidence links."""
     from mission_control_next.ai.shared.explanation import reopen
 
     return reopen(workspace, identifier)

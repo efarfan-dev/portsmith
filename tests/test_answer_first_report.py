@@ -1,11 +1,11 @@
-"""A check's report says the answer first, then why, what changed, what ran and each check by name.
+"""a check's report says the answer first, then why, what changed, what ran, and each check by name.
 
-We read three saved reports the way a user would. termcolor's said "Tests failed" when only the line endings
-differed, and mio's never showed the one line that changed. A check started now gets a report that tells
-those things, from its saved records alone. A check started before keeps the report it had, word for word:
-these self-tests hold both.
+we read three saved reports like a user would. termcolor's said "Tests failed" when only line endings
+differed, and mio's never showed the one line that changed. a check started now gets a report that
+tells those things, from its saved records alone. a check started before keeps the report it had,
+word for word: these self-tests hold both.
 
-The remote runs are played by the stand-in GitHub (standin_github.py) and the model by a stand-in object.
+remote runs are played by the stand-in GitHub (standin_github.py), the model by a stand-in object.
 """
 
 import importlib.util
@@ -139,8 +139,9 @@ class WhatDiffersAndEachCheck(unittest.TestCase):
 
 
 class TheFirstParagraph(unittest.TestCase):
-    """The first real report (termcolor, 4 December 2026) began with the start of what each machine printed:
-    two dumps that read the same, cut in the middle of a word, half a page long."""
+    """the first real report (termcolor, 4 Dec 2026) began with the start of what each machine printed:
+    two dumps that read the same, cut mid-word, half a page long.
+    """
 
     NAMES = ("Linux x86-64", "Windows x64")
     REST = "The ZIP contains the original source. Only the line endings differ."
@@ -161,7 +162,7 @@ class TheFirstParagraph(unittest.TestCase):
             self.assertEqual(answer_first.lead(kept, self.NAMES), kept)
 
     def test_words_far_into_the_paragraph_are_not_taken_for_its_start(self):
-        """Only the two starts are left out: at most 140 characters from each machine."""
+        """only the two starts are left out: at most 140 characters from each machine."""
         reason = "Linux x86-64 returned x. Windows x64 returned y. " + "Their reason: " + "z" * 400 + " " + self.REST
         self.assertEqual(answer_first.lead(reason, self.NAMES), reason)
 
@@ -172,18 +173,19 @@ class TheFirstParagraph(unittest.TestCase):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class TheReportOfAWholeCheck(unittest.TestCase):
-    """Whole checks under the newest report format. The class after this one runs every one of them again
-    under the first format, whose reports must stay as they were."""
+    """whole checks under the newest report format. the class after this runs every one again under the
+    first format, whose reports must stay as they were.
+    """
 
     STARTED_WITH = answer_first.FORMAT
-    # How a failed test is told: since the second format, in the words the check itself used.
+    # how a failed test is told: since the second format, in the words the check itself used.
     SAYS_FAILED = "1 of 6 tests failed on the target: minus_one."
-    # And a failed build: its first error, as the check itself says it.
+    # and a failed build: its first error, as the check itself says it.
     SAYS_BUILD = (
         "The project did not build on the target. The first error: “delta.cpp:6:5: error: stand-in build failure”."
     )
 
-    # And what a request to a model came back as.
+    # and what a request to a model came back as.
     SAYS_ANSWER = "; it proposed a change."
 
     def setUp(self):
@@ -202,12 +204,12 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.model = None
 
     def check(self, target, script, steps, *, input_check=False, model=None, name="Report"):
-        """A check taken through `steps`, each a decision followed by whatever work it starts."""
+        """a check taken through `steps`, each a decision then whatever work it starts."""
         self.model = model
         self.client = github.StandInGitHub(self.workspace, self.binding, script)
         project = application.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), name, self.workspace, draft=True)
         self.project = project["project"]["id"]
-        # A check keeps the format it was started with: the one of the day it began.
+        # a check keeps the format it started with: the one from the day it began.
         with patch.object(answer_first, "FORMAT", self.STARTED_WITH):
             value = application.start_journey(
                 self.project, "linux-x64", target, "", "codex", None, None, self.workspace
@@ -239,7 +241,7 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         return report_paragraphs(lambda: journey_report._generate(self.workspace, root, value, download_kind="pdf")[1])
 
     def repaired(self):
-        """The target fails one test, a model's change is accepted, and the target then passes."""
+        """the target fails one test, a model's change is accepted, then the target passes."""
         builds = []
 
         def script(argv, step, plan):
@@ -327,8 +329,8 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertIn("Found by reading the code, before any build", text)
         asked = [line for line in text if line.startswith("Repair attempt 1: ")]
         self.assertEqual(len(asked), 1)
-        # What an answer was is read from its own record for a report of the second format, and not at all
-        # for one of the first.
+        # what an answer was is read from its own record for a second-format report, and not at all for a
+        # first-format one.
         with patch.object(journey_report, "_answers", wraps=journey_report._answers) as read:
             self.paragraphs(value)
         self.assertEqual(read.call_count, 0 if self.STARTED_WITH == answer_first.FIRST_FORMAT else 1)
@@ -345,7 +347,7 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertEqual(text[1], "Build failed on Linux ARM64")
         why = next(line for line in text if line.startswith("Target tests on Linux ARM64 did not pass."))
         self.assertIn(self.SAYS_BUILD, why)
-        # The lines the build printed are still quoted under it, in both formats.
+        # the lines the build printed are still quoted under it, in both formats.
         self.assertIn("delta.cpp:6:5: error: stand-in build failure".replace(" ", NBSP), text[text.index(why) + 1])
 
     def test_the_zip_carries_the_same_for_a_tool_to_read(self):
@@ -389,7 +391,7 @@ class TheReportOfAWholeCheck(unittest.TestCase):
         self.assertEqual(journey_report.generator(root), "journey-report-v9-translation-output")
 
     def test_starting_the_same_check_again_opens_the_one_already_there(self):
-        """The format is kept with a check, and must not make an identical check look like a new one."""
+        """the format is kept with a check, and mustn't make an identical check look new."""
         project = application.import_submission(EXAMPLE.name, EXAMPLE.read_bytes(), "Same", self.workspace, draft=True)
         start = lambda: application.start_journey(  # noqa: E731
             project["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
@@ -406,8 +408,9 @@ class TheReportOfAWholeCheck(unittest.TestCase):
 
 
 class TheReportOfACheckOfTheSecondFormat(TheReportOfAWholeCheck):
-    """Every whole check above, started under the second format. In these checks it says what the third
-    does: the two differ only for a run that stopped for want of a program (test_report_says_why)."""
+    """every whole check above, started under the second format. in these it says what the third does: the
+    two differ only for a run that stopped for lack of a program (test_report_says_why).
+    """
 
     STARTED_WITH = answer_first.SECOND_FORMAT
 
@@ -420,8 +423,9 @@ class TheReportOfACheckOfTheSecondFormat(TheReportOfAWholeCheck):
 
 
 class TheReportOfACheckOfTheFirstFormat(TheReportOfAWholeCheck):
-    """Every whole check above, started under the first format. Its report says what it said: nothing of the
-    second format reaches it."""
+    """every whole check above, started under the first format. its report says what it said: nothing of
+    the second format reaches it.
+    """
 
     STARTED_WITH = answer_first.FIRST_FORMAT
     SAYS_FAILED = "Failed: minus_one."

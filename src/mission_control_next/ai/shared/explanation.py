@@ -1,4 +1,4 @@
-"""Bounded source-linked questions through the shared provider and consent services."""
+"""questions about the source, with links back, through the shared provider and consent steps."""
 
 from typing import Any, Optional
 from pathlib import Path
@@ -25,7 +25,7 @@ INSTRUCTIONS = (
 
 
 def schema() -> dict[str, Any]:
-    """Define the structured answer, citations, and limitations expected from the model."""
+    """the answer shape: citations and limits we expect from the model."""
     return dict(
         type="object",
         properties=dict(
@@ -52,7 +52,7 @@ def prepare(
     followup: Any = None,
     greeting: Any = None,
 ) -> dict[str, Any]:
-    """Show the precise evidence and question that the owner is being asked to share."""
+    """show exactly the evidence and question the owner is asked to share."""
     if greeting is not None and (not isinstance(greeting, str) or not 1 <= len(greeting) <= 600):
         raise ValueError("The chat greeting exceeds its text limit.")
     if journey_id:
@@ -170,7 +170,7 @@ def prepare(
 
 
 def validate(context: Any, reply: Any) -> dict[str, Any]:
-    """Accept a structured explanation only when its citations refer to shared evidence."""
+    """take an explanation only when its citations point at shared evidence."""
     if (
         not isinstance(reply, dict)
         or set(reply) != {"answer", "citations", "limitations"}
@@ -209,7 +209,7 @@ def request(
     followup: Any = None,
     greeting: Any = None,
 ) -> dict[str, Any]:
-    """Record the approved question and obtain its explanation for the selected revision."""
+    """save the approved question, get its explanation for the revision."""
     view = project_store.open_project(workspace, project, revision)
     history = journal.records(workspace, view["revision"]["id"])
     previous = next(
@@ -299,10 +299,10 @@ def request(
 
 
 def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Recover the saved explanation and its evidence or failure for review."""
+    """the saved explanation and its evidence or failure, for review."""
     record = journal.get(workspace, identifier, "explanation-request")
     context = record["document"]["context"]
-    # Historical context remains frozen even if a later build/result is added.
+    # old context stays frozen even when a later build or result shows up.
     project_store.open_project(workspace, context["project_id"], record["revision_id"])
     from mission_control_next.ai.shared.context_memory import validate_snapshot
 

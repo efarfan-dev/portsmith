@@ -1,17 +1,17 @@
-"""A person may accept a target run's difference when it is one harmless, named kind, and nothing wider.
+"""a person can accept a target run's difference when it's one harmless, named kind, and nothing wider.
 
-Of the 21 real-library target runs that did not pass by 2 December, 10 differed from the original only in
-line endings, in the .exe on a test program, or in a printed time. Each run said so, and each could only
-fail. Now a person can accept such a difference. These self-tests try to get more accepted than that:
-a real difference, a difference accepted as another kind, another run's difference, numbers with no reason
-given. They also hold the result to what happened: the run did not match, and the result never says it did.
+of the 21 real-library target runs that didn't pass by 2 Dec, 10 differed from the original only in
+line endings, the .exe on a test program, or a printed time. each run said so, and each could only
+fail. now a person can accept such a difference. these self-tests try to get more accepted than that:
+a real difference, one accepted as another kind, another run's difference, numbers with no reason.
+they also hold the result to what happened: the run didn't match, and the result never says it did.
 
-The remote runs are played by the stand-in GitHub (standin_github.py) and the model by a stand-in object;
-nothing is built and nobody is asked.
+remote runs are played by the stand-in GitHub (standin_github.py), the model by a stand-in object;
+nothing's built, nobody's asked.
 
-A check that stopped before a difference could be accepted must read as it did. After this was merged, six
-saved checks of ours showed the offer, and their saved messages had never mentioned it. The last group of
-self-tests here makes a check the way it was saved before, and the way the first checks of 4 December 2026
+a check that stopped before a difference could be accepted must read as it did. after this merged,
+six saved checks of ours showed the offer, and their saved messages never mentioned it. the last
+group here makes a check the way it was saved before, and the way the first checks of 4 Dec 2026
 were saved, and holds each to what its own saved state says.
 """
 
@@ -41,7 +41,7 @@ REFUSED = "every difference is one of these"
 
 
 class InWordsOnly(dict):
-    """What the first checks of 4 December 2026 saved: the offer was in the message, and nowhere else."""
+    """what the first checks of 4 Dec 2026 saved: the offer was in the message and nowhere else."""
 
     def __bool__(self):
         return True
@@ -51,7 +51,7 @@ PASSING = github.tests(TEST_NAMES)
 
 
 def times(argv, step, plan):
-    """Every test passes on both machines; each prints a measured time, which is not the same on ARM64."""
+    """every test passes on both machines; each prints a measured time, which differs on ARM64."""
     outcome = PASSING(argv, step, plan)
     if getattr(outcome, "junit", None):
         text = QUEUE[1] if plan["platform"]["cpu"] == "arm64" else QUEUE[0]
@@ -92,8 +92,9 @@ class AcceptingADifference(unittest.TestCase):
         self.model = None
 
     def start(self, target, script, *, input_check=False, model=None, review=False):
-        """A check up to its target run: `script` plays the build machines, `model` the AI when one is used.
-        With `review`, the person asked to look at a failed run before anything else is done."""
+        """a check up to its target run: `script` plays the build machines, `model` the AI when there is one.
+        with `review`, the person asked to look at a failed run before anything else.
+        """
         self.model = model
         self.client = github.StandInGitHub(self.workspace, self.binding, script)
         project = application.import_submission(
@@ -104,7 +105,7 @@ class AcceptingADifference(unittest.TestCase):
         )
         self.run_id = value["root"]["id"]
         if input_check:
-            # One check that runs the program itself, the kind a "hello" program has.
+            # one check that runs the program itself, the kind a "hello" program has.
             self.decide("baseline_generate")
         self.decide("baseline_capture", **({} if model else {"inspect_only": True}))
         value = self.advance()
@@ -178,7 +179,7 @@ class AcceptingADifference(unittest.TestCase):
         self.assertNotIn("acceptable_difference", done, "nothing is left to accept")
 
     def test_an_accepted_run_is_never_said_to_have_matched(self):
-        """The exact comparison is what happened. Accepting a difference adds a person's decision beside it."""
+        """the exact comparison is what happened. accepting a difference adds a person's decision beside it."""
         done = self.accept(self.hello())
         target = self.target(done)["document"]
         self.assertFalse(target["passed"])
@@ -198,7 +199,7 @@ class AcceptingADifference(unittest.TestCase):
         self.assertEqual(document["outcome"], "Only line endings differ on Windows x64 · accepted")
 
     def test_with_no_model_chosen_the_message_names_the_choice_to_accept(self):
-        """The first real run of this (termcolor) offered the difference while its message named two other choices."""
+        """the first real run of this (termcolor) offered the difference while its message named two other choices."""
         value = self.hello()
         self.assertTrue(value["acceptable_difference"])
         self.assertTrue(value["state"]["message"].endswith(journey.ACCEPT_OR_CONNECT), value["state"]["message"])
@@ -276,7 +277,7 @@ class AcceptingADifference(unittest.TestCase):
     # ---- a check that stopped before a difference could be accepted ----
 
     def refuses(self, value):
-        """Nothing is offered, and asking for it anyway is refused and changes nothing."""
+        """nothing's offered, and asking anyway is refused and changes nothing."""
         self.assertNotIn("acceptable_difference", value)
         self.assertNotIn("acceptable_difference", self.status())
         with self.assertRaisesRegex(ValueError, REFUSED):
@@ -286,7 +287,7 @@ class AcceptingADifference(unittest.TestCase):
         self.assertNotIn("accepted_difference", after)
 
     def test_a_check_saved_before_this_reads_as_it_did(self):
-        """Before, such a check said that only line endings differed and named two choices. It still does."""
+        """before, such a check said only line endings differed and named two choices. it still does."""
         with patch.object(journey, "_offer", return_value={}):
             older = self.hello()
         self.assertEqual(
@@ -296,7 +297,7 @@ class AcceptingADifference(unittest.TestCase):
         )
         self.assertNotIn("difference_offered", older["state"])
         self.refuses(older)
-        # The same check made now is offered its difference, so this self-test can fail.
+        # the same check made now is offered its difference, so this self-test can fail.
         self.assertTrue(self.hello()["acceptable_difference"])
 
     def test_a_reviewed_failure_saved_before_this_reads_as_it_did(self):
@@ -307,7 +308,7 @@ class AcceptingADifference(unittest.TestCase):
         self.refuses(older)
 
     def test_a_reviewed_failure_made_now_is_offered_though_its_message_does_not_say_so(self):
-        """Here only the state's own record says the offer was made. The words are about the review."""
+        """here only the state's own record says the offer was made. the words are about the review."""
         value = self.hello(review=True)
         self.assertTrue(value["state"]["message"].endswith(REVIEW), value["state"]["message"])
         self.assertIs(value["state"]["difference_offered"], True)
@@ -323,14 +324,14 @@ class AcceptingADifference(unittest.TestCase):
             self.assertNotIn("acceptable_difference", real)
 
     def test_a_record_of_the_offer_does_not_make_a_real_difference_acceptable(self):
-        """The record says an offer was made. What may be accepted is still worked out from the run itself."""
+        """the record says an offer was made. what can be accepted is still worked out from the run itself."""
         with patch.object(journey, "_offer", return_value=dict(difference_offered=True)):
             value = self.hello(target="hullo\r\n")
         self.assertIs(value["state"]["difference_offered"], True)
         self.refuses(value)
 
     def test_the_first_checks_that_offered_in_their_message_alone_keep_the_offer(self):
-        """Checks made on 4 December 2026, before the state recorded the offer."""
+        """checks made on 4 Dec 2026, before the state recorded the offer."""
         with patch.object(journey, "_offer", return_value=InWordsOnly()):
             no_model = self.hello()
         self.assertTrue(no_model["state"]["message"].endswith(journey.OFFERED_IN_WORDS[1]))
@@ -361,7 +362,7 @@ class AcceptingADifference(unittest.TestCase):
 
 
 class WhichDifferencesAreHarmless(unittest.TestCase):
-    """harmless_difference, on results made by hand: the run's record is found among saved ones."""
+    """harmless_difference on hand-made results: the run's record is found among saved ones."""
 
     def found(self, result):
         saved = [dict(id="run-1", document=dict(plan_id="plan-1"))]
@@ -383,12 +384,12 @@ class WhichDifferencesAreHarmless(unittest.TestCase):
         self.assertIsNone(journey.harmless_difference(Path("."), dict(id="root"), None))
 
     def test_two_kinds_in_one_run_are_not_one_kind(self):
-        """A run with the .exe in one suite and a different output in another is not only either."""
+        """a run with the .exe in one suite and different output in another isn't only either."""
         mixed = dict(run(suite(LINUX, WINDOWS), different=["other"]), passed=False)
         self.assertIsNone(self.found(mixed))
 
     def test_the_words_that_offered_are_kept_as_they_were_saved(self):
-        """Saved checks end with exactly these. Changing them here would take the offer from those checks."""
+        """saved checks end with exactly these. changing them here would take the offer away from those checks."""
         self.assertEqual(
             journey.OFFERED_IN_WORDS,
             (

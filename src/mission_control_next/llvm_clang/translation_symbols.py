@@ -1,4 +1,4 @@
-"""Bounded native syntax/binding checks for translation, never a build or run."""
+"""bounded syntax and binding checks for translation. never builds or runs."""
 
 from typing import Any, Optional
 
@@ -60,23 +60,23 @@ def _library_hash(name: str, size: int, modified: int) -> str:
 
 
 def _linux_libclang(resource: Path) -> Optional[Path]:
-    """The libclang library that belongs to the compiler whose resource folder is given, or None.
+    """the libclang that belongs to the compiler with this resource folder, or None.
 
-    Only the compiler's own folder and the system library folders are searched, and only for the
-    compiler's own major version, so a mismatched or user-supplied library is never loaded.
+    only the compiler's own folder and the system library folders are searched, and only for its own
+    major version, so a mismatched or user-supplied library never loads.
     """
     major = resource.name.split(".")[0]
-    home = resource.parents[2]  # for example /usr/lib/llvm-21
+    home = resource.parents[2]  # e.g. /usr/lib/llvm-21
     candidates = [home / "lib/libclang.so.1", home / ("lib/libclang-" + major + ".so.1")]
     candidates += sorted(Path("/usr/lib").glob("*/libclang-" + major + ".so*"))
     return next((found for found in candidates if found.is_file()), None)
 
 
 def _windows_toolchain() -> tuple[Path, list[str]]:
-    """The libclang.dll that came with the installed Clang, and the headers that Clang itself uses.
+    """the libclang.dll that came with the installed Clang, and the headers Clang itself uses.
 
-    Only the library beside the compiler is loaded, so it is the same version. A header folder is
-    used only when it is inside Clang's own folder or one of the Program Files folders.
+    only the library beside the compiler loads, so it's the same version. a header folder is used only
+    inside Clang's own folder or a Program Files folder.
     """
     compiler = shutil.which("clang")
     if not compiler:
@@ -136,7 +136,7 @@ def _toolchain() -> tuple[Path, list[str]]:
                 "apt install libclang1-" + resource.name.split(".")[0]
             )
         library = matching
-        # Query only the trusted compiler's system paths. Never ingest project build flags.
+        # ask only the trusted compiler for system paths. never take in project build flags.
         code, _, diagnostic = capture(
             [compiler, "-E", "-x", "c++", "-", "-v"],
             stdin=b"",
@@ -182,8 +182,8 @@ def _toolchain() -> tuple[Path, list[str]]:
     if code:
         raise ValueError("The native SDK could not be located.")
     sdk = Path(raw.decode().strip())
-    # Submitted flags, build scripts, plugins, PCH/modules and response files
-    # never enter this parser command. Only project files and trusted SDK roots.
+    # uploaded flags, build scripts, plugins, PCH/modules and response files never go into this parser
+    # command. only project files and trusted SDK roots.
     flags = [
         "-nostdinc",
         "-nostdinc++",
@@ -202,7 +202,7 @@ def _toolchain() -> tuple[Path, list[str]]:
 
 
 def analyze(files: dict[str, bytes]) -> dict[str, Any]:
-    """Return a source-linked symbol catalogue or an explicit unavailable reason."""
+    """a symbol catalog linked to the source, or a clear reason it's unavailable."""
     try:
         if len(files) > 512 or sum(len(raw) for raw in files.values()) > 2 * 1048576:
             raise ValueError("Local parser scope exceeds 512 files / 2 MiB.")
@@ -235,9 +235,9 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
                 local_path.write_bytes(raw)
             for folder in sorted({str((root / n).parent) for n in files}):
                 flags += ["-I", folder]
-            # The parser is told that nothing exists but the project and the folders named so far. The include
-            # check above reads the text, and where it and the parser read a line differently a file outside
-            # the project could be opened; nothing here looks at which files were opened.
+            # the parser is told nothing exists but the project and the folders named so far. the include check
+            # above reads the text, and where it and the parser read a line differently a file outside could be
+            # opened; nothing here checks which files were opened.
             named = [value for flag, value in zip(flags, flags[1:]) if flag in ("-I", "-isystem", "-isysroot")]
             compiler = shutil.which("clang") or shutil.which("clang++")
             if compiler:
@@ -281,8 +281,8 @@ def analyze(files: dict[str, bytes]) -> dict[str, Any]:
 
 
 def _macro_arguments(files: dict[str, bytes], expansions: list[dict[str, Any]]) -> set[tuple[str, int]]:
-    # Protect the invocation and all arguments. Stringification and token-pasting
-    # can observe a spelling even when the ordinary C++ bindings look identical.
+    # protect the call and all arguments. stringizing and token pasting can see a spelling even when
+    # the normal C++ bindings look the same.
     offsets: dict[str, set[int]] = {}
     for macro in expansions:
         offsets.setdefault(macro["path"], set()).add(macro["offset"])
@@ -305,7 +305,7 @@ def _macro_arguments(files: dict[str, bytes], expansions: list[dict[str, Any]]) 
 
 
 def catalogue(files: dict[str, bytes], eligible: Any, *, reading_copy: bool = False) -> dict[str, Any]:
-    """Identify symbols and protected names for the source translation review."""
+    """symbols and protected names, for the translation review."""
     index = analyze(files)
     if not index["available"]:
         return dict(index, symbols=[], protected=[])
@@ -379,8 +379,8 @@ def catalogue(files: dict[str, bytes], eligible: Any, *, reading_copy: bool = Fa
                     original=token["text"],
                 )
             )
-        # A same-spelled but unbound token can be a macro, label, dependent
-        # reference, reflection/stringification or unsupported construct.
+        # a same-spelled but unbound token can be a macro, label, dependent reference, stringizing or
+        # something we don't support.
         for path, row in all_names.items():
             if (
                 reading_copy
@@ -424,7 +424,7 @@ def validate_renames(
     renames: Any,
     edits: dict[str, list[dict[str, Any]]],
 ) -> dict[str, Any]:
-    """Check that proposed renames preserve Clang's source bindings."""
+    """do the proposed renames keep Clang's source bindings?"""
     if not renames:
         return dict(
             syntax_only=True,
@@ -435,8 +435,8 @@ def validate_renames(
         )
     if not index["available"]:
         raise ValueError("Identifier translation requires a complete local Clang index; request clarification instead.")
-    # Reject collisions even in nested blocks sharing a function scope. Distinct
-    # functions can use the same English local name; capture is checked below.
+    # refuse clashes even in nested blocks sharing a function scope. separate functions can use the
+    # same English local name; capture is checked below.
     selected = {r["symbol_id"]: r["english_name"] for r in renames}
     symbol_by_id = {s["id"]: s for s in index["symbols"]}
     targets = {symbol_by_id[k]["target"]: v for k, v in selected.items()}

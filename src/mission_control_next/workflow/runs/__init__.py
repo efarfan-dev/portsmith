@@ -1,1 +1,1 @@
-"""Approve, run, and verify baseline and target execution."""
+"""approve, run and verify baseline and target work."""

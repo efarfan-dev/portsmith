@@ -1,4 +1,4 @@
-/* Shows source and editable plan drafts in the older Workspace. */
+/* source and editable plan drafts in the older Workspace. */
 import { clear, details, el, json, run } from "../shared/ui.js";
 
 export function createWorkspaceSource(workspaceContext) {

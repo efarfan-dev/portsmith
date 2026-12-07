@@ -1,4 +1,4 @@
-"""Target build and verification must keep the original evidence and exact executable."""
+"""target build and verification have to keep the original evidence and the exact program."""
 
 from copy import deepcopy
 import unittest

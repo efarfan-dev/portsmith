@@ -1,8 +1,8 @@
-/* Styles Workbench's build phases, runner readouts, and build history. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench: build phases, runner readouts, build history. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* A single instrument between the masthead and the evidence reader. */
+/* one instrument between the masthead and the evidence reader. */
 #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell:is(#codex-shell,#claude-shell) {
   --board-metal:#8ee4b5;
   --board-base:#0b1712;
@@ -107,8 +107,8 @@
       grid-template-areas:"inputs artifact die";align-items:center;column-gap:clamp(10px,2cqw,32px);
       min-width:0;padding-block:4px;--die-size:clamp(62px,7.9cqw,100px);
     }
-    /* justify-self makes each block as wide as its words. Adding width:fit-content as well made
-       Firefox and Safari give the first block's column more than its share of the row. */
+    /* justify-self makes each block as wide as its words. adding width:fit-content too made Firefox
+       and Safari give the first column more than its share. */
     .board-input,.board-artifact {
       display:flex;align-items:center;justify-self:start;gap:clamp(6px,.9cqw,13px);
       min-width:0;max-width:100%;color:var(--board-ink);
@@ -281,7 +281,7 @@
 #main-content #journey-layout .lane-identity .header-choices[popover] {width:min(260px,calc(100vw - 16px));border:1px solid #547f6c;}
 #main-content #journey-layout .lane-identity .header-choices a {text-decoration:none;}
 
-/* A file or platform sits above the same decision strip in every workflow stage. */
+/* a file or platform sits above the same decision strip in every stage. */
 #main-content #journey-layout .lane-identity .header-choices:not([popover]):not([hidden]) {
   display:flex;flex-flow:column;align-items:stretch;justify-content:center;gap:0;
   padding:0;border:0;background:none;box-shadow:none;
@@ -331,7 +331,7 @@
 @keyframes review-return {45% {transform:translateX(-3px) rotate(-12deg);}}
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 @media (forced-colors:active) {
   .build-board :is(.board-input,.board-artifact) strong {-webkit-text-fill-color:CanvasText;}

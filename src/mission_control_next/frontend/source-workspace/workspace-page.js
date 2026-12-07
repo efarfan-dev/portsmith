@@ -1,6 +1,6 @@
-/* Mounts the older Workspace and loads the selected project and workflow. */
+/* mounts the older Workspace and loads the picked project and workflow. */
 import { renderPlatformRoute } from "../shared/platform-route.js";
-// Page ownership is separate from the one shared workflow renderer.
+// page ownership is separate from the one shared workflow renderer.
 import * as api from "../shared/api-client.js";
 import {
   saveReadingPosition,
@@ -131,7 +131,7 @@ async function checkAvailability() {
         availability.claude.state +
         ". New Claude requests are blocked; both saved branches remain available. Reconnect in Settings.",
       false,
-      { keep: true }, // a warning: it stays until closed, unlike a confirmation
+      { keep: true }, // a warning: stays until closed, unlike a confirmation
     );
     await exitComparison(false);
   }

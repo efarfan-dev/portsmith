@@ -1,8 +1,9 @@
-"""The compiler is told that nothing exists but the project's folders, and keeps to it.
+"""the compiler is told nothing exists but the project's folders, and sticks to it.
 
-The include check reads a project's text before the compiler is started. Where it and the compiler read a line
-differently, a project could ask whether a file on this computer is there. These self-tests switch the include
-check off, and the check of which files were opened, and try to reach a bait file with the list alone.
+the include check reads a project's text before the compiler starts. where it and the compiler read a
+line differently, a project could ask whether a file on this computer is there. these self-tests turn
+the include check off, and the check of which files were opened, and try to reach a bait file with
+the list alone.
 """
 
 import json
@@ -27,7 +28,7 @@ THERE = "#error PORTSMITH_BAIT is there\n"
 
 
 def without_the_switch(value):
-    """A result without the switch itself, to compare a reading with the list and one without."""
+    """a result without the switch itself, to compare a reading with the list against one without."""
     if isinstance(value, dict):
         return {key: without_the_switch(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -42,7 +43,7 @@ def without_the_switch(value):
 
 
 class TheList(unittest.TestCase):
-    """only_these_folders.listing: what the compiler is handed."""
+    """only_these_folders.listing: what the compiler gets handed."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -95,8 +96,9 @@ class TheList(unittest.TestCase):
 @unittest.skipUnless(CLANG, "needs this computer's Clang")
 class ThisCompiler(unittest.TestCase):
     def test_a_clang_new_enough_keeps_to_the_list(self):
-        """Clang 14 and later can be told. If ours stops keeping to it, every self-test below would be skipped
-        without a word, so this one says it."""
+        """Clang 14 and later can be told. if ours stops sticking to it, every self-test below would be skipped
+        without a word, so this one says so.
+        """
         said = subprocess.run([CLANG, "--version"], capture_output=True, text=True).stdout
         version = re.search(r"version (\d+)", said)
         if not version or int(version[1]) < 14:
@@ -109,7 +111,7 @@ class ThisCompiler(unittest.TestCase):
         self.assertEqual(only_these_folders.switches("/nowhere/portsmith-no-such-clang", tempfile.gettempdir()), [])
 
     def test_a_compiler_that_ignores_the_list_is_not_trusted(self):
-        """A compiler that reads the file off the list anyway, or fails for another reason, is used as before."""
+        """a compiler that reads the file off the list anyway, or fails for another reason, is used as before."""
         for code in ((0, 0), (1, 1), (1, 0)):
             answers = [(code[0], b"", b""), (code[1], b"", b"")]
             with patch.object(only_these_folders, "capture", side_effect=answers):
@@ -121,7 +123,7 @@ class ThisCompiler(unittest.TestCase):
 
 @unittest.skipUnless(CLANG and only_these_folders.works(CLANG), "needs a Clang that keeps to the list")
 class TheListAlone(unittest.TestCase):
-    """The real compiler on hostile source, with both older checks switched off."""
+    """the real compiler on hostile source, with both older checks off."""
 
     @classmethod
     def setUpClass(cls):
@@ -136,8 +138,9 @@ class TheListAlone(unittest.TestCase):
         cls.folder.cleanup()
 
     def asks(self):
-        """Sources that ask whether the bait is there. Each got past the include check on 4 December 2026,
-        because the check and the compiler read one of its lines differently."""
+        """sources that ask whether the bait is there. each got past the include check on 4 Dec 2026, because
+        the check and the compiler read one of its lines differently.
+        """
         bait = str(self.bait)
         first, rest = bait.strip("/").split("/", 1) if "/" in bait.strip("/") else (bait, "")
         ask = '#if __has_include("%s")\n%s#endif\n' % (bait, THERE)
@@ -163,7 +166,7 @@ class TheListAlone(unittest.TestCase):
         }
 
     def opens(self):
-        """Sources that try to read the bait."""
+        """sources that try to read the bait."""
         bait = str(self.bait)
         return dict(
             inspection.NothingLeaks.hostile_sources(self),
@@ -187,7 +190,7 @@ class TheListAlone(unittest.TestCase):
         return local_analysis.analyze({filename: raw}, target(name), original=target("linux-x64"))
 
     def with_the_older_checks_off(self):
-        """The include check lets everything through, and nothing is thrown away for the files it opened."""
+        """the include check lets everything through, and nothing's thrown away for the files it opened."""
         off = [
             patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
             patch.object(local_analysis, "_opened_only_project_files", lambda stderr, *a, **k: stderr),
@@ -213,7 +216,7 @@ class TheListAlone(unittest.TestCase):
                         self.assertNoBait(self.read(source, name, filename), label)
 
     def test_the_same_sources_do_reach_it_when_the_list_is_off_too(self):
-        """These self-tests can fail: with all three guards off, the bait is read and is found to be there."""
+        """these self-tests can fail: with all three guards off, the bait is read and found to be there."""
         self.with_the_older_checks_off()
         with patch.object(only_these_folders, "works", lambda compiler: False):
             told = json.dumps(self.read(self.asks()["asked plainly"], "linux-arm64", "main.c"))
@@ -222,7 +225,7 @@ class TheListAlone(unittest.TestCase):
         self.assertIn("PORTSMITH_BAIT_SECRET", read)
 
     def test_with_the_include_check_on_they_ask_in_vain_too(self):
-        """As the app runs it: every guard on."""
+        """as the app runs it: every guard on."""
         for label, source in self.asks().items():
             for filename in ("main.c", "main.cpp"):
                 with self.subTest(trick=label, file=filename):
@@ -231,7 +234,7 @@ class TheListAlone(unittest.TestCase):
 
 @unittest.skipUnless(CLANG and only_these_folders.works(CLANG), "needs a Clang that keeps to the list")
 class HonestCode(unittest.TestCase):
-    """The list changes nothing for a project that asks only for its own files and the system's."""
+    """the list changes nothing for a project that only asks for its own files and the system's."""
 
     PROJECT = {
         "src/main.c": '#include <stdio.h>\n#include <string.h>\n#include "../include/lib.h"\n#include "part.h"\n'
@@ -240,7 +243,7 @@ class HonestCode(unittest.TestCase):
         "src/part.h": '#define PART "part"\n',
         "include/lib.h": "int lib_value(void);\n",
         "src/lib.c": '#include "../include/lib.h"\nint lib_value(void){return 200;}\n',
-        # A message about this header names it as the source did, "src/../include/odd.h", with the list too.
+        # a message about this header names it as the source did, "src/../include/odd.h", with the list too.
         "src/other.c": '#include "../include/odd.h"\nint other(void){return 1;}\n',
         "include/odd.h": "#include <portsmith_no_such_header.h>\n",
     }
@@ -282,14 +285,14 @@ class HonestCode(unittest.TestCase):
         self.assertFalse([note for note in result["limitations"] if "could not be told" in note])
 
     def test_every_reading_is_given_the_list(self):
-        """The syntax reading, the plain-char check, the bug check and the comparison of the two computers."""
+        """the syntax reading, the plain-char check, the bug check and the comparison of the two computers."""
         files = {name: text.encode() for name, text in self.PROJECT.items()}
         seen = []
         real = local_analysis.capture
 
         def watched(argv, **more):
             listed = None
-            if only_these_folders.SWITCH in argv:  # the list is in a temporary folder: read it while it is there
+            if only_these_folders.SWITCH in argv:  # the list's in a temp folder: read it while it's there
                 listed = json.loads(Path(argv[argv.index(only_these_folders.SWITCH) + 1]).read_text())
             seen.append((list(argv), listed))
             return real(argv, **more)
@@ -314,7 +317,7 @@ class HonestCode(unittest.TestCase):
 
 @unittest.skipUnless(CLANG and only_these_folders.works(CLANG), "needs a Clang that keeps to the list")
 class TheIdentifierCheck(unittest.TestCase):
-    """The check of names used for translations parses the project too, and nothing looks at what it opened."""
+    """the check of names used for translations parses the project too, and nothing looks at what it opened."""
 
     HONEST = {
         "main.c": b'#include <stdio.h>\n#include "lib.h"\nint main(void){return lib + 1;}\n',
@@ -323,7 +326,7 @@ class TheIdentifierCheck(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        # Asked without the list: with it, a list that hid the project would make this check "not available",
+        # asked without the list: with it, a list that hid the project would make this check "not available",
         # and every self-test here would be skipped without a word.
         with patch.object(only_these_folders, "works", lambda compiler: False):
             if not translation_symbols.analyze(dict(cls.HONEST)).get("available"):
@@ -340,8 +343,9 @@ class TheIdentifierCheck(unittest.TestCase):
         return json.dumps(translation_symbols.analyze({"main.c": text.encode(), "lib.h": b"int lib;\n"}))
 
     def test_a_hidden_include_does_not_tell_which_names_the_file_has(self):
-        """On 4 December 2026 the answer named the outside file's variable as one declared elsewhere, and its
-        macro as one that was expanded: enough to ask a file, name by name, what it declares."""
+        """on 4 Dec 2026 the answer named the outside file's variable as one declared elsewhere, and its macro
+        as one that was expanded: enough to ask a file, name by name, what it declares.
+        """
         source = (
             '#warning x /*\n#include "%s"\nint y; /* */\n'
             "int main(void){return PORTSMITH_BAIT_NAME + PORTSMITH_BAIT_MACRO;}\n" % self.bait
@@ -358,7 +362,7 @@ class TheIdentifierCheck(unittest.TestCase):
         self.assertNotIn("PORTSMITH_BAIT_is_there", self.names(source))
 
     def test_both_do_get_through_when_the_list_is_off(self):
-        """These self-tests can fail."""
+        """these self-tests can fail."""
         with patch.object(only_these_folders, "works", lambda compiler: False):
             self.assertIn(
                 "PORTSMITH_BAIT_is_there",

@@ -1,4 +1,4 @@
-/* Connects the older Workspace form and refresh controls to its saved workflow. */
+/* ties the older Workspace form and refresh controls to its saved workflow. */
 import { icon } from "../shared/icons.js";
 import { sourceConsentGate } from "../shared/consent.js";
 import { actorInput, approvalInput, button, clear, details, dialog, el, json, link, run } from "../shared/ui.js";
@@ -29,7 +29,7 @@ export function createWorkspaceStart(workspaceContext) {
           }),
         );
       } catch {
-        /* Keep the form usable without browser storage. */
+        /* keep the form usable without browser storage. */
       }
     };
     workspaceContext.$("#stage-select").onchange = () =>
@@ -214,7 +214,7 @@ export function createWorkspaceStart(workspaceContext) {
     await workspaceContext.reload();
     if (workspaceContext.disposed) return;
     workspaceContext.$("#refresh-workspace").disabled = false;
-    // Reads never start work. Only an existing durable claim can be resumed here.
+    // reads never start work. only an existing saved claim can be resumed here.
     workspaceContext.timer = setInterval(async () => {
       if (workspaceContext.polling || workspaceContext.disposed) return;
       workspaceContext.polling = true;
@@ -250,7 +250,7 @@ export function createWorkspaceStart(workspaceContext) {
           });
           if (!document.querySelector("dialog[open]")) await workspaceContext.reload("poll");
         } else if (workspaceContext.clearPollingFailure) {
-          // Recover a failed storage read without resuming a completed task.
+          // recover a failed storage read without resuming a finished task.
           await workspaceContext.reload("poll");
         }
         const operations = await workspaceContext.api.get(

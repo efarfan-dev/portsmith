@@ -1,7 +1,6 @@
-/* Reads the events and timestamps shown in the Workbench activity and terminal views. */
-// Only records belonging to this journey and attempt can supply terminal timestamps.
-// Lifecycle times are local observations. Step times come from the selected runner.
-// Keep the source identity stable for existing journal consumers.
+/* events and timestamps for the activity and terminal views. */
+// only records of this journey and attempt can give terminal timestamps. lifecycle times are local;
+// step times come from the picked runner. keep the source identity stable for existing readers.
 export const LOCAL_SOURCE = "Mission Control";
 
 export function runActivity(value, runId, stage) {

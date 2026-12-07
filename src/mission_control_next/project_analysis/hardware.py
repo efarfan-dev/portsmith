@@ -1,4 +1,4 @@
-"""Optional application-host RAM inventory; never a submitted-program estimate."""
+"""optional RAM reading of the computer running the app. never an estimate for the project."""
 
 import ctypes
 import os
@@ -6,7 +6,7 @@ import platform
 
 
 def local_memory(detect: bool = False) -> dict:
-    """Report installed RAM on the backend host when detection is requested."""
+    """installed RAM on this computer, when asked."""
     result = {
         "scope": "Computer running the local application backend",
         "detected": False,

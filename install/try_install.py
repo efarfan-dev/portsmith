@@ -1,16 +1,16 @@
-"""Install Portsmith from its release ZIP, use it, upgrade it and uninstall it.
+"""install Portsmith from its release ZIP, use it, upgrade it and uninstall it.
 
     python3 install/try_install.py --scratch [--quick] [--port 8799]
 
---quick does only install, start, check, stop and uninstall (what a push to the branch runs).
+--quick only does install, start, check, stop and uninstall (what a push to the branch runs).
 
-This is the proof the install works on a machine. .github/workflows/install.yml runs it on Linux,
-macOS and Windows; on a personal computer, run it only with HOME (or, on Windows, LOCALAPPDATA)
-pointing at an empty temporary folder. It refuses to start if Portsmith's data folder already
-exists, so it can never touch anyone's saved checks, and it needs --scratch to say you meant it.
+this is the proof the install works on a machine. .github/workflows/install.yml runs it on Linux,
+macOS and Windows; on a personal computer, only run it with HOME (or, on Windows, LOCALAPPDATA)
+pointing at an empty temp folder. it refuses to start if Portsmith's data folder already exists, so
+it can never touch anyone's saved checks, and it needs --scratch to say you meant it.
 
-It uses the real install and uninstall commands, downloads the pinned packages from PyPI, starts
-the app on 127.0.0.1 only, and contacts nothing else: no GitHub build, no AI request.
+it uses the real install and uninstall commands, downloads the pinned packages from PyPI, starts the
+app on 127.0.0.1 only, and contacts nothing else: no GitHub build, no AI request.
 """
 
 import argparse
@@ -49,12 +49,12 @@ PYTHON_COMMANDS = (
 
 
 def without_python_on_path(folder):
-    """Give the child installer only system tools, while this trial's Python remains available."""
+    """give the child installer only system tools, while this trial's Python stays available."""
     env = dict(os.environ, PORTSMITH_WEATHER="off")
     env.pop("PORTSMITH_PYTHON", None)
     env.pop("PORTSMITH_NO_BOOTSTRAP", None)
     if os.name == "nt":
-        # A plain dict loses the case-insensitive lookup in Windows' os.environ.
+        # a plain dict loses the case-insensitive lookup in Windows' os.environ.
         system_root = {name.upper(): value for name, value in env.items()}["SYSTEMROOT"]
         system = Path(system_root) / "System32"
         paths = [system, system / "WindowsPowerShell" / "v1.0"]
@@ -87,13 +87,13 @@ def without_python_on_path(folder):
 
 
 def step(title):
-    """Mark the start of a numbered installer verification step."""
+    """mark the start of a numbered install check step."""
     STEPS.append(title)
     print("\n== %d. %s" % (len(STEPS), title), flush=True)
 
 
 def run(command, expect_success=True, timeout=None):
-    """Run a local verification command and collect its output for diagnosis."""
+    """run a local check command and collect its output in case it fails."""
     print("$ " + " ".join(map(str, command)), flush=True)
     try:
         done = subprocess.run(
@@ -116,7 +116,7 @@ def run(command, expect_success=True, timeout=None):
 
 
 def fail(reason):
-    """Stop the installer trial and identify the failed step."""
+    """stop the install trial and name the step that failed."""
     lay = setup.layout(app=setup.default_app())
     log = lay.home / "launcher.log"
     if log.is_file():
@@ -128,7 +128,7 @@ def fail(reason):
 
 
 def run_packaged(download, action, expect_success=True):
-    """Run the installer from a folder with spaces, then remove that entire extraction."""
+    """run the installer from a folder with spaces, then remove that whole unpacked folder."""
     with tempfile.TemporaryDirectory(dir=download.parent, prefix="Unzipped Portsmith ") as folder:
         with ZipFile(download) as bundle:
             bundle.extractall(folder)
@@ -142,12 +142,12 @@ def run_packaged(download, action, expect_success=True):
 
 
 def start_command(lay, *args):
-    """Build the installed launch command for the host under test."""
+    """the installed launch command for the host under test."""
     return (["cmd", "/c", lay.command] if os.name == "nt" else [lay.command]) + list(args)
 
 
 def data_fingerprint(lay):
-    """Every file in the data folder except the environment and the install record."""
+    """every file in the data folder except the environment and the install record."""
     result = {}
     for path in sorted(lay.home.rglob("*")):
         relative = path.relative_to(lay.home)
@@ -160,14 +160,14 @@ def data_fingerprint(lay):
 
 
 def get_json(port, path):
-    """Read a loopback endpoint while verifying a clean installation."""
+    """read a loopback endpoint while checking a clean install."""
     opener = request.build_opener(request.ProxyHandler({}))
     with opener.open("http://127.0.0.1:%d%s" % (port, path), timeout=20) as response:
         return json.loads(response.read())
 
 
 def main():
-    """Exercise an install and launch on a disposable host or home."""
+    """try an install and launch on a throwaway host or home."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--scratch", action="store_true", help="confirm this machine or home folder is throwaway")
     parser.add_argument("--port", type=int, default=8799)
@@ -181,7 +181,7 @@ def main():
 
 
 def exercise(args, folder):
-    """Run the trial with either the regular or reduced search path."""
+    """run the trial with either the normal or the cut-down search path."""
     global RUN_ENV
     lay = setup.layout(app=setup.default_app())
     if not args.scratch:
@@ -268,13 +268,13 @@ def exercise(args, folder):
         fail("the saved check is not listed after the upgrade")
     print("listed: Saved before the upgrade")
     run(start_command(lay, "stop", "--port", port))
-    before = data_fingerprint(lay)  # running the app may update its own records; compare from here
+    before = data_fingerprint(lay)  # running the app can update its own records; compare from here
 
     return finish(lay, before, download)
 
 
 def finish(lay, before, download):
-    """Verify uninstall and record which installation evidence remains."""
+    """check uninstall and record which install traces are left."""
     step("Uninstall")
     run_packaged(download, "uninstall")
     left = [p for p in (lay.command, lay.environment, lay.home / setup.RECORD, lay.home / BOOTSTRAP_NAME) if p.exists()]

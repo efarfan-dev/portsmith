@@ -1,4 +1,4 @@
-"""Canonical data-only execution identities and duplicate-key rejection."""
+"""data-only run identities, and refusing duplicate keys."""
 
 from typing import Any, Union
 import hashlib

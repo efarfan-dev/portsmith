@@ -1,7 +1,7 @@
-"""Explicit external account contracts; private bindings remain in services/storage.
+"""what account info may leave the app. private bindings stay in services and storage.
 
-Account fingerprints identify a saved selection. They are not credentials, and
-neither they nor credential locations belong in browser/provider/export payloads.
+account fingerprints name a saved choice. they're not credentials, and neither they nor where
+the sign-ins live go into browser, provider or export payloads.
 """
 
 from typing import Any, Iterator
@@ -11,13 +11,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class PublicModel(BaseModel):
-    """Defines the fields a service may include when it exposes account information."""
+    """the fields a service may show about an account."""
 
     model_config = ConfigDict(extra="ignore")
 
 
 class PublicRepository(PublicModel):
-    """Carries the repository identity and helper status safe for the browser."""
+    """repo identity and helper status, safe for the browser."""
 
     full_name: str
     private: bool
@@ -26,7 +26,7 @@ class PublicRepository(PublicModel):
 
 
 class PublicConnection(PublicModel):
-    """Carries the selected provider's public account, model, and readiness."""
+    """a provider's public account, model and readiness."""
 
     provider: Literal["codex", "github", "claude"]
     selected: bool = False
@@ -43,7 +43,7 @@ class PublicConnection(PublicModel):
 
 
 class PublicSettings(PublicModel):
-    """Carries the connection and comparison choices the settings page may show."""
+    """connection and comparison choices the settings page may show."""
 
     codex: PublicConnection
     github: PublicConnection
@@ -53,7 +53,7 @@ class PublicSettings(PublicModel):
 
 
 def repository(selected: Any) -> Any:
-    """Extract the selected repository fields the browser is allowed to display."""
+    """repo fields the browser may show."""
     repo = (selected or {}).get("repository")
     if not repo:
         return None
@@ -67,7 +67,7 @@ def repository(selected: Any) -> Any:
 
 
 def connection(provider: Any, value: Any = None, selected: Any = None, *, checked: Any = True) -> Any:
-    """Project a provider's private state into the browser's public connection view."""
+    """a provider's private state -> the browser's public view of it."""
     value = value or {}
     selected = selected if selected is not None else value.get("selection")
     active = bool(selected and selected.get("active"))
@@ -150,7 +150,7 @@ def connection(provider: Any, value: Any = None, selected: Any = None, *, checke
 
 
 def settings(value: Any) -> Any:
-    """Expose saved account choices before the user asks for a fresh connection check."""
+    """saved account choices, before anyone asks for a fresh check."""
     return PublicSettings(
         **{p: connection(p, selected=value.get(p), checked=False) for p in ("codex", "github", "claude")},
         repository=repository(value.get("github")),
@@ -207,7 +207,7 @@ SOURCE_DATA = frozenset(
 
 
 def binding(value: Any) -> Any:
-    """Only attribution needed by source/execution reviews; never a raw account."""
+    """only who did it, for source and run reviews. never a raw account."""
     if not isinstance(value, dict):
         return None
     account = value.get("account") or {}
@@ -230,7 +230,7 @@ def binding(value: Any) -> Any:
 
 
 def external(value: Any) -> Any:
-    """Defense across nested journal projections, diagnostics and reports."""
+    """scrub nested journal views, diagnostics and reports."""
     if isinstance(value, (list, tuple)):
         return [external(item) for item in value]
     if not isinstance(value, dict):
@@ -257,13 +257,13 @@ def external(value: Any) -> Any:
             and len(item["record"]) == 32
             and all(c in "0123456789abcdef" for c in item["record"])
         ):
-            # Older saved questions used this field for an evidence pointer.
-            # Keep their wire serialization frozen while showing the actual pointer.
+            # older saved questions used this field for an evidence pointer.
+            # keep their wire format, show the real pointer.
             result[key] = dict(item)
         elif key in CONNECTION_FIELDS:
             result[key] = binding(item)
         elif key == "account":
-            # A safe display identity is a string, never the authentication object.
+            # a display identity is a string, never the sign-in object.
             result["identity"] = item.get("email") or item.get("login") if isinstance(item, dict) else None
         else:
             result[key] = external(item)
@@ -271,7 +271,7 @@ def external(value: Any) -> Any:
 
 
 def provider_payload(value: dict) -> dict:
-    """Provider context needs evidence, never account identity or bindings."""
+    """providers get evidence, never account identity or bindings."""
 
     def private(data: Any) -> Iterator[Any]:
         if isinstance(data, dict):
@@ -306,7 +306,7 @@ def provider_payload(value: dict) -> dict:
 
 
 def safe_message(message: Any, workspace: Optional[Path] = None) -> Any:
-    """Never expose selected private paths/fingerprints through exception text."""
+    """never leak private paths or fingerprints through error text."""
     import re
 
     text = str(message)
@@ -336,7 +336,7 @@ def safe_message(message: Any, workspace: Optional[Path] = None) -> Any:
 
 
 def response(value: Any, workspace: Any) -> Any:
-    """Redact known private connection values in legacy diagnostics as well."""
+    """scrub known private connection values from older diagnostics too."""
 
     def private_values(data: Any) -> Iterator[Any]:
         if isinstance(data, dict):

@@ -1,4 +1,4 @@
-"""Deterministic source downloads; no extraction or submitted-code execution."""
+"""zip downloads, same bytes every time. nothing unpacked, nothing run."""
 
 from typing import Any, Union
 import io
@@ -7,12 +7,12 @@ import zipfile
 
 
 def pack(files: dict, directories: Union[list, tuple] = ()) -> Any:
-    """Package a project file tree into ZIP bytes for transfer or download."""
+    """files -> zip bytes."""
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(directories):
             item = zipfile.ZipInfo(name.rstrip("/") + "/", (1980, 1, 1, 0, 0, 0))
-            item.create_system = 3  # the modes below are Unix ones, whichever system writes the ZIP
+            item.create_system = 3  # unix modes, whatever system writes the zip
             item.external_attr = (stat.S_IFDIR | 0o755) << 16
             archive.writestr(item, b"")
         for name, raw in sorted(files.items()):

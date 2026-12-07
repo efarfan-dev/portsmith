@@ -1,4 +1,4 @@
-"""Inspects, saves, and reopens projects and their retained workspace views."""
+"""inspect, save and reopen projects and their saved views."""
 
 from typing import Optional
 from pathlib import Path
@@ -10,17 +10,17 @@ from mission_control_next.application.workspace import Json, WORKSPACE
 
 
 def upload_policy() -> Json:
-    """Give callers the intake limits and file types to show before upload."""
+    """upload limits and file types, to show before an upload."""
     return file_policy.describe()
 
 
 def inspect_path(path: Json) -> Json:
-    """Read a local upload candidate for a source and build inventory."""
+    """read a local upload for its source and build files."""
     return project_inspection.inspect_project(upload_validation.read_upload(path))
 
 
 def inspect_submission(filename: str, raw: bytes) -> Json:
-    """Validate the submitted bytes and describe the source they contain."""
+    """check the sent bytes and describe the source in them."""
     return project_inspection.inspect_project(upload_validation.validate_upload(filename, raw))
 
 
@@ -30,19 +30,19 @@ def _import(upload: Json, name: Json, workspace: Path, **retention: Json) -> Jso
 
 
 def import_path(path: Json, name: Json = None, workspace: Path = WORKSPACE) -> Json:
-    """Retain a local source submission and its inspection as a project."""
+    """keep a local upload and its inspection as a project."""
     return _import(upload_validation.read_upload(path), name, workspace)
 
 
 def import_submission(
     filename: str, raw: bytes, name: Optional[str] = None, workspace: Path = WORKSPACE, **retention: Json
 ) -> Json:
-    """Future upload transport entry point; same validation/policy as the CLI."""
+    """upload from the page; same checks as the command line."""
     return _import(upload_validation.validate_upload(filename, raw), name, workspace, **retention)
 
 
 def open_project(project_id: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Assemble the selected revision with its retained baseline, analysis, review, and build evidence."""
+    """a revision with its saved baseline, analysis, review and build evidence."""
     view = project_store.open_project(workspace, project_id, revision_id)
     from mission_control_next.workflow.runs.execution import project_baselines
     from mission_control_next.workflow.records.journal import records
@@ -168,12 +168,12 @@ def open_project(project_id: str, revision_id: Optional[str] = None, workspace: 
 
 
 def projects(workspace: Path = WORKSPACE) -> Json:
-    """List projects in the workspace for callers choosing what to open."""
+    """projects in the workspace."""
     return project_store.list_projects(workspace)
 
 
 def project_summaries(workspace: Path = WORKSPACE) -> Json:
-    """Gather the status and outcomes needed to scan the project list."""
+    """status and outcomes for the project list."""
     rows = []
     for project in projects(workspace):
         with project_store.read_project_snapshot(workspace):
@@ -222,7 +222,7 @@ def _project_summary(workspace: Path, project: Json) -> Json:
 
 
 def project_history(project: str, workspace: Path = WORKSPACE) -> Json:
-    """Canonical revision ancestry and retained artifacts, offline and read-only."""
+    """revision history and saved files. offline, read-only."""
     current = project_store.open_project(workspace, project)
     revision = current["revision"]["id"]
     rows: list[Json] = []
@@ -259,7 +259,7 @@ def project_history(project: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def new_attempt(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Explicit separate submission; no inherited approval/result or dispatch."""
+    """a separate new submission; carries over no approval, result or build."""
     from mission_control_next.file_handling.archives import pack
 
     view, files, _ = project_store._load(workspace, project, revision)
@@ -273,12 +273,12 @@ def new_attempt(project: str, revision: Optional[str] = None, workspace: Path = 
 
 
 def rename_project(project: str, name: str, workspace: Path = WORKSPACE) -> Json:
-    """Update the display name of an existing project."""
+    """rename a project."""
     return project_store.rename(workspace, project, name)
 
 
 def project_workspace(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Assemble the older project page's evidence, next actions, and current downloads."""
+    """the older project page: evidence, next steps, downloads."""
     from mission_control_next.workflow.workspace.state import present
 
     model = present(workspace, open_project(project, revision, workspace))
@@ -301,7 +301,7 @@ def project_workspace(project: str, revision: Optional[str] = None, workspace: P
 
 
 def pending_reviews(workspace: Path = WORKSPACE) -> Json:
-    """Collect outstanding decisions from saved projects and guided checks."""
+    """decisions still waiting, from saved projects and guided checks."""
     from mission_control_next.workflow.runs.reviews import pending_review
 
     saved = projects(workspace)
@@ -345,7 +345,7 @@ def configure_project(
     *,
     target_options: Json = None,
 ) -> Json:
-    """Retain the selected platform route and build settings for the project revision."""
+    """save the route and build settings for a revision."""
     from mission_control_next.workflow.workspace.state import configure
 
     return configure(
@@ -361,12 +361,12 @@ def configure_project(
 
 
 def read_file(project_id: str, path: str, revision_id: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Return the original bytes of a named file from the chosen retained revision."""
+    """original bytes of a file from a saved revision."""
     return project_store.read_file(workspace, project_id, path, revision_id)
 
 
 def dependency_context(project: str, revision: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Describe the project's declared dependencies for review and model context."""
+    """the project's declared dependencies, for review and model context."""
     from mission_control_next.baseline_creation.dependencies import describe
 
     return describe(workspace, project, revision)
@@ -375,7 +375,7 @@ def dependency_context(project: str, revision: Optional[str] = None, workspace: 
 def dependency_documents(
     project: str, revision: Optional[str] = None, renew: bool = False, workspace: Path = WORKSPACE
 ) -> Json:
-    """Retrieve relevant dependency references for the selected source revision."""
+    """dependency docs that fit this revision."""
     from mission_control_next.baseline_creation.dependencies import refresh
 
     return refresh(workspace, project, revision, renew=renew)

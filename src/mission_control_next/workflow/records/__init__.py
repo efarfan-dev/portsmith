@@ -1,1 +1,1 @@
-"""Read and write workflow history and usage receipts."""
+"""workflow history and usage receipts."""

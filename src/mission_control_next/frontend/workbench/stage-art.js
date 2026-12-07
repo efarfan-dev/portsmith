@@ -1,6 +1,6 @@
-/* Draws and updates the stage diagrams on Workbench. */
-// The edit marks are HTML because they describe the source. Route their physical
-// contacts to the die in the same coordinate system as the evidence connector.
+/* draws and updates the stage diagrams. */
+// the edit marks are HTML because they describe the source. route their contacts to the die in the
+// same coordinates as the evidence connector.
 const svgNS = "http://www.w3.org/2000/svg";
 
 export function mountStageInputs(group) {
@@ -30,7 +30,7 @@ export function mountStageInputs(group) {
       const {line, pad} = track(i);
       const bank = sources.length === 1 ? 1 : sources.length - 1 - i;
       const [endX, endY] = pins[bank];
-      // Fan out below the readout. Rightmost sources take the upper tracks.
+      // fan out below the readout. rightmost sources take the upper tracks.
       const level = y + (bottom ? 5 + 3.5 * bank : 0);
       const space = endX - x;
       const elbow = Math.min(6, Math.max(0, space / 12));

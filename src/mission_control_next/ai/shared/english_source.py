@@ -1,4 +1,4 @@
-"""English reading copies of revision-bound text, shared by Files and ZIP downloads."""
+"""English reading copies of saved text, for the Files tab and zip downloads."""
 
 from typing import Any, Iterator
 from pathlib import Path
@@ -21,7 +21,7 @@ from mission_control_next.storage.identities import encoded, sha256, source_tree
 from mission_control_next.workflow.records import journal
 
 VERSION = "english-source-v2"
-# A revision may be requested by two tabs at once. Bound the lock table.
+# two tabs may ask for one revision at once. keep the lock table small.
 _locks = [Lock() for _ in range(32)]
 INSTRUCTIONS = """Translate each supplied passage of natural language to clear English.
 Return only changed passages by their numeric IDs. Leave existing English alone.
@@ -66,7 +66,7 @@ def _passages(name: str, raw: bytes) -> Iterator[Any]:
     )
     docs = "documentation" in info["roles"] or suffix == ".markdown" or path.name.casefold() in ("readme", "changelog")
     build = info["kind"] == "build_file" and info["system"] in ("cmake", "make")
-    # Test expectations and fixture data can also use .txt.
+    # test expectations and fixture data can be .txt too.
     if suffix == ".txt" and set(part.casefold() for part in PurePosixPath(name).parts[:-1]) & {
         "fixtures",
         "testdata",
@@ -104,7 +104,7 @@ def _passages(name: str, raw: bytes) -> Iterator[Any]:
                 offset = len(body.decode()[:column].encode()) + 1
                 yield start + offset, body[offset:], "comment"
     elif build and info["system"] == "cmake":
-        # Skip quoted strings and bracket arguments, including multiline literals.
+        # skip quoted strings and bracket arguments, multi-line ones too.
         lexer = re.compile(rb'\\.|"(?:\\.|[^"\\])*"|#?\[(=*)\[.*?\]\1\]|(?P<comment>#[^\r\n]*)', re.S)
         for match in lexer.finditer(raw):
             if match["comment"]:
@@ -181,7 +181,7 @@ def _translated_files(files: Any, translate: Any) -> Any:
             ):
                 raise ValueError("The translation changed a source delimiter. Please try again.")
             if kind == "documentation":
-                # Preserve inline code, link targets and URLs byte for byte.
+                # inline code, link targets and URLs stay byte for byte.
                 markup = r"`+[^`]*`+|(?<=\]\()[^)]*|https?://[^\s)>]+"
                 if re.findall(markup, english) != re.findall(markup, original):
                     raise ValueError("The translation changed a code example or link. Please try again.")
@@ -217,7 +217,7 @@ def _translated_files(files: Any, translate: Any) -> Any:
 
 
 def prepare(workspace: Path, project: str, revision: Optional[str]) -> dict[str, str]:
-    """Save the English source view for the selected project revision."""
+    """save the English view of a revision."""
     view, files, _ = project_store._load(workspace, project, revision)
     revision = view["revision"]["id"]
     with _locks[hash((str(workspace), revision)) % len(_locks)]:
@@ -256,7 +256,7 @@ def _index(workspace: Path, identifier: str, revision: str) -> dict:
 
 
 def read(workspace: Path, identifier: str, project: str, revision: str, path: str) -> Any:
-    """Read a file in the saved English view for the owning project."""
+    """read a file in the saved English view, for its own project."""
     index = _index(workspace, identifier, revision)
     if index["project"] != project:
         raise ValueError("This translation belongs to another project.")
@@ -266,7 +266,7 @@ def read(workspace: Path, identifier: str, project: str, revision: str, path: st
 
 
 def archive(workspace: Path, raw: bytes, identifier: str, revision: str) -> bytes:
-    """Package the saved English source view for download."""
+    """zip the saved English view for download."""
     index = _index(workspace, identifier, revision)
     with zipfile.ZipFile(io.BytesIO(raw)) as source:
         files = {i.filename: source.read(i) for i in source.infolist() if not i.is_dir()}

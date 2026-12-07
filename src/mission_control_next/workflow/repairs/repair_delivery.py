@@ -1,4 +1,4 @@
-"""Collect a single reviewed request across workbench restarts."""
+"""deliver one reviewed request, even across workbench restarts."""
 
 from typing import Any
 import os
@@ -13,14 +13,14 @@ from mission_control_next.startup.processes import module_command
 
 
 def marker(workspace: Path, request: Any) -> Any:
-    """Locate the private delivery receipt for a saved repair request."""
+    """the private delivery receipt of a saved repair request."""
     folder = Path(workspace) / ".local" / "delivery"
-    folder.mkdir(mode=0o700, exist_ok=True)  # owner-only, like the rest of the workspace's private files
+    folder.mkdir(mode=0o700, exist_ok=True)  # owner-only, like the workspace's other private files
     return folder / (request["id"] + ".json")
 
 
 def launch(workspace: Path, request: Any) -> None:
-    """Start background delivery of an approved repair request once."""
+    """start background delivery of an approved repair request, once."""
     path = marker(workspace, request)
     path.touch(mode=0o600, exist_ok=False)
     process = subprocess.Popen(
@@ -34,7 +34,7 @@ def launch(workspace: Path, request: Any) -> None:
 
 
 def collect(workspace: Path, request: Any, token: Any) -> Any:
-    """Wait for the recorded outcome of a background repair request."""
+    """wait for the recorded outcome of a background repair request."""
     from mission_control_next.workflow.guided.journey import finish_proposal
 
     path = marker(workspace, request)
@@ -55,7 +55,7 @@ def collect(workspace: Path, request: Any, token: Any) -> Any:
 
 
 def run(workspace: Path, identifier: Any) -> Any:
-    """Deliver a saved repair request and leave a receipt the parent process can recover."""
+    """deliver a saved repair request, leave a receipt the parent can pick up."""
     from mission_control_next.workflow.guided.journey import deliver_proposal
     from mission_control_next.workflow.repairs.repair import RepairEngineer
 

@@ -1,4 +1,4 @@
-"""Guard the Windows installer against PowerShell module lookup through its caller."""
+"""keep the Windows installer from finding PowerShell modules through its caller."""
 
 import os
 from pathlib import PureWindowsPath
@@ -10,8 +10,8 @@ from unittest.mock import patch
 from test_install import ROOT, setup
 
 
-# These commands are present before any module import. Other commands must be
-# supplied by a module loaded from the running PowerShell's own module folder.
+# these commands exist before any module import. other commands have to come from a module loaded from
+# the running PowerShell's own module folder.
 CORE = {"get-command", "import-module", "out-host", "out-null"}
 SYSTEM_MODULES = {
     "Microsoft.PowerShell.Management": {
@@ -53,7 +53,7 @@ class WindowsInstallerModules(unittest.TestCase):
             available.update(commands)
         available.update(PS_FUNCTION.findall(bootstrap.lower()))
 
-        # Read the same prelude and body that are concatenated into install-online.ps1.
+        # read the same prelude and body that get joined into install-online.ps1.
         online = (install / "online.ps1.in").read_text()
         installer = (install / "install.ps1").read_text()
         entry = ". ([IO.Path]::Combine($PSScriptRoot, 'bootstrap.ps1'))"

@@ -1,4 +1,4 @@
-/* Refreshes the look when an app page is open under the preview relay. */
+/* refreshes the look when a page is open under the preview relay. */
 
 const splitLook = [
   "look-chat.js", "look-connections.js", "look-intake.js", "look-motion.js", "look-preview.js",
@@ -7,18 +7,16 @@ const splitLook = [
 ];
 
 export function watchPreviewLook({ h }) {
-  /* ---------- Preview only: pages pick up a changed look by themselves ----------
-     While the look is being worked on, an open page keeps the copy it loaded until someone
-     reloads it, so changes seemed not to arrive. Every few seconds the page now compares the
-     look's files with the ones it loaded. If they have changed it reloads itself, but only when
-     that cannot interrupt anything: no pop-up open and nothing pressed or typed in the last eight
-     seconds. Otherwise it shows a small "Reload" chip instead. It runs only when the page is shown through the preview relay, which marks the page;
-     in the app on its own this does nothing. */
+  /* ---------- preview only: pages pick up a changed look by themselves ----------
+     an open page keeps the look it loaded until reloaded, so changes seemed not to arrive. every few seconds
+     the page compares the look's files with what it loaded; changed -> it reloads, but only when that can't
+     interrupt anything (no pop-up open, nothing pressed or typed in the last eight seconds), else it shows a
+     small "Reload" chip. only runs under the preview relay, which marks the page; in the app it does nothing. */
   if (document.querySelector('meta[name="portsmith-preview"]')) {
     let loaded = null, lastTouch = Date.now(), chip = null;
     for (const kind of ["pointerdown", "keydown", "wheel", "input"]) addEventListener(kind, () => {lastTouch = Date.now();}, {passive: true, capture: true});
     const stamp = async () => {
-      // The relay stamps only the three entry files. Read their parts so an edit to a moved file still reloads the preview.
+      // the relay stamps only the three entry files. read their parts so an edit to a moved file still reloads.
       const quick = await fetch("/__up/stamp", {cache: "no-store"}).catch(() => null);
       const entry = [...document.styleSheets].find(sheet => sheet.href?.endsWith("/__up/upgrades.css"));
       const cssParts = [...(entry?.cssRules || [])].filter(rule => rule instanceof CSSImportRule).map(rule => rule.href);
@@ -34,8 +32,8 @@ export function watchPreviewLook({ h }) {
       if (loaded === null) {loaded = now; return;}
       if (now === loaded) return;
       const busy = document.querySelector("dialog[open]") || Date.now() - lastTouch < 8000;
-      /* Never reload into a dead page: if the app itself is not answering, a reload would swap a
-         working page (with its "cannot reach" warning) for a bare error. Look again later. */
+      /* never reload into a dead page: if the app isn't answering, a reload would swap a working page (with its
+         "cannot reach" warning) for a bare error. look again later. */
       let alive = false;
       try {alive = (await fetch("/manifest.json", {cache: "no-store"})).ok;} catch {}
       if (!alive) return;

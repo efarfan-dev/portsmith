@@ -1,4 +1,4 @@
-"""Recompute the published worker comparison from authenticated frozen evidence."""
+"""redo the published worker comparison from signed-in, frozen evidence."""
 
 from typing import Any
 import xml.etree.ElementTree as ET
@@ -7,9 +7,9 @@ import mission_control_next.github.wire as wire
 from mission_control_next.storage.project_store import IntegrityError
 
 
-# v28: the CMake the build helper installs is one place, whatever its folder is called on a machine.
+# v28: the CMake the helper installs is one place, whatever its folder is called on a machine.
 CMAKE_ONE_PLACE = " The CMake the build helper installs is one place in a test's command."
-# v29: /tmp is a link to /private/tmp on every Mac, and CMake and CTest name the helper's folder by the link.
+# v29: /tmp links to /private/tmp on every Mac, and CMake and CTest name the helper's folder by the link.
 MAC_FOLDER = " On a Mac the build helper's folder is one folder by either of its names."
 
 
@@ -88,8 +88,9 @@ def _suite(
 
 
 def _set_aside_in(fields: dict, old: dict, second: Any, current: Any) -> dict:
-    """For a program's check: mark as the same each stream that differs from the original's only where the
-    original's own second run does, and give those lines. `fields` is changed in place."""
+    """for a program's check: mark as same each stream that differs from the original only where the
+    original's own second run does, and give those lines. `fields` changes in place.
+    """
     by_itself: dict = {}
     usable = (
         second
@@ -108,17 +109,17 @@ def _set_aside_in(fields: dict, old: dict, second: Any, current: Any) -> dict:
 
 
 def _as_written(old: dict, current: Any, k: str) -> bool:
-    """False when a side printed bytes that are not UTF-8 and the two sides did not print the same bytes.
+    """false when a side printed non-UTF-8 bytes and the two sides didn't print the same bytes.
 
-    Since helper v28 such a byte is kept as its number, `\\x81`. A program could print those four characters
-    themselves, so text that reads the same is then held to the fingerprints of what was printed. Output that
-    is UTF-8 reads back to exactly its bytes, and nothing changes for it.
+    since v28 such a byte is kept as its number, `\\x81`. a program could print those four chars
+    itself, so text that reads the same is then held to the fingerprints of what was printed. UTF-8
+    output reads back to exactly its bytes, so nothing changes for it.
     """
     if k == "exit_code" or not current:
         return True
 
     def lossy(stage: dict) -> bool:
-        # A record with no fingerprint of its own is taken at its word, as it always was.
+        # a record without its own fingerprint is taken at its word, as always.
         kept = stage.get(k + "_sha256")
         return isinstance(kept, str) and wire.sha(str(stage[k]).encode("utf-8", "surrogatepass")) != kept
 
@@ -126,7 +127,7 @@ def _as_written(old: dict, current: Any, k: str) -> bool:
 
 
 def compare(request: dict, report: dict, original: dict) -> dict:
-    """Compare recorded target checks with the approved original behavior."""
+    """compare recorded target checks with the approved original behavior."""
     wire.require(
         request["phase"] in ("target-verify", "target-check"),
         "Behavior comparison belongs to target verification only.",
@@ -135,7 +136,7 @@ def compare(request: dict, report: dict, original: dict) -> dict:
     actual = {s["name"]: s for s in report["response"]["stages"] if s["phase"] == "check"}
     checks = request["capture_plan"]["checks"]
     wire.require(set(expected) == {c["name"] for c in checks}, "Frozen input membership changed.")
-    # v24: the original ran each check twice. What it printed differently by itself is set aside, and listed.
+    # v24: the original ran each check twice. what it printed differently on its own is set aside and listed.
     twice = "original_test_runs" in request["capture_plan"]["runner"]["limits"]
     again = wire.second_runs(original) if twice else {}
     one_place = "helper_cmake_places" in request["capture_plan"]["runner"]["limits"]
@@ -202,7 +203,7 @@ def compare(request: dict, report: dict, original: dict) -> dict:
 
 
 def summarize(plan: Any, report: Any, baseline: Any, build: Any, files: Any, build_files: Any) -> Any:
-    """Present target evidence and its original-baseline comparison for review."""
+    """target evidence and its comparison with the original, for review."""
     from mission_control_next.baseline_creation.observations import summarize as original_observations
 
     result = original_observations(plan["request"], report)

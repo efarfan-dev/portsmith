@@ -1,7 +1,7 @@
-"""Supported Claude Messages API. No subscription tokens or inherited credentials.
+"""the Claude Messages API. no subscription tokens, no borrowed sign-ins.
 
-Official API contract checked 2026-11-22: /v1/models, structured outputs and SSE.
-Credentials are read only from an explicitly selected private file outside projects.
+contract checked 2026-11-22: /v1/models, structured outputs, SSE.
+the key is read only from a private file someone picked, outside any project.
 """
 
 from typing import Any, Callable, Iterator, Optional, Union, cast
@@ -30,7 +30,7 @@ MAX_OUTPUT = 16384
 
 
 class ProviderError(ValueError):
-    """Describe a Claude connection or request failure in terms the workspace can show."""
+    """a Claude connection or request failure, in words the workspace can show."""
 
     def __init__(self, message: str, state: str = "unavailable") -> None:
         super().__init__(message)
@@ -38,7 +38,7 @@ class ProviderError(ValueError):
 
 
 def credential(path: Union[str, Path], workspace: Path) -> tuple[str, str]:
-    """Read a Claude API key and an identity for checking later credential changes."""
+    """read a Claude API key, plus an identity to spot a key change later."""
     if os.name == "nt":
         raise ValueError("Use the system credential store or Claude Code on Windows.")
     p = Path(path).expanduser()
@@ -62,14 +62,14 @@ def credential(path: Union[str, Path], workspace: Path) -> tuple[str, str]:
 
 
 def _open(path: str, key: str, body: Optional[bytes] = None, timeout: float = 10) -> Any:
-    # Fixed HTTPS origin, no proxy credentials or redirects to another destination.
+    # fixed HTTPS origin; no proxy sign-ins, no redirects elsewhere.
     class NoRedirect(request.HTTPRedirectHandler):
         def redirect_request(self, *args: Any, **kwargs: Any) -> None:
             return None
 
     opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
-    # An API key goes in x-api-key. "Authorization: Bearer" is for sign-in tokens, and a key sent
-    # that way is refused, which Portsmith would then report as an expired connection.
+    # a key goes in x-api-key. "Authorization: Bearer" is for sign-in tokens; a key sent that way
+    # gets refused, and we'd call it an expired connection.
     headers = {
         "x-api-key": key,
         "anthropic-version": VERSION,
@@ -102,13 +102,13 @@ def _open(path: str, key: str, body: Optional[bytes] = None, timeout: float = 10
 
 
 def inspect_key(path: Union[str, Path], workspace: Path, model: Optional[str] = None) -> dict[str, Any]:
-    """Check a local Claude key and discover the models it can use."""
+    """check a local Claude key and find the models it can use."""
     key, digest = credential(path, workspace)
     return inspect_secret(key, digest, model)
 
 
 def inspect_secret(key: str, digest: str, model: Optional[str] = None) -> dict[str, Any]:
-    """Verify a Claude API key and identify the selected model's capabilities."""
+    """check a Claude key and what the chosen model can do."""
     with _open("/models?limit=1000", key) as response:
         raw = response.read(262145)
     if len(raw) > 262144:
@@ -155,7 +155,7 @@ def inspect_secret(key: str, digest: str, model: Optional[str] = None) -> dict[s
 
 
 def vault() -> Any:
-    """Use the host credential store for a Claude API key."""
+    """keep the Claude key in the system's credential store."""
     import sys
 
     if sys.platform == "darwin":
@@ -170,7 +170,7 @@ def vault() -> Any:
 
 
 def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:
-    """Recover the key for the configured Claude API connection."""
+    """get the key back for the set-up Claude connection."""
     if selected.get("transport") != "system-vault":
         return credential(selected["credential_file"], workspace)
     try:
@@ -183,7 +183,7 @@ def stored_credential(selected: Any, workspace: Path) -> tuple[str, str]:
 
 
 def select_api_key(workspace: Path, api_key: str, model: Optional[str], actor: str) -> dict[str, Any]:
-    """Validate a Claude API key and save its connection after credential storage."""
+    """check a Claude key, store it, then save the connection."""
     if not isinstance(api_key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,4096}", api_key):
         raise ValueError("Enter an Anthropic API key.")
     if not isinstance(actor, str) or not actor.strip() or not model:
@@ -217,7 +217,7 @@ def select_api_key(workspace: Path, api_key: str, model: Optional[str], actor: s
 
 
 def check(workspace: Path, credential_file: Optional[str] = None, model: Optional[str] = None) -> dict[str, Any]:
-    """Report whether the selected Claude connection and model are ready."""
+    """is the Claude connection and model ready?"""
     selected = settings.load(workspace).get("claude")
     if not credential_file and selected and selected.get("active") and selected.get("transport") == "official-cli":
         from mission_control_next.ai.claude import cli as claude_code
@@ -275,7 +275,7 @@ def check(workspace: Path, credential_file: Optional[str] = None, model: Optiona
 
 
 def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: str) -> dict[str, Any]:
-    """Register a selected Claude credential and model for later use."""
+    """save a picked Claude key and model for later."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this Claude connection.")
     if not isinstance(model, str) or not model.strip():
@@ -294,7 +294,7 @@ def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: 
         actor=actor.strip(),
         capabilities_sha256=checked["capabilities_sha256"],
     )
-    # Connection and layout preference are separate. Connecting never enables work.
+    # connecting and layout choice are apart. connecting never turns work on.
     config["comparison_enabled"] = False
     settings.save(workspace, config)
     return dict(
@@ -307,7 +307,7 @@ def connect(workspace: Path, credential_file: Any, model: Optional[str], actor: 
 
 
 def binding(workspace: Path, refresh: bool = True) -> dict[str, Any]:
-    """Return the Claude account and model identity that an approval can bind to."""
+    """the Claude account and model an approval can be tied to."""
     selected = settings.load(workspace).get("claude")
     if not selected or not selected.get("active"):
         raise ProviderError("Connect your Anthropic API account first.", "disconnected")
@@ -322,7 +322,7 @@ def binding(workspace: Path, refresh: bool = True) -> dict[str, Any]:
 
 
 def require(workspace: Path, snapshot: Any) -> tuple[dict[str, Any], str]:
-    """Require the active Claude connection to match the one that was approved."""
+    """the active Claude connection must be the approved one."""
     current = binding(workspace)
     if current != snapshot:
         raise ProviderError(
@@ -337,7 +337,7 @@ def require(workspace: Path, snapshot: Any) -> tuple[dict[str, Any], str]:
 
 
 def envelope(document: Any, instructions: str, schema: dict[str, Any], model: str) -> tuple[dict[str, Any], bytes]:
-    """Prepare the exact Claude API message for an approved model request."""
+    """the exact Claude API message for an approved request."""
     body: dict[str, Any] = dict(
         model=model,
         max_tokens=MAX_OUTPUT,
@@ -363,7 +363,7 @@ def stream_lines(
     repair: Any,
     on_request_id: Optional[Callable[[str], None]] = None,
 ) -> Iterator[bytes]:
-    """Keep collecting the original SSE response while the UI can cancel or reopen."""
+    """keep reading the SSE answer while the page can cancel or reopen."""
     import queue
     import threading
 
@@ -408,7 +408,7 @@ def stream_lines(
         while True:
             canceled = cancel and cancel.is_set()
             if canceled:
-                # Retain metering already received before cancellation, then close the original stream.
+                # keep the usage already received before the cancel, then close the stream.
                 done.set()
             try:
                 packet = packets.get_nowait() if canceled else packets.get(timeout=0.4)
@@ -451,7 +451,7 @@ def complete(
     cancel: Optional[Event] = None,
     progress: Optional[Callable[..., None]] = None,
 ) -> tuple[Any, dict[str, Any]]:
-    """Send the bound request to Claude and capture its response and usage evidence."""
+    """send the request to Claude, keep its answer and usage."""
     if document["codex_connection"].get("client") == "Anthropic Claude Code":
         from mission_control_next.ai.claude import cli as claude_code
 
@@ -537,8 +537,8 @@ def complete(
                 rejected or "Claude reported a stream error; the original attempt was preserved.",
                 "invalid_output" if rejected else "failed",
             )
-        # Once content is rejected, only consume accounting on the same bounded stream.
-        # No rejected block enters the proposal, event archive or tool execution.
+        # once content is refused, only read usage from the same stream.
+        # no refused block goes into the proposal, the event archive or a tool run.
         if rejected:
             continue
         if kind == "content_block_start":

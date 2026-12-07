@@ -1,4 +1,4 @@
-/* Sends requests to Portsmith's web API for all app pages. */
+/* talks to the web API for every page. */
 let session;
 async function read(path, format, signal) {
   try {
@@ -17,9 +17,9 @@ async function read(path, format, signal) {
   }
 }
 export const get = (path, {signal} = {}) => read(path, "json", signal);
-// For something the page asks about again and again. The server marks each answer; the page
-// sends back the mark of the answer it already has and the server replies "unchanged", with no
-// body, when nothing is different. Gives {unchanged:true} or {value, mark}.
+// for things the page asks about over and over. the server marks each answer; the page sends back the
+// mark it has and the server says "unchanged", no body, when nothing's different.
+// gives {unchanged:true} or {value, mark}.
 export async function getIfChanged(path, mark) {
   try {
     const response = await fetch(path, {cache:"no-store", signal:AbortSignal.timeout(120000),
@@ -43,9 +43,9 @@ export async function state() {
   session = value.session_token;
   return value;
 }
-// An action normally confirms within seconds; long work continues in the background and is
-// followed by the page. Without a limit, a server that stops answering would leave the button
-// busy for ever. Uploads are exempt: a large project can honestly take longer.
+// an action usually confirms within seconds; long work goes on in the background and the page follows
+// it. without a limit, a server that stops answering would leave the button busy forever. uploads are
+// exempt: a big project can honestly take longer.
 const ACTION_LIMIT = 180000;
 async function submit(path, options, renewed = false) {
   if (!session) await state();
@@ -65,8 +65,8 @@ async function submit(path, options, renewed = false) {
         : "Portsmith returned an unreadable confirmation. Refresh to check the saved status.") :
       "Connection lost before Portsmith confirmed the action. Refresh to check its saved status before trying again.");
   }
-  // This exact middleware rejection occurs BEFORE the action is dispatched.
-  // Network errors and uncertain application mutations are never retried.
+  // this exact middleware refusal happens BEFORE the action runs.
+  // network errors and unclear app changes are never retried.
   if (
     !renewed &&
     response.status === 403 &&
@@ -110,15 +110,15 @@ export function sourceURL(project, path, revision) {
 export function evidenceURL(plan, member) {
   return "/api/evidence?" + new URLSearchParams({ plan, member });
 }
-// A download from the older source screen is always the project in its original language. An
-// English copy is offered where a check finishes: "Download ZIP" in the Workbench asks which one.
+// a download from the older source screen is always the project in its original language. an English
+// copy is offered where a check finishes: "Download ZIP" in the Workbench asks which.
 export function downloadURL(id, kind = "export") {
   return "/api/" + kind + "?" + new URLSearchParams({id});
 }
 
 export const scopeURL = (path) => path;
 
-// Scope each call explicitly. Two panes never share a mutable provider variable.
+// scope each call explicitly. two panes never share a changeable provider variable.
 export function forBranch(comparison, branch) {
   if (!comparison || !branch)
     return {

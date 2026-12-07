@@ -1,1 +1,1 @@
-"""Coordinate guided checks and their original-platform evidence."""
+"""guided checks and their original-platform evidence."""

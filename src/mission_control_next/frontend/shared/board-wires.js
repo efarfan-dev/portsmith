@@ -1,5 +1,5 @@
-/* Routes decorative wires around panels through the shared page shell. */
-// Wires follow the actual panel edges. All coordinates are in the main element's CSS pixels.
+/* decorative wires around panels, through the shared page shell. */
+// wires follow the real panel edges. all coordinates are in the main element's CSS pixels.
 const svgNS = "http://www.w3.org/2000/svg";
 const stationSelector = [
   ".route-controls", "#recent-work", "#recent-work .draft-record", "#latest-result",
@@ -19,8 +19,8 @@ function pathThrough(points) {
   return points.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
 }
 
-// The left lead stops in the open space beside the stage copy. The return
-// travels up the card's right padding to the seam below the stage selector.
+// the left lead stops in the open space beside the stage copy. the return runs up the card's right
+// padding to the seam under the stage picker.
 export function mountBoardWires(main) {
   if (!main || main.classList.contains("workbench-workspace") || !window.ResizeObserver) return;
   const header = main.querySelector(".intake-hero, .instrument-header, .project-header");
@@ -76,7 +76,7 @@ export function mountBoardWires(main) {
     const next = main.querySelector(".intake-grid, .library-nav, .connections-layout, .workflow-track, .workspace-columns");
     const lower = next ? rect(next) : top;
     const tapY = Math.max(socketY + 36, lower.y + Math.min(32, lower.h / 2));
-    // The margin trunk enters each station from the same side, clear of its controls.
+    // the margin trunk enters each station from the same side, clear of its controls.
     wire([[top.x,socketY],[left+6,socketY],[left,socketY+6],
       [left,tapY-6],[left+6,tapY],[lower.x,tapY]], "trunk");
     if (left >= 8) {
@@ -102,7 +102,7 @@ export function mountBoardWires(main) {
         wire([[face.right-3,y],[x-3,y],[x,y+3],[x,panel.y-12],
           [x-9,panel.y-3],[x-9,panel.y]], "lead");
       } else {
-        // The chip artwork is 3:2. Route from its drawn package leads and lower pads.
+        // the chip artwork is 3:2. route from its drawn package leads and lower pads.
         const pin = (x,y) => [face.x + face.w*x/650,face.y + face.h*y/433];
         const [padX,padY] = pin(100,372);
         const laneY = Math.max(padY+4, top.bottom-14);
@@ -139,12 +139,12 @@ export function mountBoardWires(main) {
         }
       }
     } else if (next && lower.y-top.bottom >= 7) {
-      // A second feed bridges the page header and the station immediately below it.
+      // a second feed bridges the page header and the station right below it.
       const gap = lower.y-top.bottom, cut = Math.min(8,gap*.4);
       const art = header.querySelector("img");
       const x = top.right-Math.min(68,top.w*.12);
       if (art?.getClientRects().length) {
-        // Both companion prints are 3:1 and centered with object-fit:contain.
+        // both companion prints are 3:1 and centered with object-fit:contain.
         const box = rect(art), width = Math.min(box.w,box.h*3), height = width/3;
         const archive = header.classList.contains("archive-header");
         const padX = box.x+(box.w-width)/2+width*(archive ? .917 : .933);
@@ -190,7 +190,7 @@ export function mountBoardWires(main) {
       }
       if (face.w < 80) continue;
       const start = Math.min(face.x+face.w*.935,x-8), dest = pane.right-27;
-      // End the lower traces at the first surface below the chip, clear of its text.
+      // end the lower traces at the first surface below the chip, clear of its text.
       const pinX=face.x+face.w*.16, pinY=face.y+face.h*.7;
       const bend=Math.min(22,Math.max(4,work.bottom-pinY-6));
       for (let i=0;i<3;i++) {
@@ -200,7 +200,7 @@ export function mountBoardWires(main) {
       wire([[start,y],[x-4,y],[x,y+4],[x,work.bottom],[dest+5,work.bottom],
         [dest,work.bottom+5],[dest,pane.y]], "return", 100);
     }
-    // The private runner repository is fed by the selected GitHub connection.
+    // the private runner repo is fed by the picked GitHub connection.
     const github = main.querySelector("#github-connection");
     const repository = main.querySelector("#repository-settings");
     if (github && repository) {
@@ -216,8 +216,8 @@ export function mountBoardWires(main) {
         wire([[account.right,y],[runner.x,y]],"lead",260);
       }
     }
-    // Carry a pair of copper traces down the margins and around the last panel.
-    // Ports on a two-column layout approach from the outside, away from reading areas.
+    // run a pair of copper traces down the margins and around the last panel.
+    // on a two-column layout ports come in from the outside, away from reading areas.
     const nodes = [...main.querySelectorAll(stationSelector)].filter(node => node.getClientRects().length);
     stations = new Map(nodes.map((node,index) => [node,index]));
     const boxes = nodes.map(rect);
@@ -235,7 +235,7 @@ export function mountBoardWires(main) {
         [left+(right-left)*.24,base+2]],"filament");
       wire([[right+dx,start+23],[right+dx,base-notch],[right-notch+dx,base+2],
         [right-(right-left)*.16,base+2]],"filament");
-      // Terminate the lower bus at the foot of the last framed instrument.
+      // end the lower bus at the foot of the last framed instrument.
       for (const node of main.querySelectorAll("#latest-result, .working-area, .connection-row:last-child")) {
         if (!node.getClientRects().length) continue;
         const foot = rect(node), gap = base-foot.bottom;
@@ -287,7 +287,7 @@ export function mountBoardWires(main) {
     }
     svg.style.height = Math.ceil(Math.max(0,...routes.flatMap(r=>r.points.map(p=>p[1]))) + 4) + "px";
     svg.replaceChildren(drawing);
-    // Wait for measured fonts and the draft list to settle before the arrival signal.
+    // wait for fonts and the draft list to settle before the arrival signal.
     if (!introPlayed && allowIntro && !reduced.matches) {
       clearTimeout(introTimer);
       introTimer = setTimeout(pulse,220);

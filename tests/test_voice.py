@@ -1,11 +1,11 @@
-"""The chat's optional natural voice, with a stand-in for the voice model.
+"""the chat's optional natural voice, with a stand-in voice model.
 
-The stand-in is a small program that uses Portsmith's own voice process code. Each "clip" says
-which process made it, how many phrases that process has spoken, and the phrase. So a test can see
-whether a clip was made again, came from a new process, or belongs to someone else's request.
+the stand-in is a small program using Portsmith's own voice process code. each "clip" says which
+process made it, how many phrases that process has spoken, and the phrase. so a test can see whether
+a clip was redone, came from a new process, or belongs to someone else's request.
 
-No real voice, package or file of a voice is needed, and nothing is played. In the page tests, the
-browser's sound and its own voice are replaced by counters.
+no real voice, package or voice file is needed, and nothing's played. in the page tests the
+browser's sound and its own voice are swapped for counters.
 """
 
 import contextlib
@@ -67,7 +67,7 @@ def speak(words):
 
 voice_process.serve(sys.stdin.buffer, sys.stdout.buffer, speak)
 """
-# Stand-ins for the three packages. They print, as real ones may. The "sound" is how each was asked.
+# stand-ins for the three packages. they print, like real ones can. the "sound" is how each was asked.
 PACKAGES = {
     "numpy": """
 def clip(samples, low, high):
@@ -110,14 +110,14 @@ class Kokoro:
 
 
 def stand_in(folder):
-    """Save the stand-in voice in a folder, and return the command that starts it."""
+    """save the stand-in voice in a folder and return the command that starts it."""
     program = Path(folder) / "stand_in_voice.py"
     program.write_text(STAND_IN % str(SOURCE), encoding="utf-8")
     return [sys.executable, str(program)]
 
 
 def frames(clip):
-    """The samples inside a clip, after checking that the browser could play it."""
+    """the samples in a clip, after checking the browser could play it."""
     with wave.open(io.BytesIO(clip)) as sound:
         found = sound.getnchannels(), sound.getsampwidth(), sound.getframerate()
         if found != (1, 2, 24000):
@@ -126,7 +126,7 @@ def frames(clip):
 
 
 def said(clip):
-    """What the stand-in wrote in a clip of one phrase: its process, its count and the phrase."""
+    """what the stand-in wrote in a one-phrase clip: its process, its count and the phrase."""
     return json.loads(frames(clip))
 
 
@@ -154,7 +154,7 @@ class WhatIsSpoken(unittest.TestCase):
                 self.assertEqual(sound, bytes(2400), "a twentieth of a second of silence")
 
     def test_a_passage_is_one_recording(self):
-        """Each recording starts with a fresh tone, so separate ones sound like a list being read."""
+        """each recording starts with a fresh tone, so separate ones sound like a list being read."""
         asked = []
         voice_process.clip("One passed; one did not — look. Is it ready?\n\nYes!", lambda w: asked.append(w) or b"ab")
         self.assertEqual(asked, ["One passed; one did not — look. Is it ready? Yes!"])
@@ -259,7 +259,7 @@ class TheVoiceItself(unittest.TestCase):
             results.clear()
 
     def test_one_clip_is_made_at_a_time(self):
-        """Two at once could mix up their words, or start two voices."""
+        """two at once could mix up their words, or start two voices."""
         made, now, most = self.voice(), [], []
 
         def ask(words):
@@ -420,7 +420,7 @@ class WhereTheVoiceComesFrom(unittest.TestCase):
         self.assertIsNotNone(voice.installed())
 
     def test_looking_for_it_loads_none_of_its_packages(self):
-        """The check runs each time Portsmith starts, so it must not load 300 MB or a missing package."""
+        """the check runs every time Portsmith starts, so it mustn't load 300 MB or a missing package."""
         for name in voice.PACKAGES:
             (self.folder / (name + ".py")).write_text("raise SystemExit('loaded')", encoding="utf-8")
         with (
@@ -462,7 +462,7 @@ class WhereTheVoiceComesFrom(unittest.TestCase):
         self.assertEqual(second[7], "Again.")
 
     def test_the_packages_are_never_loaded_with_their_reports_on(self):
-        """onnxruntime reports its use to Microsoft unless the switch is set before it is loaded."""
+        """onnxruntime reports its use to Microsoft unless the switch is set before it loads."""
         for value in (None, "", "0", "true"):
             with self.subTest(value), patch.dict(os.environ), patch.object(importlib, "import_module") as loaded:
                 os.environ.pop("ORT_DISABLE_TELEMETRY", None)
@@ -481,7 +481,7 @@ class WhereTheVoiceComesFrom(unittest.TestCase):
 
 
 class RunningServer:
-    """A real server with an empty workspace, and the stand-in voice or none."""
+    """a real server with an empty workspace, and the stand-in voice or none."""
 
     @classmethod
     def setUpClass(cls):
@@ -613,7 +613,7 @@ class Stopping(unittest.TestCase):
         self.assertIsNotNone(process.poll(), "the voice kept running after Portsmith stopped")
 
 
-# Counters in place of the browser's sound and its own voice. Nothing is played.
+# counters instead of the browser's sound and its own voice. nothing's played.
 NO_SOUND = """
 window.robot = []; window.played = 0; window.asked = []; window.ended = []; window.texts = []; window.starts = [];
 window.clipSeconds = 0.01; window.clipWait = 30; window.heard = 0; window.robotAfter = -1;
@@ -682,7 +682,7 @@ class TheVoiceInAPage(RunningServer, unittest.TestCase):
         self.browser.goto(self.address + "/", "document.readyState === 'complete' && window.talk")
 
     def talk(self, words):
-        """Speak, wait for the end, and return the answers, the clips played and the other voice's words."""
+        """speak, wait for the end, and return the answers, the clips played and the other voice's words."""
         self.browser.evaluate(
             "(() => { asked = []; played = 0; robot = []; ended = []; texts = []; starts = []; talk(%s); })()"
             % json.dumps(words)
@@ -726,7 +726,7 @@ class TheVoiceInAPage(RunningServer, unittest.TestCase):
                 self.assertEqual(self.passages(first + " " + rest), [first, rest])
 
     def test_every_word_is_read_once_and_in_order(self):
-        """Also in lists, in a long text with no full stop, and in one long word."""
+        """also in lists, in a long text with no full stop, and in one long word."""
         self.start(self.command)
         for text in (
             "Files:\n" + "".join("- file number %d\n" % i for i in range(60)),
@@ -775,7 +775,7 @@ class TheVoiceInAPage(RunningServer, unittest.TestCase):
             self.assertEqual(self.talk("Hello."), [[403, 403], 0, ["Hello."]])
 
     def chat(self, text):
-        """Have the real chat controls read a text aloud, and wait until they are done."""
+        """have the real chat controls read a text aloud, and wait till they're done."""
         self.browser.evaluate(
             """(async () => {
               const {chatPresence} = await import("/shared/chat-presence.js");

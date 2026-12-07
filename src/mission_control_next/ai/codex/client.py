@@ -1,4 +1,4 @@
-"""Shared supported user-owned Codex structured connection; no project tools."""
+"""the user's own Codex connection for structured answers. no project tools."""
 
 from typing import Any
 import json
@@ -23,7 +23,7 @@ CLI_VERSION = "codex-cli 0.167.1"
 
 
 class CodexConnection:
-    """Provide model access bound to the workspace account and its recorded attempts."""
+    """model access tied to the workspace account and its saved attempts."""
 
     def __init__(self, workspace: Any) -> None:
         self.workspace = workspace
@@ -32,7 +32,7 @@ class CodexConnection:
     def request(
         self, context: Any, *, instructions: Any, response_schema: Any, prompt_version: Any, retain_events: Any = False
     ) -> Any:
-        """Send an approved model request under the correct account and operation scope."""
+        """send an approved request under the right account and scope."""
         from mission_control_next.storage import workflow_scope
         from mission_control_next.ai.shared import model_operations
 
@@ -103,7 +103,7 @@ class CodexConnection:
         code, version, _ = capture([executable, "--version"], seconds=5)
         if code or version.decode().strip() != CLI_VERSION:
             raise ValueError("The installed Codex client differs from reviewed " + CLI_VERSION)
-        # Existing app-specific credential home; credential contents are never read/copied here.
+        # the app's own sign-in folder; its contents are never read or copied here.
         auth_home = Path(selected["home"])
         auth = auth_home / "auth.json"
         if (

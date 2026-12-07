@@ -1,4 +1,4 @@
-"""Shared application entry points for the HTTP API and terminal commands."""
+"""shared entry points for the web API and the command line."""
 
 from mission_control_next import __version__ as __version__
 from mission_control_next.application.workspace import (

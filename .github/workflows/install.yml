@@ -1,15 +1,15 @@
-# Installs Portsmith from scratch on Linux, macOS and Windows with the one-command install, starts
-# it, checks it answers and serves every page, font and example from the installed copy, refuses an
-# install while it runs, upgrades it over a saved check, and uninstalls it. The steps are all in
+# installs Portsmith from scratch on Linux, macOS and Windows with the one-command install, starts it,
+# checks it answers and serves every page, font and example from the installed copy, refuses an install
+# while it runs, upgrades it over a saved check, and uninstalls it. the steps are all in
 # install/try_install.py, the same script we ran on our own Mac.
 #
-# It runs in two cases only, so merging this file to main costs nothing:
-#  - started by hand (Actions > Install > Run workflow): all seven cases or the case chosen in only;
+# it only runs in two cases, so merging this file to main costs nothing:
+#  - started by hand (Actions > Install > Run workflow): all seven cases, or the one picked in only;
 #  - a push to an install work branch (claude/lane-f-install-*): the short version, which installs,
 #    starts, checks it answers and serves every file, stops and uninstalls.
-# The regular matrix is four jobs; the macOS one counts ten times and the Windows one twice against the
-# account's minutes. It builds nobody's project and makes no AI request; the only things it
-# downloads are Python and Portsmith's pinned packages.
+# the usual matrix is four jobs; the macOS one counts ten times and the Windows one twice against the
+# account's minutes. it builds nobody's project and makes no AI request; the only downloads are Python
+# and Portsmith's pinned packages.
 name: Install
 on:
   workflow_dispatch:

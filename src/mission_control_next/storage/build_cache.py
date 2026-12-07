@@ -1,9 +1,7 @@
-"""Validated successful build artifact cache, distinct from execution history.
+"""cache of good builds, kept apart from run history.
 
-Cache payloads have their own manifests/digests and complete recorded-input
-keys. A hit materializes actual retained bytes; it never creates a build receipt
-or a fresh behavior result. Current verification still requires a real target-
-build receipt from the checked worker and same project/revision association.
+each entry has its own manifest, digests and full input key. a hit gives back the real saved
+bytes; it never makes a build receipt or a new result. checking a target still needs a real build.
 """
 
 from typing import Any
@@ -92,7 +90,7 @@ def _inputs(workspace: Path, saved: Any, version: Any = VERSION) -> Any:
 
 
 def store_build(workspace: Path, plan_id: Any) -> Any:
-    """Save verified build artifacts and the inputs required to establish their provenance."""
+    """save checked build files and the inputs that prove where they came from."""
     saved = execution.reopen(workspace, plan_id)
     inputs, payload = _inputs(workspace, saved)
     key = identity(inputs)
@@ -138,7 +136,7 @@ def store_build(workspace: Path, plan_id: Any) -> Any:
 
 
 def read(workspace: Path, identifier: str) -> Any:
-    """Recover the archive bytes and verify them against the saved cache inventory."""
+    """get the zip bytes back and check them against the saved list."""
     record = store.get(workspace, identifier, "build-cache-entry")
     doc = record["document"]
     saved = execution.reopen(workspace, doc["provenance"]["origin_plan_id"])
@@ -167,7 +165,7 @@ def read(workspace: Path, identifier: str) -> Any:
 
 
 def lookup(workspace: Path, identifier: str, *, expected_key: str) -> Any:
-    """Check that a selected artifact matches the requested build identity."""
+    """does this cached build match the build we asked for?"""
     entry = store.get(workspace, identifier, "build-cache-entry")
     if expected_key != entry["document"]["cache_key"]:
         return dict(
@@ -192,7 +190,7 @@ def lookup(workspace: Path, identifier: str, *, expected_key: str) -> Any:
 
 
 def check(workspace: Path, model: dict, scope: str = "target") -> Any:
-    """Check a selected cache entry against the original or target build in a guided check."""
+    """check a cache entry against the original or target build of a guided check."""
     if scope not in ("original", "target"):
         raise ValueError("Select original or target build cache explicitly.")
     saved = model["baseline"] if scope == "original" else model["build"]
@@ -228,7 +226,7 @@ def check(workspace: Path, model: dict, scope: str = "target") -> Any:
 
 
 def expected_inputs(workspace: Path, plan: Any) -> Any:
-    """Use actual completed analysis tool/dependency/context evidence, not major-only guesses."""
+    """use the real tools, packages and context from the finished analysis, not guesses from major versions."""
     doc = plan["document"]
     analysis = execution.reopen(workspace, doc["analysis_plan_id"])
     files = execution.evidence_files(workspace, analysis["plan"]["id"])
@@ -264,7 +262,7 @@ def expected_inputs(workspace: Path, plan: Any) -> Any:
 
 
 def find(workspace: Path, plan_id: str) -> Any:
-    """List compatible build artifacts for the owner to choose explicitly."""
+    """cached builds that would fit, for the owner to pick."""
     plan = execution._plan(workspace, plan_id)
     if plan["kind"] != "build-plan":
         raise ValueError("Choose a prepared target-build plan for cache lookup.")
@@ -298,7 +296,7 @@ def find(workspace: Path, plan_id: str) -> Any:
 
 
 def adopt(workspace: Path, plan_id: Any, identifier: Any, *, actor: Any) -> Any:
-    """Associate an explicitly selected and verified cached artifact with a build plan."""
+    """tie a picked, checked cached build to a build plan."""
     plan = execution._plan(workspace, plan_id)
     saved = execution.reopen(workspace, plan_id)
     if plan["kind"] != "build-plan" or saved["claim"]:
@@ -352,7 +350,7 @@ def adopt(workspace: Path, plan_id: Any, identifier: Any, *, actor: Any) -> Any:
 
 
 def association(workspace: Path, identifier: Any) -> Any:
-    """Resolve a saved plan and its verified cached build association."""
+    """a saved plan and its checked cached build."""
     record = store.get(workspace, identifier, "cached-build-association")
     doc = record["document"]
     plan = execution._plan(workspace, doc["prepared_plan_id"])

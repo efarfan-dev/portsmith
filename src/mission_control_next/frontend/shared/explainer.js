@@ -1,4 +1,4 @@
-/* Opens the saved-evidence question and answer panel in Workspace and Workbench. */
+/* the saved-evidence question and answer panel in Workspace and Workbench. */
 import { el, details, link } from "./ui.js";
 import { chatPresence } from "./chat-presence.js";
 import { evidenceDialog } from "../workbench/evidence-dialog.js";
@@ -55,7 +55,7 @@ function greeting(now) {
 }
 
 export async function openExplainer(views, context, returnFocus) {
-  if (!chatOn()) return;   // the chat is turned off in Settings
+  if (!chatOn()) return;   // the chat is off in Settings
   const guided = Boolean(context?.journey_id);
   const selected = context?.selection ? {...context.selection} : null;
   let active = views.find(view => view.provider === context?.provider) || views[0];

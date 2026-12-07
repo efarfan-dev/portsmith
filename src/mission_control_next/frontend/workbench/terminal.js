@@ -1,8 +1,8 @@
-/* Displays commands, output, and error details in Workbench's terminal. */
+/* commands, output and error details in the terminal. */
 import { el, button, link } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
 import { saveReadingPosition, restoreReadingPosition } from "../shared/view-tools.js";
-// A match may cross a time, source and message boundary. Keep those columns in place.
+// a match may cross a time, source and message boundary. keep those columns in place.
 function highlightMatches(block, text, term) {
   const literal = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const ranges = Array.from(text.matchAll(new RegExp(literal, "giu")),
@@ -36,8 +36,8 @@ function diagnosticClass(line) {
   return "";
 }
 
-// Interpret actual diagnostics and result lines. Successful summaries, warnings
-// and a stderr stream by itself can all be part of ordinary output.
+// read real diagnostics and result lines. good summaries, warnings and a lone stderr stream can all
+// be ordinary output.
 export function outputHasError(text) {
   if (!text) return false;
   return text.split("\n").some(line =>
@@ -76,8 +76,8 @@ function activityRow(clock, source, message) {
   return row;
 }
 
-// Layout marks and sequence numbers are visual. The descendants' text still
-// concatenates to the exact transcript used by search, copy and download.
+// layout marks and sequence numbers are visual. the text still joins up to the exact transcript used
+// by search, copy and download.
 function separator(value) {
   const node = el("span", value);
   node.hidden = true;
@@ -133,7 +133,7 @@ function renderCommand(node, chunk) {
   const trailing = body.match(/\n+$/)?.[0] || "";
   const lines = body.slice(0,body.length - trailing.length);
   if (leading) output.append(separator(leading));
-  // Keep one blank line between sections while preserving the verbatim transcript.
+  // one blank line between sections, verbatim transcript kept.
   const parts = lines.split(/(\n+)/);
   for (const [index, part] of parts.entries()) {
     if (part.startsWith("\n")) {
@@ -158,8 +158,8 @@ function renderCommand(node, chunk) {
   } else delete node.dataset.outcome;
 }
 
-// Sample consecutive sections of the transcript. Height encodes mean line
-// length and color marks commands or diagnostics present in that section.
+// sample sections of the transcript in a row. height = mean line length, color marks commands or
+// diagnostics in that section.
 function signalBars(rows, limit) {
   const bins = Math.min(limit,rows.length), pieces = document.createDocumentFragment();
   for (let i = 0; i < bins; i++) {
@@ -203,7 +203,7 @@ export function createTerminal(host) {
     copy.textContent = "Copied";
   });
   let following = true;
-  // The line a finished list starts with, until a person scrolls or goes to another place.
+  // the line a finished list starts on, until someone scrolls or goes elsewhere.
   let opensAt = "";
   const latest = button("Jump to latest", () => {
     following = true;
@@ -298,8 +298,8 @@ export function createTerminal(host) {
     meter.title = "Log overview · bar height reflects line length";
     meter.setAttribute("aria-hidden","true");
   }
-  // How far down the list starts, or null when there is none. It is the last whole line with these
-  // words: the page writes it after everything the tools said, and a problem can only quote them.
+  // how far down the list starts, or null. it's the last whole line with these words: the page writes it
+  // after everything the tools said, and a problem can only quote them.
   function listStart() {
     if (!opensAt || !screen.lastElementChild) return null;
     const walker = document.createTreeWalker(screen.lastElementChild, NodeFilter.SHOW_TEXT);
@@ -403,8 +403,8 @@ export function createTerminal(host) {
     }
   };
   screen.onscroll = () => {
-    // The page's layout can also move the output, when the output or its box changes size.
-    // Only a person scrolling up stops it following the newest line.
+    // the page layout can also move the output when the output or its box changes size.
+    // only scrolling up by hand stops it following the newest line.
     if (following && size() !== lastSize) followTail();
     const top = screen.scrollTop;
     const atEnd = screen.scrollHeight - top - screen.clientHeight < 12;

@@ -62,10 +62,10 @@ mission_control_next = [
 [tool.setuptools.exclude-package-data]
 "*" = ["*/credentials.*", "*/secrets.*", "*/auth.json", "*/.env", "*/.env.*"]
 
-# One layout for all Python in the project:  black .   (black 25 or newer)
-# Three kinds of file are left exactly as they are, because their text is used as data: the
-# GitHub worker is compared byte for byte with the copy in a user's repository, and the capture
-# kit's two files are packed into a download whose contents are recorded.
+# one layout for all Python in the project:  black .   (black 25 or newer)
+# three kinds of file are left exactly as they are, since their text is used as data: the GitHub
+# worker is compared byte for byte with the copy in a user's repo, and the capture kit's two files
+# are packed into a download whose contents are recorded.
 [tool.black]
 line-length = 120
 target-version = ["py39"]
@@ -77,9 +77,9 @@ extend-exclude = """
 )
 """
 
-# Mistake finder for all Python in the project:  ruff check .   (ruff 0.12 or newer)
-# It looks for names that are never used, names that do not exist, and a list of well-known
-# traps. The same three kinds of file are left alone, for the same reason as above.
+# mistake finder for all Python in the project:  ruff check .   (ruff 0.12 or newer)
+# looks for unused names, names that don't exist, and a list of well-known traps. the same three kinds
+# of file are left alone, same reason as above.
 [tool.ruff]
 line-length = 120
 target-version = "py39"
@@ -92,9 +92,9 @@ extend-exclude = [
 [tool.ruff.lint]
 select = ["F", "E9", "B"]
 
-# How much of the Python the self-tests run:  python -m coverage run -m unittest discover -s tests
+# how much of the Python the self-tests run:  python -m coverage run -m unittest discover -s tests
 # then  python -m coverage report   (coverage 7 or newer; set PYTHONPATH=src first).
-# The worker is left out: it runs on GitHub's machines, and is exercised through the stand-in.
+# the worker is left out: it runs on GitHub's machines, and is tried through the stand-in.
 [tool.coverage.run]
 source = ["src/mission_control_next"]
 omit = ["*/worker_template/*"]
@@ -102,10 +102,10 @@ omit = ["*/worker_template/*"]
 [tool.coverage.report]
 sort = "cover"
 
-# Type check for the server and service files:  mypy   (mypy 1.17 or newer)
-# Every function in the files listed states what it takes and what it returns, and the checker
-# confirms the statements agree with each other. The rest of the code is being brought in file
-# by file; add a file to the list once all of its functions have type hints.
+# type check for the server and service files:  mypy   (mypy 1.17 or newer)
+# every function in the listed files says what it takes and returns, and the checker confirms those
+# agree. the rest of the code is being brought in file by file; add a file once all its functions
+# have type hints.
 [tool.mypy]
 mypy_path = "src"
 explicit_package_bases = true

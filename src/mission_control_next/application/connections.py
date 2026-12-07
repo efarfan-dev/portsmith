@@ -1,4 +1,4 @@
-"""Manages provider sign-ins, repositories, and build-helper selection."""
+"""sign-ins, repos, and which build helper to use."""
 
 from typing import Optional
 import mission_control_next.ai.codex.connection as codex_connection
@@ -8,7 +8,7 @@ from mission_control_next.application.workspace import Json, WORKSPACE
 
 
 def disconnect_connection(provider: str, workspace: Path = WORKSPACE) -> Json:
-    """Clear the workspace's active selection for a provider."""
+    """forget the workspace's choice for a provider."""
     from mission_control_next.storage.settings import disconnect as disconnect
 
     if provider not in ("codex", "github", "claude"):
@@ -17,19 +17,19 @@ def disconnect_connection(provider: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def check_worker(producer: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Verify that the selected repository has the expected build helper at its producer revision."""
+    """does the repo have the build helper we expect, at the right commit?"""
     from mission_control_next.github.worker import check
 
     return check(workspace, producer)
 
 
 def connection_status(workspace: Path = WORKSPACE) -> Json:
-    """Check the state of each provider the workspace can use."""
+    """state of each provider the workspace can use."""
     return {p: connection_check(p, workspace) for p in ("codex", "github", "claude")}
 
 
 def connection_check(provider: str, workspace: Path = WORKSPACE) -> Json:
-    """Check one provider's selected identity and readiness for this workspace."""
+    """one provider's chosen identity, and whether it's ready."""
     if provider == "codex":
         value = codex_connection.codex_status(workspace)
     elif provider == "github":
@@ -63,17 +63,17 @@ def connection_check(provider: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def prepare_codex_signin(change: Json = False, workspace: Path = WORKSPACE) -> Json:
-    """Prepare the Codex sign-in session the person will complete."""
+    """get the Codex sign-in ready for the person to finish."""
     return codex_connection.prepare_signin(workspace, change=change)
 
 
 def finish_codex_signin(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Record the selected Codex account after its sign-in has completed."""
+    """save the Codex account after sign-in."""
     return codex_connection.finish_signin(workspace, identifier)
 
 
 def discover_github_account(workspace: Path = WORKSPACE) -> Json:
-    """Preview the identity available from the local GitHub client."""
+    """preview the identity the local GitHub client has."""
     from mission_control_next.storage.settings import load
 
     selected = load(workspace)["github"]
@@ -82,12 +82,12 @@ def discover_github_account(workspace: Path = WORKSPACE) -> Json:
 
 
 def github_signin_instructions(workspace: Path = WORKSPACE) -> Json:
-    """Tell the person how to sign in through the GitHub client."""
+    """how to sign in with the GitHub client."""
     return github_account.signin_instructions(workspace)
 
 
 def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace: Path = WORKSPACE) -> Json:
-    """Associate a Codex credential home and display label with the workspace."""
+    """tie a Codex sign-in folder and label to the workspace."""
     from uuid import uuid4
 
     chosen = home or Path.home() / ".mission-control-next-accounts" / "codex" / uuid4().hex
@@ -95,66 +95,66 @@ def connect_codex(home: Optional[str] = None, label: str = "My Codex", workspace
 
 
 def connect_github(user: str, config_dir: Optional[str] = None, workspace: Path = WORKSPACE) -> Json:
-    """Select the GitHub identity the workspace will use for reviewed builds."""
+    """pick the GitHub identity for reviewed builds."""
     from mission_control_next.github.account import connect_github as connect
 
     return connect(workspace, user, config_dir)
 
 
 def eligible_repositories(page: int = 1, workspace: Path = WORKSPACE) -> Json:
-    """List a page of private repositories available to the selected GitHub account."""
+    """one page of the account's private repos."""
     from mission_control_next.github.repository import eligible_repositories as eligible
 
     return eligible(workspace, page)
 
 
 def create_private_repository(name: str, expected_owner: str, workspace: Path = WORKSPACE) -> Json:
-    """Create a private build repository for the confirmed account owner."""
+    """make a private build repo for the confirmed owner."""
     from mission_control_next.github.repository import create_private_repository as create
 
     return create(workspace, name, expected_owner)
 
 
 def select_claude_api_key(api_key: str, model: Optional[str], actor: str, workspace: Path = WORKSPACE) -> Json:
-    """Save the reviewed Claude API credential choice and model."""
+    """save the reviewed Claude API key choice and model."""
     from mission_control_next.ai.claude.api import select_api_key
 
     return select_api_key(workspace, api_key, model, actor)
 
 
 def select_execution_repository(repository: str, workspace: Path = WORKSPACE) -> Json:
-    """Choose the repository that will host approved remote executions."""
+    """pick the repo that runs approved builds."""
     from mission_control_next.github.repository import select_repository as select_repository
 
     return select_repository(workspace, repository)
 
 
 def execution_preflight(workspace: Path = WORKSPACE) -> Json:
-    """Check whether the selected GitHub account, repository, and helper are ready."""
+    """are the GitHub account, repo and helper ready?"""
     from mission_control_next.github.worker import preflight
 
     return preflight(workspace)
 
 
 def prepare_worker(workspace: Path = WORKSPACE) -> Json:
-    """Prepare the repository changes for a person to review before helper publication."""
+    """get the helper changes ready for a person to review before publishing."""
     from mission_control_next.github.worker import prepare
 
     return prepare(workspace)
 
 
 def publish_worker(review_sha256: str, workspace: Path = WORKSPACE) -> Json:
-    """Apply the exact approved helper changes to the selected repository."""
+    """apply exactly the approved helper changes to the repo."""
     from mission_control_next.github.worker import publish
 
     return publish(workspace, review_sha256)
 
 
-# Provider/comparison operations use the same services and immutable source store.
+# provider and comparison jobs use the same services and the same saved source.
 def claude_status(
     credential_file: Optional[str] = None, model: Optional[str] = None, workspace: Path = WORKSPACE
 ) -> Json:
-    """Check the Anthropic credential and model selected for this workspace."""
+    """check the Anthropic key and model chosen for this workspace."""
     from mission_control_next.ai.claude.api import check
 
     return check(workspace, credential_file, model)
@@ -163,14 +163,14 @@ def claude_status(
 def connect_claude(
     credential_file: Optional[str], model: Optional[str], actor: str, workspace: Path = WORKSPACE
 ) -> Json:
-    """Connect the reviewed Anthropic credential file and model for the workspace."""
+    """connect the reviewed Anthropic key file and model."""
     from mission_control_next.ai.claude.api import connect
 
     return connect(workspace, credential_file, model, actor)
 
 
 def claude_code_account(workspace: Path = WORKSPACE) -> Json:
-    """Preview the local Claude Code identity before the person selects it."""
+    """preview the local Claude Code identity before it's picked."""
     from mission_control_next.ai.claude import cli as claude_code
 
     return claude_code.preview(workspace)
@@ -179,7 +179,7 @@ def claude_code_account(workspace: Path = WORKSPACE) -> Json:
 def select_claude_code(
     expected_identity: str, actor: str, workspace: Path = WORKSPACE, expected_version: Optional[str] = None
 ) -> Json:
-    """Connect the reviewed local Claude Code identity and client version."""
+    """connect the reviewed local Claude Code identity and version."""
     from mission_control_next.ai.claude import cli as claude_code
 
     return claude_code.connect(workspace, expected_identity, actor, expected_version=expected_version)

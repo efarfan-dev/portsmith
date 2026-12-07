@@ -1,11 +1,11 @@
-"""The form a model fills in for a repair asks for at least one entry wherever the app refuses an empty list.
+"""the form a model fills in for a repair asks for at least one entry wherever the app refuses an empty list.
 
-On 4 December 2026 we asked a model to repair Mustache for Linux ARM64, in a real check. Its answer listed no
-assumptions. The instructions said "Explain every assumption", the form allowed an empty list, and the app
-refuses one, so the whole answer was thrown away and the request was spent. A model is now told what is
-required: the form says "at least one", and so do the instructions.
+on 4 Dec 2026 we asked a model to repair Mustache for Linux ARM64, in a real check. its answer listed
+no assumptions. the instructions said "Explain every assumption", the form allowed an empty list, and
+the app refuses one, so the whole answer got thrown away and the request was spent. now a model is
+told what's required: the form says "at least one", and so do the instructions.
 
-The rule that checks an answer is unchanged.
+the rule that checks an answer hasn't changed.
 """
 
 import copy
@@ -16,14 +16,14 @@ import test_whole_check as whole
 
 from mission_control_next.workflow.repairs import repair
 
-# (where in the answer, the list) for each list the app refuses when it is empty.
+# (where in the answer, the list) for each list the app refuses when empty.
 REFUSED_EMPTY = (
     ((), "assumptions"),
     ((), "limitations"),
     (("comparison",), "preserved_assertions"),
     (("comparison",), "limitations"),
 )
-# Lists an answer may leave empty.
+# lists an answer can leave empty.
 MAY_BE_EMPTY = (
     ((), "behavior_effects"),
     ((), "validation_plan"),
@@ -40,12 +40,12 @@ def part(value, path, properties=False):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class TheRepairForm(unittest.TestCase):
-    # A stand-in check, started as test_whole_check starts one.
+    # a stand-in check, started like test_whole_check starts one.
     setUp = whole.WholeCheck.setUp
     start_and_propose = whole.WholeCheck.start_and_propose
 
     def an_answer(self):
-        """The context of a real request in a stand-in check, and a complete answer to it."""
+        """the context of a real request in a stand-in check, and a full answer to it."""
         seen = []
 
         def respond(context):

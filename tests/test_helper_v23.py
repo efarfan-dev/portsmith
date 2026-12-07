@@ -1,16 +1,16 @@
-"""Build helper v23: what a passing test prints is kept up to 64 KiB, so that it can be compared.
+"""build helper v23: what a passing test prints is kept up to 64 KiB, so it can be compared.
 
-CTest keeps 1,024 bytes of what a passing test prints, and what it cuts off is never compared. On 3 December
-that was what 16 of fmt's 23 tests printed, and 5 of cJSON's 22: a difference past the first kilobyte of any
-of them could not have been seen. v23 tells CTest to keep 64 KiB, and lets the record of one test run hold up
-to 2 MiB where it held 256 KiB.
+CTest keeps 1,024 bytes of what a passing test prints, and what it cuts is never compared. on 3 Dec
+that was what 16 of fmt's 23 tests printed, and 5 of cJSON's 22: a difference past the first KB of
+any of them couldn't have been seen. v23 tells CTest to keep 64 KiB, and lets one test run's record
+hold up to 2 MiB where it held 256 KiB.
 
-v22 was installed and ran real checks, so it is archived as it was. It still runs every check, and nobody has
-to update for one. The commands a plan shows, and every saved plan and request, are as they were unless a
-helper from v23 on is the one connected.
+v22 was installed and ran real checks, so it's archived as it was. it still runs every check, and
+nobody has to update for one. the commands a plan shows, and every saved plan and request, are as
+they were unless a helper from v23 on is connected.
 
-No compiler or build tool is started: the helper's own code writes every results package, and stand-in steps
-leave the files a real build would.
+no compiler or build tool starts: the helper's own code writes every results package, and stand-in
+steps leave the files a real build would.
 """
 
 import importlib
@@ -38,9 +38,9 @@ from mission_control_next.workflow.guided import journey
 V23 = "native-whole-test-output-v23"
 V22 = "native-results-that-fit-v22"
 KEPT = ["--test-output-size-passed", "65536"]
-# v22's files as installed in the build repository on 3 December (commit b2fd2c4f), before the repository's
-# name was written into the first one. On 4 December we read all seven from the repository and compared.
-# v23 as it is in pull request 7 (efarfan-dev/portsmith). It was archived when v24 was written.
+# v22's files as installed in the build repo on 3 Dec (commit b2fd2c4f), before the repo's name was
+# written into the first one. on 4 Dec we read all seven from the repo and compared.
+# v23 as it is in pull request 7 (efarfan-dev/portsmith). archived when v24 was written.
 WRITTEN_V23 = {
     "backend/app/project_ci.py": "0be7d54bebca034b7f1648f64b697202e2efae12a4afc642da95f37a8901d51e",
     "backend/app/project_execution_data.py": "d04fd13af72528a4bb62ab44c480287cade6a571fbb074bb0f69a0494426d43f",
@@ -62,7 +62,7 @@ INSTALLED_V22 = {
 
 
 def printing(names, text):
-    """Every test passes and prints `text(name)`, as CTest records it when it keeps the whole of it."""
+    """every test passes and prints `text(name)`, as CTest records it when it keeps all of it."""
     passing = github.tests(names)
 
     def script(argv, step, plan):
@@ -96,7 +96,7 @@ def check_step(report, name="project-tests"):
 
 class TheRelease(unittest.TestCase):
     def test_v23_and_v22_are_kept_exactly_as_they_were(self):
-        """When this was written v23 was the newest helper. v24 came after it, so v23 is an archive too."""
+        """when this was written v23 was the newest helper. v24 came after, so v23 is an archive too."""
         for release, kept in ((V23, WRITTEN_V23), (V22, INSTALLED_V22)):
             with self.subTest(release):
                 files = worker.bundle("owner/repo", release=release)
@@ -121,12 +121,12 @@ class TheRelease(unittest.TestCase):
             self.assertEqual(module.ci.LIMITS, wire.LIMITS)
         self.assertEqual(outcomes.JUNIT_BYTES, wire.JUNIT_BYTES)
         self.assertEqual(wire.JUNIT_BYTES, wire.LIMITS["junit_bytes"])
-        # Twenty-five tests that each print all a passing test may keep still fit in one record.
+        # twenty-five tests that each print all a passing test can keep still fit in one record.
         self.assertLess(wire.LIMITS["tests"] * wire.LIMITS["passed_output_bytes"], wire.LIMITS["junit_bytes"])
 
 
 class TheHelpersReader(unittest.TestCase):
-    """The helper stops a record that is too large before reading it. Its reader keeps a bound of its own."""
+    """the helper stops a too-big record before reading it. its reader keeps a limit of its own."""
 
     RECORD = (
         '<testsuite tests="1" failures="0"><testcase name="t" status="run">'
@@ -164,7 +164,7 @@ class TheTestCommand(unittest.TestCase):
             self.assertEqual(module.ci.approved_steps(request), wire.approved_steps(request), "both sides agree")
 
     def test_a_plan_shows_the_commands_it_always_did(self):
-        """Nothing says a v23 helper will run it, so no plan, saved or new, reads differently."""
+        """nothing says a v23 helper will run it, so no plan, saved or new, reads differently."""
         commands = wire.steps(self.files, self.config, self.checks, PLATFORM, "original")
         self.assertNotIn("--test-output-size-passed", by_name(commands)["project-tests"])
         self.assertEqual(commands, released(V22).steps(self.files, self.config, self.checks, PLATFORM, "original"))
@@ -187,7 +187,7 @@ class TheTestCommand(unittest.TestCase):
         self.assertIn("earlier build helper", str(refused.exception))
 
     def test_a_request_cannot_claim_v22s_limits_and_v23s_command(self):
-        """The limits a request carries decide its command; nobody can ask for one with the other."""
+        """the limits a request carries decide its command; nobody can ask for one with the other."""
         request = a_request(wire, self.files, self.config, self.checks, PLATFORM)
         mixed = dict(request["capture_plan"]["runner"], limits=released(V22).LIMITS)
         plan = dict(request["capture_plan"], runner=mixed)
@@ -197,14 +197,14 @@ class TheTestCommand(unittest.TestCase):
 
 
 class WhatAPassingTestPrints(unittest.TestCase):
-    """A whole run through the helper's own code, with tests that print more than CTest used to keep."""
+    """a whole run through the helper's own code, with tests that print more than CTest used to keep."""
 
     def setUp(self):
         self.files = library(25)
         self.config, self.checks = built(self.files), suite(TWENTY_FIVE)
 
     def long_output(self, changed=None):
-        """Each test prints 40,000 bytes; `changed` names one whose output differs near its end."""
+        """each test prints 40,000 bytes; `changed` names one whose output differs near its end."""
 
         def text(name):
             body = ("%s line of output\n" % name) * (40000 // len("%s line of output\n" % name))
@@ -234,7 +234,7 @@ class WhatAPassingTestPrints(unittest.TestCase):
         self.assertEqual(report["response"]["evidence_failure"]["kind"], "storage_bound")
 
     def test_a_difference_near_the_end_of_a_long_output_is_found(self):
-        """The reason for this release: past the first kilobyte, nothing was compared."""
+        """the reason for this release: past the first KB, nothing was compared."""
         request = a_request(wire, self.files, self.config, self.checks, PLATFORM)
         original, _ = produced(request, 46000000405, printing(TWENTY_FIVE, self.long_output()))
         target, _ = produced(request, 46000000406, printing(TWENTY_FIVE, self.long_output(changed="t07")))
@@ -265,8 +265,9 @@ def stop_unexpected(*args, **kwargs):
 
 
 class AWholeCheckWithLongOutput(unittest.TestCase):
-    """From the plan to the compared result: the original machine, then the target, each through the helper's
-    own code, with every test printing 60,000 bytes. Both records pass 256 KiB, where v22 stopped."""
+    """from the plan to the compared result: the original machine, then the target, each through the
+    helper's own code, every test printing 60,000 bytes. both records pass 256 KiB, where v22 stopped.
+    """
 
     LONG = 60000
 
@@ -373,7 +374,7 @@ class WhoHasToUpdate(unittest.TestCase):
             settings.save(self.workspace, dict(settings.load(self.workspace), github=binding))
 
     def start(self):
-        # Thirty tests, so the plan names the 25 it runs: a helper is asked for by what a plan names.
+        # thirty tests, so the plan names the 25 it runs: a helper is asked for by what a plan names.
         view = application.import_submission("library.zip", packed(library(30)), "Library", self.workspace, draft=True)
         return application.start_journey(
             view["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
@@ -410,7 +411,7 @@ class WhoHasToUpdate(unittest.TestCase):
 
 
 class TheOlderPage(unittest.TestCase):
-    """The older project page makes its own plan and request, for the newest helper only."""
+    """the older project page makes its own plan and request, for the newest helper only."""
 
     def test_its_plan_shows_the_command_its_request_runs_and_the_run_is_recorded(self):
         from test_clang_analysis import AnalysisFixture

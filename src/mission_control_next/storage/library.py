@@ -1,4 +1,4 @@
-"""Private drafts, explicit saved projects and durable, source-free run summaries."""
+"""private drafts, saved projects, and run summaries with no source in them."""
 
 from typing import Any, Iterator, Optional
 from pathlib import Path
@@ -26,7 +26,7 @@ def _write(workspace: Path) -> Iterator[sqlite3.Connection]:
 
 
 def _present(con: sqlite3.Connection, summary: dict[str, Any], source_available: bool) -> dict[str, Any]:
-    """Project historical summaries from retained evidence without scheduling work."""
+    """build history rows from saved evidence. starts nothing."""
     if "matched" in summary.get("recorded_outcome", {}) or not source_available:
         return summary
     journey = summary["id"]
@@ -70,7 +70,7 @@ def _present(con: sqlite3.Connection, summary: dict[str, Any], source_available:
 
 
 def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, rebuild: bool = False) -> None:
-    """Part of the completion transaction. No raw source, patch or archive enters history."""
+    """part of the finishing transaction. no source, patch or zip goes into history."""
     if not rebuild and con.execute("SELECT 1 FROM run_history WHERE journey_id=?", (journey_id,)).fetchone():
         return
     row = con.execute(
@@ -160,8 +160,8 @@ def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, re
     _present(con, summary, True)
     accepted = state.get("difference_accepted")
     if accepted and summary.get("recorded_outcome"):
-        # The run differed and a person accepted that. The runs alone do not say so, and the summary is
-        # written once: it takes the heading the result has, and who accepted what. `matched` stays false.
+        # the runs differed and a person accepted it. the runs alone don't say that, and the summary is
+        # written once: it takes the result's heading and who accepted what. `matched` stays false.
         summary["recorded_outcome"]["heading"] = state["outcome"]
         summary["recorded_outcome"]["accepted_difference"] = accepted
     con.execute(
@@ -171,7 +171,7 @@ def retain_result(con: sqlite3.Connection, journey_id: str, state_id: str, *, re
 
 
 def footprint(workspace: Path, project: str) -> str:
-    """Read the amount of saved workspace storage associated with a project."""
+    """how much saved storage a project uses."""
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT coalesce(t.state,'saved') FROM projects p LEFT JOIN project_retention t "
@@ -194,7 +194,7 @@ def _skipped_original(con: sqlite3.Connection, journey: str) -> bool:
 
 
 def inventory(workspace: Path) -> dict[str, list[dict[str, Any]]]:
-    """List saved projects and active drafts for the workspace library."""
+    """saved projects and open drafts for the library."""
     if not database_path(workspace).exists():
         return dict(projects=[], drafts=[], history=[])
     with _read_connection(workspace) as con:
@@ -256,7 +256,7 @@ def inventory(workspace: Path) -> dict[str, list[dict[str, Any]]]:
 
 
 def result(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Read the saved project result shown in the library."""
+    """the saved result the library shows."""
     with _read_connection(workspace) as con:
         row = con.execute(
             "SELECT h.summary_json,p.id FROM run_history h LEFT JOIN projects p ON p.id=h.project_id "
@@ -274,7 +274,7 @@ def result(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def save(workspace: Path, project: str) -> dict[str, str]:
-    """Mark an active project as saved so it remains in the library."""
+    """mark a project saved so it stays in the library."""
     with _write(workspace) as con:
         if not con.execute("SELECT 1 FROM projects WHERE id=?", (project,)).fetchone():
             raise ValueError("Project not found in this workspace.")
@@ -283,7 +283,7 @@ def save(workspace: Path, project: str) -> dict[str, str]:
 
 
 def route(workspace: Path, project: str, original: Optional[str] = "", target: Optional[str] = "") -> dict[str, str]:
-    """Record a project's chosen original and target platforms for later visits."""
+    """remember the project's original and target platforms."""
     from mission_control_next.github.wire import PLATFORMS
 
     if any(p and p not in PLATFORMS for p in (original, target)):
@@ -298,22 +298,22 @@ def route(workspace: Path, project: str, original: Optional[str] = "", target: O
 
 
 def release(workspace: Path, project: str) -> dict[str, str]:
-    """Remove an unsaved draft while retaining its completed check history."""
+    """drop an unsaved draft, keep its finished check history."""
     return _remove_project(workspace, project, saved=False)
 
 
 def delete_saved(workspace: Path, project: str) -> dict[str, str]:
-    """Remove a saved library project and the data associated with it."""
+    """delete a saved project and its data."""
     return _remove_project(workspace, project, saved=True)
 
 
 def delete_draft(workspace: Path, project: str) -> dict[str, str]:
-    """Discard an unsaved project and its draft data."""
+    """throw away an unsaved project and its draft data."""
     return _remove_project(workspace, project, saved=False, discard=True)
 
 
 def delete_history(workspace: Path, identifiers: object) -> dict[str, bool]:
-    """Remove exactly the entries confirmed in this workspace, including on a retry."""
+    """delete exactly the confirmed entries, also on a retry."""
     if (
         not isinstance(identifiers, list)
         or not identifiers
@@ -326,7 +326,7 @@ def delete_history(workspace: Path, identifiers: object) -> dict[str, bool]:
 
 
 def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool = False) -> dict[str, str]:
-    """Purge only this workspace's chosen project, preserving history and shared bytes."""
+    """delete only this workspace's project. history and shared bytes stay."""
     result = dict(project=project, state="deleted" if saved or discard else "released")
     with _write(workspace) as con:
         if con.execute("SELECT 1 FROM released_drafts WHERE project_id=?", (project,)).fetchone():
@@ -361,8 +361,8 @@ def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool
               SELECT 1 FROM owned_records r WHERE r.parent_id=c.parent_id AND r.kind IN
                 ('journey-execution-result','journey-infrastructure-failure')) LIMIT 1"""
         ).fetchone()
-        # Guided repairs record their response and validation against the immutable request.
-        # Standalone provider operations close through their own outcome record.
+        # guided repairs save their answer and check against the fixed request.
+        # standalone model jobs close through their own outcome record.
         pending_model = con.execute(
             """
             SELECT 1 FROM owned_records m WHERE m.kind='model-operation' AND NOT EXISTS (
@@ -393,8 +393,8 @@ def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool
             )
         if not saved and not discard and "complete" not in states.values():
             raise ValueError("Finish the check and download any files you want to keep first.")
-        # A surviving journal can cite evidence through a parent, an adopted cache,
-        # a shared baseline or a nested provenance entry. Keep every such origin.
+        # a kept journal can point at evidence through a parent, a cache, a shared baseline
+        # or nested provenance. keep all of them.
         referenced = con.execute(
             """WITH owned_ids(id) AS (
                 SELECT id FROM owned_records UNION SELECT id FROM owned_revisions)
@@ -416,8 +416,8 @@ def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool
             UNION SELECT blob_sha256 FROM uploads WHERE revision_id IN (SELECT id FROM owned_revisions)
             UNION SELECT digest FROM journal_blobs WHERE record_id IN (SELECT id FROM owned_records)"""
         )
-        # Only this project's source and recorded blob links are candidates for collection.
-        # A draft completed by an older release can be released for the first time here.
+        # only this project's source and its saved blob links can be collected.
+        # a draft finished by an older release can be released for the first time here.
         summaries = list(con.execute("SELECT journey_id,summary_json FROM run_history WHERE project_id=?", (project,)))
         for journey_id, raw in summaries:
             summary = _present(con, json.loads(raw), True)
@@ -439,7 +439,7 @@ def _remove_project(workspace: Path, project: str, *, saved: bool, discard: bool
             """DELETE FROM releasing_blobs WHERE digest IN (SELECT blob_sha256 FROM uploads
             UNION SELECT blob_sha256 FROM revision_files UNION SELECT digest FROM journal_blobs)"""
         )
-        # Pre-library journals have no link table. Keep bytes cited by any historical receipt.
+        # journals from before the library have no link table: keep bytes any old receipt points at.
         candidates = {r[0] for r in con.execute("SELECT digest FROM releasing_blobs")}
         protected = set()
         if candidates:

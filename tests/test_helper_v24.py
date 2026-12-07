@@ -1,18 +1,18 @@
-"""Build helper v24: each check of the original is run a second time, after all of them.
+"""build helper v24: each check of the original runs a second time, after all of them.
 
-Some of what a test prints changes from one run to the next on the same machine: a measured time, a random
-seed, an address. Compared with the target, it looks like a difference between the two machines. On 3 and 4
-December SPSCQueue printed "5 ns/iter", "7 ns/iter" and "7 ns/iter" on Linux x64, and "9 ns/iter", "12 ns/iter"
-and "9 ns/iter" on ARM64, and each check could only say that numbers differed. With a second run of the
-original, what changes by itself is known from the original alone.
+some of what a test prints changes from run to run on the same machine: a measured time, a random
+seed, an address. next to the target it looks like a difference between the machines. on 3 and 4 Dec
+SPSCQueue printed "5 ns/iter", "7 ns/iter" and "7 ns/iter" on Linux x64, and "9 ns/iter", "12
+ns/iter" and "9 ns/iter" on ARM64, and each check could only say numbers differed. with a second run
+of the original, what changes by itself is known from the original alone.
 
-The second run decides nothing else. Whether a check passed is its first run, and a second run that fails,
-or is stopped, does not fail the original or stop the run.
+the second run decides nothing else. whether a check passed is its first run, and a second run that
+fails or gets stopped doesn't fail the original or stop the run.
 
-v23 is archived as it was written. A request made for v23, or for any helper before it, has no second runs.
+v23 is archived as written. a request made for v23, or any helper before it, has no second runs.
 
-No compiler or build tool is started: the helper's own code writes every results package, and stand-in steps
-leave the files a real build would.
+no compiler or build tool starts: the helper's own code writes every results package, and stand-in
+steps leave the files a real build would.
 """
 
 import importlib.util
@@ -41,7 +41,7 @@ from mission_control_next.workflow.guided import journey
 
 V24 = "native-tests-run-twice-v24"
 V23 = "native-whole-test-output-v23"
-# v24 as it was installed on the build repository on 4 December 2026. It was archived when v25 was written.
+# v24 as installed on the build repo on 4 Dec 2026. archived when v25 was written.
 INSTALLED_V24 = {
     ".github/workflows/byteorder-repaired-build.yml": "3c628a8c1eed027b46aa5b137eb7c3a2274e4ed7a13070d288fc14a3d91bc42d",
     "backend/app/project_ci.py": "ea0b91b0397c59141e081356074a283298ff9aa85c31f2ab87f0fd62f9e7ca2d",
@@ -57,7 +57,7 @@ ARM64 = dict(os="linux", cpu="arm64")
 
 class TheRelease(unittest.TestCase):
     def test_v24_and_v23_are_archives_and_v24_is_kept_exactly_as_it_was_installed(self):
-        """When this was written v24 was the newest helper. v25 came after it, so v24 is an archive too."""
+        """when this was written v24 was the newest helper. v25 came after, so v24 is an archive too."""
         self.assertIn(V24, worker.ARCHIVES)
         self.assertIn(V23, worker.ARCHIVES)
         self.assertEqual(released(V23).WORKER_RELEASE, V23)
@@ -127,7 +127,7 @@ class TheSecondRuns(unittest.TestCase):
                 self.assertFalse([s for s in steps if s["phase"] == "repeat"])
 
     def test_a_plan_shows_the_commands_it_always_did(self):
-        """Nothing says a v24 helper will run it, so no plan, saved or new, reads differently."""
+        """nothing says a v24 helper will run it, so no plan, saved or new, reads differently."""
         commands = wire.steps(self.files, self.config, self.checks, PLATFORM, "original")
         self.assertFalse([s for s in commands if s["phase"] == "repeat"])
         self.assertEqual(commands, released(V23).steps(self.files, self.config, self.checks, PLATFORM, "original"))
@@ -139,7 +139,7 @@ class TheSecondRuns(unittest.TestCase):
         self.assertEqual(wire.validate(request), self.files)
         self.assertEqual(wire.approved_steps(request), older.approved_steps(request))
         self.assertFalse([s for s in wire.approved_steps(request) if s["phase"] == "repeat"])
-        # The helper reads it the same way: it checks an original made by v23 when a target is run on v24.
+        # the helper reads it the same way: it checks an original made by v23 when a target runs on v24.
         with github._worker(github.REPOSITORY["full_name"]) as (module, _):
             self.assertEqual(module.ci.approved_steps(request), older.approved_steps(request))
 
@@ -158,14 +158,14 @@ class TheSecondRuns(unittest.TestCase):
 
 
 class WhatASecondRunDecides(unittest.TestCase):
-    """Through the helper's own code: the second run is recorded, and decides nothing."""
+    """through the helper's own code: the second run is recorded, and decides nothing."""
 
     def setUp(self):
         self.files = library(3)
         self.request = a_request(wire, self.files, built(self.files), suite(NAMES), PLATFORM)
 
     def run_with(self, second, run_id):
-        """A run whose first runs all pass; `second(outcome)` changes what each second run gives."""
+        """a run whose first runs all pass; `second(outcome)` changes what each second run gives."""
         passing = github.tests(NAMES)
         seen = []
 
@@ -275,8 +275,9 @@ class TheRule(unittest.TestCase):
         self.assertEqual([part[:5] for part in lines[0]], ["t=0 x", "t=10 ", "t=20 "])
 
     def test_the_helper_and_the_app_decide_the_same(self):
-        """The rule is written twice, in the helper and in the app. On the cases above and on 3,000 made-up
-        outputs both give the same answer."""
+        """the rule is written twice, in the helper and in the app. on the cases above and 3,000 made-up
+        outputs both give the same answer.
+        """
         made_up = random.Random(24)
         words = ["t=5", "t=7", "t=9", "ok", "sum 19", "sum 275", " ", ", ", "0x7f", "ns", "\n", "\r\n", "1:02", "-"]
 
@@ -304,7 +305,7 @@ def junit(texts):
 
 
 class WhatIsSetAside(unittest.TestCase):
-    """The app's comparison under its newest rules, from the stages of a run."""
+    """the app's comparison under its newest rules, from the stages of a run."""
 
     V5 = "what-changes-by-itself-is-set-aside-v5"
     FIRST, AGAIN, THERE = "took 5 ns/iter\nsum 19\n", "took 7 ns/iter\nsum 19\n", "took 9 ns/iter\nsum 19\n"
@@ -324,11 +325,12 @@ class WhatIsSetAside(unittest.TestCase):
         return outcomes.compare_outputs(left, right, sorted(first), rules=rules, again=second)
 
     def test_new_results_are_made_under_rules_that_set_aside_what_v5_does(self):
-        """This said new results are made under v5. They are made under v6 now, which leaves out one thing more
-        (the times Google Test prints), and under v7 after that (the name of the build helper's folder). Every
-        self-test here runs under v5 by name and under the newest rules, and must read the same: none of their
-        outputs has such a line or names that folder. Nor does any hold a byte kept as its number, which v8
-        does not take for a number."""
+        """this said new results are made under v5. now they're made under v6, which leaves out one more thing
+        (the times Google Test prints), and v7 after that (the name of the build helper's folder). every
+        self-test here runs under v5 by name and under the newest rules, and must read the same: none of
+        their outputs has such a line or names that folder. nor does any hold a byte kept as its number,
+        which v8 doesn't take for a number.
+        """
         self.assertEqual(outcomes.OUTPUT_RULES, "valgrinds-own-lines-are-not-compared-v9")
         cases = (
             ({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}),
@@ -366,7 +368,7 @@ class WhatIsSetAside(unittest.TestCase):
         self.assertEqual(same_twice["numbers_only"], {"queue": [["took 5 ns/iter", "took 9 ns/iter"]]})
 
     def test_a_result_made_under_earlier_rules_reads_as_it_did(self):
-        """A saved result names the rules it was made under. Under v4 a second run changes nothing."""
+        """a saved result names the rules it was made under. under v4 a second run changes nothing."""
         v4 = "numbers-only-differences-shown-v4"
         proof = self.compared({"queue": self.FIRST}, {"queue": self.AGAIN}, {"queue": self.THERE}, rules=v4)
         self.assertEqual(proof["different"], ["queue"])
@@ -393,11 +395,12 @@ class WhatIsSetAside(unittest.TestCase):
     "a finished check writes a PDF report; needs the app's installed packages: run `python3 mission_control.py test`",
 )
 class AWholeCheck(unittest.TestCase):
-    """From Linux x64 to Windows x64, each run through the helper's own code. Six of the project's tests and one
-    program run with input each print a line that holds a time."""
+    """Linux x64 to Windows x64, each run through the helper's own code. six of the project's tests and one
+    program run with input each print a line holding a time.
+    """
 
-    # A check started as test_line_endings starts one. The class is not imported by name: its own self-tests
-    # would then be run a second time from this file.
+    # a check started like test_line_endings starts one. the class isn't imported by name: its own
+    # self-tests would then run a second time from this file.
     setUp = line_endings.LineEndingsInARun.setUp
     status = line_endings.LineEndingsInARun.status
     decide = line_endings.LineEndingsInARun.decide
@@ -451,7 +454,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(
             proof["changes_by_itself"]["input_1"], [["took 5 ns/iter", "took 7 ns/iter", "took 9 ns/iter"]]
         )
-        # The helper compared the program's output on GitHub's machine and set the same line aside.
+        # the helper compared the program's output on GitHub's machine and set the same line aside.
         row = next(r for r in target["comparison"]["checks"] if r["name"] == "input_1")
         self.assertTrue(row["matched"])
         self.assertEqual(row["changes_by_itself"], {"stdout": [["took 5 ns/iter", "took 7 ns/iter", "took 9 ns/iter"]]})
@@ -485,8 +488,9 @@ class AWholeCheck(unittest.TestCase):
         self.assertEqual(value["state"]["stage"], "attention")
 
     def test_second_runs_that_fail_stop_nothing_and_prove_nothing_for_a_program(self):
-        """Both second runs end with an error. Each is still run and recorded, the original still passes, and
-        the target is still run. A program whose second run ended differently is compared exactly."""
+        """both second runs end with an error. each still runs and is recorded, the original still passes, and
+        the target still runs. a program whose second run ended differently is compared exactly.
+        """
         value, original, target = self.to_the_target(
             "took 5 ns/iter\n", "took 7 ns/iter\n", "took 9 ns/iter\n", second_exit=3
         )
@@ -500,7 +504,7 @@ class AWholeCheck(unittest.TestCase):
         self.assertFalse(target["passed"])
 
     def test_a_time_the_original_printed_the_same_twice_is_still_a_difference(self):
-        """Nothing shows it changes by itself, so it is said as before: only numbers differ, and the run fails."""
+        """nothing shows it changes by itself, so it's said like before: only numbers differ, and the run fails."""
         value, _, target = self.to_the_target("took 5 ns/iter\n", "took 5 ns/iter\n", "took 9 ns/iter\n")
         self.assertFalse(target["passed"])
         self.assertEqual(set(target["output_comparison"]["numbers_only"]), {*TEST_NAMES, "input_1"})

@@ -1,8 +1,8 @@
-"""One stand-in for the C++ standard library: declarations of the parts that are used most.
+"""a stand-in for the C++ standard library: declarations of the most-used parts.
 
-It is for reading, never for building: nothing here works, it only has the right names and types, so that
-Clang understands the code that uses them. See stand_in_headers. A part that is not here leaves the
-code that uses it unread, and the report says how many files were only read in part.
+for reading, never building: nothing here works, it just has the right names and types so Clang
+understands the code using them (see stand_in_headers). a missing part leaves the code using it
+unread, and the report says how many files were read only in part.
 """
 
 TEXT = r"""#pragma once

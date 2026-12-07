@@ -1,16 +1,16 @@
-# Runs Portsmith's own self-tests on Windows and macOS. The everyday run (tests.yml) is on Linux only.
+# runs Portsmith's own self-tests on Windows and macOS. the everyday run (tests.yml) is Linux only.
 #
-# It runs in two cases only, so merging this file to main costs nothing:
+# it only runs in two cases, so merging this file to main costs nothing:
 #  - started by hand (Actions > Tests on Windows and macOS > Run workflow);
 #  - a push to a work branch made for it (claude/lane-g-*).
-# GitHub counts a Windows minute twice and a macOS minute ten times against the account's minutes,
-# and the self-tests take several minutes, so this is for now and then, not for every change.
-# It builds nobody's project and makes no AI request.
+# GitHub counts a Windows minute twice and a macOS minute ten times against the account's minutes, and
+# the self-tests take several minutes, so this is for now and then, not every change.
+# it builds nobody's project and makes no AI request.
 #
-# First run, 28 November 2026: macOS passed all 313 self-tests. On Windows, 39 of the 299 that ran
-# failed, and real checks could not work there. On 29 and 30 November we ran it again and fixed the
-# faults it found, which are listed in CHANGELOG.md under 0.6.0. For where Windows stands now, go by
-# the latest run. Its report also says which self-tests were skipped, and why.
+# first run, 28 Nov 2026: macOS passed all 313 self-tests. on Windows, 39 of the 299 that ran failed,
+# and real checks couldn't work there. on 29 and 30 Nov we ran it again and fixed what it found,
+# listed in CHANGELOG.md under 0.6.0. for where Windows stands now, go by the latest run. its report
+# also says which self-tests were skipped, and why.
 name: Tests on Windows and macOS
 on:
   workflow_dispatch:
@@ -39,8 +39,8 @@ jobs:
       matrix:
         os: ${{ fromJSON((github.event_name == 'push' || inputs.only == 'both') && '["windows-latest","macos-latest"]' || format('["{0}"]', inputs.only || 'windows-latest')) }}
         python: ["3.13"]
-        # The analysis is slow on Windows, where Visual Studio's headers are large. Most tests play whole
-        # checks and do not look at it, so it runs in one part, and is switched off in the other.
+        # the analysis is slow on Windows, where Visual Studio's headers are big. most tests play whole
+        # checks and don't look at it, so it runs in one part and is off in the other.
         part: [with-clang, everything-else]
     steps:
       - uses: actions/checkout@v7
@@ -69,13 +69,13 @@ jobs:
           PYTHONDONTWRITEBYTECODE: "1"
         run: |
           set +e
-          # Each test is named as it starts. After 40 minutes, what every thread was doing is written
+          # each test is named as it starts. after 40 minutes, what every thread was doing is written
           # down and the run ends, which leaves time to print the report below.
           python - > self-tests.txt 2>&1 <<'RUN'
           import collections, faulthandler, os, pathlib, sys, unittest
           faulthandler.dump_traceback_later(2400, exit=True)
-          # Every test file is in exactly one of the two parts. These are the ones that fail when the
-          # Clang analysis is switched off (PORTSMITH_SOURCE_ONLY=1), found by running all of them so.
+          # every test file is in exactly one of the two parts. these are the ones that fail with the
+          # Clang analysis off (PORTSMITH_SOURCE_ONLY=1), found by running them all that way.
           analysis = {
               "test_local_analysis_real_code", "test_other_systems", "test_platform_differences",
               "test_real_projects", "test_source_inspection", "test_whole_check", "test_workbench_pages",

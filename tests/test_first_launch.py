@@ -1,7 +1,6 @@
-"""A new user's first launch, the three bundled examples, and the saved record.
+"""a new user's first launch, the three bundled examples, and the saved record.
 
-No model and no GitHub are involved in anything here: these are the steps a person takes before
-the first check is started.
+no model and no GitHub in anything here: these are the steps a person takes before the first check starts.
 """
 
 import json
@@ -19,7 +18,7 @@ from mission_control_next.workflow.records import journal
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "src/mission_control_next/frontend/examples"
-# mio as GitHub packed it from its authors' commit 8b6b7d87. It is not ours to change.
+# mio as GitHub packed it from its authors' commit 8b6b7d87. not ours to change.
 MIO = "4419c23507b8909fae2307b309de636d7f90d262ee026235f66e676fb91c2214"
 
 
@@ -34,7 +33,7 @@ class FirstLaunch(unittest.TestCase):
         self.folder.cleanup()
 
     def open_example(self, name, title):
-        """What "Try an example" does: import the shipped archive under its display name."""
+        """what "Try an example" does: import the shipped archive under its display name."""
         imported = app.import_submission(name, (EXAMPLES / name).read_bytes(), title, self.workspace, draft=True)
         return imported["project"]["id"]
 
@@ -55,7 +54,7 @@ class FirstLaunch(unittest.TestCase):
     def test_a_saved_project_is_still_there_when_the_workspace_is_opened_again(self):
         project = self.open_example("shopping-total.zip", "Shopping Total")
         library.save(self.workspace, project)
-        # Nothing is held in memory between calls, so reading again is what a restart does.
+        # nothing's held in memory between calls, so reading again is what a restart does.
         self.assertEqual(self.names("projects"), ["Shopping Total"])
         self.assertEqual(self.names("drafts"), [])
         reopened = app.open_project(project, None, self.workspace)
@@ -70,7 +69,7 @@ class FirstLaunch(unittest.TestCase):
         self.assertEqual(started["attempts"], [])
 
     def test_mio_is_ready_for_the_check_that_found_its_fault(self):
-        """Linux to Windows, with the one test both have. The other way is planned with the same test."""
+        """Linux to Windows, with the one test both have. the other way is planned with the same test."""
         for original, target in (("linux-x64", "windows-x64"), ("windows-x64", "linux-arm64")):
             with self.subTest(original=original):
                 project = self.open_example("mio.zip", "mio")
@@ -112,7 +111,7 @@ class BundledExamples(unittest.TestCase):
 
 
 class SavedRecords(unittest.TestCase):
-    """Every saved record carries a fingerprint of its content; an altered record must be caught."""
+    """every saved record carries a fingerprint of its content; a changed record has to be caught."""
 
     def row(self, document, text=None):
         return dict(

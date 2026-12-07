@@ -1,4 +1,4 @@
-"""Private files: what Portsmith accepts as private, and what it must refuse, on each system."""
+"""private files: what Portsmith accepts as private, and what it has to refuse, on each system."""
 
 import os
 from pathlib import Path
@@ -13,7 +13,7 @@ from mission_control_next.storage import host_files
 
 
 class WhatWindowsIsAsked(unittest.TestCase):
-    """The question put to Windows, checked on any system with the answer played by a stand-in."""
+    """the question put to Windows, checked on any system with a stand-in playing the answer."""
 
     def asked(self, path, returncode=0):
         windows = SimpleNamespace(name="nt", environ={"SystemRoot": "C:/Windows", "PSModulePath": "PowerShell 7"})
@@ -47,7 +47,7 @@ class WhatWindowsIsAsked(unittest.TestCase):
         script = call.args[0][-1]
         self.assertIn("$ok=@($env:MC_OWNER,'S-1-5-18','S-1-5-32-544');", script)
         owner = script.index("if($a.GetOwner($t).Value -notin $ok){exit 1}")
-        # "Owner rights" means whoever owns the file, so it is accepted only after the owner was checked.
+        # "owner rights" means whoever owns the file, so it's only accepted after the owner was checked.
         self.assertLess(owner, script.index("$ok+='S-1-3-4'"))
         self.assertEqual(
             set(re.findall(r"S-1-[0-9-]+", script)), {"S-1-5-18", "S-1-5-32-544", "S-1-3-4"}, "nobody else"
@@ -89,7 +89,7 @@ class OnThisComputer(unittest.TestCase):
             self.assertFalse(host_files.is_private(file))
 
     def test_a_file_in_a_folder_made_for_the_owner_only_is_private(self):
-        """Python 3.13 gives such a folder "owner rights" on Windows. It is how the connections file is kept."""
+        """Python 3.13 gives such a folder "owner rights" on Windows. it's how the connections file is kept."""
         with tempfile.TemporaryDirectory() as folder:
             local = Path(folder) / ".local"
             local.mkdir(mode=0o700)

@@ -1,10 +1,10 @@
-"""The before-build analysis on code shaped like real libraries.
+"""the before-build analysis on code shaped like real libraries.
 
-The local analysis reads a project with Clang for the target machine. This computer has no system
+the local analysis reads a project with Clang for the target machine. this computer has no system
 headers for that machine, so a missing <stdio.h> used to be reported as a problem in the project.
-These self-tests hold the line from both sides: what this computer cannot check is reported as
-"not checked here" and never as a finding, and a real finding is never hidden along with it.
-Each small project below copies a shape we met in the nineteen trial libraries (docs/clang-analysis.md).
+these self-tests hold the line from both sides: what this computer can't check is reported as "not
+checked here", never as a finding, and a real finding is never hidden along with it. each small
+project below copies a shape we met in the nineteen trial libraries (docs/clang-analysis.md).
 """
 
 import json
@@ -38,16 +38,16 @@ def missing_header_findings(result):
     return [f for f in result["findings"] if "file not found" in f["message"]]
 
 
-# A function whose result really does depend on whether plain char is signed: a byte of 200 is
-# -56 on one machine and 200 on another. This is the planted defect the analysis must keep finding.
+# a function whose result really does depend on whether plain char is signed: a byte of 200 is -56 on
+# one machine and 200 on another. the planted defect the analysis has to keep finding.
 SIGN_DEPENDENT = "int delta(char c) { return c / 4; }\n"
 
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class ANameChosenByTheUpload(unittest.TestCase):
-    """ "#line" lets a file choose the name in Clang's messages. On Windows that name can be another computer."""
+    """ "#line" lets a file pick the name in Clang's messages. on Windows that name can be another computer."""
 
-    # Each line gives a message from a different part of the analysis.
+    # each line gives a message from a different part of the analysis.
     BODY = (
         "#include <string.h>\n#include <stdio.h>\nint f(char c) { return c < 0; }\nint delta(char c) { return c / 4; }\n"
         'int g(void) { int a[2]; return a[0] + a[5]; }\nvoid h(size_t n) { printf("%lu", n); }\n'
@@ -84,16 +84,16 @@ class ANameChosenByTheUpload(unittest.TestCase):
                                 )
                             self.assertEqual([path for path in watched.far if not self.inside(path)], [])
                             self.assertNotIn("evil.invalid", json.dumps(result["findings"]))
-        # It has to get this far, or the test would pass without testing anything.
+        # it has to get this far, or the test would pass without testing anything.
         self.assertLessEqual({("_opened_only_project_files", True), ("_place", True), ("read_one", True)}, asked)
 
     @staticmethod
     def inside(path):
-        """A name that Clang wrote after our own folder stays there on a Mac or on Linux."""
+        """a name Clang wrote after our own folder stays there on a Mac or Linux."""
         return path.startswith("/") and not path.startswith("//") and "mc-static-" in path.split("evil.invalid")[0]
 
     def test_everything_clang_said_is_thrown_away_with_such_a_name(self):
-        """As for any other file outside the project: its words must not be kept or shown."""
+        """same as any other file outside the project: its words mustn't be kept or shown."""
         with tempfile.TemporaryDirectory() as made:
             root = Path(made).resolve()
             (root / "a.c").write_text("int a;\n", encoding="utf-8")
@@ -123,7 +123,7 @@ class ANameChosenByTheUpload(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class RealFindingsAreKept(unittest.TestCase):
-    """Moving missing headers out of the findings must not take a real finding with them."""
+    """moving missing headers out of the findings mustn't take a real finding with them."""
 
     def test_an_error_before_the_missing_header_is_still_a_finding(self):
         result = analyze({"main.c": "int broken = ;\n#include <stdio.h>\nint main(void){return 0;}\n"})
@@ -145,7 +145,7 @@ class RealFindingsAreKept(unittest.TestCase):
                 self.assertEqual(result["not_checked"], [])
 
     def test_the_planted_char_defect_is_still_found_behind_an_include_folder(self):
-        # Before 2026-11-28 the char and bug checks skipped every file whose header was in a folder.
+        # before 2026-11-28 the char and bug checks skipped every file whose header was in a folder.
         files = {
             "p/include/p/p.h": "int delta(char c);\n",
             "p/src/p.c": '#include "p/p.h"\n' + SIGN_DEPENDENT,
@@ -156,7 +156,7 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertTrue([f for f in result["findings"] if f["id"].startswith("signedness-")])
 
     def test_a_real_error_in_an_included_file_is_reported_through_the_file_that_includes_it(self):
-        # base64 compiles lib/arch/*/codec.c, which #includes dec_loop.c; dec_loop.c is not a unit.
+        # base64 compiles lib/arch/*/codec.c, which #includes dec_loop.c; dec_loop.c isn't a unit.
         files = {
             "lib/codec.c": 'typedef unsigned char u8;\n#include "dec_loop.c"\nint codec(void) { return loop(0); }\n',
             "lib/dec_loop.c": "static int loop(u8 x) { return x + undeclared_name; }\n",
@@ -167,8 +167,8 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertIn("included-file", [e["cause"] for e in result["not_checked"] if e["path"] == "lib/dec_loop.c"])
 
     def test_a_file_that_also_compiles_on_its_own_is_still_checked_on_its_own(self):
-        # picohttpparser's test.c #includes picohttpparser.c, which is also built by itself. When
-        # test.c cannot be read here, picohttpparser.c must still be checked.
+        # picohttpparser's test.c #includes picohttpparser.c, which is also built on its own. when test.c
+        # can't be read here, picohttpparser.c still has to be checked.
         files = {
             "p.c": SIGN_DEPENDENT,
             "test.c": '#include "picotest/picotest.h"\n#include "p.c"\nint main(void){return delta(1);}\n',
@@ -179,8 +179,8 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertNotIn("p.c", [e["path"] for e in result["not_checked"]])
 
     def test_one_refused_file_no_longer_stops_the_rest_of_the_project(self):
-        # cxxopts and argh bundle a test framework too large for the include check; the library
-        # itself must still be checked, and the refused part reported as not checked.
+        # cxxopts and argh bundle a test framework too big for the include check; the library itself still has
+        # to be checked, and the refused part reported as not checked.
         files = {
             "lib.c": "int broken = ;\n",
             "test/framework.h": "/* what??/ */\n#define CHECK(x) (x)\n",  # a real trigraph: still refused
@@ -202,7 +202,7 @@ class RealFindingsAreKept(unittest.TestCase):
             result = analyze(files)
         self.assertEqual([f["line"] for f in findings_at(result, "src/broken.c")], [1], "its own code is read")
         over = sorted(e["path"] for e in result["not_checked"] if e["cause"] == "over-the-limit")
-        # Four files of its own and one of the others fit; the product comes before tests and examples.
+        # four of its own files and one of the others fit; the product comes before tests and examples.
         self.assertEqual(over, ["tests/t0.c", "tests/t1.c", "tests/t2.c"])
         self.assertEqual(findings_at(result, "tests/t0.c"), [])
         self.assertTrue(any("8 source files; 5 were read here" in line for line in result["limitations"]))
@@ -224,8 +224,9 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertIn(refused, " ".join(found["limitations"]))
 
     def test_a_project_only_partly_read_is_not_said_to_be_compiled_for_the_target(self):
-        """Only a Linux computer makes the RISC-V object files this claim rests on, so that one step is stood
-        in for: each file that passes the syntax check is given an object file of the right kind."""
+        """only a Linux computer makes the RISC-V object files this claim rests on, so that one step is stood in
+        for: each file that passes the syntax check gets an object file of the right kind.
+        """
         import struct
         import sys
         from types import SimpleNamespace
@@ -257,7 +258,7 @@ class RealFindingsAreKept(unittest.TestCase):
             result = analyze(files)
         self.assertEqual([e for e in result["not_checked"] if e["cause"] == "over-the-limit"], [])
         self.assertFalse(any("source files;" in line for line in result["limitations"]))
-        # In the order they were uploaded, tests first here: nothing is reordered when nothing is left out.
+        # in upload order, tests first here: nothing's reordered when nothing's left out.
         names = [s["name"].split(": ", 1)[1] for s in result["stages"] if s["name"].startswith("Syntax inspection")]
         self.assertEqual(names[:3], ["tests/t.c", "src/a.c", "b.c"])
 
@@ -268,8 +269,8 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertEqual([f["line"] for f in findings_at(result, "main.c")], [3])
 
     def test_a_file_that_runs_out_of_time_does_not_stop_the_files_after_it(self):
-        # One file over the time or output limit used to end the whole analysis (libhydrogen on
-        # Windows: 25 KB of -H lines against a 16 KB limit). Now only that file goes unchecked.
+        # one file over the time or output limit used to end the whole analysis (libhydrogen on Windows: 25 KB
+        # of -H lines against a 16 KB limit). now only that file goes unchecked.
         real = local_analysis.capture
 
         def slow_on_a(argv, **options):
@@ -283,8 +284,8 @@ class RealFindingsAreKept(unittest.TestCase):
         self.assertEqual([(e["path"], e["cause"]) for e in result["not_checked"]], [("a.c", "compiler-limit")])
 
     def test_a_file_that_includes_itself_by_a_project_name_is_still_a_finding(self):
-        # Only a system header's name is excused: on the real machine <windows.h> is found first.
-        # A project-only name behaves the same there, so it stays a finding.
+        # only a system header's name is excused: on the real machine <windows.h> is found first. a
+        # project-only name acts the same there, so it stays a finding.
         files = {"a.c": '#include "impl/mine.h"\nint a(void){return 0;}\n', "impl/mine.h": "#include <mine.h>\n"}
         result = analyze(files, "windows-x64")
         self.assertTrue(findings_at(result, "impl/mine.h"), result["not_checked"])
@@ -293,7 +294,7 @@ class RealFindingsAreKept(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class MissingHeadersAreNotFindings(unittest.TestCase):
-    """What this computer cannot check is said plainly, once, and is not called a problem."""
+    """what this computer can't check is said plainly, once, and not called a problem."""
 
     def test_a_missing_system_header_is_not_checked_here_on_every_target(self):
         for platform in TARGETS:
@@ -308,7 +309,7 @@ class MissingHeadersAreNotFindings(unittest.TestCase):
                 summary = result["limitations"][0]
                 self.assertTrue(summary.startswith("Not checked here: 1 of 1 files"), summary)
                 self.assertIn("not a problem found in the project", summary)
-                # The compiler's own words stay in the recorded output for anyone who looks.
+                # the compiler's own words stay in the recorded output for anyone who looks.
                 self.assertIn("file not found", result["stages"][0]["stderr"])
 
     def test_a_project_header_in_a_folder_is_found_rather_than_reported(self):
@@ -331,8 +332,8 @@ class MissingHeadersAreNotFindings(unittest.TestCase):
         self.assertIn("stdlib.h", [e.get("header") for e in result["not_checked"] if e["path"] == "main.c"])
 
     def test_a_system_header_found_only_as_a_project_file_is_not_a_finding(self):
-        # libhydrogen: impl/random/windows.h includes <windows.h>. With no Windows headers here
-        # clang falls back to the file's own folder and includes it again and again.
+        # libhydrogen: impl/random/windows.h includes <windows.h>. with no Windows headers here clang falls
+        # back to the file's own folder and includes it again and again.
         files = {
             "a.c": '#include "impl/windows.h"\nint a(void){return 0;}\n',
             "impl/windows.h": "#include <windows.h>\n",
@@ -377,7 +378,7 @@ class MissingHeadersAreNotFindings(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class TheIncludeCheckStillHolds(unittest.TestCase):
-    """Checking each file on its own, and reading spliced lines, must not open a way out."""
+    """checking each file on its own, and reading spliced lines, mustn't open a way out."""
 
     @classmethod
     def setUpClass(cls):
@@ -425,7 +426,7 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
         self.assertEqual([e["path"] for e in result["not_checked"]], ["main.c"])
 
     def test_a_header_named_in_a_different_capitalisation_counts_as_reachable(self):
-        # This computer's disk ignores capitals, so "SUB/A.H" opens sub/a.h.
+        # this computer's disk ignores capitals, so "SUB/A.H" opens sub/a.h.
         files = {"main.c": '#include "SUB/A.H"\nint main(void){return 0;}\n', "sub/a.h": '#include "%s"\n' % self.bait}
         result = self.assertRefusedBeforeTheCompiler(files)
         self.assertEqual(result["stages"], [])
@@ -434,7 +435,7 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
         )
 
     def test_the_compiler_may_only_enter_files_the_check_read(self):
-        """If the reachable set were ever too small, the -H list catches it and nothing is kept."""
+        """if the reachable set were ever too small, the -H list catches it and nothing's kept."""
         files = {"main.c": '#include "a.h"\nint broken = ;\n', "a.h": "int a;\n"}
         narrow = lambda units, joined: {unit: {unit} for unit in units}
         with patch.object(local_analysis, "_reachable", narrow):
@@ -443,10 +444,10 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
         self.assertTrue([n for n in result["limitations"] if "include check had not read" in n], result["limitations"])
 
     def test_the_word_rules_still_see_the_whole_project_when_switched_off(self):
-        """With includes_safe switched off, the -H check alone still stops an outside file.
+        """with includes_safe off, the -H check alone still stops an outside file.
 
-        The compiler is also not told that only the project's folders exist (only_these_folders): told that,
-        it never opens the file, and this check would have nothing to stop.
+        the compiler also isn't told only the project's folders exist (only_these_folders): told that, it
+        never opens the file, and this check would have nothing to stop.
         """
         source = '#include "%s"\nint main(void){return 0;}\n' % self.bait
         with (
@@ -459,7 +460,7 @@ class TheIncludeCheckStillHolds(unittest.TestCase):
 
 
 class SplicesAreJoinedAsClangJoinsThem(unittest.TestCase):
-    """The joined copy the include check reads must match clang's own rule exactly."""
+    """the joined copy the include check reads has to match clang's own rule exactly."""
 
     def joined(self, text):
         return local_analysis._as_the_compiler_reads_them({"a.c": text.encode()})["a.c"].decode()
@@ -470,9 +471,9 @@ class SplicesAreJoinedAsClangJoinsThem(unittest.TestCase):
                 self.assertEqual(self.joined("ab" + ending + "cd"), "abcd")
 
     def test_what_clang_does_not_join_is_left_for_the_check_to_refuse(self):
-        # A no-break space between the backslash and the line end is not a splice to clang.
+        # a no-break space between the backslash and the line end isn't a splice to clang.
         self.assertIn("\\", self.joined("ab\\ \ncd"))
-        # Two backslashes: only the last one joins, and the one left over is still refused.
+        # two backslashes: only the last one joins, and the leftover one is still refused.
         self.assertEqual(self.joined("ab\\\\\n\ncd"), "ab\\\ncd")
         with self.assertRaises(ValueError):
             local_analysis.includes_safe({"a.c": self.joined("ab\\\\\n\ncd").encode()})
@@ -484,7 +485,7 @@ class SplicesAreJoinedAsClangJoinsThem(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class SavedAnalysesReadAsBefore(unittest.TestCase):
-    """A new analysis only adds to the old shape; every reader of a saved one still finds its fields."""
+    """a new analysis only adds to the old shape; every reader of a saved one still finds its fields."""
 
     OLD_KEYS = {"profile", "target", "code_executed", "target_compiled", "stages", "findings", "limitations"}
 
@@ -495,11 +496,11 @@ class SavedAnalysesReadAsBefore(unittest.TestCase):
         for finding in result["findings"]:
             self.assertTrue({"id", "path", "line", "severity", "message"} <= set(finding))
             self.assertTrue(finding["id"].startswith("local-"))
-        # The last limitation, which reports and model requests already rely on, is unchanged.
+        # the last limitation, which reports and model requests already rely on, hasn't changed.
         self.assertTrue(result["limitations"][-1].startswith("Local syntax inspection uses no target SDK"))
 
     def test_an_old_finding_id_is_computed_the_same_way(self):
-        """A saved run's finding ids are hashes of the compiler line; the same error gets the same id."""
+        """a saved run's finding ids are hashes of the compiler line; the same error gets the same id."""
         result = analyze({"main.c": "int broken = ;\n"})
         line = [l for l in result["stages"][0]["stderr"].splitlines() if ": error:" in l][0]
         self.assertEqual(result["findings"][0]["id"], "local-" + local_analysis.sha256(line.encode())[:12])

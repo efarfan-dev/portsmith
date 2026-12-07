@@ -1,4 +1,4 @@
-/* Shows the saved file tree and source contents in Workbench. */
+/* the saved file tree and source contents. */
 import { sourceURL, text } from "../shared/api-client.js";
 import { el } from "../shared/ui.js";
 import { icon } from "../shared/icons.js";
@@ -12,8 +12,8 @@ function control(label, className, glyph) {
   return node;
 }
 
-// Folder labels are relative to the shared project directory. Searches and
-// accessible names always use the complete, revision-bound path.
+// folder labels are relative to the shared project folder. searches and accessible names always use
+// the full revision-bound path.
 function groupFiles(paths) {
   const folders = new Map();
   for (const path of paths) {

@@ -1,4 +1,4 @@
-"""Bounded syntax-only diagnostics. Never run submitted code or build scripts."""
+"""syntax-only messages, bounded. never runs uploaded code or build scripts."""
 
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
@@ -23,41 +23,34 @@ from mission_control_next.storage.identities import identity, sha256
 from mission_control_next.ai.shared.process_io import capture, compiler_environment, compiler_switches
 
 
-# How much source the local analysis takes on. Each translation unit is compiled a few times
-# with a time limit apiece, so the number of units is what bounds the wait. A project beyond
-# these is still checked on the build machines; it only goes without the local findings.
-# The first two are the largest project the build helper takes (github/wire.py). At that size, made-up
-# code took 13 seconds on one Mac, against 11 at the earlier limit (2000 files, 4 MiB).
+# how much source we take on here. each unit compiles a few times with a time limit apiece, so the
+# unit count bounds the wait. a bigger project is still checked on the build machines, just without
+# the local findings. the first two match the biggest project the helper takes (wire.py).
 LOCAL_FILES = 4000
 LOCAL_BYTES = 16 * 1048576
 LOCAL_UNITS = 64
 
 
-# ---- Line splices -----------------------------------------------------------------------------
-# Almost every C library continues long macros onto the next line with a backslash. The include
-# check (includes_safe) refuses any file with such a "line splice", because a splice can hide an
-# #include from a check that reads line by line. That refused 17 of 19 real libraries we tried.
-# Instead the check is now shown each file the way the compiler itself sees it after joining
-# spliced lines (translation phase 2), so a hidden #include becomes an ordinary one and is judged
-# as such. The pattern is clang's own rule, no wider and no narrower: a backslash, then only
-# spaces, tabs, form feeds or vertical tabs, then one line break (\r\n, \n\r, \n or \r). Anything
-# that only looks like a splice (other white space before the line break, or a trigraph) is left
-# in place, and includes_safe still refuses it as before. The compiler is given the files as
-# uploaded; this joined copy is only what the check reads.
+# ---- line splices -----------------------------------------------------------------------------
+# almost every C library continues long macros with a backslash. includes_safe refuses any file with
+# a splice, since one can hide an #include from a line-by-line check (that refused 17 of 19 libraries).
+# so the check reads each file the way the compiler sees it after joining spliced lines (phase 2):
+# a hidden #include becomes an ordinary one. same rule as Clang, no wider, no narrower: backslash,
+# then only spaces, tabs, form feeds or vertical tabs, then one line break (\r\n, \n\r, \n or \r).
+# anything that just looks like a splice stays, and includes_safe still refuses it. the compiler
+# gets the files as uploaded; this joined copy is only for the check.
 _SPLICE = re.compile(r"\\[ \t\f\v]*(?:\r\n|\n\r|\n|\r)")
-# The include check reads the text line by line with Python's splitlines, which also ends a line at
-# a form feed, a vertical tab and a few other characters. Clang ends a line only at \r or \n, and
-# treats a form feed or vertical tab as a space, so "#<form feed>include" is a directive to clang
-# that the check did not see. Those characters become plain spaces in the copy the check reads, so
-# its lines are clang's lines. (Found on 2026-11-28: such an include reached the compiler, and only
-# the -H check below stopped it.)
+# the include check splits lines with Python's splitlines, which also breaks at form feed, vertical
+# tab and a few more. Clang breaks only at \r or \n and reads form feed and vertical tab as spaces,
+# so "#<form feed>include" was a directive the check missed (only -H below stopped it). those chars
+# become plain spaces in the check's copy, so its lines are Clang's lines.
 _NOT_A_LINE_END_TO_CLANG = re.compile("[\f\v\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
 def _as_the_compiler_reads_them(files):
-    """The files as the include check should read them: spliced lines joined and line ends as clang's.
+    """the files as the include check should read them: splices joined, line ends as Clang's.
 
-    Undecodable files are left as they are; includes_safe reads them the same way and refuses them.
+    undecodable files stay as they are; includes_safe reads them the same way and refuses them.
     """
     joined = {}
     for name, raw in files.items():
@@ -70,24 +63,22 @@ def _as_the_compiler_reads_them(files):
     return joined
 
 
-# ---- Which project files can a translation unit open? ------------------------------------------
-# The include check refuses a whole project when any one file in it is refused: one bundled test
-# framework larger than its token limit, or one "???" in a comment, used to stop every file of the
-# library from being checked. Now each translation unit is checked on its own, and only when every
-# project file it could possibly open has passed the same include check.
+# ---- which project files can a unit open? ------------------------------------------
+# one refused file used to stop the whole project (a bundled test framework over the token limit,
+# a "???" in a comment). now each unit is checked on its own, and only when every project file it
+# could possibly open passed the same check.
 #
-# "Could possibly open" is worked out generously, never narrowly. Whatever spelling an #include
-# uses, the file it names ends in that file's own name, so every project file whose name appears
-# anywhere in a file's text (comments and strings too, in any capitalisation, since this computer's
-# disk ignores capitals) counts as reachable from it, and so on from those files. That can only
-# over-count. As a check on this reasoning, the compiler's own list of files it entered (-H) must
-# fall inside the set; if it ever does not, everything from that run is thrown away unread.
+# "could possibly open" is generous, never narrow: whatever an #include spells, the file it names
+# ends in that file's own name, so every project file whose name shows up anywhere in a file's text
+# (comments and strings too, any case, since this disk ignores case) counts as reachable, and so on.
+# can only over-count. as a check on that, the compiler's own list of entered files (-H) must fall
+# inside the set; if it ever doesn't, everything from that run is thrown away unread.
 def _fold(path):
     return unicodedata.normalize("NFD", path).casefold()
 
 
 def _reachable(units, joined):
-    """{unit: set of project paths (folded) the compiler could open for it, the unit included}."""
+    """{unit: folded project paths the compiler could open for it, unit included}."""
     by_name = {}
     for name in joined:
         by_name.setdefault(_fold(posixpath.basename(name)), set()).add(name)
@@ -116,19 +107,18 @@ def _reachable(units, joined):
 
 
 def _refusals(joined, reach, told=False):
-    """{project file: why the include check refused it} for every file some unit can reach.
+    """{project file: why the include check refused it} for every file a unit can reach.
 
-    `told` says this computer's Clang keeps to a list of folders (only_these_folders). Only then is a name
-    written after #include let through, when every #define in the project shows it can be nothing but one of
-    the project's own files (translation_tokens.project_macros). That reading of the project's text can miss
-    a #define that Clang sees. With the list, a miss cannot reach a file outside the project; without it,
-    the name is refused as it always was.
+    `told` = this computer's Clang keeps to a list of folders (only_these_folders). only then is a
+    name after #include let through, when every #define in the project shows it can only be one of the
+    project's own files (translation_tokens.project_macros). our reading can miss a #define Clang sees;
+    with the list a miss can't reach outside, without it the name is refused as always.
     """
     refused = {}
     macros = project_macros(joined) if told else None
     for name in sorted(set().union(*reach.values()) if reach else ()):
-        # A file whose #include climbs out of its folder ("../x.h") is checked against the files it
-        # may name; they are present here as empty stand-ins, which pass the check on their own.
+        # a file whose #include climbs out ("../x.h") is checked against the files it may name; they're here
+        # as empty stand-ins, which pass on their own.
         text = joined[name].decode("utf-8", "replace")
         company = (
             {other: b"" for other in joined if other != name and posixpath.basename(other) in text}
@@ -142,15 +132,13 @@ def _refusals(joined, reach, told=False):
     return refused
 
 
-# ---- Project folders the build would search ---------------------------------------------------
-# A library usually keeps its public headers in a folder such as include/ and its build adds that
-# folder to the search path: "#include <termcolor/termcolor.hpp>" only works with -I include. The
-# analysis has no build script to read, so an include that names a project file it cannot find
-# from the including file's folder or the project root is looked up: when exactly one project
-# folder would satisfy it, that folder is searched too. Several candidates are left alone (we would
-# be guessing), a system header's name (<stdint.h>) is never redirected to a project file, and a
-# folder that holds a file named like a system header (libhydrogen ships its own stdlib.h for
-# WebAssembly) is never added, because every file would then read that stand-in instead.
+# ---- project folders the build would search ---------------------------------------------------
+# a library usually keeps public headers in include/ and its build adds that folder:
+# "#include <termcolor/termcolor.hpp>" only works with -I include. we have no build script, so an
+# include naming a project file we can't find from the including folder or the root is looked up:
+# exactly one folder fits -> search it too. several -> left alone (we'd be guessing). a system
+# header name (<stdint.h>) is never pointed at a project file, and a folder holding a file named
+# like a system header (libhydrogen's own stdlib.h) is never added, or every file would read it.
 LOCAL_FOLDERS = 16
 _DIRECTIVE = re.compile(r'^[ \t\f\v]*#[ \t\f\v]*include[ \t\f\v]*([<"])([^>"\r\n]+)[>"]', re.M)
 
@@ -158,8 +146,8 @@ _DIRECTIVE = re.compile(r'^[ \t\f\v]*#[ \t\f\v]*include[ \t\f\v]*([<"])([^>"\r\n
 def _include_folders(joined):
     names = set(joined)
     found = set()
-    # {the end of a project file's path: the folders it is in}. Looking through every name for every
-    # include took over a minute for 4000 files and 16 MiB.
+    # {end of a project path: folders it's in}. scanning every name for every include took over a
+    # minute for 4000 files and 16 MiB.
     folders_with = {}
     for n in names:
         for slash in re.finditer("/", n):
@@ -202,10 +190,10 @@ def _included_by(joined, folders):
     return found
 
 
-# ---- Missing headers --------------------------------------------------------------------------
-# This computer has no system headers for the target machine (the syntax check is run with
-# -nostdinc for every target), so "'stdio.h' file not found" says nothing about the project. Such
-# a file is reported as not checked here, with the header that stopped it, never as a finding.
+# ---- missing headers --------------------------------------------------------------------------
+# this computer has no system headers for the target (the syntax check runs with -nostdinc for
+# every target), so "'stdio.h' file not found" says nothing about the project. such a file is
+# reported as not checked here, with the header that stopped it, never as a finding.
 _SYSTEM_HEADERS = frozenset(
     """assert.h complex.h ctype.h errno.h fenv.h float.h inttypes.h iso646.h limits.h locale.h math.h
     setjmp.h signal.h stdalign.h stdarg.h stdatomic.h stdbit.h stdbool.h stdckdint.h stddef.h stdint.h
@@ -250,7 +238,7 @@ def _is_system_header(header):
 
 
 def _missing(header, names, target):
-    """(cause, plain reason) for a header the compiler could not find."""
+    """(cause, plain reason) for a header the compiler couldn't find."""
     platform = platform_id(target)
     if _is_system_header(header):
         return (
@@ -270,14 +258,14 @@ def _missing(header, names, target):
 
 
 def _header_not_here(match, files):
-    """The header a compiler message says this computer lacks, or None when the message is a finding.
+    """the header a compiler message says this computer lacks, or None when the message is a finding.
 
-    Two messages count. "'stdio.h' file not found" (fatal) for a header that is not in the upload.
-    And, for Windows targets, "'windows.h' file not found with <angled> include; use \"quotes\"
-    instead" for a system header's name: with no Windows headers here, clang falls back to the
-    including file's own folder, finds a project file of that name (libhydrogen has
-    impl/random/windows.h, which includes <windows.h>) and includes it again and again. On the real
-    machine the system's header is found first. Any other name keeps the message a finding.
+    two messages count: "'stdio.h' file not found" (fatal) for a header not in the upload, and on
+    Windows targets "'windows.h' file not found with <angled> include; use \"quotes\" instead" for a
+    system header name: with no Windows headers here, Clang falls back to the including file's folder,
+    finds a project file of that name (libhydrogen's impl/random/windows.h, which includes <windows.h>)
+    and includes it again and again. the real machine finds the system header first. any other name
+    keeps the message a finding.
     """
     if not match:
         return None
@@ -291,11 +279,11 @@ def _header_not_here(match, files):
 
 
 def _named_from_the_project(text, root, separator=os.sep):
-    """Text with the temporary folder written as {source}, and project paths after it with forward slashes.
+    """text with the temp folder written as {source}, and project paths after it with forward slashes.
 
-    Messages are read by looking for "{source}/". Windows writes those paths with backslashes, so
-    there every message was passed over: a file Clang could not read was not reported, and a real
-    error in one was not either. A path ends at the colon before its line number.
+    messages are read by looking for "{source}/". Windows writes those paths with backslashes, so
+    there every message got skipped: unreadable files weren't reported, and neither were real errors.
+    a path ends at the colon before its line number.
     """
     if separator != "\\":
         return text.replace(str(root), "{source}")
@@ -307,15 +295,15 @@ def _named_from_the_project(text, root, separator=os.sep):
 
 
 def _search(root, folders):
-    """The -I arguments for the extra project folders."""
+    """-I arguments for the extra project folders."""
     return [part for folder in folders for part in ("-I", str(root / folder))]
 
 
 def _checked(reachable, name):
-    """The folded project paths a compile of `name` may open, or None when no limit applies.
+    """folded project paths a compile of `name` may open, or None when no limit applies.
 
-    The char-signedness probe ("x.c.probe.c") is written by us and includes its unit, so it may
-    open what the unit may, and itself.
+    the char-sign probe ("x.c.probe.c") is ours and includes its unit, so it may open what the unit
+    may, plus itself.
     """
     if reachable is None:
         return None
@@ -326,15 +314,14 @@ def _checked(reachable, name):
 
 
 def _opened_only_project_files(stderr, root, allowed, reachable=None):
-    """Second line of defence behind includes_safe: ask the compiler which files it opened.
+    """second line of defense behind includes_safe: ask the compiler which files it opened.
 
-    With -H the compiler prints one ". path" line for every file it enters, before any message
-    about that file. If one of them is outside the uploaded project (or the compiler's own
-    headers), everything this run printed is thrown away unread: nothing from the outside file
-    is stored, shown or sent anywhere. Returns the messages with the -H lines removed.
+    with -H the compiler prints a ". path" line for every file it enters, before any message about it.
+    if one is outside the project (or the compiler's own headers), everything this run printed is thrown
+    away unread: nothing from the outside file is stored, shown or sent. returns the messages minus -H lines.
 
-    With `reachable` (folded project paths), a project file outside that set is treated the same
-    way: it was not read by the include check, so nothing from the run is kept.
+    with `reachable` (folded project paths), a project file outside that set is treated the same way:
+    the include check didn't read it, so nothing from the run is kept.
     """
     kept = []
     for line in stderr.decode("utf-8", "replace").splitlines(keepends=True):
@@ -365,21 +352,19 @@ def _opened_only_project_files(stderr, root, allowed, reachable=None):
     return "".join(kept).encode()
 
 
-# ---- Does this code depend on whether plain "char" is signed? --------------------------------
-# Plain char is signed on x86 (and on Apple and Windows ARM) but unsigned on ARM and RISC-V Linux.
-# Code that reads a char as a number can therefore give a different answer after a move, which
-# is one of the commonest porting defects and one a compiler never reports. Each file is compiled
-# twice, once with -fsigned-char and once with -funsigned-char, down to the compiler's own
-# intermediate form, and the two results are compared function by function. Nothing is linked or
-# run. A function whose two compilations differ is one whose behaviour can depend on the platform,
-# and the debug records say on which lines.
+# ---- does this code depend on whether plain "char" is signed? --------------------------------
+# plain char is signed on x86 (and Apple and Windows ARM) but unsigned on ARM and RISC-V Linux, so
+# code that reads a char as a number can answer differently after a move. one of the commonest
+# porting bugs, and no compiler reports it. each file is compiled twice, -fsigned-char and
+# -funsigned-char, down to IR, and compared function by function. nothing linked or run. a function
+# whose two compiles differ can depend on the platform, and the debug records say which lines.
 UNSIGNED_CHAR_TARGETS = {("linux", "arm64"), ("linux", "riscv64")}
 _NOISE = re.compile(r",? ![A-Za-z_.]+ !\d+|#\d+\b|\b(?:signext|zeroext|noundef) ")
 _DEBUG_RECORD = re.compile(r"\s*(?:#dbg_|(?:tail )?call void @llvm\.dbg\.)")
 _METADATA = re.compile(r"!\d+")
 _WIDENED = re.compile(r"\s*(%[\w.]+) = (?:sext|zext)(?: nneg)? i8 (%[\w.]+) to (i(?:16|32|64))")
-# Library routines that take a character as an int and convert it straight back to a char, so the
-# sign it was widened with cannot reach a result. {routine: which argument that is, counted from 0}
+# library routines that take a char as an int and turn it straight back into a char, so the sign it
+# was widened with can't reach a result. {routine: which argument, from 0}
 _CONVERTS_BACK = {
     "strchr": 1,
     "strrchr": 1,
@@ -397,22 +382,21 @@ _CONVERTS_BACK = {
 
 
 def _kept(body):
-    """A function's lines without its debug records, which carry no behaviour."""
+    """a function's lines minus debug records, which carry no behavior."""
     return [line for line in body if not _DEBUG_RECORD.match(line)]
 
 
 def _code(body):
-    """A function's lines as they are compared: no debug records, and nothing that differs only on paper.
+    """a function's lines as compared: no debug records, nothing that differs only on paper.
 
-    The numbering of debug records shifts between the two compilations whenever the debug
-    description of `char` does, so a function whose code is identical used to be reported. On a
-    real library (tinyxml2) eight of ten reports were of that kind.
+    debug record numbering shifts between the two compiles whenever `char`'s debug description does,
+    so identical code used to get reported (eight of ten reports on tinyxml2).
     """
     return [_METADATA.sub("!", _NOISE.sub("", line)) for line in _kept(body)]
 
 
 def _arguments(text):
-    """A call's arguments, split at the commas that are not inside brackets."""
+    """a call's arguments, split at commas not inside brackets."""
     parts, depth, start = [], 0, 0
     for index, character in enumerate(text):
         depth += (character in "([{<") - (character in ")]}>")
@@ -423,12 +407,12 @@ def _arguments(text):
 
 
 def _same_either_way(text, name, widened, defined):
-    """True when this one use of a widened char gives the same result whichever way it was widened."""
+    """true when this one use of a widened char gives the same result either way."""
     compared = re.fullmatch(r"%[\w.]+ = icmp (?:eq|ne) i\d+ (\S+), (\S+)", text)
     if compared:
         other = compared[2] if compared[1] == name else compared[1]
-        # Equal to an ASCII constant, or to another char widened the same way: the sign cannot matter.
-        # (A constant of 128 or more, or a negative one such as EOF, is where the two ways disagree.)
+        # equal to an ASCII constant, or to another char widened the same way: the sign can't matter.
+        # (a constant of 128+, or a negative one like EOF, is where the two ways disagree.)
         return (other.isdigit() and int(other) <= 127) or other in widened
     if re.fullmatch(r"%[\w.]+ = trunc(?: nuw| nsw)* i\d+ " + re.escape(name) + r" to i8", text):
         return True
@@ -446,13 +430,13 @@ def _same_either_way(text, name, widened, defined):
 
 
 def _sign_cannot_reach_a_result(signed, unsigned, defined):
-    """True when two compilations of a function differ only in how a char is widened to an int,
-    and every use of the widened value gives the same result either way.
+    """true when two compiles of a function differ only in how a char is widened to int, and every use
+    of the widened value gives the same result either way.
 
-    The uses that do: equality with an ASCII constant, narrowing back to a char, keeping the low
-    byte, and handing it to a C library routine that converts it back (`strchr`, `fputc` and the
-    like), provided the project does not define that routine itself. Anything else (an ordered
-    comparison, arithmetic, an array index, `tolower`, a call into the project) keeps the report.
+    uses that do: equality with an ASCII constant, narrowing back to char, keeping the low byte, and
+    handing it to a C library routine that converts it back (`strchr`, `fputc`...) unless the project
+    defines that routine itself. anything else (ordered compare, arithmetic, array index, `tolower`, a
+    call into the project) keeps the report.
     """
     one, other = _code(signed), _code(unsigned)
     if len(one) != len(other):
@@ -475,11 +459,10 @@ def _sign_cannot_reach_a_result(signed, unsigned, defined):
     return bool(widened)
 
 
-# Following a widened char further than its first use. Last night's rule stops at the first use it
-# does not know. On the trial libraries seven more reports were functions where the difference
-# plainly dies: zlib's `update_keys` keeps only the low byte, picohttpparser's `decode_hex` gives
-# the same answer for every byte, blast's table holds only small numbers, and `h2b` reads the char
-# as a number only after checking it is a digit.
+# following a widened char past its first use. the older rule stopped at the first use it didn't
+# know; on the trial libraries seven more reports were functions where the difference plainly dies
+# (zlib's `update_keys` keeps the low byte, picohttpparser's `decode_hex` gives the same answer for
+# every byte, blast's table holds small numbers, `h2b` only reads a char as a number after a digit check).
 _BINARY = re.compile(
     r"(%[\w.]+) = (add|sub|mul|and|or|xor|shl|lshr|ashr)(?: nuw| nsw| exact| disjoint)* i(\d+) (\S+), (\S+)"
 )
@@ -491,8 +474,8 @@ _INCOMING = re.compile(r"\[ (\S+), %([\w.$-]+) \]")
 _LABEL = re.compile(r"([\w.$-]+):(?:\s*; preds = (.*))?")
 _VALUE = re.compile(r"%[\w.]+")
 _CALLED = re.compile(r"\b(?:call|invoke)\b[^@]*?(\S+) @([\w.$]+)\((.*)\)")
-_FOLLOWED = 3  # how many of the project's own functions deep a char is followed
-_STEPS = 4096  # how many lines of one function are worked through for one value before giving up
+_FOLLOWED = 3  # how many project functions deep a char is followed
+_STEPS = 4096  # lines of one function worked through for one value before giving up
 
 
 def _ones(width):
@@ -500,7 +483,7 @@ def _ones(width):
 
 
 def _number(text, width):
-    """A whole number written in the compiler's text, as `width` bits, or None when it is not one."""
+    """a whole number in the compiler's text, as `width` bits, or None."""
     if text in ("true", "false"):
         return int(text == "true")
     return int(text) & _ones(width) if re.fullmatch(r"-?\d+", text) else None
@@ -511,7 +494,7 @@ def _as_signed(value, width):
 
 
 def _applied(operation, width, left, right):
-    """What the operation gives for two known numbers of `width` bits, or None when it has no defined answer."""
+    """what the operation gives for two known `width`-bit numbers, or None when undefined."""
     if operation in ("shl", "lshr", "ashr"):
         if right >= width:
             return None
@@ -528,7 +511,7 @@ def _applied(operation, width, left, right):
 
 
 def _compared(predicate, width, left, right):
-    """1 when the comparison holds for two known numbers of `width` bits, else 0."""
+    """1 when the comparison holds for two known `width`-bit numbers, else 0."""
     if predicate[0] == "s":
         left, right = _as_signed(left, width), _as_signed(right, width)
     return int(
@@ -550,13 +533,14 @@ def _cast(kind, width, to, value):
 
 
 def _upward(bits, width):
-    """Every bit from the lowest one set upward: where a sum or a product can differ when its parts differ there."""
+    """every bit from the lowest set one up: where a sum or product can differ when its parts differ there."""
     return _ones(width) & ~((bits & -bits) - 1) if bits else 0
 
 
 def _layout(lines):
-    """For a function's lines: the block each line is in, each block's predecessors, each block's last line,
-    and the line that defines each value. The first block has no label and is filed under None."""
+    """for a function's lines: each line's block, each block's predecessors, each block's last line, and
+    the line defining each value. the first block has no label, filed under None.
+    """
     block_of, before, last, defined, here = [], {}, {}, {}, None
     for line in lines:
         text = line.strip()
@@ -573,10 +557,10 @@ def _layout(lines):
 
 
 def _only_ascii_passes(test, source, wanted, defined):
-    """True when this test on the char itself comes out as `wanted` only for an ASCII value.
+    """true when this test on the char comes out `wanted` only for an ASCII value.
 
-    `if (c >= '0' && c <= '9') n = n * 16 + c - '0';` reads the char as a number, but only when it is
-    a digit, and a digit is the same number either way. The test is tried on all 256 values.
+    `if (c >= '0' && c <= '9') n = n * 16 + c - '0';` reads the char as a number, but only for a digit,
+    and a digit is the same number either way. tried on all 256 values.
     """
     found = _COMPARE.fullmatch(defined.get(test, ""))
     if not found or found[3] != "8":
@@ -593,7 +577,7 @@ def _only_ascii_passes(test, source, wanted, defined):
 
 
 def _only_ascii_gets_here(label, source, before, last, defined):
-    """True when this block is entered only through a branch on a test that only an ASCII value passes."""
+    """true when this block is only entered through a branch on a test only ASCII passes."""
     if label is None or len(before.get(label, [])) != 1:
         return False
     came_from = before[label][0]
@@ -605,10 +589,10 @@ def _only_ascii_gets_here(label, source, before, last, defined):
 
 
 def _works_out_to(lines, parameter, value):
-    """What a function of one number returns for this value, worked out from its lines and never run.
+    """what a one-number function returns for this value, worked out from its lines, never run.
 
-    Only whole-number arithmetic, comparisons and branches are understood. Anything else (memory,
-    a call, a loop that does not end in time) gives None, and the caller then clears nothing.
+    only whole-number arithmetic, compares and branches. anything else (memory, a call, a loop that
+    doesn't end in time) -> None, and the caller clears nothing.
     """
     labels = {m[1]: index for index, line in enumerate(lines) for m in [_LABEL.fullmatch(line.strip())] if m}
     known = {parameter: value}
@@ -617,7 +601,7 @@ def _works_out_to(lines, parameter, value):
         return known[text] if text in known else _number(text, width)
 
     def enter(label, came_from):
-        """The first line after the block's opening choices, with those choices made, or None."""
+        """the first line after the block's opening choices, with those made, or None."""
         if label not in labels:
             return None
         index, chosen = labels[label] + 1, {}
@@ -697,8 +681,9 @@ def _works_out_to(lines, parameter, value):
 
 
 def _module(signed_text, unsigned_text):
-    """What following a char needs to know about the whole file: its functions both ways, the names of
-    each function's parameters, and its tables of constant small numbers."""
+    """what following a char needs from the whole file: its functions both ways, each function's
+    parameter names, and its constant tables of small numbers.
+    """
     parameters, tables = {}, {}
     for line in signed_text.splitlines():
         start = re.match(r'define (.*?)@("[^"]+"|[\w.$]+)\(', line)
@@ -729,7 +714,7 @@ def _module(signed_text, unsigned_text):
 
 
 def _from_a_table_of_small_numbers(source, defined, tables):
-    """True when the char is read from a constant table in which every entry is below 128."""
+    """true when the char is read from a constant table where every entry is below 128."""
     read = re.fullmatch(r"%[\w.]+ = load i8, ptr (%[\w.]+)(?:, align \d+)?", defined.get(source, ""))
     place = read and re.fullmatch(
         r"%[\w.]+ = getelementptr inbounds(?: nuw)? \[\d+ x i8\], ptr @([\w.$]+), i64 0, i64 \S+",
@@ -739,24 +724,24 @@ def _from_a_table_of_small_numbers(source, defined, tables):
 
 
 _Differs = namedtuple("_Differs", "bits numbers width origin chars")
-# bits: the bits that can differ between the two compilations. numbers: for a value worked out from
-# one char and constants alone, its number each way for every byte from 128 to 255, else None.
-# origin: the char those numbers are worked out from. chars: every widened char the difference comes from.
+# bits: bits that can differ between the two compiles. numbers: for a value made from one char and
+# constants alone, its number each way for every byte 128-255, else None. origin: the char those
+# numbers come from. chars: every widened char the difference comes from.
 _SAME = _Differs(0, None, 0, None, frozenset())
 
 
 def _part(state, text, width):
-    """An operand: how it differs between the two compilations, and its plain number when it is a constant."""
+    """an operand: how it differs between the compiles, and its plain number if it's a constant."""
     return (state[text], None) if text in state else (_SAME, _number(text, width))
 
 
 def _each_way(operation, width, left, right):
-    """The numbers of an operation each way for every byte, or None when they cannot be worked out."""
+    """an operation's numbers each way for every byte, or None when they can't be worked out."""
     (one, plain), (other, number) = left, right
     if not (one.numbers or plain is not None) or not (other.numbers or number is not None):
         return None
     if one.numbers and other.numbers and one.origin != other.origin:
-        return None  # worked out from two different chars: their bytes are not the same byte
+        return None  # made from two different chars: their bytes aren't the same byte
     answers = [
         tuple(
             operation(
@@ -772,10 +757,10 @@ def _each_way(operation, width, left, right):
 
 
 def _bits_after(kind, width, one, other, plain, number):
-    """The bits of an operation's result that can differ, when its numbers cannot be worked out. None: not safe."""
+    """bits of an operation's result that can differ, when its numbers can't be worked out. None: not safe."""
     if kind in ("shl", "lshr", "ashr"):
         if other.bits:
-            return None  # the amount shifted by differs
+            return None  # the shift amount differs
         if kind == "shl":
             known = number is not None and number < width
             return (one.bits << number) & _ones(width) if known else _upward(one.bits, width)
@@ -798,8 +783,9 @@ _NOT_ARITHMETIC = object()
 
 
 def _carried_by_arithmetic(text, state, sources, defined):
-    """What a line of arithmetic, comparison or choosing passes on: a _Differs for its result,
-    ("returned", bits), None when it cannot be followed, or _NOT_ARITHMETIC when it is another kind of line."""
+    """what a line of arithmetic, compare or choice passes on: a _Differs for its result, ("returned",
+    bits), None when it can't be followed, or _NOT_ARITHMETIC for another kind of line.
+    """
     found = _BINARY.fullmatch(text)
     if found:
         kind, width = found[2], int(found[3])
@@ -837,11 +823,11 @@ def _carried_by_arithmetic(text, state, sources, defined):
     found = _SELECT.fullmatch(text)
     if found:
         if found[2] in state:
-            return None  # which value is chosen differs
+            return None  # which value gets chosen differs
         width, bits, chars = int(found[3]), 0, frozenset()
         for value, wanted in ((found[4], 1), (found[5], 0)):
             chosen = _part(state, value, width)[0]
-            # Chosen only when a test that only an ASCII character passes has passed: the same either way.
+            # chosen only after a test only ASCII passes: the same either way.
             safe = bool(sources and chosen.chars) and all(
                 char in sources and _only_ascii_passes(found[2], sources[char], wanted, defined)
                 for char in chosen.chars
@@ -862,8 +848,9 @@ def _carried_by_arithmetic(text, state, sources, defined):
 
 
 def _carried_into_a_call(text, result, state, module, depth):
-    """What a call passes on when it is handed a value that differs: _SAME, a _Differs for what it
-    hands back, or None when it cannot be followed."""
+    """what a call passes on when handed a differing value: _SAME, a _Differs for what it hands back,
+    or None when it can't be followed.
+    """
     body = text.split(" = ", 1)[1] if result else text
     found = _CALLED.search(body)
     if not found:
@@ -910,20 +897,20 @@ def _carried_into_a_call(text, result, state, module, depth):
 
 
 def _bits_that_reach_the_return(lines, start, module, depth=0, sources=None):
-    """Follow values that differ between the two compilations through a function's lines.
+    """follow values that differ between the two compiles through a function's lines.
 
-    `start` is {value: _Differs}. Returns the bits of the returned value that can differ (0 when
-    none can), or None when the difference reaches something this cannot show to be safe: memory,
-    a branch, an ordered comparison of unknown numbers, a call it cannot follow.
+    `start` is {value: _Differs}. returns the bits of the return value that can differ (0 if none), or
+    None when the difference reaches something we can't show safe: memory, a branch, an ordered compare
+    of unknown numbers, a call we can't follow.
 
-    Two ways of knowing are used. Where a value is worked out from one char and constants alone,
-    both numbers are worked out for every byte and compared (`c - '0' < 10` is false both ways).
-    Elsewhere only the bits that can differ are tracked (`(key ^ c) & 0xff` keeps none of them).
-    `sources` is given for the function first looked at only: {widened value: the char it widens}.
+    two ways of knowing: a value made from one char and constants alone gets both numbers worked out
+    for every byte and compared (`c - '0' < 10` is false both ways). elsewhere only the bits that can
+    differ are tracked (`(key ^ c) & 0xff` keeps none). `sources` is only for the first function looked
+    at: {widened value: the char it widens}.
     """
     block_of, before, last, defined = _layout(lines)
     state, returned = dict(start), 0
-    for _ in range(64):  # the bits only grow, so this settles; a loop in the code can need more than one pass
+    for _ in range(64):  # bits only grow, so this settles; a loop can need more than one pass
         was, had = dict(state), returned
         for index, line in enumerate(lines):
             text = line.strip()
@@ -939,7 +926,7 @@ def _bits_that_reach_the_return(lines, start, module, depth=0, sources=None):
                 name in sources and _only_ascii_gets_here(block_of[index], sources[name], before, last, defined)
                 for name in used
             ):
-                continue  # reached only after a test that only an ASCII character passes
+                continue  # only reached after a test only ASCII passes
             outcome = _carried_by_arithmetic(text, state, sources, defined)
             if outcome is _NOT_ARITHMETIC:
                 outcome = _carried_into_a_call(text, result, state, module, depth)
@@ -967,9 +954,10 @@ def _bits_that_reach_the_return(lines, start, module, depth=0, sources=None):
 
 
 def _difference_dies_out(signed, unsigned, module):
-    """True when two compilations of a function differ only in how a char is widened, and following the
-    widened value shows the difference never reaches memory, a branch, the return value or a call that
-    could use it. See `_bits_that_reach_the_return` for how it is followed."""
+    """true when two compiles differ only in how a char is widened, and following the widened value shows
+    the difference never reaches memory, a branch, the return or a call that could use it.
+    see `_bits_that_reach_the_return`.
+    """
     one, other = _code(signed), _code(unsigned)
     if len(one) != len(other):
         return False
@@ -994,8 +982,9 @@ def _difference_dies_out(signed, unsigned, module):
 
 
 def _called_and_shaped_differently(bodies, module, most=32):
-    """The project's own functions these bodies call, directly or through each other, that came out
-    differently in the two compilations. An empty list when there are none, or more than `most`."""
+    """project functions these bodies call, directly or via each other, that came out differently in the
+    two compiles. empty when none, or more than `most`.
+    """
     if module is None:
         return []
     found, waiting = [], [_code(body) for body in bodies]
@@ -1011,12 +1000,11 @@ def _called_and_shaped_differently(bodies, module, most=32):
 
 
 def _with_addresses_taken(both_ways, root, name, displays):
-    """The file compiled again both ways with the address of each named function taken.
+    """the file compiled again both ways with each named function's address taken.
 
-    A function only this file calls is shaped by the optimiser around how it is called: zlib's
-    `update_keys` came out as `(c ^ k) & 255` one way and `(k & 255) ^ c` the other, each right
-    only for its own caller. Taking the address stops that, so the function reads the same both
-    ways and can be followed. Compiled, never run.
+    a function only this file calls gets shaped by the optimizer around its call: zlib's `update_keys`
+    came out `(c ^ k) & 255` one way and `(k & 255) ^ c` the other, each right only for its caller.
+    taking the address stops that, so it reads the same both ways and can be followed. compiled, never run.
     """
     probe = root / (name + ".probe" + Path(name).suffix)
     text = ['#include "%s"' % Path(name).name]
@@ -1029,10 +1017,10 @@ def _with_addresses_taken(both_ways, root, name, displays):
 
 
 def _followed_to_the_end(unsettled, still, optimised, programs, differing, compile_again):
-    """Set aside the functions still unsettled whose difference dies when the widened char is followed.
+    """set aside unsettled functions whose difference dies when the widened char is followed.
 
-    They are removed from `unsettled`; the number removed is returned. Nothing is set aside when the
-    optimised compile failed: an unconfirmed finding stays a finding.
+    removed from `unsettled`; returns how many. nothing set aside if the optimized compile failed:
+    an unconfirmed finding stays a finding.
     """
     if len(optimised) != 2 or not any(function in still for function in unsettled):
         return 0
@@ -1041,7 +1029,7 @@ def _followed_to_the_end(unsettled, still, optimised, programs, differing, compi
         if _difference_dies_out(*still[function], module):
             count += 1
             del unsettled[function]
-    # What is left may call a function of the project's that the optimiser shaped differently each way.
+    # what's left may call a project function the optimizer shaped differently each way.
     shaped = _called_and_shaped_differently([still[f][0] for f in unsettled if f in still], module)
     displays = [programs[called][0] for called in shaped if called in programs]
     general = compile_again(displays) if displays and len(displays) == len(shaped) else []
@@ -1055,7 +1043,7 @@ def _followed_to_the_end(unsettled, still, optimised, programs, differing, compi
 
 
 def _say_what_was_set_aside(report, same_in_every_use, same_when_followed):
-    """Each is written only when it set something aside, so an analysis it did not touch reads as before."""
+    """each is only written when it set something aside, so an untouched analysis reads the same."""
     if same_in_every_use:
         report["same_in_every_use"] = same_in_every_use
         report["method"] += (
@@ -1074,10 +1062,10 @@ def _say_what_was_set_aside(report, same_in_every_use, same_when_followed):
 
 
 def _search_list(compiler):
-    """The folders this computer's compiler searches for its own headers, by the names it uses for them.
+    """the folders this computer's compiler searches for its own headers, by the names it uses.
 
-    A name can go through a link: on a Mac, "MacOSX.sdk" is a link to the SDK of one version. The compiler
-    looks a header up by the name here, so the list of folders it is told exist has to have this name too.
+    a name can go through a link: on a Mac "MacOSX.sdk" links to one version's SDK. the compiler looks
+    headers up by this name, so the folder list it's told about needs this name too.
     """
     try:
         _, _, text = capture(
@@ -1097,12 +1085,12 @@ def _search_list(compiler):
 
 
 def _system_include_roots(compiler):
-    """The folders this computer's compiler searches for its own headers, with every link followed."""
+    """the compiler's own header folders, every link followed."""
     return [path.resolve() for path in _search_list(compiler)]
 
 
 def _functions(ir):
-    """Split the compiler's intermediate text into {function: [its lines]}."""
+    """split the compiler's IR text into {function: [its lines]}."""
     found, current = {}, None
     for line in ir.splitlines():
         start = re.match(r'define .*?@("[^"]+"|[\w.$]+)\(', line)
@@ -1117,17 +1105,17 @@ def _functions(ir):
 
 
 def _one_integer_parameter(ir, function):
-    """True when the function takes exactly one argument and it is a whole number (char, int and the like)."""
+    """true when the function takes exactly one whole-number argument (char, int and so on)."""
     found = re.search(r'^define [^@]*@"?' + re.escape(function) + r'"?\(([^)]*)\)', ir, re.M)
     return bool(found) and re.fullmatch(r"i(8|16|32|64)\b[^,]*", found[1].strip()) is not None
 
 
 def _debug_records(ir):
     lines = {m[1]: int(m[2]) for m in re.finditer(r"^!(\d+) = !DILocation\(line: (\d+)", ir, re.M)}
-    # A file inside the folder the compiler ran in is recorded by its relative name plus that folder.
+    # a file inside the compiler's working folder is recorded by relative name plus that folder.
     files = {}
     for m in re.finditer(r'^!(\d+) = !DIFile\(filename: "([^"]*)", directory: "([^"]*)"', ir, re.M):
-        # Clang writes each backslash twice here. A name can be one that the uploaded file chose.
+        # Clang writes each backslash twice here. the name can be one the uploaded file chose.
         name, folder = (text.replace("\\\\", "\\") for text in (m[2], m[3]))
         files[m[1]] = "" if far(name, (folder,)) else str(Path(folder) / name)
     programs = {}
@@ -1140,9 +1128,9 @@ def _debug_records(ir):
 
 
 def _side_by_side(work, names):
-    """Run `work(name)` for every name, a few at a time, and return the results in the order given.
+    """run `work(name)` for every name, a few at a time; results in the order given.
 
-    Each piece of work starts its own compiler process, so they do not wait for each other.
+    each starts its own compiler process, so they don't wait on each other.
     """
     names = list(names)
     if len(names) < 2:
@@ -1152,13 +1140,12 @@ def _side_by_side(work, names):
 
 
 def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), reachable=None, only=None):
-    """Functions in the uploaded files whose behaviour depends on whether plain char is signed.
+    """functions in the uploaded files whose behavior depends on plain char's sign.
 
-    Each file is compiled twice, once each way, and the two results compared function by function.
-    Many functions differ only on paper: `c == '#'` reads a char as a number, but gives the same
-    answer either way. So a function that differs is compiled twice more with the optimiser on. The
-    optimiser removes differences that cannot affect the result; a function that then comes out
-    the same both ways is dropped. What remains depends on the sign for real.
+    each file compiles twice, once each way, compared function by function. many differ only on paper:
+    `c == '#'` reads a char as a number but answers the same either way. so a differing function is
+    compiled twice more with the optimizer on, which removes differences that can't affect the result;
+    one that then matches both ways is dropped. what's left really depends on the sign.
     """
     report = dict(
         method="Each file was compiled twice without being run, once with plain char signed and once unsigned. "
@@ -1176,7 +1163,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
     listed = only(root, *_search_list(compiler), *roots) if only else []
 
     def one_way(name, flag, level):
-        """The file's code compiled with this meaning of plain char, or None when it cannot be compiled."""
+        """the file compiled with this meaning of plain char, or None when it can't compile."""
         argv = [
             compiler,
             "-S",
@@ -1213,16 +1200,16 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         return None if code else out.decode("utf-8", "replace")
 
     def both_ways(name, *level):
-        """The file's code with plain char signed, then unsigned. An empty list when it cannot be compiled.
+        """the file with plain char signed, then unsigned. empty when it can't compile.
 
-        The two compiles do not depend on each other, so they run at the same time.
+        the two compiles don't depend on each other, so they run at the same time.
         """
         with ThreadPoolExecutor(max_workers=2) as pool:
             versions = list(pool.map(lambda flag: one_way(name, flag, level), ("-fsigned-char", "-funsigned-char")))
         return [] if None in versions else versions
 
     def differing(versions):
-        """{function: (signed body, unsigned body)} for functions whose two bodies are not the same."""
+        """{function: (signed body, unsigned body)} for functions whose bodies differ."""
         signed, unsigned = _functions(versions[0]), _functions(versions[1])
         found = {}
         for function, body in signed.items():
@@ -1232,12 +1219,11 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         return found
 
     def same_for_every_high_value(name, functions):
-        """Of these one-number functions, the ones that do the same thing for every value above 127.
+        """of these one-number functions, the ones that do the same for every value above 127.
 
-        Signed and unsigned char only disagree about values above 127. For each function a tiny
-        caller is written per value, `f(128)` to `f(255)`, and compiled both ways with the function
-        folded into it. If all 128 callers come out identical both ways, the sign changes nothing.
-        The callers are compiled, never run.
+        signed and unsigned char only disagree above 127. per function, a tiny caller per value, `f(128)`
+        to `f(255)`, compiled both ways with the function folded in. all 128 identical both ways -> the
+        sign changes nothing. compiled, never run.
         """
         if not functions:
             return []
@@ -1253,7 +1239,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         finally:
             probe.unlink(missing_ok=True)
         if len(compiled) != 2:
-            return []  # the callers did not compile (an overloaded or namespaced function): nothing is cleared
+            return []  # callers didn't compile (overloaded or namespaced function): nothing cleared
         signed, unsigned = _functions(compiled[0]), _functions(compiled[1])
         same = []
         for index, function in enumerate(functions):
@@ -1274,7 +1260,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
 
     for name, versions in _side_by_side(compile_twice, units):
         if len(versions) != 2:
-            report["skipped_files"].append(name)  # needs headers this computer does not have
+            report["skipped_files"].append(name)  # needs headers this computer doesn't have
             continue
         report["checked_files"].append(name)
         line_of, programs = _debug_records(versions[0])
@@ -1286,8 +1272,8 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
                 candidates[function] = (body, other, display, inside, declared)
         if not candidates:
             continue
-        # Functions are kept apart (no inlining) so each one can be judged on its own. If the
-        # optimised compile fails, nothing is dropped: an unconfirmed finding stays a finding.
+        # functions kept apart (no inlining) so each is judged on its own. optimized compile fails ->
+        # nothing dropped: an unconfirmed finding stays a finding.
         optimised = both_ways(name, "-O1", "-fno-inline")
         still = differing(optimised) if len(optimised) == 2 else candidates
         present = _functions(optimised[0]) if len(optimised) == 2 else candidates
@@ -1297,7 +1283,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
                 report["same_after_optimising"] += 1
             else:
                 unsettled[function] = found
-        # A char that is only handed on to something that converts it back needs no further compiling.
+        # a char only handed to something that converts it back needs no more compiling.
         if len(optimised) == 2:
             for function in [f for f in unsettled if f in still]:
                 if _sign_cannot_reach_a_result(*still[function], set(present)):
@@ -1309,7 +1295,7 @@ def char_signedness(compiler, root, units, target, *, cancel=None, folders=(), r
         for function in same_for_every_high_value(name, takes_one_number):
             report["same_for_every_value"] += 1
             del unsettled[function]
-        # Last, so that whatever the steps above set aside reads as before: follow the char through what is left.
+        # last, so whatever the steps above set aside reads the same: follow the char through what's left.
         again = partial(_with_addresses_taken, both_ways, root, name)
         same_when_followed += _followed_to_the_end(unsettled, still, optimised, programs, differing, again)
         for body, other, display, inside, declared in unsettled.values():
@@ -1348,21 +1334,19 @@ _BUG_LINE = re.compile(
 
 
 def _bug_check_limits(system=os.name):
-    """How long the bug check may take: (seconds for one file, seconds after which no file is started).
+    """how long the bug check may take: (seconds per file, seconds after which no file starts).
 
-    Visual Studio's C++ headers are large and slow to follow. On GitHub's Windows machine a file of
-    our own example was not read within 20 seconds, so Windows gets longer. A file that still takes
-    too long is reported as not read.
+    Visual Studio's C++ headers are big and slow to follow; on GitHub's Windows machine one of our
+    example files wasn't read in 20 s, so Windows gets longer. still too slow -> reported as not read.
     """
     return (60, 120) if system == "nt" else (20, 45)
 
 
 def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), reachable=None, only=None):
-    """Likely bugs in the uploaded files, found by the checker built into clang. Nothing is run.
+    """likely bugs in the uploaded files, from Clang's built-in checker. nothing runs.
 
-    The checker follows each function's possible paths and reports things such as reading through
-    a null pointer, using a value that was never set, dividing by zero, and memory that is never
-    freed. It needs this computer's own standard headers; a file it cannot read is skipped.
+    it follows each function's paths and reports null derefs, unset values, divide by zero, leaks and
+    so on. needs this computer's standard headers; a file it can't read is skipped.
     """
     report = dict(
         method="Each file was read by clang's built-in bug checker (the Clang Static Analyzer). "
@@ -1378,7 +1362,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
     stop_at = time.monotonic() + (for_all if seconds is None else seconds)
 
     def read_one(name):
-        """(file, findings) for one file, or (file, None) when it could not be read in full or in time."""
+        """(file, findings) for one file, or (file, None) when it couldn't be read fully or in time."""
         if time.monotonic() > stop_at:
             return name, None
         argv = [
@@ -1422,7 +1406,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
                 continue
             inside = reported(found["file"], (root,))
             if inside is None or root not in inside.parents:
-                continue  # only what is written in the uploaded files
+                continue  # only what's written in the uploaded files
             findings.append(
                 dict(
                     path=inside.relative_to(root).as_posix(),
@@ -1445,7 +1429,7 @@ def bug_check(compiler, root, units, *, cancel=None, seconds=None, folders=(), r
 
 
 def _says_the_same(earlier, row):
-    """Whether a message from reading the file as the target alone is the one a new row explains."""
+    """is a message from reading the file as the target alone the one a new row explains?"""
     words = re.sub(r" \[-W[^\]]*\]$", "", earlier["message"])
     if words and "Clang says: %s." % words.rstrip(".") in row["message"]:
         return True
@@ -1454,11 +1438,11 @@ def _says_the_same(earlier, row):
 
 
 def _each_once(earlier, rows):
-    """(earlier findings, new findings), with each problem listed once.
+    """(earlier findings, new findings), each problem listed once.
 
-    Reading a file as the target alone can give the same message for the same line, without saying why
-    it matters, so the new one is kept. If it was an error it still is one. A message in a header
-    comes once for every file that includes it, and those are the same finding.
+    reading as the target alone can give the same message for the same line without saying why it
+    matters, so the new one is kept; an error stays an error. a message in a header comes once per
+    file that includes it, and those are the same finding.
     """
     new = {}
     for row in rows:
@@ -1488,9 +1472,9 @@ def _each_once(earlier, rows):
 
 
 def _read_as_both(result, compiler, root, units, files, original, target, cancel, folders, reachable, only=None):
-    """Add what only the target's compiler would say about these files (see platform_differences)."""
+    """add what only the target's compiler would say (platform_differences)."""
     if not original or platform_id(original) == platform_id(target):
-        return  # names of included files are compared even when the include check let no file through
+        return  # include names are compared even when the include check let no file through
     try:
         report = platform_differences.compare(
             compiler,
@@ -1510,7 +1494,7 @@ def _read_as_both(result, compiler, root, units, files, original, target, cancel
     except (ValueError, OSError) as error:
         if cancel is not None and cancel.is_set():
             raise
-        # An error from the system can name a folder on this computer, so only our own words are kept.
+        # a system error can name a folder on this computer, so only our own words are kept.
         why = str(error) if isinstance(error, ValueError) else "Clang or its files could not be opened."
         result["limitations"].append("The files were not compared between the two computers: " + why)
         return
@@ -1538,18 +1522,17 @@ def _read_as_both(result, compiler, root, units, files, original, target, cancel
 
 
 def _beside_the_product(name):
-    """True for a file in a folder of tests, examples or benchmarks, or named as one."""
+    """true for a file in a tests, examples or benchmarks folder, or named like one."""
     words = ("test", "example", "sample", "bench", "demo", "fuzz")
     return any(part.lower().startswith(words) for part in Path(name).parts)
 
 
 def _within_the_limit(units, result):
-    """The source files that are read here: all of them, or the first LOCAL_UNITS with the rest written down.
+    """the source files read here: all, or the first LOCAL_UNITS with the rest written down.
 
-    Each file is compiled several times, so their number is what bounds the wait. A project over the
-    limit used to get no analysis at all (pugixml has 69 source files). Now the limit's worth is
-    read, the project's own code before its tests and examples, and the others are listed as not
-    checked here. A project within the limit is read exactly as before, in the same order.
+    each file compiles several times, so the count bounds the wait. over the limit used to mean no
+    analysis at all (pugixml has 69 source files). now the limit's worth is read, project code before
+    tests and examples, the rest listed as not checked. within the limit -> same as before, same order.
     """
     if len(units) <= LOCAL_UNITS:
         return units
@@ -1573,7 +1556,8 @@ def _within_the_limit(units, result):
 
 def _admit(units, joined, result, told=False):
     """(units the include check let through, {unit: folded paths it may open}); the rest go to not_checked.
-    `told`: Clang keeps to a list of folders, so the include check may read a name after #include (_refusals)."""
+    `told`: Clang keeps to a folder list, so the check may read a name after #include (_refusals).
+    """
     reach = _reachable(units, joined)
     refused = _refusals(joined, reach, told)
     admitted = []
@@ -1604,11 +1588,10 @@ def _admit(units, joined, result, told=False):
 
 
 def _read_syntax(result, stage, name, fragments, files, target):
-    """Sort one syntax stage's messages into findings and what this computer could not check."""
+    """sort one syntax stage's messages into findings and what we couldn't check here."""
     if stage["exit_code"] and name in fragments:
-        # Written to be #included by another file (base64's lib/arch/*/dec_loop.c, for
-        # one); on its own it lacks that file's types and macros, so its own errors say
-        # nothing. It is read as part of the file that includes it.
+        # written to be #included by another file (base64's lib/arch/*/dec_loop.c, say); alone it lacks
+        # that file's types and macros, so its own errors mean nothing. read as part of the includer.
         result["not_checked"].append(
             dict(
                 path=name,
@@ -1650,7 +1633,7 @@ def _read_syntax(result, stage, name, fragments, files, target):
 
 
 def _signedness_findings(signedness):
-    """One warning per function whose result can depend on the sign of plain char."""
+    """one warning per function whose result can depend on plain char's sign."""
     found = []
     for function in signedness["functions"]:
         lines = ", ".join(str(n) for n in function["lines"]) or str(function["line"])
@@ -1673,10 +1656,10 @@ def _signedness_findings(signedness):
 
 
 def _same_char(signedness, original, target):
-    """Why the functions that read plain char as a number are not listed, or "" when they are.
+    """why the functions that read plain char as a number aren't listed, or "" when they are.
 
-    Moving code cannot change them when plain char is the same on both computers. The functions
-    stay in the record. Without a known original computer they are listed, as they always were.
+    moving can't change them when plain char is the same on both computers. they stay in the record.
+    with no known original computer they're listed, as always.
     """
     count = len(signedness["functions"])
     if not count or not original or platform_differences.plain_char(original) != signedness["target_plain_char"]:
@@ -1693,7 +1676,7 @@ def _same_char(signedness, original, target):
 
 
 def _bug_findings(bugs):
-    """One warning per possible bug the checker reported."""
+    """one warning per possible bug the checker reported."""
     found = []
     for bug in bugs["findings"]:
         found.append(
@@ -1724,7 +1707,7 @@ _CAUSES = (
 
 
 def _not_checked_summary(result, units, target):
-    """One plain sentence on what the syntax check could not read here, or None."""
+    """one plain sentence on what the syntax check couldn't read here, or None."""
     entries = result["not_checked"]
     if not entries:
         return None
@@ -1746,10 +1729,10 @@ def _not_checked_summary(result, units, target):
 
 
 def _unread_by_the_checks(result):
-    """One sentence on the files the plain char check or the bug check could not read, or None.
+    """one sentence on files the plain char check or bug check couldn't read, or None.
 
-    These two checks use this computer's own headers. A file they cannot read was only written
-    down, and with nothing found in it the result looked clean.
+    those two use this computer's own headers. a file they can't read was only written down, and with
+    nothing found in it the result looked clean.
     """
     parts = []
     for key, check in (("char_signedness", "the plain char check"), ("bug_check", "the bug check")):
@@ -1767,8 +1750,9 @@ def _unread_by_the_checks(result):
 
 
 def _only(compiler, beside, result):
-    """What gives the switches that tell Clang no folder exists but the ones it is handed (only_these_folders).
-    The lists are written into `beside`. A Clang that cannot be told is used as before, and the result says so."""
+    """gives the switches telling Clang no folder exists but the ones it's handed (only_these_folders).
+    lists go into `beside`. a Clang that can't be told is used as before, and the result says so.
+    """
     if not only_these_folders.works(compiler):
         result["limitations"].append(
             "This computer's Clang could not be told that only the project's folders exist. Other files "
@@ -1778,10 +1762,10 @@ def _only(compiler, beside, result):
 
 
 def _syntax_command(compiler, target, name, flags, listed, root, folders):
-    """The command that reads one file as the target's compiler would, without building anything.
+    """the command that reads one file as the target's compiler would. builds nothing.
 
-    No SDK or compiler options from uploaded build metadata. Missing headers are limitations, not target
-    compilation failures.
+    no SDK or compiler options from uploaded build data. missing headers are limits, not target
+    compile failures.
     """
     is_c = name.endswith(".c")
     return [
@@ -1809,7 +1793,7 @@ def _syntax_command(compiler, target, name, flags, listed, root, folders):
 
 
 def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
-    """Inspect source for target portability issues without compiling or executing the program."""
+    """look at source for target portability issues. compiles nothing, runs nothing."""
     result = dict(
         profile="local-static-v2",
         target=target,
@@ -1836,7 +1820,7 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
         admitted, reachable = _admit(units, joined, result, only_these_folders.works(compiler))
         folders = _include_folders(joined)
         fragments = _included_by(joined, folders)
-        # `beside` holds the lists of folders Clang is told exist (only_these_folders). It is not on any list.
+        # `beside` holds the folder lists Clang is told exist (only_these_folders). it's on no list itself.
         with (
             tempfile.TemporaryDirectory(prefix="mc-static-") as temporary,
             tempfile.TemporaryDirectory(prefix="mc-only-") as beside,
@@ -1860,13 +1844,12 @@ def analyze(files, target, *, cancel=None, object_blobs=None, original=None):
                 if not status and resource.is_dir():
                     flags += ["-isystem", str(resource)]
                     allowed.append(resource.resolve())
-                    written.append(resource)  # the name the compiler is given, which may go through a link
+                    written.append(resource)  # the name the compiler gets, which may go through a link
             listed = only(root, *written, *allowed)
             for name in admitted:
                 argv = _syntax_command(compiler, target, name, flags, listed, root, folders)
-                # One file that runs out of time or prints too much is reported as not checked;
-                # it no longer stops the files after it. (The output limit was 16 KB until
-                # 2026-11-28; the -H list of entered files alone passed that on a real library.)
+                # one file that runs out of time or prints too much is reported as not checked; it no longer stops
+                # the files after it. (output limit was 16 KB until 2026-11-28; the -H list alone passed that.)
                 try:
                     code, stdout, stderr = capture(
                         argv, seconds=15, limit=262144, env=compiler_environment(), cwd=root, cancel=cancel

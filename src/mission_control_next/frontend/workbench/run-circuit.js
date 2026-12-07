@@ -1,4 +1,4 @@
-/* Connects processor and stage indicators to Workbench's current run phase. */
+/* ties processor and stage lights to the current run phase. */
 import { mountStageInputs } from "./stage-art.js";
 import { processorConnection } from "../shared/cpu.js";
 
@@ -12,8 +12,8 @@ export function runCircuitState({state, execution_scope, recorded_outcome}) {
   return "idle";
 }
 
-// Draw in the lane's coordinate system so the traces stay joined to the chip
-// when the score wraps, the stage expands or the two readers share a row.
+// draw in the lane's coordinates so traces stay joined to the chip when the score wraps, the stage
+// expands, or the two readers share a row.
 export function mountRunCircuit(stage, chip, terminalHost) {
   const shell = stage.parentElement;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -69,7 +69,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
     reviewMotion = [];
   }
 
-  // The same glint crosses the input lead first, then leaves the output pin.
+  // the same glint crosses the input lead first, then leaves the output pin.
   function sendReviewPulse(path, delay) {
     const duration = Math.max(170, Math.min(640, path.getTotalLength() * .8));
     reviewMotion.push(path.animate([
@@ -129,7 +129,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
     const stations = stage.querySelector(".build-board");
     let bridgePath = "";
     if (stations) {
-      // Align both station leads with the processor’s axial pin.
+      // line both station leads up with the processor's axial pin.
       contacts[1][1] = ey;
       const sourceNode = stations.querySelector(".board-input");
       const targetNode = stations.querySelector(".board-artifact");
@@ -170,7 +170,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
       const board = position(stations);
       const input = position(stations.querySelector(".board-input"));
       const artifact = position(stations.querySelector(".board-artifact"));
-      // Use the lower margin to route around the station labels, even in a split lane.
+      // use the lower margin to route around station labels, even in a split lane.
       const bottom = Math.max(input.y + input.height, artifact.y + artifact.height);
       leads.forEach(({pin, lead}, i) => {
         const [x, y] = contacts[pin];
@@ -222,7 +222,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
     if (!icon.width || !icon.height || !nav.width) return;
     const x = icon.x+icon.width/2, y = icon.y+1;
     const receiver = position(header).y+1;
-    // Follow the tab's upper edge and the outside gutter, clear of its label.
+    // follow the tab's top edge and the outside gutter, clear of its label.
     const terminal = `H${rail+3} Q${rail} ${dock} ${rail} ${dock+3} V${receiver-3} Q${rail} ${receiver} ${rail+3} ${receiver} H${x} V${y}`;
     wire.setAttribute("d",`M${target} ${dock} `+terminal);
     packet.setAttribute("d",line+terminal);
@@ -245,7 +245,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
   function receive(tone) {
     if (document.hidden) return;
     if (landing) {
-      // Finish the packet already on the wire. A burst with any error gets an error pulse.
+      // finish the packet already on the wire. a burst with any error gets an error pulse.
       if (queuedTone !== "error") queuedTone = tone;
       return;
     }
@@ -257,7 +257,7 @@ export function mountRunCircuit(stage, chip, terminalHost) {
     const color = "var(--terminal-signal)";
     let arrival = 0;
     if (motion.matches) {
-      // The error packet has a second, shorter dash behind its leading dash.
+      // the error packet has a second, shorter dash behind its leading one.
       const length = tone === "error" ? 6 : 4;
       const duration = Math.min(950, Math.max(540, packet.getTotalLength() * .85));
       packet.animate([

@@ -1,14 +1,12 @@
-"""How two machines differ, as the local Clang states it. Nothing is built and no project is read.
+"""how two machines differ, as the local Clang says. nothing built, no project read.
 
-Most portability bugs come from a handful of plain facts about a machine: whether a plain `char`
-is signed, how many bytes a `long` or a `wchar_t` has, how precise a `long double` is. Clang
-knows these for every target it can compile for, and says so in its predefined macros, with no
-system headers installed. This module asks it, with an empty input, and puts the differences
-between two platforms into sentences.
+most portability bugs come from a few plain facts: is `char` signed, how many bytes in a `long` or
+a `wchar_t`, how precise a `long double` is. Clang knows these for every target and says so in its
+predefined macros, no system headers needed. we ask it with an empty input and put the differences
+into sentences.
 
-What this is not: a finding about any project. These are properties of the target machine as
-this computer's Clang reports them; the Clang on a build machine can be a different version, and
-the result carries the version that answered.
+not a finding about any project: these are the target as this computer's Clang reports it; a build
+machine's Clang can be another version, and the result says which version answered.
 """
 
 import re
@@ -19,12 +17,12 @@ from typing import Any, Optional
 from mission_control_next.github import wire
 
 SECONDS = 15
-OUTPUT = 1048576  # predefined macros are a few tens of kilobytes; anything near this is not Clang's list
+OUTPUT = 1048576  # predefined macros are a few tens of KB; anything near this isn't Clang's list
 
 _SYSTEMS = {"linux": "Linux", "macos": "macOS", "windows": "Windows"}
 _PROCESSORS = {"x86_64": "x64", "arm64": "ARM64", "riscv64": "RISC-V 64", "i686": "32-bit x86"}
 
-# (key, what a person calls it, the macro that holds its size in bytes), most telling first.
+# (key, what people call it, the macro holding its size in bytes), most telling first.
 _SIZES = (
     ("long", "`long`", "__SIZEOF_LONG__"),
     ("wchar_t", "`wchar_t`", "__SIZEOF_WCHAR_T__"),
@@ -37,7 +35,7 @@ _SIZES = (
     ("float", "`float`", "__SIZEOF_FLOAT__"),
     ("double", "`double`", "__SIZEOF_DOUBLE__"),
 )
-# The order differences are listed in: the ones that most often change what a program computes first.
+# order of differences: the ones that most often change what a program computes first.
 _ORDER = (
     "char_signed",
     "long",
@@ -56,11 +54,11 @@ _ORDER = (
     "largest_alignment",
 )
 
-_answers: dict[str, dict[str, Any]] = {}  # per platform, for the life of the process: the answer cannot change
+_answers: dict[str, dict[str, Any]] = {}  # per platform, for the life of the process: the answer can't change
 
 
 def name(platform: str) -> str:
-    """The platform as a person reads it: "ARM64 Linux", "Windows x64"."""
+    """the platform as people read it: "ARM64 Linux", "Windows x64"."""
     known = wire.PLATFORMS[platform]
     system, processor = _SYSTEMS[known["os"]], _PROCESSORS[known["cpu"]]
     return processor + " Linux" if known["os"] == "linux" and known["cpu"] != "x86_64" else system + " " + processor
@@ -98,7 +96,7 @@ def _ask(triple: str) -> tuple[Optional[dict[str, str]], str, str]:
 
 
 def facts(platform: str) -> dict[str, Any]:
-    """What the local Clang reports about one platform. Never raises for a known platform."""
+    """what the local Clang says about one platform. never raises for a known platform."""
     if platform not in wire.PLATFORMS:
         raise ValueError("Choose a platform Portsmith knows.")
     if platform in _answers:
@@ -108,7 +106,7 @@ def facts(platform: str) -> dict[str, Any]:
     result: dict[str, Any] = {"platform": platform, "name": name(platform), "triple": triple, "clang": version}
     if macros is None:
         result.update(available=False, reason=reason, values={})
-        return result  # not remembered: Clang may be installed while the app runs
+        return result  # not remembered: Clang may get installed while the app runs
     values: dict[str, Any] = {"char_signed": "__CHAR_UNSIGNED__" not in macros}
     for key, _, macro in _SIZES:
         if macros.get(macro, "").isdigit():
@@ -131,7 +129,7 @@ def _bytes(count: int) -> str:
 
 
 def _sentence(key: str, there: Any, here: Any, target: str, original: str) -> str:
-    """One difference, with both values, the target's first."""
+    """one difference, both values, the target's first."""
     sizes = {k: label for k, label, _ in _SIZES}
     if key == "char_signed":
         words = {True: "signed", False: "unsigned"}
@@ -166,7 +164,7 @@ def _sentence(key: str, there: Any, here: Any, target: str, original: str) -> st
 
 
 def differences(original: str, target: str) -> dict[str, Any]:
-    """How the target differs from the original among the facts asked, and nothing beyond them."""
+    """how the target differs from the original among the facts asked, nothing beyond."""
     here, there = facts(original), facts(target)
     result: dict[str, Any] = {"original": here, "target": there, "differences": [], "compared": []}
     result["notice"] = (

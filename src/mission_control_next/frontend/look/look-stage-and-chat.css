@@ -1,15 +1,15 @@
-/* Styles the Workbench stage and terminal, shared controls, and the chat projection. */
+/* Workbench stage and terminal, shared controls, the chat projection. */
 @layer base {
-/* ---------- Workbench: the stage is its own panel ----------
-   Before: one long panel held the run bar, the stage and the files. Now there are two panes.
-   Stage pane: step and status, the stage title with its target and the processor, then a bar
-   with the run, the actions for this step and the clock. Work pane: terminal, files, changes, checks.
-   The order on screen is changed with CSS only; the app's own elements are not moved. */
+/* ---- Workbench: the stage is its own panel ----
+   it used to be one long panel (run bar, stage, files). now two panes:
+   stage pane: step and status, title with target and processor, then a bar with the run, this step's
+   actions and the clock. work pane: terminal, files, changes, checks.
+   the order is set in CSS only; the app's elements don't move. */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {background: none !important;  box-shadow: none !important;
   isolation: auto;}
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .up-edge {display: none;}
 
-/* Stage pane, upper part: step, title, target, processor */
+/* stage pane, top: step, title, target, processor */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .step-workbench {order: 1; flex: none; min-height: 164px;
   background: linear-gradient(135deg, rgba(236,255,247,.11) 0, rgba(236,255,247,.035) 34%, rgba(236,255,247,.015) 62%, rgba(236,255,247,.02) 100%), rgba(5,13,10,.36);
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.5), inset -1.5px 0 0 -.5px rgba(200,245,225,.22), inset 4px 4px 8px -4px rgba(240,255,249,.28), inset 0 0 26px rgba(225,255,242,.045);}
@@ -25,7 +25,7 @@ html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-arti
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-die {height: 104px !important; justify-self: end;}
 html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-cpu {transform: scale(.8);}
 html[data-upgrades="on"] body[data-page="workspace"] .board-die .up-lock {display: block;}
-/* Stage pane, lower part: the run, this step's actions, the clock */
+/* stage pane, bottom: the run, this step's actions, the clock */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > .lane-identity {order: 2; flex: none; border-top: 1px solid rgba(236,255,247,.1);
   background: linear-gradient(180deg, rgba(3,9,7,.2), rgba(3,9,7,.34)), rgba(5,13,10,.36);
   box-shadow: inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.3), inset 1.5px 0 0 -.5px rgba(240,255,249,.3), inset -4px -4px 8px -4px rgba(190,240,218,.16),
@@ -36,25 +36,25 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-cont
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip .proposal-label {display: none;}
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip {background: none !important;  box-shadow: none !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {margin-left: auto;}
-/* Work pane */
+/* work pane */
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #journey-layout .branch-shell > .working-area {order: 3;
   background: linear-gradient(135deg, rgba(236,255,247,.07) 0, rgba(236,255,247,.02) 30%, transparent 60%), rgba(3,9,7,.62);
   box-shadow: inset 1.5px 1.5px 0 -.5px rgba(240,255,249,.5), inset -1.5px -1.5px 0 -.5px rgba(200,245,225,.3), inset 4px 4px 8px -4px rgba(240,255,249,.22), inset -4px -4px 8px -4px rgba(190,240,218,.12),
     0 1px 2px rgba(0,0,0,.5), 0 14px 34px -12px rgba(0,0,0,.75), 0 44px 90px -40px rgba(0,0,0,.9);}
-/* The hint in every mode: no "Baseline" tag over the action row */
+/* every mode: no "Baseline" tag over the action row */
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-strip .proposal-label {display: none !important;}
 
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {display: flex !important;}
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-artifact > div {min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] .step-workbench .board-artifact strong {white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;}
-/* The light behind the glass, a little calmer */
+/* the light behind the glass, a bit calmer */
 html[data-upgrades="on"] .up-orb.a {background: radial-gradient(closest-side, rgba(64,190,140,.36), rgba(64,190,140,.12) 46%, transparent 72%);}
 html[data-upgrades="on"] .up-orb.c {background: radial-gradient(closest-side, rgba(30,150,125,.38), rgba(30,150,125,.12) 46%, transparent 72%);}
 
-/* The stage pane keeps the app's own scrolling for long stages (a proposal, a review) */
+/* the stage pane keeps the app's own scroll for long stages (a proposal, a review) */
 
-/* ---------- Terminal: one control style, calmer rows, a clean dark screen ---------- */
-html[data-upgrades="on"] body[data-page="workspace"] .working-area > .up-edge {background: none !important;}   /* no dot grid over code and log text */
+/* ---- terminal: one control style, calmer rows, a clean dark screen ---- */
+html[data-upgrades="on"] body[data-page="workspace"] .working-area > .up-edge {background: none !important;}   /* no dot grid over code and logs */
 html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .console-controls {gap: 14px; }
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-toolbar, .log-menu) :is(button, a, summary, select, input) {box-sizing: border-box; height: 32px !important;
    background: rgba(3,9,7,.42) !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important;
@@ -75,11 +75,11 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-origin[hidden] {display: none;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-origin::before {content: ""; width: 6px; height: 6px; border-radius: 50%; background: #81e6a8; box-shadow: 0 0 8px rgba(129,230,168,.8); animation: up-caret 1.6s steps(2, jump-none) infinite;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .log-menu:not([hidden]) {display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid rgba(200,238,219,.08); background: none !important;}
-/* The screen */
+/* the screen */
 html[data-upgrades="on"]:not([data-style="clean"]) #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane :is(.terminal-output, .terminal-empty) {margin: 8px 12px 12px; padding: 12px 20px 22px; border-radius: 14px; animation: none;
   background: radial-gradient(120% 90% at 50% 30%, transparent 55%, rgba(0,0,0,.4)), linear-gradient(180deg, rgba(1,7,5,.84), rgba(1,4,3,.92));
   box-shadow: inset 0 0 0 1px rgba(200,238,219,.13), inset 0 1px 0 rgba(240,255,249,.09), inset 0 0 60px rgba(0,0,0,.5);}
-/* Rows */
+/* rows */
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event {margin: 0 -10px; width: calc(100% + 20px); box-sizing: border-box;
    border-radius: 7px; transition: background .2s;}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event:hover {background: rgba(200,238,219,.05);}
@@ -89,9 +89,9 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event:is([data-outcome="failure"], [data-outcome="failed"]) {box-shadow: inset 2px 0 0 #ffab9c; background: rgba(255,171,156,.05);}
 html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .branch-shell .terminal-pane .terminal-output .console-event:is([data-outcome="skipped"], [data-outcome="cancelled"]) {box-shadow: inset 2px 0 0 #efc884;}
 
-/* ---------- The run bar's actions: clear order of importance ----------
-   What the step is about (file or platform) as a quiet tag, then the main action filled,
-   the alternatives as glass buttons, and the "why" question last. No box around the row. */
+/* ---- run bar actions: clear order ----
+   what the step's about (file or platform) as a quiet tag, then the main action filled, the others as
+   glass buttons, "why" last. no box round the row. */
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .header-choices {flex: 1 1 auto; min-width: 0;}
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-context {display: inline-flex !important; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; max-width: 240px;
   letter-spacing: .02em; }
@@ -111,9 +111,9 @@ html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .choice-stri
 
 html[data-upgrades="on"] body[data-page="workspace"] .lane-identity :is(.lane-provider-mark, .lane-name, .lane-clock) {flex: none;}
 
-/* ---------- The chat as a projection ----------
-   No panel. The app stays visible, dimmed and blurred, behind an image made of light:
-   corner brackets, fine scan lines, a glow from the projector below, and lines instead of boxes. */
+/* ---- the chat as a projection ----
+   no panel. the app stays there, dimmed and blurred, behind a picture made of light: corner brackets,
+   fine scan lines, a glow from the projector below, lines instead of boxes. */
 html[data-upgrades="on"] body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {width: 92vw; height: 90dvh; max-width: 1700px;  box-shadow: none !important; color: #e9fff4;
   background:
     linear-gradient(#b6f7d8, #b6f7d8) 0 0 / 38px 1.5px no-repeat, linear-gradient(#b6f7d8, #b6f7d8) 0 0 / 1.5px 38px no-repeat,
@@ -147,9 +147,9 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat button.voice-re
 
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer textarea { background: none !important; box-shadow: none !important; outline: none;}
 
-/* ---------- Workbench in a narrow column (Compare models shows two runs side by side) ----------
-   Each run measures its own width. When it is narrow, the run bar becomes two tidy rows
-   (who is running and the clock, then the actions), and the stage stacks its title over its target. */
+/* ---- Workbench in a narrow column (Compare models, two runs side by side) ----
+   each run measures its own width. narrow -> the run bar is two rows (who's running and the clock, then
+   the actions) and the stage stacks its title over its target. */
 html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {container-type: inline-size;}
 @container run-lane (max-width: 820px) {
   html[data-upgrades="on"] body[data-page="workspace"] .lane-identity .lane-clock {order: 2; margin-left: auto;}
@@ -169,49 +169,49 @@ html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-she
       inset: auto !important;}
 }
 
-/* Side panel name: centred in the panel, larger and brighter */
+/* side panel name: centered, bigger and brighter */
 html[data-upgrades="on"] .up-rail-hud {top: 0; bottom: 0;}
 html[data-upgrades="on"] .up-rail-ticks {top: 246px; bottom: 66px;}
 html[data-upgrades="on"] .up-rail-name {font: 600 12px/1 "Martian Mono", "IBM Plex Mono", monospace; letter-spacing: .26em; color: #effcf5; text-shadow: 0 0 12px rgba(145,223,192,.35);}
 html[data-upgrades="on"] .up-rail-name::before, html[data-upgrades="on"] .up-rail-name::after {color: #a6f2cf;}
 @media (max-height: 700px) {html[data-upgrades="on"] .up-rail-name {display: none;}}
 
-/* ---------- Coming to life: lights that follow the pointer, controls that respond ---------- */
+/* ---- coming to life: lights follow the pointer, controls respond ---- */
 html[data-upgrades="on"] .up-pageboard .up-orb {translate: calc(var(--up-mx, 0) * 28px) calc(var(--up-my, 0) * 22px); transition: translate 1.6s cubic-bezier(.16,1,.3,1);}
-/* Fields: glass, with a soft ring when in use */
+/* fields: glass, soft ring when in use */
 html[data-upgrades="on"] body[data-page] #main-content :is(select, input[type="text"], input[type="search"], input:not([type]), textarea) {background-color: rgba(3,9,7,.46) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.07) !important; transition: border-color .2s, box-shadow .2s, background-color .2s;}
 
 html[data-upgrades="on"] body[data-page] #main-content :is(select, input[type="text"], input[type="search"], input:not([type]), textarea):focus-visible { box-shadow: inset 0 1px 0 rgba(240,255,249,.07), 0 0 0 3px rgba(145,223,192,.22) !important;}
 html[data-upgrades="on"] body[data-page] #main-content select:disabled {opacity: .55;}
-/* Main buttons: a light sweeps across on hover, and they press in */
+/* main buttons: a light sweeps across on hover, and they press in */
 html[data-upgrades="on"] body[data-page] :is(#main-content button.primary, .file-picker) {background-image: linear-gradient(110deg, transparent 38%, rgba(255,255,255,.55) 50%, transparent 62%); background-size: 260% 100%; background-position: 135% 0; background-repeat: no-repeat;
   transition: background-position .9s cubic-bezier(.16,1,.3,1), transform .15s, box-shadow .25s;}
 html[data-upgrades="on"] body[data-page] :is(#main-content button.primary, .file-picker):hover:not(:disabled) {background-position: -45% 0; box-shadow: 0 8px 22px -10px rgba(120,225,180,.75);}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] :is(#main-content button, .file-picker):active:not(:disabled) {transform: translateY(1px) scale(.99);}
-/* Rows respond to the pointer */
+/* rows respond to the pointer */
 html[data-upgrades="on"] body[data-page] :is(#recent-work, .record-list) .project-record {border-radius: 9px; margin-inline: -8px; transition: background .25s, transform .3s cubic-bezier(.16,1,.3,1);}
 html[data-upgrades="on"] body[data-page] :is(#recent-work, .record-list) .project-record:hover {background: linear-gradient(90deg, rgba(200,238,219,.08), rgba(200,238,219,.01) 75%); transform: translateX(3px);}
-/* Side panel buttons: the current page is a lit glass chip */
+/* side panel buttons: the current page is a lit glass chip */
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail nav a {transition: background .25s, border-color .25s, transform .2s, box-shadow .25s;}
 html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #app-shell .app-rail nav a:hover {transform: translateY(-1px); box-shadow: 0 8px 18px -10px rgba(145,223,192,.6);}
 html[data-upgrades="on"] body[data-page] #app-shell .app-rail nav a[aria-current] {background: linear-gradient(145deg, rgba(120,225,180,.24), rgba(120,225,180,.06)) !important;
   box-shadow: inset 0 1px 0 rgba(240,255,249,.28), 0 0 20px -6px rgba(120,225,180,.65);}
-/* A panel's rim brightens a touch under the pointer */
+/* a panel's rim brightens a touch under the pointer */
 html[data-upgrades="on"] body[data-page] .up-host {transition: border-color .5s;}
 
-/* One focus ring everywhere */
+/* one focus ring everywhere */
 html[data-upgrades="on"] body[data-page] :is(a, button, summary, [tabindex]):focus-visible {outline-offset: 2px;}
-/* Thin themed scrollbars */
+/* thin themed scrollbars */
 html[data-upgrades="on"] * {scrollbar-width: thin; scrollbar-color: rgba(145,223,192,.34) transparent;}
 @media (prefers-reduced-motion: reduce) {
   html[data-upgrades="on"] .up-pageboard .up-orb {translate: none; transition: none;}
   html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] :is(#recent-work, .record-list) .project-record:hover, html[data-upgrades="on"]:not([data-style="clean"]) body[data-page] #app-shell .app-rail nav a:hover {transform: none;}
 }
 
-/* ---------- The chat as one picture (the "Particle field" design you picked) ----------
-   The conversation is centred inside the field; the core and its instruments are behind it,
-   and the message box is the projector's base. */
+/* ---- the chat as one picture (the "Particle field" design you picked) ----
+   the conversation sits mid-field, the core and its instruments behind it, the message box is the
+   projector's base. */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {background: linear-gradient(90deg, rgba(120,255,200,.085), rgba(120,255,200,.012) 85%), rgba(2,8,6,.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: up-turn-in .6s cubic-bezier(.16,1,.3,1) both;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn.from-user {background: linear-gradient(270deg, rgba(170,255,220,.13), rgba(170,255,220,.015) 85%), rgba(2,8,6,.6);}
 @keyframes up-turn-in {from {opacity: 0; transform: translateY(8px); filter: brightness(2) blur(3px);}}
@@ -219,9 +219,9 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-composer 
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-presence {background: none !important;}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-turn {animation: none;}}
 
-/* ---------- One voice control ----------
-   The app's voice row (status text, Read aloud, Speak new replies) is kept for the app's code and
-   for screen readers but not shown; the single button in the heading does the job. */
+/* ---- one voice control ----
+   the app's voice row (status, Read aloud, Speak new replies) stays for the app's code and screen
+   readers but isn't shown; the one button in the heading does the job. */
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-presence {height: 1px !important; }
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .chat-presence :is(.voice-read, .voice-auto) {display: none !important;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle {all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 9px; height: 36px; margin-left: auto; margin-right: 12px; padding: 0 14px 0 12px; cursor: pointer;
@@ -237,7 +237,7 @@ html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .dialog-heading .up-voice-toggle:disabled {opacity: .5; cursor: default;}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat[data-voice-phase="speaking"] .dialog-heading .up-voice-toggle[aria-pressed="true"] .wave {animation: up-caret 1s steps(2, jump-none) infinite;}
 
-/* ---------- The chat's button at the foot of the side panel (replaces the terminal mark) ---------- */
+/* ---- the chat's button at the foot of the side panel (replaces the terminal mark) ---- */
 html[data-upgrades="on"] #app-shell .app-rail > .rail-bottom {display: none !important;}
 html[data-upgrades="on"] .up-core-button {all: unset; box-sizing: border-box; position: relative; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin: auto auto 6px; flex: none; cursor: pointer;
   border-radius: 50%; border: 1px solid rgba(166,242,207,.4); background: radial-gradient(circle at 50% 40%, rgba(120,255,200,.2), rgba(120,255,200,.03) 70%);
@@ -255,12 +255,12 @@ html[data-upgrades="on"] .up-core-button[aria-disabled="true"] {cursor: default;
 html[data-upgrades="on"] .up-core-button[aria-disabled="true"] :is(.arc, .heart) {animation: none;}
 @media (prefers-reduced-motion: reduce) {html[data-upgrades="on"] .up-core-button :is(.arc, .heart) {animation: none;}}
 
-/* ---------- Calmer, slower motion ----------
-   Arriving on a page: panels rise and fade in one after another, with no flash or wipe.
-   The side panel does not re-enter, since it stays put between pages. */
+/* ---- calmer, slower motion ----
+   on a new page, panels rise and fade in one after another, no flash or wipe. the side panel doesn't
+   come in again, it stays put between pages. */
 html[data-upgrades="on"] .up-title-in, html[data-upgrades="on"] .up-t-name {animation: up-title-calm 1.2s cubic-bezier(.16,1,.3,1) both;}
 @keyframes up-title-calm {from {clip-path: inset(0 100% 0 0); opacity: 0;} to {clip-path: inset(0 0 0 0); opacity: 1;}}
-/* Everything that moves on its own takes a little longer */
+/* everything that moves by itself takes a bit longer */
 html[data-upgrades="on"] .up-board .pk {animation-duration: calc(var(--d, 5s) * 1.4);}
 html[data-upgrades="on"] .up-pin-chase {animation-duration: 10.5s;}
 html[data-upgrades="on"] .up-cpu.on .up-pin-chase {animation-duration: 6s;}
@@ -276,18 +276,18 @@ html[data-upgrades="on"] .up-t .up-matrix .on {animation-duration: .8s, 10s;}
   html[data-upgrades="on"] .up-title-in, html[data-upgrades="on"] .up-t-name {animation: none;}
 }
 
-/* ---------- Titles that are easier to see, across the whole app ----------
-   The lettering is brighter from end to end (it used to fade to a darker green on the right),
-   it has a dark edge behind it so it stands off the glass, and the small section titles are larger. */
+/* ---- titles easier to see, across the app ----
+   lettering bright end to end (it used to fade to darker green on the right), a dark edge behind it so
+   it stands off the glass, small section titles bigger. */
 html[data-upgrades="on"] {--title-foil: linear-gradient(106deg, #ffffff 0%, #f1fff8 26%, #d5f9e7 62%, #b4f0d5 100%);}
 html[data-upgrades="on"] body[data-page] :is(main, dialog) :is(h1, h2, h3, h4):not(#intake-title):not(:has(*)),
 html[data-upgrades="on"] body[data-page] :is(main, dialog) :is(h1, h2, h3, h4) > :is(a, span):only-child:not(:has(*)),
 html[data-upgrades="on"] body[data-page] .title-ink,
 html[data-upgrades="on"] .up-t-name {filter: drop-shadow(0 1px 1px rgba(0,0,0,.65)) drop-shadow(0 0 12px rgba(0,0,0,.42));}
 html[data-upgrades="on"] .up-t[data-style="wide"] .up-t-name {background: var(--title-foil); -webkit-background-clip: text; background-clip: text;}
-/* Section titles: Project files, Proposed changes, Check results, the terminal's title */
+/* section titles: Project files, Proposed changes, Check results, the terminal's title */
 html[data-upgrades="on"] body[data-page] .explorer-header h3 {letter-spacing: .06em;}
-/* Dot-matrix titles: bigger, fuller dots, nearly full brightness, with the same dark edge */
+/* dot-matrix titles: bigger, fuller dots, near full brightness, same dark edge */
 html[data-upgrades="on"] .up-t .up-matrix {opacity: .96; --dot: 4.2px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.7)) drop-shadow(0 0 9px rgba(120,255,200,.26));}
 html[data-upgrades="on"] .up-t[data-rank="hero"] .up-matrix {--dot: 7.2px;}
 @keyframes up-dot-in {from {opacity: 0; r: .1px;} 60% {opacity: 1; r: .52px;} to {opacity: 1; r: .46px;}}
@@ -295,8 +295,8 @@ html[data-upgrades="on"] .up-t[data-rank="hero"] .up-matrix {--dot: 7.2px;}
 
 html[data-upgrades="on"] body[data-page] .connection-directory > h2 {letter-spacing: .02em;}
 
-/* ---------- Less glow ----------
-   The light behind the glass, the glow on dot-matrix titles and the lit side-panel buttons are all turned down. */
+/* ---- less glow ----
+   light behind the glass, glow on dot-matrix titles and lit side-panel buttons, all turned down. */
 html[data-upgrades="on"] .up-orb.a {background: radial-gradient(closest-side, rgba(64,190,140,.26), rgba(64,190,140,.085) 46%, transparent 72%);}
 html[data-upgrades="on"] .up-orb.b {background: radial-gradient(closest-side, rgba(120,225,180,.23), rgba(70,170,130,.08) 46%, transparent 72%);}
 html[data-upgrades="on"] .up-orb.c {background: radial-gradient(closest-side, rgba(30,150,125,.27), rgba(30,150,125,.085) 46%, transparent 72%);}
@@ -308,7 +308,7 @@ html[data-upgrades="on"] .up-core-button:hover:not([aria-disabled="true"]) {box-
 html[data-upgrades="on"] body[data-page] :is(#main-content button.primary, .file-picker):hover:not(:disabled) {box-shadow: 0 6px 16px -10px rgba(120,225,180,.5);}
 }
 
-/* Borders and text shadows that need precedence over the app's base styles. */
+/* borders and text shadows that must beat the app's base styles. */
 @layer look-edges {
   html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell {border: 0;}
   html[data-upgrades="on"] body[data-page="workspace"] #journey-layout .branch-shell > :is(.step-workbench, .lane-identity, .working-area) {border: 1px solid rgba(236,255,247,.13);}

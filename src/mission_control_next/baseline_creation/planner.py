@@ -1,4 +1,4 @@
-"""Saved inspection → reviewable original-platform commands. No subprocesses."""
+"""saved inspection -> original-platform commands to review. starts nothing."""
 
 from typing import Any, Optional
 from pathlib import Path
@@ -27,13 +27,13 @@ def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
     if len(candidates) == 1:
         return candidates[0]
     if not candidates:
-        # Preserve a common archive folder, including supporting files.
+        # keep a shared top folder, supporting files too.
         parents = {str(PurePosixPath(n).parent) for n in files}
         return parents.pop() if len(parents) == 1 else "."
 
-    # A real repository usually has more than one CMakeLists.txt: the project's own at the top and
-    # others below it for a demo, examples or tests. The one that contains all the others is the
-    # project. Two that sit side by side are two projects, and choosing between them is not ours.
+    # a real repo usually has several CMakeLists.txt: the project's own at the top, others below for
+    # demos, examples, tests. the one that contains the rest is the project. two side by side are two
+    # projects, and picking one isn't our call.
     def contains(outer: str, inner: str) -> bool:
         return outer == "." or inner == outer or inner.startswith(outer + "/")
 
@@ -44,9 +44,10 @@ def _root(report: Any, files: dict[str, bytes], selected: Optional[str]) -> str:
 
 
 def _top_wrapper(originals: dict[str, bytes], root: str) -> Optional[tuple[str, str, str]]:
-    """(top folder, CMakeLists.txt to write at the top, the note that says so) when the project's only CMake build
-    is in a folder below the upload's top folder, and the top has none of its own. utf8.h keeps its one
-    CMakeLists.txt in test/ and builds ../utf8.h from there: with test/ as the root, the plan left utf8.h out."""
+    """(top folder, CMakeLists.txt to write there, the note saying so) when the only CMake build is in a
+    folder below the top and the top has none. utf8.h keeps its one in test/ and builds ../utf8.h:
+    with test/ as root, utf8.h was left out.
+    """
     parents = [str(PurePosixPath(name).parent) for name in originals]
     top = posixpath.commonpath(parents) if parents and all(p != "." for p in parents) else "."
     if top in ("", "/"):
@@ -72,9 +73,9 @@ def _top_wrapper(originals: dict[str, bytes], root: str) -> Optional[tuple[str, 
 
 
 def _rooted(originals: dict[str, bytes], root: str, options: dict) -> tuple[str, dict, dict, Any]:
-    """The build root, the execution name of each file under it, its files, and the top wrapper if one is needed."""
+    """build root, each file's run name under it, its files, and the top wrapper if needed."""
     prefix = "" if root == "." else root + "/"
-    # A root changes execution-relative names only; no source byte is rewritten.
+    # a root only changes run-relative names; no source byte is rewritten.
     mapping = {n[len(prefix) :]: n for n in originals if n.startswith(prefix)}
     chosen = options.get("build_root") is not None
     wrapped = None if len(mapping) == len(originals) or chosen else _top_wrapper(originals, root)
@@ -85,11 +86,11 @@ def _rooted(originals: dict[str, bytes], root: str, options: dict) -> tuple[str,
 
 
 def make_rules(text: str) -> dict[str, dict[str, list[str]]]:
-    """A Makefile's plain rules, {target: {"needs": prerequisites, "recipe": lines}}, read as text.
+    """a Makefile's plain rules, {target: {"needs": prerequisites, "recipe": lines}}, read as text.
 
-    Only a line that names one target, such as `test-bin: picohttpparser.c test.c`, starts a rule, and
-    only the lines that begin with a tab after it are its recipe. Assignments (`CC?=gcc`, `X := y`),
-    patterns and anything else are not rules here. Nothing is run.
+    only a line naming one target (`test-bin: picohttpparser.c test.c`) starts a rule, and only the
+    tab lines after it are its recipe. assignments (`CC?=gcc`, `X := y`), patterns and the rest
+    aren't rules here. nothing runs.
     """
     rules: dict[str, dict[str, list[str]]] = {}
     current = None
@@ -100,14 +101,14 @@ def make_rules(text: str) -> dict[str, dict[str, list[str]]]:
             continue
         current = None
         found = re.match(r"([A-Za-z0-9_./+-]+)[ \t]*:(?![:=])([^=;#]*)$", line)
-        if found:  # a pattern such as %.o: %.c never matches: % is not in a target name here
+        if found:  # a pattern like %.o: %.c never matches: no % in a target name here
             current = found[1]
             rules.setdefault(current, {"needs": [], "recipe": []})["needs"] += found[2].split()
     return rules
 
 
 def _make_program(rules: dict[str, dict[str, list[str]]], start: list[str]) -> str:
-    """The one program these targets build: a rule whose recipe writes `-o $@`, reached through prerequisites."""
+    """the one program these targets build: a rule whose recipe writes `-o $@`, reached via prerequisites."""
     seen, waiting, built = set(), list(start), []
     while waiting:
         target = waiting.pop(0)
@@ -121,7 +122,7 @@ def _make_program(rules: dict[str, dict[str, list[str]]], start: list[str]) -> s
 
 
 def make_files_missing(files: dict[str, bytes], rules: dict[str, dict[str, list[str]]], program: str) -> list[str]:
-    """Files the rule for `program` needs that are not in the upload, such as a git submodule's sources."""
+    """files `program`'s rule needs that aren't in the upload (a git submodule's sources, say)."""
     if program not in rules:
         return []
     return sorted(
@@ -132,7 +133,7 @@ def make_files_missing(files: dict[str, bytes], rules: dict[str, dict[str, list[
 
 
 def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any) -> Any:
-    """Invoke the original Make graph in a disposable copy, through the worker."""
+    """run the original Make graph in a throwaway copy, through the worker."""
     targets = [
         t["name"]
         for t in report["build"]["targets"]
@@ -156,8 +157,8 @@ def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any)
     )
     executable = selected.get("executable", outputs[0] if len(set(outputs)) == 1 else "")
     if not executable and "executable" not in selected:
-        # `$(CC) -o $@ ...` names no program in the text: the program is the target's own name. Followed from
-        # the test targets, then from the build target; picohttpparser's `test` needs `test-bin`, built so.
+        # `$(CC) -o $@ ...` names no program: the program is the target's name. followed from the test
+        # targets, then the build target; picohttpparser's `test` needs `test-bin`, built that way.
         rules = make_rules(files.get("Makefile", files.get("makefile", b"")).decode())
         executable = _make_program(rules, tests + [build_target])
         missing = make_files_missing(files, rules, executable)
@@ -196,20 +197,20 @@ def _make_bridge(files: dict[str, bytes], report: Any, root: str, selected: Any)
 
 
 def _test_files(report: Any) -> set[str]:
-    """The project's own test sources: those the saved inspection calls tests, and those named like one."""
+    """the project's own test sources: what the saved inspection calls tests, plus ones named like tests."""
     saved = {r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]}
     return saved | file_policy.tests_by_name(report["files"])
 
 
 def _existing_test_files(report: Any, library: Any) -> list[str]:
-    """The test sources a plan records. They are what make an error exit of a test program a failed test."""
+    """test sources a plan records. they make an error exit of a test program a failed test."""
     if library.get("test_run"):
         return sorted(_test_files(report))
     return [r["path"] for r in report["files"] if "test" in r["roles"] and "source" in r["roles"]]
 
 
 def _test_program_check(program: str) -> dict[str, Any]:
-    """The check that runs a project's own test program, which CTest does not list."""
+    """the check that runs the project's own test program, one CTest doesn't list."""
     return dict(
         name="project_test_program",
         command=["{program}"],
@@ -219,7 +220,7 @@ def _test_program_check(program: str) -> dict[str, Any]:
 
 
 def _packages_kept_off(config: Any, files: dict[str, bytes]) -> dict[str, str]:
-    """The packages this build would need if a switch that is off were on, as {package: switch}."""
+    """packages this build would need if an off switch were on, as {package: switch}."""
     if not config or config["build"]["system"] != "cmake" or config["dependencies"]["manager"] != "none":
         return {}
     try:
@@ -230,8 +231,9 @@ def _packages_kept_off(config: Any, files: dict[str, bytes]) -> dict[str, str]:
 
 
 def _v21_refuses(config: Any, files: dict[str, bytes]) -> bool:
-    """Whether build helper v21, which may be the one installed, stops at a package this plan keeps off: one
-    that only CMake's Xcode generator asks for, say (yyjson). Asked of v21's own archived rules."""
+    """would helper v21 (maybe the one installed) stop at a package this plan keeps off, like one only
+    CMake's Xcode generator asks for (yyjson)? asked of v21's own archived rules.
+    """
     from mission_control_next.github import worker
 
     try:
@@ -243,7 +245,7 @@ def _v21_refuses(config: Any, files: dict[str, bytes]) -> bool:
 
 
 def _package_note(name: str, switch: Optional[str]) -> str:
-    """Say what happens with a package that is not fetched, and which switch keeps it off, if one does."""
+    """say what happens to a package we don't fetch, and which switch keeps it off, if any."""
     if switch is None:
         return f"Optional CMake package {name} is not fetched. The project is built without it."
     if switch in wire.GENERATOR_ONLY:
@@ -259,7 +261,7 @@ def _package_note(name: str, switch: Optional[str]) -> str:
 
 
 def _optional_package_notes(config: Any, detected: Any, kept_off: dict[str, str]) -> list[str]:
-    """Say which optional packages the project is built without."""
+    """say which optional packages the project is built without."""
     if not config or config["dependencies"]["manager"] != "none":
         return []
     names = detected["dependencies"].get("optional_packages", [])
@@ -269,7 +271,7 @@ def _optional_package_notes(config: Any, detected: Any, kept_off: dict[str, str]
 def _read_build_files(
     files: dict[str, bytes], mapping: dict[str, str], report: Any, detected: Any, chosen: Any, platforms: list
 ) -> dict[str, Any]:
-    """What following the project's own CMake files adds to the plan, between the original and the target."""
+    """what reading the project's own CMake files adds to the plan, between original and target."""
     test_files = _test_files(report)
     systems = [wire.PLATFORMS[name]["os"] if name in wire.PLATFORMS else None for name in platforms]
     return real_projects.library_tests(
@@ -295,7 +297,7 @@ def proposal(
     use_saved_advice: bool = True,
     target: Optional[str] = None,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
-    """Describe a candidate baseline and the source it would use for owner review."""
+    """a candidate baseline and the source it would use, for the owner to review."""
     if options is not None and not isinstance(options, dict):
         raise ValueError("Plan configuration must be a JSON object.")
     options = deepcopy(options or {})
@@ -324,9 +326,9 @@ def proposal(
             "Selected build root excludes saved files. Repackage the complete project or choose a root retaining every file."
         )
     left_out = real_projects.leave_out(files, mapping)
-    # What the build reads: the upload, and a top CMakeLists.txt that Portsmith writes when it must.
+    # what the build reads: the upload, plus a top CMakeLists.txt we write when we must.
     readable = dict(files, **{"CMakeLists.txt": wrapped[1].encode()}) if wrapped else files
-    # What Portsmith decided for a real repository; the run's log says each one to the person.
+    # what we decided for a real repo; the run log tells the person each one.
     notes = [real_projects.left_out_note(left_out)] if left_out else []
     recoded = encodings.note(
         {
@@ -361,7 +363,7 @@ def proposal(
         else {}
     )
     if library:
-        # What reading the build files adds goes through the same doors a person's choices do.
+        # what reading the build files adds goes through the same checks a person's choices do.
         declarations = real_projects.here_only(declarations, library) + library.get("declarations", [])
         build = options.setdefault("build", {})
         for key, value in library.get("program", {}).items():
@@ -384,7 +386,7 @@ def proposal(
     optional_notes = _optional_package_notes(config, detected, kept_off)
     notes.extend(optional_notes)
     warnings.extend(optional_notes)
-    # Reuse existing individual test executables as well as declared suites.
+    # reuse existing test programs as well as declared suites.
     existing_test_files = _existing_test_files(report, library)
     if not checks and existing_test_files:
         missing.append(
@@ -494,7 +496,7 @@ def _note_missing_build_details(
     ctest: Any,
     checks: Any,
 ) -> list[dict[str, Any]]:
-    """Fill in the build settings the project's own files state, and list what a person still has to choose."""
+    """fill in build settings the project's files state; list what a person still has to choose."""
     if config:
         if (
             has_cmake
@@ -504,7 +506,7 @@ def _note_missing_build_details(
             missing.append(
                 "Select the existing CMake executable target and build-relative executable path explicitly; multiple or no literal targets were detected."
             )
-        # Respect the project's declared standards.
+        # respect the project's declared standards.
         for setting in report["build"]["settings"]:
             value = setting.get("value")
             if (
@@ -567,14 +569,14 @@ def _checks_from_saved_advice(
     test_questions: Any,
     advice_id: Any,
 ) -> Any:
-    """When a project has no tests of its own, use the checks a model suggested earlier and a person saved."""
+    """no tests of its own -> use checks a model suggested earlier that a person saved."""
     if not checks and not existing_test_files:
         saved_advice = [
             r
             for r in store.records(workspace, view["revision"]["id"])
             if use_saved_advice and r["kind"] == "advice-result" and r["document"].get("build_root") == root
         ]
-        # Advice for a different reviewed build/platform is not silently reused.
+        # advice for another reviewed build or platform isn't quietly reused.
         saved_advice = [
             r
             for r in saved_advice
@@ -617,7 +619,7 @@ def _apply_requested_checks(
     generated: Any,
     files: Any,
 ) -> Any:
-    """Apply checks a person asked for. A project's own test suite can be added to, never cut down."""
+    """apply checks a person asked for. a project's own test suite can grow, never shrink."""
     if "checks" in options:
         replacement = options["checks"]
         if checks and (ctest or make):
@@ -628,7 +630,7 @@ def _apply_requested_checks(
         checks = replacement
         missing = [m for m in missing if not m.startswith("Suitable existing tests absent.")]
         if existing_test_files and not (ctest or make):
-            # A direct test build must include every saved test translation unit.
+            # a direct test build must include every saved test source.
             selected = set((config or {}).get("build", {}).get("sources", []))
             if all(n[len(prefix) :] in selected for n in existing_test_files):
                 missing = [m for m in missing if not m.startswith("Existing test sources")]
@@ -653,13 +655,13 @@ def prepare(
     options: Any = None,
     renew: bool = False,
 ) -> dict[str, Any]:
-    """Save a reviewable baseline plan for a project revision and target."""
+    """save a plan to review for a revision and target."""
     value, files = proposal(workspace, project, platform=platform, revision=revision, options=options)
     return prepare_proposal(workspace, value, files, renew=renew)
 
 
 def prepare_proposal(workspace: Path, value: Any, files: dict[str, bytes], *, renew: bool = False) -> dict[str, Any]:
-    """Bind a complete proposal to an approval record before any work can run."""
+    """tie a full proposal to an approval record before anything can run."""
     if value["missing_configuration"]:
         return value
     records = store.records(workspace, value["revision_id"])
@@ -732,8 +734,8 @@ def prepare_proposal(workspace: Path, value: Any, files: dict[str, bytes], *, re
     producer = connection["worker"]["commit"]
     repository = connection["repository"]["full_name"]
     value["request"] = wire.request(capture, producer, "original", repository=repository)
-    # The commands this request will run. They are the proposal's own, and since helper v23 the test command
-    # also asks CTest to keep what a passing test prints (`whole_output`).
+    # the commands this request will run: the proposal's own. since v23 the test command also asks
+    # CTest to keep passing output (`whole_output`).
     value["commands"] = wire.approved_steps(value["request"])
     value["review_sha256"] = value["request"]["review_sha256"]
     value["authorization"] = {

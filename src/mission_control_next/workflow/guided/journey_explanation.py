@@ -1,4 +1,4 @@
-"""Read-only, branch-scoped context for a question about a retained artifact."""
+"""read-only, branch-scoped context for a question about a saved file."""
 
 from typing import Any
 from pathlib import Path
@@ -12,8 +12,8 @@ from mission_control_next.workflow.records import journal
 from mission_control_next.workflow.guided import journey
 
 
-# Who the Workbench chat is talking to, and the shape of a useful answer. Added to new questions
-# only: a saved conversation keeps the wording it was asked with.
+# who the Workbench chat is talking to, and what a useful answer looks like. added to new questions
+# only: a saved conversation keeps its own wording.
 FOR_DEVELOPERS = (
     " The reader is a software developer who may not know this project or Portsmith."
     " For a question about the project, start with the answer in one sentence."
@@ -29,7 +29,7 @@ FOR_DEVELOPERS = (
 
 
 def hunks(diff: str) -> list:
-    """Split only at unified diff boundaries; preserve exact hunk bytes."""
+    """split only at unified diff boundaries; keep exact hunk bytes."""
     lines = diff.splitlines(keepends=True)
     entries = []
     i = 0
@@ -62,7 +62,7 @@ def hunks(diff: str) -> list:
 
 
 def branch_revisions(root: Any, events: Any) -> Any:
-    """Identify the source revisions belonging to a guided check's recorded branch."""
+    """source revisions of a guided check's branch."""
     return {
         root["revision_id"],
         root["document"].get("initial_candidate", root["revision_id"]),
@@ -71,7 +71,7 @@ def branch_revisions(root: Any, events: Any) -> Any:
 
 
 def saved_questions(workspace: Path, project: str, revision: Any, identifier: Any) -> Any:
-    """List the archived questions and answers belonging to a guided check."""
+    """saved questions and answers of a guided check."""
     root = journal.get(workspace, identifier, "journey")
     events = (r for r in journey.history(workspace, root) if r["kind"] == "journey-state")
     revisions = branch_revisions(root, events)
@@ -91,7 +91,7 @@ def prepare(
     previous: Any = None,
     greeting: Any = None,
 ) -> Any:
-    """Show the saved run evidence that would be sent to answer an owner's question."""
+    """show the saved run evidence that would go out to answer the owner's question."""
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 2048:
         raise ValueError("Ask a question of at most 2048 characters.")
     value = journey.status(workspace, identifier)

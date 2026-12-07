@@ -1,4 +1,4 @@
-"""Bounded PDF assessments from immutable actual evidence, including partial work."""
+"""PDF reports from saved evidence, partial work included."""
 
 from typing import Any
 from functools import partial, lru_cache
@@ -18,7 +18,7 @@ VERSION = "evidence-pdf-v5"
 
 @lru_cache(maxsize=1)
 def _embedded_fonts() -> Any:
-    """Pinned, licensed fonts ship in the wheel; no host-font/network dependency."""
+    """pinned, licensed fonts ship with the package; no system fonts, no network."""
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
 
@@ -37,7 +37,7 @@ def _embedded_fonts() -> Any:
 
 
 def current_report(model: dict) -> Any:
-    """Current report action is bound to the exact current assessment snapshot."""
+    """the current report action is tied to the exact current snapshot."""
     try:
         digest = identity(snapshot(model))
     except ValueError:
@@ -53,7 +53,7 @@ def current_report(model: dict) -> Any:
 
 
 def snapshot(model: dict) -> dict:
-    """Capture the project evidence shown in the PDF for repeatable rendering."""
+    """take the evidence the PDF shows, so it renders the same every time."""
     from mission_control_next.web_api.public_data import external
 
     view = model["project"]
@@ -150,7 +150,7 @@ def snapshot(model: dict) -> dict:
 
 
 def _label(value: Any) -> Any:
-    """The plain name the report prints for a step or check."""
+    """the plain name the report prints for a step or check."""
     names = {
         "existing_ctest_suite": "Existing CTest suite",
         "existing_ctest_suite-inventory": "Existing CTest inventory",
@@ -175,7 +175,7 @@ def _label(value: Any) -> Any:
 
 
 def render(data: Any) -> Any:
-    """Render the saved evidence into a PDF readers can review offline."""
+    """saved evidence -> a PDF you can read offline."""
     from mission_control_next.web_api.public_data import external
 
     data = external(data)
@@ -220,7 +220,7 @@ def render(data: Any) -> Any:
     story = []
 
     def text(value: Any) -> Any:
-        # Supported Unicode is actual selectable text. Explicit fallback avoids silent tofu.
+        # supported Unicode is real, selectable text. explicit fallback, so no silent boxes.
         return "".join(
             c if c in "\n\t\r" or ord(c) in coverage else "[U+" + format(ord(c), "04X") + "]" for c in str(value)
         )
@@ -234,7 +234,7 @@ def render(data: Any) -> Any:
     label = _label
 
     def block(value: Any, key: str = "") -> None:
-        """Readable fields and exact command/stream excerpts, never object dumps."""
+        """readable fields and exact command and output excerpts, never object dumps."""
         if value is None or value == "" or value == [] or value == {}:
             return
         if isinstance(value, dict):
@@ -350,7 +350,7 @@ def render(data: Any) -> Any:
 
 
 def _write_execution_summaries(data: Any, p: Any) -> None:
-    """One paragraph for each remote run: what it was, how it ended, and what it observed."""
+    """one paragraph per remote run: what it was, how it ended, what it saw."""
     for item in data["executions"]:
         summary = item.get("summary") or {}
         run = item.get("run")
@@ -385,7 +385,7 @@ def _write_execution_summaries(data: Any, p: Any) -> None:
 
 
 def _write_execution_details(data: Any, heading: Any, p: Any, block: Any, label: Any) -> None:
-    """For each remote run: the reviewed scope, every command with its output, and the recorded environment."""
+    """per remote run: the reviewed scope, every command with its output, the recorded environment."""
     for execution in data["executions"]:
         heading(execution["label"])
         p(execution["state"])
@@ -498,7 +498,7 @@ def _write_repair_and_identities(data: Any, heading: Any, p: Any, block: Any) ->
 
 
 def generate(workspace: Path, model: Any) -> Any:
-    """Save a PDF report tied to the evidence it presents."""
+    """save a PDF report tied to the evidence it shows."""
     data = snapshot(model)
     key = "pdf-report:" + identity(data)
     for old in store.records(workspace, data["revision"]["id"]):
@@ -526,7 +526,7 @@ def generate(workspace: Path, model: Any) -> Any:
 
 
 def read(workspace: Path, identifier: Any) -> Any:
-    """Retrieve the PDF bytes identified by a saved report record."""
+    """PDF bytes of a saved report."""
     record = store.get(workspace, identifier, "pdf-report")
     doc = record["document"]
     data = doc["snapshot"]

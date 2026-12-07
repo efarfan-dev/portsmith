@@ -1,4 +1,4 @@
-"""Things that work on a Mac and on Linux by luck, and would fail on Windows. Checked on any system."""
+"""things that work on a Mac and Linux by luck and would fail on Windows. checked on any system."""
 
 import ast
 from pathlib import Path
@@ -26,7 +26,7 @@ class TextAndPermissions(unittest.TestCase):
                     yield path.relative_to(SOURCE).as_posix(), node
 
     def test_text_is_always_read_and_written_as_utf8(self):
-        """Windows otherwise uses its own language's encoding, and spoils anything that is not plain English."""
+        """otherwise Windows uses its own language's encoding and spoils anything that isn't plain English."""
         unnamed = [
             "%s:%d" % (name, node.lineno)
             for name, node in self.calls()
@@ -49,7 +49,7 @@ class TextAndPermissions(unittest.TestCase):
         self.assertEqual(found, allowed)
 
     def test_git_never_changes_a_files_bytes(self):
-        """The build helper is checked by exact fingerprints, and Git for Windows can change line endings."""
+        """the build helper is checked by exact fingerprints, and Git for Windows can change line endings."""
         self.assertIn("* -text", (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines())
 
 
@@ -81,7 +81,7 @@ class WhatClangIsStartedWith(unittest.TestCase):
                 self.assertEqual(process_io.compiler_switches(), switches)
 
     def test_both_checks_use_those_switches(self):
-        """The two checks that read this computer's headers; the syntax check reads none of them."""
+        """the two checks that read this computer's headers; the syntax check reads none of them."""
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
             (root / "a.c").write_text("int a(char c) { return c; }\n", encoding="utf-8")
@@ -125,7 +125,7 @@ class HowLongTheBugCheckMayTake(unittest.TestCase):
 
 
 class WhatWasNotRead(unittest.TestCase):
-    """Nothing found in a file that was never read is not a clean result, and the person is told."""
+    """nothing found in a file that was never read isn't a clean result, and the person is told."""
 
     def said(self, char=((), ()), bugs=((), ())):
         reports = {
@@ -159,7 +159,7 @@ class WhatWasNotRead(unittest.TestCase):
 
 
 class TheSavedRunsComparison(unittest.TestCase):
-    """The tool that compares saved data starts nothing and contacts nothing, with one exception on Windows."""
+    """the tool that compares saved data starts nothing and contacts nothing, with one exception on Windows."""
 
     SYSTEM = "C:\\Windows\\System32\\"
 
@@ -190,7 +190,7 @@ class TheSavedRunsComparison(unittest.TestCase):
                 saved_runs_compare.refuse_online(event, (None, self.SYSTEM + "whoami.exe"))
 
     def test_no_system_library_may_be_opened(self):
-        """Not even the ones Python's ctypes opens as it loads: the tool loads it before the rule starts."""
+        """not even the ones Python's ctypes opens while loading: the tool loads it before the rule starts."""
         for library in (None, "kernel32", "libSystem.B.dylib"):
             with self.subTest(library=library), self.assertRaises(saved_runs_compare.OfflineError):
                 saved_runs_compare.refuse_online("ctypes.dlopen", (library,))
@@ -243,7 +243,7 @@ class WhatClangSaysOnWindows(unittest.TestCase):
         return text, result
 
     def test_a_file_that_could_not_be_read_is_reported(self):
-        """It was passed over, so a Windows user saw a clean result for code Clang never read."""
+        """it was skipped, so a Windows user saw a clean result for code Clang never read."""
         _, result = self.read(self.ROOT + "\\lib\\src\\a.c:2:10: fatal error: 'stdlib.h' file not found\r\n")
         self.assertEqual([(e["path"], e["header"]) for e in result["not_checked"]], [("lib/src/a.c", "stdlib.h")])
         self.assertEqual(result["findings"], [])

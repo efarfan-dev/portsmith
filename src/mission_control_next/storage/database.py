@@ -1,4 +1,4 @@
-"""Independent foundation database. No old-store imports or migrations."""
+"""the app's own database. no old-store imports, no old migrations."""
 
 from typing import Any, Iterator
 from contextlib import closing, contextmanager
@@ -15,23 +15,23 @@ SCHEMA_VERSION = 5
 
 
 def database_path(workspace: Path) -> Any:
-    """Locate the development database associated with this workspace."""
+    """where this workspace's database is."""
     return Path(workspace).resolve() / ".local" / "development.sqlite3"
 
 
 @lru_cache(maxsize=None)
 def _connection_lock(path: Path) -> Any:
-    # Do not evict a lock while another connection may still be using it.
+    # don't drop a lock another connection may still use
     return RLock()
 
 
 @contextmanager
 def database_connection(path: Path, *, readonly: bool = False) -> Iterator[Any]:
-    """Keep connection lifetimes disjoint within this process and database.
+    """one connection at a time per database in this process.
 
-    Overlapping RO/RW descriptors on the shipped macOS SQLite can fail a write
-    lock with SQLITE_IOERR_LOCK/EBADF. Keep RO enforcement and native SQLite
-    interprocess locking; serialize only SQL scopes, never provider requests.
+    on the macOS SQLite we ship, read and write handles open together can fail a write lock
+    (SQLITE_IOERR_LOCK/EBADF). keep SQLite's own locking, just don't overlap SQL scopes.
+    never hold this around a model request.
     """
     path = Path(path).resolve()
     with _connection_lock(path):
@@ -41,7 +41,7 @@ def database_connection(path: Path, *, readonly: bool = False) -> Iterator[Any]:
 
 
 def inspect_database(workspace: Path) -> dict:
-    """Status is read-only, including when no database exists."""
+    """status only reads, even when there's no database yet."""
     path = database_path(workspace)
     if path.is_symlink():
         raise ValueError("The development database must not be a symbolic link.")
@@ -70,7 +70,7 @@ def inspect_database(workspace: Path) -> dict:
 
 
 def _apply_sql(connection: Any, name: str) -> None:
-    # Only checked-in migrations, never submitted SQL/build files.
+    # only our checked-in migrations, never anything from an upload
     script = (Path(__file__).parent / "migrations" / name).read_text(encoding="utf-8")
     statement = ""
     for line in script.splitlines(True):
@@ -101,8 +101,8 @@ def _intake_schema(connection: Any) -> None:
 
 def _library_schema(connection: Any) -> None:
     _apply_sql(connection, "004_project_library.sql")
-    # Discard is confined to one expressly released draft in the writer transaction.
-    # All updates, and deletes outside that scope, retain the original immutability.
+    # the only delete allowed: one released draft, inside the writer transaction.
+    # everything else stays as it was saved.
     for table in (
         "revision_files",
         "revision_directories",
@@ -141,7 +141,7 @@ def _history_evidence(connection: Any) -> None:
 
 
 def initialize_database(workspace: Path) -> Any:
-    """Create this workspace's empty store once; never overwrite another store."""
+    """make this workspace's empty store once; never write over another one."""
     path = database_path(workspace)
     if path.exists() or path.is_symlink():
         current = inspect_database(workspace)

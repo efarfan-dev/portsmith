@@ -1,7 +1,7 @@
-"""Reading each file as two computers' compilers would, and reporting only what is new on the second.
+"""reading each file like two computers' compilers would, and reporting only what's new on the second.
 
-The known bugs in evidence/known_portability_bugs.json were written and locked with a fingerprint
-before they were measured (see docs/known-bugs.md). Nothing here is built or run: Clang only reads.
+the known bugs in evidence/known_portability_bugs.json were written and locked with a fingerprint
+before they were measured (see docs/known-bugs.md). nothing here is built or run: Clang only reads.
 """
 
 import collections
@@ -25,19 +25,19 @@ from mission_control_next.workflow.guided import journey
 KNOWN = json.loads((Path(__file__).parent / "evidence/known_portability_bugs.json").read_text(encoding="utf-8"))
 CLANG = os.environ.get("PORTSMITH_SOURCE_ONLY") != "1" and shutil.which("clang")
 EXAMPLES = Path(local_analysis.__file__).resolve().parents[1] / "frontend/examples"
-# What the new check alone does not find. Every miss stays listed as one.
+# what the new check alone doesn't find. every miss stays listed as one.
 MISSED = {
     "first": {
         "milliseconds-in-long", "hash-in-unsigned-long", "parse-with-strtol", "long-minus-one-mask",
         "wide-character-above-ffff", "sum-of-char-readings", "char-shifted-into-int", "unaligned-read",
         "plain-flag-between-threads", "large-float-to-int", "shift-by-32", "mixed-bit-fields", "long-in-a-union",
     },
-    # The one about a header is reported, in the header that asks for it and not in the file that includes that.
+    # the one about a header is reported in the header that asks for it, not in the file that includes that.
     "third": {
         "elapsed-time-in-long", "number-read-with-stol", "record-written-to-a-stream", "record-with-a-string-size",
         "wide-character-literal", "negative-case-label", "sum-of-a-vector-of-char",
     },
-    # Problems other people chose and published. The older bug checker finds the shift as well.
+    # problems other people picked and published. the older bug checker finds the shift too.
     "published": {
         "out-of-range-to-unsigned", "shift-by-the-whole-width", "wide-value-with-percent-d", "order-of-arguments",
         "volatile-as-a-signal", "multiply-and-add-in-one", "last-bit-of-exp", "bits-of-not-a-number",
@@ -54,7 +54,7 @@ def computer(name):
 
 
 def read(files, original="linux-x64", target="windows-x64"):
-    """What the new check reports, without the two older checks (they are slower and have their own tests)."""
+    """what the new check reports, without the two older checks (slower, and they have their own tests)."""
     nothing = dict(functions=[], findings=[], checked_files=[], skipped_files=[], target_plain_char="signed")
     with (
         patch.object(local_analysis, "char_signedness", return_value=dict(nothing)),
@@ -95,7 +95,7 @@ class TheKnownBugs(unittest.TestCase):
         self.assertEqual(self.check("published"), MISSED["published"])
 
     def test_nothing_on_the_published_lists_is_left_out_without_a_reason(self):
-        """How many separate items each page has. One that is used, merged or left out is in exactly one place."""
+        """how many separate items each page has. one that's used, merged or left out is in exactly one place."""
         published = KNOWN["published"]
         used = collections.Counter(case["page"] for case in published["cases"])
         self.assertEqual(used, {"microsoft-arm": 5, "microsoft-64": 2, "aws": 6, "alibaba": 3, "apple": 7, "linaro": 4})
@@ -127,13 +127,13 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         self.assertEqual(found(read({"main.c": self.PRINTS % "%lu"})), [("main.c", 5, "format")])
         self.assertEqual(found(read({"main.c": self.PRINTS % "%lu"}, "linux-x64", "linux-arm64")), [])
         self.assertEqual(found(read({"main.c": self.PRINTS % "%zu"})), [])
-        # int64_t is a long on Linux and a long long on a Mac. Both have 64 bits, so nothing goes wrong there.
+        # int64_t is a long on Linux and a long long on a Mac. both are 64 bits, so nothing goes wrong there.
         same_size = '#include <stdint.h>\n#include <stdio.h>\nvoid f(int64_t n) { printf("%ld", n); }\n'
         self.assertEqual(found(read({"main.c": same_size}, "linux-x64", "macos-arm64")), [])
         self.assertEqual(found(read({"main.c": same_size})), [("main.c", 3, "format")])
 
     def test_a_number_that_fits_before_still_fits_when_long_grows(self):
-        """Windows to Linux: `long` grows to 64 bits, so nothing that worked is cut short. zlib had 20 such lines."""
+        """Windows to Linux: `long` grows to 64 bits, so nothing that worked gets cut short. zlib had 20 such lines."""
         code = "#include <stdlib.h>\nint size(const char *text) {\n    int value = atol(text);\n    return value;\n}\n"
         self.assertEqual(found(read({"main.c": code}, "windows-x64", "linux-x64")), [])
         back = "#include <stddef.h>\nlong size(size_t value) {\n    long result = value;\n    return result;\n}\n"
@@ -141,7 +141,7 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         self.assertEqual(found(read({"main.c": back})), [("main.c", 3, "shorten-64-to-32")])
 
     def test_code_that_one_reading_understands_better_is_not_a_difference(self):
-        """Reading mio, Clang understood one line as Windows and not as Linux. The same mistake was on both."""
+        """reading mio, Clang understood one line as Windows and not as Linux. the same mistake was on both."""
         code = (
             "#ifdef _WIN32\ntypedef unsigned char small;\n#else\ntypedef %s small;\n#endif\n"
             "int pages(void) {\n    small count = 300;\n    return count;\n}\n"
@@ -149,9 +149,9 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         result = read({"main.c": code % "a_type_nobody_declared"})
         self.assertEqual(found(result), [])
         self.assertEqual(result["platform_differences"]["part_read_files"], ["main.c"])
-        # With both readings whole, it is a difference: 300 fits an int and not an unsigned char.
+        # with both readings whole it's a difference: 300 fits an int and not an unsigned char.
         self.assertEqual(found(read({"main.c": code % "int"})), [("main.c", 7, "constant-conversion")])
-        # A type that does differ is enough, however much of the rest was understood.
+        # a type that does differ is enough, however much of the rest was understood.
         bug = "long f(int *p) { return (long)p; }\nunknown_t x;\n"
         self.assertEqual(found(read({"main.c": bug})), [("main.c", 1, "pointer-to-int-cast")])
 
@@ -176,18 +176,18 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
             with self.subTest(target):
                 self.assertEqual(bool(found(read({"main.c": code}, "linux-x64", target))), reported)
         self.assertEqual(found(read({"main.c": code}, "linux-arm64", "linux-riscv64")), [])
-        # The other way round: 200 fits a char on ARM Linux and becomes -56 on x64.
+        # the other way round: 200 fits a char on ARM Linux and becomes -56 on x64.
         number = "char f(void) {\n    char c = 200;\n    return c;\n}\n"
         self.assertEqual(
             found(read({"main.c": number}, "linux-arm64", "linux-x64")), [("main.c", 2, "constant-conversion")]
         )
         self.assertEqual(found(read({"main.c": number}, "linux-x64", "linux-arm64")), [])
-        # Where char has the same sign, a file read in part says nothing about char.
+        # where char has the same sign, a file read in part says nothing about char.
         part = (
             "#ifdef _WIN32\ntypedef char small;\n#else\ntypedef nobody_declared_this small;\n#endif\nsmall s = 300;\n"
         )
         self.assertEqual(found(read({"main.c": part})), [])
-        # An unsigned char is the same everywhere, so its sign is no reason to trust a file read in part.
+        # an unsigned char is the same everywhere, so its sign is no reason to trust a file read in part.
         part = "#ifdef __aarch64__\ntypedef unsigned char small;\n#else\ntypedef nobody_declared_this small;\n#endif\nsmall s = 300;\n"
         self.assertEqual(found(read({"main.c": part}, "linux-x64", "linux-arm64")), [])
         bug = code + "nobody_declared_this x;\n"
@@ -204,7 +204,7 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         self.assertEqual(found(read(files)), [])
         with zipfile.ZipFile(EXAMPLES / "mio.zip") as archive:
             files = {name: archive.read(name) for name in archive.namelist() if not name.endswith("/")}
-        # Its test prints a size with %lu. Its other bug, a value that is never set, only shows when it runs.
+        # its test prints a size with %lu. its other bug, a value never set, only shows when it runs.
         self.assertEqual(found(read(files)), [("mio-master/test/test.cpp", 170, "format")])
         self.assertEqual(found(read(files, "linux-x64", "linux-arm64")), [])
 
@@ -283,13 +283,13 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         self.assertEqual([row["id"].split("-")[0] for row in rows], ["platform", "bugcheck"])
 
     def test_each_problem_is_listed_once(self):
-        """With no system header in the way, reading as the target alone says the same. 30 bugs were counted as 60."""
+        """with no system header in the way, reading as the target alone says the same. 30 bugs were counted as 60."""
         bugs = "long f(int *p) { return (long)p; }\nlong g(int *p) { return (long)p; }\n"
         rows = read({"main.c": bugs})["findings"]
         self.assertEqual([(row["id"][:9], row["line"]) for row in rows], [("platform-", 1), ("platform-", 2)])
         self.assertEqual({row["severity"] for row in rows}, {"warning"})
 
-        # An error stays one, and what is said about the same line for another reason stays too.
+        # an error stays one, and what's said about the same line for another reason stays too.
         braces = "char c{-1};\nint unused(void) { return c == 200 ? nobody : 0; }\n"
         rows = read({"main.cpp": braces}, "linux-x64", "linux-arm64")["findings"]
         self.assertEqual([row["severity"] for row in rows if row["line"] == 1], ["error"])
@@ -298,7 +298,7 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         rows = read({"main.c": pause}, "linux-x64", "linux-arm64")["findings"]
         self.assertEqual([(row["id"][:9], row["severity"]) for row in rows], [("platform-", "error")])
 
-        # One in a header comes once, however many files include it. Two in one place can both be said.
+        # one in a header comes once, however many files include it. two in one place can both be said.
         shared = {"h.h": "#pragma once\nstatic inline int old(void) { return missing_name; }\n"}
         files = {"u%d.c" % n: '#include "h.h"\nint u%d;\n' % n for n in range(4)}
         rows = [row for row in read({**shared, **files})["findings"] if "missing_name" in row["message"]]
@@ -342,7 +342,7 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         said = [line for line in result["limitations"] if line.startswith("Comparing the two computers")]
         self.assertEqual(len(said), 1)
         self.assertIn("1 of 2 files could be read in full, 1 in part and 0 not at all", said[0])
-        # The first stage stops at a system header. This says that the comparison did not.
+        # the first stage stops at a system header. this says the comparison didn't.
         read_on = read({"a.c": "#include <stdio.h>\n", "b.c": "int b;\n"})
         self.assertEqual([row["path"] for row in read_on["not_checked"]], ["a.c"])
         self.assertTrue(any("read all 2 files in full" in line for line in read_on["limitations"]))
@@ -361,7 +361,7 @@ class OnlyWhatIsNewOnTheTarget(unittest.TestCase):
         rows = [row for row in result["findings"] if row["id"].startswith("platform-")]
         self.assertEqual([row["line"] for row in rows], [1, 2])
         self.assertEqual(len({row["id"] for row in rows}), 2)
-        # The Workbench shows only the message, so it has to say which file the line is in.
+        # the Workbench only shows the message, so it has to say which file the line is in.
         self.assertTrue(
             rows[0]["message"].startswith("main.c line 1: This type is too small for an address on windows-x64")
         )
@@ -410,7 +410,7 @@ class HeadersAndFunctionsThatAreNotThere(unittest.TestCase):
         self.assertEqual(kinds, {"header", "function"}, "Windows has few of these")
 
     def test_a_project_file_of_that_name_is_never_called_missing(self):
-        """libhydrogen has its own windows.h and stdlib.h, in folders that a build may or may not search."""
+        """libhydrogen has its own windows.h and stdlib.h, in folders a build may or may not search."""
         files = {"src/main.c": "#include <poll.h>\nint a;\n", "compat/poll.h": "int poll_it(void);\n"}
         self.assertEqual(found(read(files)), [])
         nested = {"lib.c": '#include "random/windows.h"\n', "random/windows.h": "#include <windows.h>\nint a;\n"}
@@ -432,7 +432,7 @@ class HeadersAndFunctionsThatAreNotThere(unittest.TestCase):
         self.assertEqual(found(read({"main.c": code.replace("int f", ours + "int f")})), [], "the project has its own")
 
     def test_there_are_two_getlines(self):
-        """The one for C++ strings is everywhere. The one for a FILE is not on Windows, in C or in C++."""
+        """the one for C++ strings is everywhere. the one for a FILE isn't on Windows, in C or C++."""
         code = "#include <string>\n#include <iostream>\nusing namespace std;\nvoid f() { string s; getline(cin, s); }\n"
         self.assertEqual(found(read({"main.cpp": code})), [])
         in_c = "#include <stdio.h>\nlong f(char **a, size_t *n) { return getline(a, n, stdin); }\n"
@@ -444,7 +444,7 @@ class HeadersAndFunctionsThatAreNotThere(unittest.TestCase):
         result = read({"main.c": code})
         self.assertEqual(found(result), [("main.c", 4, "stop")])
         self.assertIn("This system is not supported", result["platform_differences"]["findings"][0]["message"])
-        # base64 asks which computer it is on by stopping on every one of them.
+        # base64 asks which computer it's on by stopping on every one of them.
         asks = "#ifdef _WIN32\n#error windows\n#else\n#error other\n#endif\n"
         self.assertEqual(found(read({"main.c": asks})), [])
 
@@ -460,7 +460,7 @@ class HeadersAndFunctionsThatAreNotThere(unittest.TestCase):
 
 @unittest.skipUnless(CLANG, "needs the clang compiler")
 class OrdinaryCpp(unittest.TestCase):
-    """The C++ library has one stand-in: the names and types that are used most, and nothing that works."""
+    """the C++ library has one stand-in: the most-used names and types, and nothing that works."""
 
     USES = (Path(__file__).parent / "evidence/ordinary_cpp.cpp").read_text(encoding="utf-8")
 
@@ -489,7 +489,7 @@ class OrdinaryCpp(unittest.TestCase):
                 self.assertEqual(found(read({"main.cpp": code})), [("main.cpp", 7, "shorten-64-to-32")])
                 right = code.replace("unsigned long n", "std::size_t n")
                 self.assertEqual(found(read({"main.cpp": right})), [])
-        # The limits of each type are its own on every computer.
+        # each type's limits are its own on every computer.
         limits = "#include <climits>\n" + "".join(
             "static_assert(std::numeric_limits<%s>::max() == %s && std::numeric_limits<%s>::min() == %s, \"\");\n"
             % (kind, most, kind, least)
@@ -598,8 +598,8 @@ class AHostileProject(unittest.TestCase):
                 result = read({"main.c": (line % secret.as_posix()) + "\nint a;\n"})
                 self.assertNotIn("SECRET-WORDS", json.dumps(result))
                 self.assertEqual(found(result), [])
-            # Even if the first check let it through, what was read is thrown away. The compiler is not told
-            # here that only the project's folders exist, or it would never open the file.
+            # even if the first check let it through, what was read is thrown away. the compiler isn't told here
+            # that only the project's folders exist, or it would never open the file.
             with (
                 patch.object(local_analysis, "includes_safe", lambda files, macros=None: None),
                 patch.object(only_these_folders, "works", lambda compiler: False),
@@ -608,8 +608,9 @@ class AHostileProject(unittest.TestCase):
             self.assertNotIn("SECRET-WORDS", json.dumps(result))
 
     def test_a_reading_that_opens_a_file_outside_is_thrown_away(self):
-        """The first stage would stop everything, so here it and the include check let the file through, and
-        the compiler is not told that only the project's folders exist. This check has to notice by itself."""
+        """the first stage would stop everything, so here it and the include check let the file through, and
+        the compiler isn't told only the project's folders exist. this check has to notice on its own.
+        """
         real = local_analysis._opened_only_project_files
         with tempfile.TemporaryDirectory() as folder:
             secret = Path(folder).resolve() / "secret.h"
@@ -675,7 +676,7 @@ class AHostileProject(unittest.TestCase):
         self.assertLessEqual(max(sizes), differences.STAND_INS + len(headers.standard("linux")))
 
     def test_a_shared_header_is_gone_through_once(self):
-        """Going through it again for every file that includes it took 30 seconds for 64 files and 8 MB of headers."""
+        """going through it again for every file that includes it took 30 seconds for 64 files and 8 MB of headers."""
         header = '#pragma once\n#include <stdio.h>\nstatic inline void h(size_t n) { printf("%lu", n); }\n'
         files = {"h.h": header, **{"u%d.c" % n: '#include "h.h"\nint u%d;\n' % n for n in range(6)}}
         calls, real = [], differences.around
@@ -684,7 +685,7 @@ class AHostileProject(unittest.TestCase):
         self.assertEqual(calls.count({3}), 1)
 
     def test_many_files_opened_as_text_do_not_make_it_slow(self):
-        """Looking for the end of the function again for each of them took 35 seconds here."""
+        """looking for the end of the function again for each of them took 35 seconds here."""
         code = "#include <stdio.h>\nvoid f(int *x, FILE *q) {\n" + 'q = fopen("a", "w");\n' * 1500
         started = time.monotonic()
         result = read({"main.c": code + "\n" * 1000000 + "fwrite(x, 4, 1, q);\n}\n"})
@@ -692,7 +693,7 @@ class AHostileProject(unittest.TestCase):
         self.assertEqual({kind for _, _, kind in found(result)}, {headers.TEXT_MODE})
 
     def test_huge_files_do_not_make_it_slow(self):
-        """The include check reads every word of a file first, and takes most of the time. It is left out here."""
+        """the include check reads every word of a file first and takes most of the time. it's left out here."""
         nested = "#if defined(A)\n" * 4000 + "#endif\n" * 4000
         includes = '#include "none.h"\n' * 4000
         openings = "struct row " * 60000
@@ -719,7 +720,7 @@ class AHostileProject(unittest.TestCase):
 
 
 class ThePieces(unittest.TestCase):
-    """No compiler is needed for these."""
+    """no compiler needed for these."""
 
     def test_what_the_conditions_around_a_line_say(self):
         text = """#ifndef KIT_H
@@ -774,7 +775,7 @@ ten
         self.assertEqual((len(reading.said), reading.complete), (differences.READ, False))
 
     def test_how_different_versions_of_clang_write_a_layout(self):
-        """Only Apple's Clang 21 was at hand. These are the other ways a version can write the same thing."""
+        """only Apple's Clang 21 was at hand. these are the other ways a version can write the same thing."""
         block = "\n*** Dumping AST Record Layout\n         0 | %s\n         0 |   int32_t id\n         8 |   long amount\n           | [sizeof=16, align=8]\n"
         expected = (16, [(0, "int32_t", "id"), (8, "long", "amount")])
         lines = ["#include <stdio.h>", "typedef struct {", "    int32_t id;", "    long amount;", "} item;"]
@@ -834,7 +835,7 @@ ten
             opened[:1],
             seen,
             ("linux", "windows"),
-            # In any order, and plain text does not count.
+            # in any order, and plain text doesn't count.
             [
                 ("a.c", 8, "'int *'"),
                 ("a.c", 2, "'int *'"),
@@ -859,7 +860,7 @@ ten
             differences.with_names(found, {"main.c": ["{" + "x" * 1000000]}, (root, Path("/stand-ins")))
         self.assertTrue({"item", "pointer"} <= set(near))
         self.assertLess(time.monotonic() - started, 3, "forty records, in a file of a megabyte with no end to them")
-        # The limit itself, which a fast computer would hide.
+        # the limit itself, which a fast computer would hide.
         record = "(unnamed at /project/main.c:1:9)"
         for between, reached in (
             (" " * 15000, True),
@@ -936,7 +937,7 @@ ten
         self.assertEqual({name for name in unix if headers.no_such_function(name, "macos")}, set())
 
     def test_an_explanation_names_the_place_and_not_the_id(self):
-        """Both the page and the PDF turn an id into a place. A new kind of id would be shown as it is."""
+        """both the page and the PDF turn an id into a place. a new kind of id would be shown as is."""
         source = Path(local_analysis.__file__).resolve().parents[1]
         for name in ("frontend/workbench/journey-actions.js", "reports/journey_report.py"):
             text = (source / name).read_text(encoding="utf-8")
@@ -944,7 +945,7 @@ ten
             self.assertEqual(len(pattern), 1, name)
             for kind in ("task", "local", "runtime", "platform"):
                 self.assertTrue(re.fullmatch(pattern[0], kind + "-0123456789ab"), name)
-            # Earlier checks keep reading as they did.
+            # earlier checks keep reading as they did.
             for kind in ("signedness", "bugcheck"):
                 self.assertFalse(re.fullmatch(pattern[0], kind + "-0123456789ab"), name)
 
@@ -960,10 +961,10 @@ ten
 
 @unittest.skipUnless(CLANG, "needs the clang compiler")
 class TheStandInHeaders(unittest.TestCase):
-    """A mistake in one of these would look like a mistake in somebody's project."""
+    """a mistake in one of these would look like a mistake in someone's project."""
 
     def test_common_functions_are_there_so_a_file_that_uses_them_is_read_in_full(self):
-        """A missing declaration reports nothing false. It quietly leaves less of every project read."""
+        """a missing declaration reports nothing false. it just quietly leaves less of every project read."""
         everywhere = {
             "stdio.h": "printf fprintf snprintf sscanf fopen fclose fread fwrite fseek ftell fgets fputs remove rename",
             "stdlib.h": "malloc calloc realloc free strtol strtoul strtoll strtod atoi exit abort qsort getenv",
@@ -1026,7 +1027,7 @@ class TheStandInHeaders(unittest.TestCase):
                         capture_output=True, text=True,
                     )  # fmt: skip
                     said = [line for line in done.stderr.splitlines() if "error:" in line or "warning:" in line]
-                    # In C++, comparing two kinds of pointer is an error: that is how the type of what is saved is read.
+                    # in C++, comparing two kinds of pointer is an error: that's how the type of what's saved is read.
                     self.assertEqual([line for line in said if "distinct pointer types" not in line], [])
 
 

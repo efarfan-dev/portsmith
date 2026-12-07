@@ -1,4 +1,4 @@
-"""Build and curate the bounded input plan shown in the guided workbench."""
+"""the bounded list of checks shown in the guided workbench."""
 
 from typing import Any, Iterator
 from copy import deepcopy
@@ -12,7 +12,7 @@ MAXIMUM = 10
 
 
 def declarations(plan: dict) -> dict:
-    """Index source-declared tests so the review can distinguish them from suggested checks."""
+    """tests declared in the source, so review can tell them from suggested checks."""
     result: dict[Any, Any] = {}
     for entry in plan["inspection"]["tests"]["declarations"]:
         if entry["system"] != "ctest":
@@ -26,38 +26,37 @@ def declarations(plan: dict) -> dict:
 
 
 def runs_its_test_program(plan: dict) -> bool:
-    """True when the check is the project's own test program, which CTest does not know about.
+    """true when the check is the project's own test program, one CTest doesn't know.
 
-    The project's test files must be known too: they are what makes an error exit a failed test
-    (see observations.summarize) instead of something the program is simply allowed to do.
+    the project's test files must be known too: they make an error exit a failed test
+    (observations.summarize) instead of something the program may just do.
     """
     target = (plan.get("configuration") or {}).get("build", {}).get("target")
     return bool(target and plan.get("test_run") == target and plan.get("existing_test_files"))
 
 
 def own_tests_only(plan: dict) -> bool:
-    """True when the program that is built is the project's own test program.
+    """true when what's built is the project's own test program.
 
-    A library has no program of its own: what is built and run is its test runner, and every
-    declared test runs it. Its checks are then those tests and nothing else. Feeding a test runner
-    made-up input, the way a command-line program is probed, would only add checks that mean nothing.
+    a library has no program of its own: what's built and run is its test runner, and every declared
+    test runs it. its checks are those tests, nothing else. made-up input to a test runner means nothing.
     """
     declared = declarations(plan)
     target = (plan.get("configuration") or {}).get("build", {}).get("target")
     if runs_its_test_program(plan):
         return True
-    # Either the build files say so (the program is only built together with the tests), or the
-    # project keeps its tests in files of their own. A program that is the project's product and is
-    # also run by its tests is neither, and keeps its input checks.
+    # either the build files say so (the program is only built with the tests), or the project keeps its
+    # tests in their own files. the project's product, also run by its tests, is neither and keeps its
+    # input checks.
     if not declared or not target or not (plan.get("test_program") == target or plan.get("existing_test_files")):
         return False
     if plan.get("test_programs"):
-        # Several programs, each run by a test: every one is a test runner. A test that runs one of them
-        # through another tool (xml.c runs two of its four under valgrind) is still the project's own test.
+        # several programs, each run by a test: all test runners. a test running one through another tool
+        # (xml.c runs two of four under valgrind) is still the project's own test.
         return True
     for entry in declared.values():
-        # As the plan reads it: without CMake's emulator word in front (jsoncpp), or its made-up input
-        # checks would be added to a test program again.
+        # read it like the plan: without CMake's emulator word in front (jsoncpp), or made-up input
+        # checks get added to a test program again.
         command = cmake_reading.command_of(entry["arguments"])
         if not command or command[0] not in (target, "$<TARGET_FILE:" + target + ">"):
             return False
@@ -65,24 +64,23 @@ def own_tests_only(plan: dict) -> bool:
 
 
 def most(plan: dict) -> int:
-    """The most checks this plan may have.
+    """most checks this plan may have.
 
-    Only a library's own tests can be more than ten, and only when the plan was made for a build
-    helper that runs more (see allow_more_tests). A plan saved before that has no limit of its own
-    and keeps ten. Checks with made-up input stay at ten: they are what a kit for another computer
-    can hold (portable_format.py, which must not change).
+    only a library's own tests can go past ten, and only when the plan was made for a helper that runs
+    more (allow_more_tests). older saved plans keep ten. made-up input checks stay at ten: that's what a
+    kit for another computer can hold (portable_format.py, frozen).
     """
     return plan.get("check_limit", MAXIMUM) if own_tests_only(plan) else MAXIMUM
 
 
 def allow_more_tests(plan: dict, allowed: int) -> None:
-    """Record a new plan's higher limit. A plan that cannot use it is left exactly as it was."""
+    """save a new plan's higher limit. a plan that can't use it stays as it was."""
     if allowed > MAXIMUM and len(declarations(plan)) > MAXIMUM and own_tests_only(plan):
         plan["check_limit"] = allowed
 
 
 def add_own_test(plan: dict) -> None:
-    """Select the next of the project's own tests that is not yet a check."""
+    """pick the next project test that isn't a check yet."""
     if runs_its_test_program(plan):
         raise ValueError("The project has one test program, and it is already the check.")
     declared = list(declarations(plan))
@@ -94,7 +92,7 @@ def add_own_test(plan: dict) -> None:
 
 
 def cases(plan: dict) -> list:
-    """Present declared, selected, and available cases for the baseline check review."""
+    """declared, selected and available cases for the review."""
     declared = declarations(plan)
     rows = []
     for check in plan["checks"]:
@@ -117,7 +115,7 @@ def cases(plan: dict) -> list:
 
 
 def candidates(plan: dict, files: dict) -> Iterator[Any]:
-    """Prefer variations of declared executable arguments over generic stream probes."""
+    """prefer variations of declared program arguments over generic stdin probes."""
     target = (plan.get("configuration") or {}).get("build", {}).get("target")
     seeds = []
     for entry in declarations(plan).values():
@@ -140,8 +138,8 @@ def candidates(plan: dict, files: dict) -> Iterator[Any]:
                         index + 1,
                         args[index],
                     )
-    # Some CMake tests pass a literal through a wrapper to the tested executable.
-    # Derive the input variable from the wrapper itself; expected values are never inputs.
+    # some CMake tests pass a literal through a wrapper to the program. take the input variable from
+    # the wrapper itself; expected values are never inputs.
     wrappers = [raw.decode(errors="replace") for path, raw in files.items() if path.endswith(".cmake")]
     variables = {
         match
@@ -179,7 +177,7 @@ def candidates(plan: dict, files: dict) -> Iterator[Any]:
 
 
 def add_case(plan: dict, files: dict) -> None:
-    """Add a distinct input to give an executable another useful check."""
+    """add a different input, for another useful check."""
     used = {(tuple(c["command"]), c["inputs"]["stdin"]) for c in plan["checks"]}
     names = {c["name"] for c in plan["checks"]} | set(declarations(plan))
     for i, (args, stdin, purpose) in enumerate(candidates(plan, files), 1):
@@ -192,7 +190,7 @@ def add_case(plan: dict, files: dict) -> None:
 
 
 def select(plan: dict, ids: list) -> None:
-    """Retain the owner's selected checks so only approved cases run."""
+    """keep the owner's picked checks so only approved ones run."""
     keep = set(ids)
     retained = []
     declared = declarations(plan)
@@ -201,8 +199,8 @@ def select(plan: dict, ids: list) -> None:
             names = [name for name in declared if "ctest:" + name in keep]
             if names:
                 source_tests = [t for t in plan["inspection"]["tests"]["declarations"] if t["system"] == "ctest"]
-                # Tests built only for another system are named out: the other machine would run them too,
-                # and its list of tests would then never match this one's.
+                # tests built only for another system are named out: the other machine would run them too,
+                # and its test list would never match this one's.
                 whole = names == list(declared) and len(source_tests) == len(names)
                 full_suite = whole and not plan.get("tests_elsewhere")
                 command = ["{ctest}"] if full_suite else ["{ctest}", *names]
@@ -219,7 +217,7 @@ def select(plan: dict, ids: list) -> None:
 
 
 def prepare(original: dict, files: dict, operation: Any = None, identifier: Any = None) -> Any:
-    """Apply the owner's case selections and additions to a copy of the proposed plan."""
+    """apply the owner's picks and additions to a copy of the plan."""
     plan = deepcopy(original)
     rows = cases(plan)
     maximum = most(plan)

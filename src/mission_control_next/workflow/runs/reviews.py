@@ -1,4 +1,4 @@
-"""Saved review presentation and expiry-only target approval renewal."""
+"""saved review display, and renewing a target approval when only its expiry changed."""
 
 from typing import Any
 from pathlib import Path
@@ -11,7 +11,7 @@ from mission_control_next.storage.identities import identity
 
 
 def pending_review(model: Any) -> Any:
-    """One currently actionable saved review; never prepare or approve work."""
+    """one saved review someone can act on now. never prepares or approves work."""
     view = model["project"]
     primary = model.get("primary") or {}
     common = dict(
@@ -84,7 +84,7 @@ def pending_review(model: Any) -> Any:
 
 
 def scope(request: Any) -> Any:
-    """Remove only request identity and lifetime."""
+    """drop only the request's identity and lifetime."""
     value = deepcopy(request)
     for name in ("review_sha256", "capture_plan_sha256", "created_at", "expires_at"):
         value.pop(name)
@@ -94,7 +94,7 @@ def scope(request: Any) -> Any:
 
 
 def renew_approved_review(workspace: Path, plan_id: Any) -> Any:
-    """Refresh only identity/lifetime after a real recorded exact-scope approval."""
+    """refresh only identity and lifetime, after a real recorded exact-scope approval."""
     saved = execution.reopen(workspace, plan_id)
     plan = saved["plan"]
     doc = plan["document"]
@@ -109,7 +109,7 @@ def renew_approved_review(workspace: Path, plan_id: Any) -> Any:
                 return renewed["plan"]
             return renew_approved_review(workspace, renewed["plan"]["id"])
     if saved["claim"]:
-        return plan  # Keep the existing attempt.
+        return plan  # keep the existing attempt.
     if doc["request"]["expires_at"] >= time.time():
         return plan
     from mission_control_next.workflow.runs.target import prepare_build

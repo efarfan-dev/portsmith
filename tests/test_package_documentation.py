@@ -1,10 +1,9 @@
-"""The one place Portsmith fetches a web page for a project: a package tool's official documentation.
+"""the one place Portsmith fetches a web page for a project: a package tool's official docs.
 
-It happens only when a person presses "Get official documentation" for a project that uses Conan
-or vcpkg. These tests hold it to that: the only sites it may ask are the two tools' own, a redirect
-cannot lead it elsewhere, a project with no packages causes no request at all, and what comes back
-is kept as reference text of bounded size. No test here touches the network: the sites are played
-by a stand-in.
+it only happens when a person presses "Get official documentation" for a project using Conan or
+vcpkg. these self-tests hold it to that: the only sites it may ask are the two tools' own, a redirect
+can't lead it elsewhere, a project with no packages makes no request at all, and what comes back is
+kept as reference text of limited size. nothing here touches the network: a stand-in plays the sites.
 """
 
 import io
@@ -42,7 +41,7 @@ def archive(files):
 
 
 class TheSites:
-    """Stands in for the internet: answers every page with the same bytes and counts the requests."""
+    """stands in for the internet: answers every page with the same bytes and counts the requests."""
 
     def __init__(self, body=PAGE, final_url=None):
         self.body, self.final_url, self.asked = body, final_url, []
@@ -127,7 +126,7 @@ class FetchingForAProject(unittest.TestCase):
         self.assertEqual(result["metadata"]["manager"], "vcpkg")
         self.assertTrue(sites.asked)
         self.assertTrue(all(request.full_url.startswith("https://learn.microsoft.com/") for request in sites.asked))
-        # Only the page is asked for: no project name, file or content goes with the request.
+        # only the page is asked for: no project name, file or content goes with the request.
         for request in sites.asked:
             self.assertIsNone(request.data)
             self.assertNotIn("plain", request.full_url)

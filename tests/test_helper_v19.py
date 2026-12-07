@@ -1,6 +1,6 @@
-"""Build helper v19: larger projects, up to 25 of a library's own tests, and v18b still working.
+"""build helper v19: bigger projects, up to 25 of a library's own tests, and v18b still working.
 
-No compiler or build tool is started. The helper's own code writes every results package.
+no compiler or build tool starts. the helper's own code writes every results package.
 """
 
 from copy import deepcopy
@@ -35,7 +35,7 @@ TEN, ELEVEN = ["t%02d" % i for i in range(1, 11)], ["t%02d" % i for i in range(1
 
 
 def library(count):
-    """A library whose own test program is run by `count` tests."""
+    """a library whose own test program is run by `count` tests."""
     declared = "".join("add_test(NAME t%02d COMMAND tests t%02d)\n" % (i, i) for i in range(1, count + 1))
     return {
         "CMakeLists.txt": ROOT,
@@ -113,7 +113,7 @@ class Limits(unittest.TestCase):
                     side.normalize(suite(names))
 
     def test_the_largest_project_goes_there_and_back(self):
-        """4,000 files and 16 MiB that cannot be packed smaller, which is the hardest case."""
+        """4,000 files and 16 MiB that can't be packed smaller, the hardest case."""
         noise = random.Random(19)
         files = library(1)
         share = (16 * MB - sum(map(len, files.values()))) // (4000 - len(files))
@@ -166,7 +166,7 @@ class TheHelperBefore(unittest.TestCase):
         self.assertEqual(wire.approved_steps(self.request), self.older.approved_steps(self.request))
 
     def test_it_is_not_read_with_the_rules_from_before_v18(self):
-        """Those allowed 16 include folders. v18b allows 20, and both sides must still read such a request."""
+        """those allowed 16 include folders. v18b allows 20, and both sides must still read such a request."""
         files = dict(self.files, **{"inc%02d/a.h" % i: b"\n" for i in range(18)})
         config = deepcopy(self.config)
         config["build"]["include_dirs"] = ["inc%02d" % i for i in range(18)]
@@ -211,7 +211,7 @@ class TheHelperBefore(unittest.TestCase):
 
 
 class HowManyTests(unittest.TestCase):
-    """Only a new check of a library's own tests may have more than ten, and only with v19."""
+    """only a new check of a library's own tests can have more than ten, and only with v19."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -274,7 +274,7 @@ class HowManyTests(unittest.TestCase):
             self.decide(value, "baseline_capture")
 
     def test_a_package_behind_a_switch_that_is_off_asks_for_the_new_helper(self):
-        """v18b stops at a required package, even one that is not needed. The app says so before any build."""
+        """v18b stops at a required package, even one that isn't needed. the app says so before any build."""
         guarded = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
         build = {"CMakeLists.txt": ROOT + guarded}
         self.connect(V18B)
@@ -290,7 +290,7 @@ class HowManyTests(unittest.TestCase):
         self.assertFalse(self.start(2)["execution_scope"].get("needs_check_worker"), "nothing else changes")
 
     def test_v18b_itself_refuses_such_a_project(self):
-        """Why the app has to ask first: this is the helper people have today."""
+        """why the app has to ask first: this is the helper people have today."""
         guarded = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
         self.connect()
         value = self.start(2, **{"CMakeLists.txt": ROOT + guarded})

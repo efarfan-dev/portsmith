@@ -1,15 +1,15 @@
-"""Check an installed, running Portsmith against this source folder. Standard library only.
+"""check an installed, running Portsmith against this source folder. standard library only.
 
     python3 install/verify_install.py --port 8799 --python <the environment's python>
 
-It checks that:
+it checks that:
   1. every file in src/mission_control_next is in the installed package, byte for byte;
   2. GET /api/state answers with the app's state;
   3. every page loads, with every stylesheet, script, image and font it names (fonts.css too);
-  4. every file the app serves from frontend/, the examples included, comes back byte for byte;
-  5. the desktop entry points at this installation and declares its graphical launch settings.
-With --uninstalled it checks that the entry and its installed companions are gone.
-It only talks to 127.0.0.1 on the port given, and changes nothing. Exit status 0 means all passed.
+  4. every file the app serves from frontend/, examples included, comes back byte for byte;
+  5. the desktop entry points at this install and declares its graphical launch settings.
+with --uninstalled it checks the entry and its installed companions are gone.
+it only talks to 127.0.0.1 on the port given, and changes nothing. exit status 0 means all passed.
 """
 
 import argparse
@@ -33,14 +33,14 @@ NAMED = re.compile(r'(?:href|src)="(/[^"#?]*)|url\(\s*["\']?(/?[^"\')]+)')
 
 
 def files_under(root):
-    """List deployed files so the installation can be compared with its manifest."""
+    """list installed files so the install can be compared with its list."""
     return sorted(
         p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts
     )
 
 
 def fetch(port, path):
-    """Read a response from the local installed application under test."""
+    """read an answer from the local installed app under test."""
     opener = request.build_opener(request.ProxyHandler({}))
     try:
         with opener.open("http://127.0.0.1:%d%s" % (port, path), timeout=20) as response:
@@ -50,7 +50,7 @@ def fetch(port, path):
 
 
 def desktop_command(lay):
-    """The click target, with extra arguments available for the local no-browser trial."""
+    """the click target, with extra arguments for the local no-browser trial."""
     if lay.app.suffix == ".app":
         return [lay.app / "Contents" / "MacOS" / "Portsmith"]
     if lay.app.suffix == ".lnk":
@@ -60,7 +60,7 @@ def desktop_command(lay):
 
 
 def desktop_problems(lay, python):
-    """Read the target the operating system will use, and verify it stays in the installation."""
+    """read the target the OS will use, and check it stays inside the install."""
     app = lay.app
     record = setup.read_record(lay.home)
     if not record or record.get("app") != str(app) or not setup.is_our_app(app, record):
@@ -125,7 +125,7 @@ def desktop_problems(lay, python):
 
 
 def desktop_leftovers(lay):
-    """Find launch files that were left behind when this clean trial uninstalled."""
+    """launch files left behind when this clean trial uninstalled."""
     paths = [lay.app]
     if lay.app.suffix == ".lnk":
         paths.extend(setup.windows_companions(lay.command))
@@ -133,7 +133,7 @@ def desktop_leftovers(lay):
 
 
 def main():
-    """Verify the installed package and supported routes against the expected files."""
+    """check the installed package and supported routes against the expected files."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int)
     parser.add_argument("--python", help="the installed environment's python")

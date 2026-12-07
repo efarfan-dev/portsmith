@@ -1,13 +1,12 @@
-/* Styles the short opening that opening.js plays the first time the desktop app opens. */
+/* the short opening opening.js plays the first time the desktop app opens. */
 @layer base {
-/* It sits outside the page's body and over everything. The P is the one in the side panel, made
-   larger: the same shape and the same glass (see .brand::after in look-page-details.css), with
-   its edges made larger by the same amount, so that it matches when it lands. */
+/* sits outside the body, over everything. the P is the side panel's P made bigger: same shape and glass
+   (.brand::after in look-page-details.css), edges scaled the same, so it matches when it lands. */
 #portsmith-opening {--u: max(.667px, min(1.5px, 100vw / 1240, 100vh / 860)); --mark: calc(var(--u) * 168); --middle: 45%; position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; contain: strict; cursor: default; user-select: none; -webkit-user-select: none;}
-/* --u is one step of the 1440 by 900 board that everything is drawn on. It follows the size of
-   the window, so it all stays together. */
+/* --u = one step of the 1440 × 900 board everything's drawn on. it follows the window size, so it all
+   stays together. */
 #portsmith-opening * {box-sizing: border-box;}
-/* The dark metal behind everything. Its last part, off the right of the screen, is the soft edge. */
+/* the dark metal behind everything. its last part, off the right of the screen, is the soft edge. */
 .opening-back {position: absolute; left: 0; top: 0; width: 160%; height: 100%; -webkit-mask: linear-gradient(90deg, #000 62.5%, rgba(0,0,0,.9) 69%, rgba(0,0,0,.5) 81%, rgba(0,0,0,.1) 93%, transparent); mask: linear-gradient(90deg, #000 62.5%, rgba(0,0,0,.9) 69%, rgba(0,0,0,.5) 81%, rgba(0,0,0,.1) 93%, transparent);}
 .opening-dark {position: absolute; left: 0; top: 0; width: 62.5%; height: 100%; background:
   radial-gradient(95% 95% at 50% var(--middle), transparent 42%, rgba(1,4,3,.72) 100%),
@@ -28,7 +27,7 @@
 .opening-live {position: absolute; inset: 0; clip-path: inset(0 100% 0 0);}
 .opening-live .opening-wires {stroke: rgba(126,232,190,.46);}
 .opening-live .opening-main {stroke: #9cf3d0; stroke-width: 2;}
-/* The two processors. Each part is placed in steps of the board. */
+/* the two processors, each part placed in board steps. */
 .opening-chip {position: absolute; top: 45%; width: calc(var(--u) * 228); height: calc(var(--u) * 228); translate: -50% -50%;}
 .opening-chip.opening-left {left: 17.708%;}
 .opening-chip.opening-right {left: 82.292%;}
@@ -49,7 +48,7 @@
 .opening-lit {opacity: 0;}
 .opening-lit-lid {stroke: rgba(196,255,230,.5); stroke-width: 1.25;}
 .opening-lit-plate {fill: rgba(70,196,150,.13); stroke: rgba(142,240,202,.75); stroke-width: 1.25;}
-/* The names, all the same size, and the laser that engraves them */
+/* the names, all one size, and the laser that engraves them */
 .opening-label, .opening-laser {position: absolute; left: 16.667%; top: 28.947%; width: 66.667%; height: 42.105%;}
 .opening-label {display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * 11); text-align: center; white-space: nowrap;}
 .opening-name {font: 800 calc(var(--u) * 25)/1 "Zalando Sans Expanded", sans-serif;}
@@ -60,19 +59,18 @@
 .opening-engraved .opening-role {color: #a5ecce;}
 .opening-laser {opacity: 0;}
 .opening-beam {position: absolute; left: -1px; top: 6%; width: 2px; height: 88%; border-radius: 2px; background: linear-gradient(transparent, #f4fffa 18%, #f4fffa 82%, transparent); box-shadow: 0 0 calc(var(--u) * 10) calc(var(--u) * 2) rgba(120,245,200,.55);}
-/* The pulse, seen only along its stretch of the line */
+/* the pulse, only seen along its stretch of line */
 .opening-run {position: absolute; top: calc(45% - 20px); width: 15.764%; height: 40px; overflow: hidden;}
 .opening-run.opening-left {left: 25.625%;}
 .opening-run.opening-right {right: 25.625%;}
 .opening-pulse {position: absolute; left: 0; top: 18.5px; width: 120px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(126,232,190,.8) 70%, #f2fff9); transform: translateX(-120%);}
 .opening-pulse::after {content: ""; position: absolute; right: -1px; top: -2px; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(190,255,228,.95), 0 0 18px 6px rgba(96,236,182,.6);}
-/* The P and the name */
+/* the P and the name */
 .opening-glow {position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 460); height: calc(var(--u) * 460); translate: -50% -50%; border-radius: 50%; background: radial-gradient(closest-side, rgba(72,196,150,.3), rgba(40,130,98,.1) 55%, transparent); opacity: 0;}
 .opening-mark {position: absolute; left: 50%; top: var(--middle); width: var(--mark); height: var(--mark); margin: calc(var(--mark) / -2) 0 0 calc(var(--mark) / -2); will-change: transform;}
 .opening-reveal {position: absolute; inset: -8%; opacity: 0; -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
-/* A masked box can let a thin line through at its edges while it changes size. So the box is 8%
-   larger than the P on every side, and the glass, its bright edge and its shine stop short of it.
-   86.2% is the P's own share of the larger box. */
+/* a masked box can let a thin line through at its edges while resizing, so the box is 8% bigger than the
+   P on every side, and glass, edge and shine stop short of it. 86.2% = the P's share of the bigger box. */
 .opening-glass {position: absolute; inset: 0; overflow: hidden; padding: 15.5% 7.4%; background-clip: content-box !important;
   -webkit-mask: url("/images/portsmith-mark.png") center / 86.2% 86.2% no-repeat; mask: url("/images/portsmith-mark.png") center / 86.2% 86.2% no-repeat;
   background:
@@ -84,6 +82,6 @@
 .opening-word {position: absolute; left: 50%; translate: -50% 0; white-space: nowrap; top: calc(var(--middle) + var(--u) * 118); font: 800 calc(var(--u) * 46)/1.1 "Zalando Sans Expanded", sans-serif; letter-spacing: .02em; opacity: 0;
   background: linear-gradient(106deg, #edfdf4 10%, #c8eedb 50%, #91dfc0 92%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
-/* While the P is on its way, the side panel's own P is not shown as well. */
+/* while the P is on its way, the side panel's own P is hidden. */
 html[data-upgrades="on"].opening-landing body[data-page] #app-shell .app-rail .brand::after {opacity: 0;}
 }

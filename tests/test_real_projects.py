@@ -1,16 +1,15 @@
-"""A library from a real repository, planned and built like the examples.
+"""a library from a real repo, planned and built like the examples.
 
-Real repositories differ from the bundled examples in ways that used to stop Portsmith at the
-first step. They carry hidden and settings files (`.github/`, `.gitignore`) and data that is
-not text (a logo, a binary test input). A library
-has no program of its own, only a test program. Its tests are declared through its own helper
-functions and are built only when its own switch is on. And its build may write a generated
-header into the source folder.
+real repos differ from the bundled examples in ways that used to stop Portsmith at the first step.
+they carry hidden and settings files (`.github/`, `.gitignore`) and data that isn't text (a logo, a
+binary test input). a library has no program of its own, only a test program. its tests are declared
+through its own helper functions and only built when its own switch is on. and its build may write a
+generated header into the source folder.
 
-The project used here is written for these tests and follows that shape. Nothing is built on
-this computer: plans are read, and the remote build is played by the stand-in for GitHub with the
-real worker (see standin_github.py). Whether a real runner builds a real library is a separate
-question that only a real remote run answers.
+the project here is written for these self-tests and follows that shape. nothing's built on this
+computer: plans are read, and the remote build is played by the stand-in GitHub with the real worker
+(see standin_github.py). whether a real runner builds a real library is a separate question only a
+real remote run answers.
 """
 
 import base64
@@ -100,13 +99,13 @@ def text_files(files):
 
 
 class ReadingBuildFiles(unittest.TestCase):
-    """The build files are read the way a person reads them. Nothing in them is run."""
+    """build files are read like a person reads them. nothing in them is run."""
 
     def test_tests_declared_through_helper_functions_are_found_by_name(self):
         reading = cmake_reading.read(text_files(LIBRARY))
         self.assertEqual([cmake_reading.test_name(t["arguments"]) for t in reading.tests], TESTS)
         first = reading.tests[0]
-        # The place a person would open is the line that declares the test, not the helper.
+        # the place a person would open is the line declaring the test, not the helper.
         self.assertEqual((first["path"], first["line"]), ("CMakeLists.txt", 13))
         self.assertEqual(first["arguments"], ["NAME", "sum_small", "COMMAND", "tallytest", "sum", "small"])
 
@@ -127,7 +126,7 @@ class ReadingBuildFiles(unittest.TestCase):
         self.assertEqual(switches("project(x)\n", [hard, "CMAKE_CROSSCOMPILING"]), ([], [hard, "CMAKE_CROSSCOMPILING"]))
 
     def test_what_the_machine_is_or_what_a_probe_found_is_never_turned_on(self):
-        """`if(WIN32)` is not a switch. Two real libraries had Portsmith tell a Linux build it was Windows."""
+        """`if(WIN32)` isn't a switch. two real libraries had Portsmith tell a Linux build it was Windows."""
         reading = cmake_reading.read({"CMakeLists.txt": b"project(x)\n"})
         asked = ["WIN32", "MSVC", "APPLE", "UNIX", "HAVE_OFF64_T", "GCOV_EXECUTABLE", "ZLIB_FOUND", "ENABLE_TESTS"]
         self.assertEqual(cmake_reading.switches(reading, asked), (["ENABLE_TESTS=ON"], asked[:-1]))
@@ -145,8 +144,9 @@ class ReadingBuildFiles(unittest.TestCase):
         self.assertEqual(reading.executables["unit"]["folder"], "tests", "where its program will be in the build")
 
     def test_the_folder_a_build_file_sits_in_is_followed(self):
-        """`add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/test")` is how xml.c reaches its tests. CMake fills
-        that name with the folder of the file being read; so does the reader, for each file in turn."""
+        """`add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/test")` is how xml.c reaches its tests. CMake fills that
+        name with the folder of the file being read; so does the reader, for each file in turn.
+        """
         files = {
             "CMakeLists.txt": b"project(kit C)\nenable_testing()\nadd_subdirectory(first)\n"
             b'add_subdirectory("${CMAKE_CURRENT_LIST_DIR}/second")\ninclude("${CMAKE_CURRENT_LIST_DIR}/extra/more.cmake")\n',
@@ -181,8 +181,8 @@ class ReadingBuildFiles(unittest.TestCase):
         for build_file in (endless, growing):
             reading = cmake_reading.read({"CMakeLists.txt": build_file})
             self.assertTrue(all(len(value) <= cmake_reading.VALUE for value in reading.variables.values()))
-        # Twenty thousand commands, each filling in the longest value there can be: reading stops
-        # after a bounded amount of work, in well under the time a person would notice.
+        # twenty thousand commands, each filling in the longest value there can be: reading stops after a
+        # limited amount of work, well under the time a person would notice.
         import time
 
         heavy = b"set(X " + b"a" * 60000 + b")\n" + b'set(Y "${X}${X}")\n' * 20000
@@ -262,7 +262,7 @@ class PlanningALibrary(unittest.TestCase):
 
         self.assertTrue(self.plan["own_tests_only"])
         self.assertTrue(all(case["id"].startswith("ctest:") for case in self.plan["baseline_cases"]))
-        # One test can be taken out and put back; a made-up input check is never added.
+        # one test can be taken out and put back; a made-up input check is never added.
         fewer = guided_checks.prepare(self.plan, {}, "baseline_delete", "ctest:sum_wraps")
         self.assertEqual([case["name"] for case in fewer["baseline_cases"]], [n for n in TESTS if n != "sum_wraps"])
         again = guided_checks.prepare(fewer, {}, "baseline_generate")
@@ -272,7 +272,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertIn("already a check", str(full.exception))
 
     def test_a_library_with_one_test_program_and_one_test_gets_that_one_check(self):
-        """One test program registered as one test is common. It is not padded with made-up input checks."""
+        """one test program registered as one test is common. it isn't padded with made-up input checks."""
         build = (
             b"cmake_minimum_required(VERSION 3.15)\nproject(parse CXX)\ninclude(CTest)\n"
             b'option(parse_BUILD_TESTING "Build tests" "${BUILD_TESTING}")\n'
@@ -299,7 +299,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertIn("resources/input.bin", plan["source_mapping"], "the test's binary input travels with it")
 
     def test_a_library_whose_programs_are_all_named_through_variables_is_checked_through_its_test_program(self):
-        """Two programs, a demo and a test runner, neither written out by name. The tests say which one they run."""
+        """two programs, a demo and a test runner, neither written out by name. the tests say which one they run."""
         build = (
             b"cmake_minimum_required(VERSION 3.16)\nproject(shape C)\nenable_testing()\n"
             b"add_library(shape shape.c)\nset(DEMO shapedemo)\nadd_executable(${DEMO} demo.c)\n"
@@ -321,7 +321,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual((build_settings["target"], build_settings["executable"]), ("shapetests", "shapetests"))
 
     def several(self, tests, name="kit", folder="test", original="linux-x64", target="windows-x64"):
-        """A library in the shape of xml.c: its tests sit in a folder reached through the file's own folder."""
+        """a library shaped like xml.c: its tests sit in a folder reached through the file's own folder."""
         files = {
             "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.16)\nproject(kit C)\nadd_library(kit kit.c)\n"
             b'enable_testing()\nadd_subdirectory("${CMAKE_CURRENT_LIST_DIR}/' + folder.encode() + b'")\n',
@@ -337,7 +337,7 @@ class PlanningALibrary(unittest.TestCase):
         ]
 
     def test_a_library_whose_tests_run_through_several_programs_is_planned(self):
-        """xml.c has four test programs and mio has up to four. Before, each needed a person to pick one."""
+        """xml.c has four test programs and mio has up to four. before, each needed a person to pick one."""
         plan = self.several(
             b'add_executable("${PROJECT_NAME}-one" one.c)\ntarget_link_libraries("${PROJECT_NAME}-one" PRIVATE kit)\n'
             b'add_test(NAME "${PROJECT_NAME}-one" COMMAND "${PROJECT_NAME}-one")\n'
@@ -351,7 +351,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(len(said), 1)
         self.assertIn("2 test programs (kit-one, kit-two)", said[0])
         self.assertIn("kit-one is the one kept for analysis", said[0])
-        # The third test runs kit-two through another tool, as xml.c runs two of its programs under valgrind.
+        # the third test runs kit-two through another tool, like xml.c runs two of its programs under valgrind.
         self.assertTrue(plan["own_tests_only"], "a test program is checked through its tests, not with made-up inputs")
         self.assertEqual(plan["test_programs"], ["kit-one", "kit-two"])
         self.assertEqual(
@@ -361,7 +361,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertIn("all", whole[0], "every program is built, not only the one kept")
 
     def test_the_program_kept_is_the_one_built_under_the_fewest_conditions(self):
-        """mio builds three of its test programs on Windows only. The one kept has to exist on both machines."""
+        """mio builds three of its test programs on Windows only. the one kept has to exist on both machines."""
         plan = self.several(
             b"if(WIN32)\n  add_executable(kit-windows two.c)\n  target_link_libraries(kit-windows PRIVATE kit)\n"
             b"  add_test(NAME kit-windows COMMAND kit-windows)\nendif()\n"
@@ -384,22 +384,23 @@ class PlanningALibrary(unittest.TestCase):
     )
 
     def test_a_test_built_only_for_another_system_is_not_a_check_here(self):
-        """mio has one test on Linux and four on Windows. On a real Linux machine its one test passed, and the
-        run stopped because the plan had listed all four as checks."""
+        """mio has one test on Linux and four on Windows. on a real Linux machine its one test passed, and the
+        run stopped because the plan had listed all four as checks.
+        """
         plan = self.several(self.WINDOWS_ONLY, "elsewhere")  # checked from Linux against Windows
         self.assertEqual(plan["missing_configuration"], [])
-        # kit-windows does not exist here; kit-not-windows exists here and not on the Windows target.
+        # kit-windows doesn't exist here; kit-not-windows exists here and not on the Windows target.
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere"])
         self.assertEqual(plan["tests_elsewhere"], ["kit-windows", "kit-not-windows"])
         said = [note for note in plan["notes"] if "another system" in note]
         self.assertEqual(len(said), 1)
         self.assertIn("1 test is built only for another system (kit-windows)", said[0])
-        # The tests both machines have are named, so the other machine runs these and not its extra one.
+        # the tests both machines have are named, so the other machine runs these and not its extra one.
         self.assertEqual(plan["checks"][0]["command"], ["{ctest}", "kit-everywhere"])
         self.assertNotIn("test_programs", plan, "one program is left, so it is the test program as before")
 
     def test_without_a_target_only_this_system_decides(self):
-        """A plan asked for with no target named, as the older pages ask: nothing is left out for a machine unknown."""
+        """a plan asked for with no target named, like the older pages ask: nothing's left out for an unknown machine."""
         files = {"CMakeLists.txt": b"project(kit C)\nenable_testing()\n" + self.WINDOWS_ONLY}
         kept = real_projects.library_tests(files, [], [], None, "linux")
         self.assertEqual(kept["elsewhere"], ["kit-windows"])
@@ -409,8 +410,9 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(same["elsewhere"], ["kit-windows"])
 
     def test_a_test_the_target_does_not_build_is_not_a_check_either(self):
-        """The other way round: checked from Windows against Linux, the Windows-only test exists on the original
-        and the target has nothing to compare it with. Left in, it stopped the comparison."""
+        """the other way round: checked from Windows against Linux, the Windows-only test exists on the original
+        and the target has nothing to compare it with. left in, it stopped the comparison.
+        """
         plan = self.several(self.WINDOWS_ONLY, "elsewhere2", original="windows-x64", target="linux-x64")
         self.assertEqual(plan["missing_configuration"], [])
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["kit-everywhere"])
@@ -437,14 +439,14 @@ class PlanningALibrary(unittest.TestCase):
         self.assertFalse(built(["UNIX"], "windows"))
         self.assertFalse(built(["APPLE"], "linux"))
         self.assertFalse(built(["BUILD_TESTING", "LINUX"], "macos"), "any one condition that fails is enough")
-        # Not decided, so the test counts as built: a compiler, a mixed condition, the project's own switch.
+        # not decided, so the test counts as built: a compiler, a mixed condition, the project's own switch.
         for undecided in (["MSVC"], ["WIN32 AND USE_ICU"], ["NOT WIN32 OR FORCE"], ["mio.tests"], ["not (HAVE_X)"]):
             self.assertTrue(built(undecided, "linux"), undecided)
             self.assertTrue(built(undecided, "windows"), undecided)
         self.assertTrue(built(["WIN32"], None), "with no system named, nothing is left out")
 
     def test_several_programs_are_test_programs_wherever_their_sources_sit(self):
-        """Nothing in these names says "test"; that every program is run by a test is what makes each one."""
+        """nothing in these names says "test"; that every program is run by a test is what makes each one."""
         plan = self.several(
             b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
             b"add_test(NAME first COMMAND kit-one)\n"
@@ -459,8 +461,9 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(sorted(case["name"] for case in plan["baseline_cases"]), ["first", "second"])
 
     def test_a_test_that_needs_a_tool_the_build_machine_may_not_have_is_said(self):
-        """xml.c runs two tests under valgrind. On a real build machine they failed the baseline; nothing said why
-        until the build files were read by hand."""
+        """xml.c runs two tests under valgrind. on a real build machine they failed the baseline; nothing said
+        why until the build files were read by hand.
+        """
         plan = self.several(
             b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
             b"add_test(NAME kit-one COMMAND kit-one)\n"
@@ -474,7 +477,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(len(said), 1)
         self.assertIn("2 tests run a program the build files do not show being built (valgrind)", said[0])
         self.assertIn("kit-one-checked, kit-one-again", said[0])
-        # A script in the project and a name that could not be read are not named as missing tools.
+        # a script in the project and a name that couldn't be read aren't named as missing tools.
         self.assertNotIn("run.sh", said[0])
         self.assertNotIn("SOME_TOOL", said[0])
 
@@ -482,7 +485,7 @@ class PlanningALibrary(unittest.TestCase):
         self.assertFalse(any("do not show being built" in note for note in self.plan["notes"]))
 
     def test_a_test_that_runs_something_the_project_does_not_build_names_no_program(self):
-        """One built program and one script: that is one test program, said as it always was."""
+        """one built program and one script: that's one test program, said like always."""
         plan = self.several(
             b"add_executable(kit-one one.c)\ntarget_link_libraries(kit-one PRIVATE kit)\n"
             b"add_test(NAME kit-one COMMAND kit-one)\n"
@@ -493,8 +496,9 @@ class PlanningALibrary(unittest.TestCase):
         self.assertNotEqual(plan["configuration"]["build"]["target"], "run.sh")
 
     def test_source_in_an_older_encoding_is_said_in_the_plan_and_on_each_file(self):
-        """Two real Chinese projects and three Portuguese and Spanish ones were refused for being saved as GBK or
-        Windows-1252. They are converted at upload, and that is never silent."""
+        """two real Chinese projects and three Portuguese and Spanish ones were refused for being saved as GBK
+        or Windows-1252. they're converted at upload, and that's never silent.
+        """
         comment = "/* 初始化链表：返回头节点的指针，如果内存不够就返回空指针。 */\n"
         files = {
             "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.16)\nproject(list C)\nenable_testing()\n"
@@ -547,8 +551,9 @@ class PlanningALibrary(unittest.TestCase):
         self.assertEqual(len(plan["warnings"]), 1, "no new notes for a project that needs none")
 
     def test_a_program_that_has_its_own_library_keeps_its_input_checks(self):
-        """A project that builds a library and a program, with tests that run the program: the
-        program is the product, not a test runner, so the checks that feed it other inputs stay."""
+        """a project that builds a library and a program, with tests that run the program: the program is the
+        product, not a test runner, so the checks feeding it other inputs stay.
+        """
         files = {
             "CMakeLists.txt": b"cmake_minimum_required(VERSION 3.16)\nproject(adder C)\nenable_testing()\n"
             b"add_library(sum sum.c)\nadd_executable(adder main.c)\ntarget_link_libraries(adder PRIVATE sum)\n"
@@ -582,7 +587,7 @@ class PlanningALibrary(unittest.TestCase):
 
 
 class WhatAModelIsShownOfAFailedBuild(unittest.TestCase):
-    """A long build log is cut to the part that says what went wrong, not to its first lines."""
+    """a long build log is cut to the part that says what went wrong, not to its first lines."""
 
     def test_the_error_lines_and_the_end_of_a_long_log_are_kept(self):
         commands = "".join("[%d/400] clang -c file_%d.c -o file_%d.o\n" % (i, i, i) for i in range(400))
@@ -604,7 +609,7 @@ class WhatAModelIsShownOfAFailedBuild(unittest.TestCase):
 
 
 class WhatMustBeText(unittest.TestCase):
-    """Code and build files are read as text and must be text. Data is sent as it is."""
+    """code and build files are read as text and must be text. data is sent as is."""
 
     FILES = {"CMakeLists.txt": b"project(p C)\nadd_executable(p main.c)\n", "main.c": b"int main(void){return 0;}\n"}
 
@@ -619,7 +624,7 @@ class WhatMustBeText(unittest.TestCase):
 
 
 class WhatCountsAsALibraryTheProjectNeeds(unittest.TestCase):
-    """Only a package the build itself asks for, from outside the project, needs a package manager."""
+    """only a package the build itself asks for, from outside the project, needs a package manager."""
 
     BUILD = b"cmake_minimum_required(VERSION 3.16)\nproject(tally C)\nadd_library(tally src/tally.c)\n"
 
@@ -680,7 +685,7 @@ def check():
 
 
 class BuildingALibrary(unittest.TestCase):
-    """The remote build of the library, with GitHub played by the stand-in and the real worker."""
+    """the library's remote build, with GitHub played by the stand-in and the real worker."""
 
     def setUp(self):
         account = patch(
@@ -696,7 +701,7 @@ class BuildingALibrary(unittest.TestCase):
         self.binding = github.connect(self.workspace)
 
     def baseline(self, writes, links=None):
-        """Build the library on the original platform; the configure step leaves `writes` and `links` behind."""
+        """build the library on the original platform; the configure step leaves `writes` and `links` behind."""
         project = app.import_submission("tally.zip", archive(LIBRARY), "Tally", self.workspace, draft=True)
         started = app.start_journey(
             project["project"]["id"], "linux-x64", "linux-arm64", "", "codex", None, None, self.workspace
@@ -742,10 +747,10 @@ class BuildingALibrary(unittest.TestCase):
         self.assertEqual(base64.b64decode(sent["logo.png"]), LIBRARY["logo.png"], "data travels as the bytes it is")
 
     def test_links_a_build_makes_in_its_build_folder_are_left_out_and_named(self):
-        """A shared library is built as libtally.so.1 with libtally.so pointing at it.
+        """a shared library is built as libtally.so.1 with libtally.so pointing at it.
 
-        A real library (tinyxml2 as it was in 2019) does exactly this, and the worker used to stop
-        without a result. A link is never followed and never kept; the run says which were left out.
+        a real library (tinyxml2 as it was in 2019) does exactly this, and the worker used to stop with no
+        result. a link is never followed or kept; the run says which were left out.
         """
         value, client = self.baseline(
             {"source/test/tests.h": b"#define UNIT_TESTS(XX)\n", "build/libtally.so.1": b"the library\n"},
@@ -773,12 +778,12 @@ class BuildingALibrary(unittest.TestCase):
 
 
 class APlanSavedOnItsOwnLeavesHiddenFilesBehindToo(unittest.TestCase):
-    """A plan made outside a guided check, as "Recheck on the original" makes one.
+    """a plan made outside a guided check, like "Recheck on the original" makes one.
 
-    Such a plan is reopened by a check that every saved file is accounted for. It used to demand
-    that every file be sent, so for a library with a `.gitignore` the plan failed its own check
-    the moment it was saved, and the finished check it belonged to could no longer be opened.
-    That is what happened to mio after "Recheck on Linux x86-64" was pressed.
+    such a plan is reopened by a check that every saved file is accounted for. it used to demand every
+    file be sent, so for a library with a `.gitignore` the plan failed its own check the moment it was
+    saved, and the finished check it belonged to couldn't be opened anymore. that's what happened to mio
+    after "Recheck on Linux x86-64" was pressed.
     """
 
     def setUp(self):
@@ -820,7 +825,7 @@ class APlanSavedOnItsOwnLeavesHiddenFilesBehindToo(unittest.TestCase):
 
 
 class WhichSavedFilesAPlanMustAccountFor(unittest.TestCase):
-    """The rule itself, tried from every side: only what the plan lists and the rule leaves behind may be missing."""
+    """the rule itself, tried from every side: only what the plan lists and the rule leaves behind can be missing."""
 
     SAVED = ["lib/src/a.c", "lib/README.md", "lib/.gitignore", "lib/.github/workflows/ci.yml"]
 
@@ -847,7 +852,7 @@ class WhichSavedFilesAPlanMustAccountFor(unittest.TestCase):
         self.assertEqual(self.missing(self.SAVED), set())
 
     def test_a_saved_plan_that_names_no_build_root_is_read_as_before(self):
-        """Analysis plans and older plans have no build root and no list. 27 of our own saved ones do."""
+        """analysis plans and older plans have no build root and no list. 27 of our own saved ones do."""
         value = {"source_mapping": {"a.c": "a.c"}}
         self.assertEqual(execution._not_accounted_for(value, {"a.c": b""}), set())
         self.assertEqual(execution._not_accounted_for(value, {"a.c": b"", ".gitignore": b""}), {".gitignore"})
@@ -863,12 +868,12 @@ class WhichSavedFilesAPlanMustAccountFor(unittest.TestCase):
     def test_the_list_is_read_from_the_build_root_the_plan_names(self):
         saved = ["a.c", ".gitignore"]
         self.assertEqual(self.missing(["a.c"], [".gitignore"], root=".", saved=saved), set())
-        # The same list under another root names another file, so it accounts for nothing here.
+        # the same list under another root names another file, so it accounts for nothing here.
         self.assertEqual(self.missing(["a.c"], [".gitignore"], root="lib", saved=saved), {".gitignore"})
 
 
 def a_fix_for_the_library(context):
-    """A stand-in model's answer: one edit to the library's source file."""
+    """a stand-in model's answer: one edit to the library's source file."""
     from test_whole_check import answer
     from mission_control_next.storage.identities import sha256
 
@@ -888,7 +893,7 @@ def a_fix_for_the_library(context):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class AskingAModelAboutALibrary(unittest.TestCase):
-    """A real repository holds files a model cannot read (a logo) and files it need not (the docs)."""
+    """a real repo has files a model can't read (a logo) and files it needn't (the docs)."""
 
     FILES = LIBRARY
 
@@ -929,8 +934,8 @@ class AskingAModelAboutALibrary(unittest.TestCase):
         )
         self.assertTrue(set(context["editable_paths"]) <= set(context["source_files"]))
         self.assertIn("Only the files a build reads are supplied", context["instructions"])
-        # The lists that describe the project are cut to the files that were sent, and the plan
-        # no longer carries a second copy of the inspection.
+        # the lists describing the project are cut to the files that were sent, and the plan no longer carries
+        # a second copy of the inspection.
         self.assertEqual({row["path"] for row in context["inspection"]["files"]}, set(context["source_files"]))
         self.assertNotIn("inspection", context["original_baseline"]["accepted_plan"])
         self.assertIn("baseline_cases", context["original_baseline"]["accepted_plan"])
@@ -952,7 +957,7 @@ class AskingAModelAboutALibrary(unittest.TestCase):
 
 
 class AskingAModelAboutALargeProject(AskingAModelAboutALibrary):
-    """All text, but more than a model is sent whole: the manual stays behind, the source goes."""
+    """all text, but more than a model is sent whole: the manual stays behind, the source goes."""
 
     FILES = dict(
         {name: raw for name, raw in LIBRARY.items() if name != "logo.png" and not name.startswith(".")},
@@ -978,7 +983,7 @@ def project_files(workspace, project, revision):
 
 
 def a_definition_for_windows(context, block=DEFINITION):
-    """A stand-in model's answer: the one line the target system's own headers need."""
+    """a stand-in model's answer: the one line the target system's own headers need."""
     from test_whole_check import answer
     from mission_control_next.storage.identities import sha256
 
@@ -998,11 +1003,11 @@ def a_definition_for_windows(context, block=DEFINITION):
 
 @unittest.skipUnless(shutil.which("clang"), "needs the clang compiler")
 class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
-    """From Linux to Windows a repair may add one kind of line to a build file, and you review it.
+    """from Linux to Windows a repair can add one kind of line to a build file, and you review it.
 
-    A real library would not build on Windows until `_CRT_SECURE_NO_WARNINGS` was defined. The
-    model said so and could only ask. The misuse cases are in test_build_file_rules.py; this is the
-    whole path, from the request to the change waiting in Review.
+    a real library wouldn't build on Windows until `_CRT_SECURE_NO_WARNINGS` was defined. the model said
+    so and could only ask. the misuse cases are in test_build_file_rules.py; this is the whole path, from
+    the request to the change waiting in Review.
     """
 
     def ask(self, respond, original="linux-x64", target="windows-x64"):
@@ -1076,14 +1081,14 @@ class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
         )
 
     def test_nothing_else_may_change_in_that_build_file(self):
-        """This build file sets no processor options, so not even one of those may be added with it."""
+        """this build file sets no CPU options, so not even one of those can be added with it."""
         only = "Only a target-system compiler definition may be added"
         self.refused(DEFINITION + "target_compile_options(tally PRIVATE -m32)\n", only)
         self.refused("# tidy up\n" + DEFINITION, only)
         self.refused(DEFINITION + "set(ENABLE_TESTS OFF)\n", only)
 
     def test_between_two_machines_of_one_system_it_is_not_offered(self):
-        """The same line would change the original build too, so the build file stays read-only."""
+        """the same line would change the original build too, so the build file stays read-only."""
         self.refused(DEFINITION, "read-only", target="linux-arm64")
         context = self.model.requests[0]["context"]
         self.assertNotIn("target_definitions", context)
@@ -1092,12 +1097,12 @@ class AModelAddsADefinitionForTheTargetSystem(unittest.TestCase):
 
 
 class AProjectTooLargeToSendEvenAsTheFilesABuildReads(AskingAModelAboutALibrary):
-    """It used to stop there with nothing to press. Now the model gets the files the failure names."""
+    """it used to stop there with nothing to press. now the model gets the files the failure names."""
 
-    # src/tally.c carries a real finding for linux-arm64: tally_scale's result depends on whether
-    # plain char is signed (a byte of 200 is -56 on x86 and 200 on ARM Linux). Until 2026-11-28 this
-    # test leaned on false findings instead ("'tally.h' file not found", for a header in include/),
-    # which the analysis no longer reports.
+    # src/tally.c carries a real finding for linux-arm64: tally_scale's result depends on whether plain
+    # char is signed (a byte of 200 is -56 on x86 and 200 on ARM Linux). until 2026-11-28 this test leaned
+    # on false findings instead ("'tally.h' file not found", for a header in include/), which the analysis
+    # doesn't report anymore.
     FILES = dict(
         LIBRARY,
         **{
@@ -1141,7 +1146,7 @@ class AProjectTooLargeToSendEvenAsTheFilesABuildReads(AskingAModelAboutALibrary)
 
 
 class WhichFilesAFailureNames(unittest.TestCase):
-    """The choice itself, on a small made-up project: what is kept, and when nothing can be cut."""
+    """the choice itself, on a small made-up project: what's kept, and when nothing can be cut."""
 
     TEXTS = {
         "p/CMakeLists.txt": "project(p C)\n",
@@ -1182,7 +1187,7 @@ class WhichFilesAFailureNames(unittest.TestCase):
                 self.assertEqual((scope["policy"], scope["sent"], scope["total"]), ("files-the-failure-names-v1", 4, 7))
 
     def test_only_the_files_on_error_lines_count_when_there_are_any(self):
-        """A build prints every file it compiles; the failure is in the ones its errors name."""
+        """a build prints every file it compiles; the failure is in the ones its errors name."""
         sent, _ = self.choose(
             "[1/3] Building C object src/a.c.o\n[2/3] Building C object src/data.c.o\n"
             "FAILED: CMakeFiles/p.dir/src/data.c.o\nsrc/data.c:9:3: error: 'strcpy' is deprecated\n"
@@ -1190,7 +1195,7 @@ class WhichFilesAFailureNames(unittest.TestCase):
         self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/data.c", "p/include/b.h"})
 
     def test_a_name_is_matched_whole(self):
-        """`src/a.c` is not named by a line about `src/data.c`, nor `a.c` by `data.c`."""
+        """`src/a.c` isn't named by a line about `src/data.c`, nor `a.c` by `data.c`."""
         sent, _ = self.choose("src/data.c:1:1: error: x")
         self.assertEqual(set(sent), {"p/CMakeLists.txt", "p/src/data.c", "p/include/b.h"})
 

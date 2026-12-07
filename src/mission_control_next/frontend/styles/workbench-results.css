@@ -1,8 +1,8 @@
-/* Styles Workbench results, outcome cards, and finish controls. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* Workbench results, outcome cards and finish controls. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Reflect the same glass finish from the overview and each run. */
+/* the same glass finish on the overview and each run. */
 #main-content.workbench-workspace :is(.comparison-verdict,.comparison-sheet,.branch-shell) {
   --workbench-surface:
       radial-gradient(ellipse at 100% 102%,#46645b80,transparent 38%),
@@ -15,7 +15,7 @@
   --workbench-reflection:linear-gradient(119deg,transparent 27%,#b9e9d409 36%,#b9e9d413 40%,#b9e9d42c 40.1%,transparent 40.3% 61%,#a4dcca0e 61.2%,transparent 71%);
 }
 
-/* The verdict, check outputs and measurements make up a single comparison report. */
+/* verdict, check outputs and measurements make one comparison report. */
 #main-content.workbench-workspace #comparison-overview[data-view=overview] {
   --report-mint:#9fe8cd;--report-amber:#f1c299;--report-line:#91b9a329;
   --report-muted:#acbeb6;--report-pad:clamp(16px,1.65vw,28px);
@@ -212,7 +212,7 @@
   .verdict-run:hover svg {transform:translateX(2px);}
 }
 
-/* Share the actual row sizes so either lane can wrap, expand or receive new output. */
+/* share real row sizes so either lane can wrap, expand or take new output. */
 @media (min-width:1101px) {
   #main-content.split-workspace #journey-layout.journey-layout-compare[data-active-run=split] {
     row-gap:0;overflow:auto;overscroll-behavior:contain;
@@ -234,7 +234,7 @@
     --lane-number:#a1eacf;
     --lane-line:color-mix(in srgb,var(--lane-number) 32%,#233a32);
     --run-stage-fill:transparent;
-    /* The stage grid sits between the solid model strip and the evidence rail. */
+    /* the stage grid sits between the solid model strip and the evidence rail. */
     background:
       linear-gradient(100deg,transparent,var(--lane-number) 10%,transparent 78%) top / 100% 1px no-repeat,
       radial-gradient(ellipse 26rem 12rem at var(--die-x,86%) var(--die-y,11rem),color-mix(in srgb,var(--lane-number) 10%,transparent),transparent),
@@ -284,7 +284,7 @@
   .log-message .log-outcome {background:transparent;}
   ::selection {background:#345b4a;color:#f4fff7;}
 }
-/* The terminal lead follows the frame and docks at the prompt icon. */
+/* the terminal lead follows the frame and docks at the prompt icon. */
 .run-circuit-board {display:none;}
 #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell:is([data-compact-stage]:not([data-stage=inspection]), :has(.build-board)) {
   --circuit-light:var(--lane-number);
@@ -349,7 +349,7 @@
   background:#322920;color:#ffead6;border-color:#8e7157;box-shadow:inset 2px 0 #eab17f;
 }
 
-/* The outcome occupies one row above its actions. */
+/* the outcome takes one row above its actions. */
 #main-content.workbench-workspace #journey-layout[data-reader-layout] .branch-shell[data-compact-stage] > :is(#codex-workbench,#claude-workbench):has(.result-reading) {
   --result-fill:linear-gradient(#a1e4c9,#78c9a9);
   --result-button-edge:#98ddc1;
@@ -405,7 +405,7 @@
   }
 }
 
-/* The two result footers share a track even when only one action wraps. */
+/* the two result footers share a track even when one action wraps. */
 @media(min-width:1101px) {
   #main-content.split-workspace #journey-layout[data-active-run=split]:has(#codex-workbench .result-reading):has(#claude-workbench .result-reading) {
     .branch-shell > :is(#codex-workbench,#claude-workbench) {
@@ -465,7 +465,7 @@ body[data-page] .terminal-replay .dialog-body {
   .terminal-replay .replay-footer {gap:12px;}
 }
 
-/* Workflow position and check counts have different units and share a single readout. */
+/* workflow position and check counts, different units, one readout. */
 #main-content.workbench-workspace .workflow-readout {
   display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;min-width:0;
   margin:0 0 8px;color:var(--lane-number,#9ae5c6);
@@ -495,8 +495,8 @@ body.guided-app .history-reader .history-stage-list {
   #main-content.workbench-workspace .workflow-readout {gap:3px 6px;font-size:11px;}
 }
 
-/* Reserve the same space on both sides of the reading. The arrow has its own
-   track and longer durations grow around the same center as the caption. */
+/* same space both sides of the reading. the arrow has its own track, and longer durations grow
+   round the caption's center. */
 #main-content.workbench-workspace #journey-layout .branch-shell .lane-clock:enabled {
   display:grid;grid-template-columns:13px max-content 13px;grid-template-rows:auto auto;
   justify-content:center;justify-items:center;align-content:center;align-items:center;
@@ -524,13 +524,13 @@ body.guided-app .history-reader .history-stage-list {display:flex;flex-direction
   .history-reader .history-records {border-left:0;border-top:1px solid #304638;padding:14px 0 0;}
 }
 
-/* A first run has a short empty footer. Recorded runs gain their own column. */
+/* a first run has a short empty footer; recorded runs get their own column. */
 body.guided-app .history-reader:has(.history-records > :only-child .history-empty) {grid-template-columns:minmax(0,1fr);gap:12px;}
 .history-reader .history-records:has(> :only-child .history-empty) {border-left:0;border-top:1px solid #304638;padding:12px 0 0;}
 .history-reader .history-records .history-empty {margin:4px 0;}
 }
 
-/* Same cascade layer as the matching declarations in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/upgrades.css. */
 @layer look-priority {
 @media (min-width:1101px) {
   #main-content.split-workspace #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-rows:repeat(7,max-content) minmax(9rem,1fr);}

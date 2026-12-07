@@ -1,11 +1,10 @@
-"""A hidden Chrome window that the checks can drive, using nothing beyond Python's own library.
+"""a hidden Chrome the self-tests can drive, with nothing but Python's own library.
 
-Chrome is started with its "remote debugging pipe": commands go in on one pipe and events come
-back on another, one JSON message at a time. That is enough to open a page, wait for it, read
-what it shows, click things, and collect every script error and failed request along the way.
+Chrome starts with its "remote debugging pipe": commands go in on one pipe, events come back on
+another, one JSON message at a time. that's enough to open a page, wait for it, read it, click
+things, and collect every script error and failed request.
 
-Used by test_pages_in_a_browser.py. Works on macOS and Linux; the checks skip where Chrome is
-not installed.
+used by test_pages_in_a_browser.py. works on macOS and Linux; skipped where Chrome isn't installed.
 """
 
 import json
@@ -25,13 +24,13 @@ CANDIDATES = (
 )
 
 
-# How long Chrome has to answer a command, and how long it has to answer the first one, which is its start.
+# how long Chrome gets to answer a command, and to answer the first one (its start).
 ANSWERING = 30
 STARTING = 180
 
 
 def find_chrome():
-    """The path of a Chrome or Chromium on this computer, or None."""
+    """the path of a Chrome or Chromium here, or None."""
     if os.name != "posix":
         return None
     for candidate in CANDIDATES:
@@ -42,11 +41,11 @@ def find_chrome():
 
 
 class Browser:
-    """One hidden Chrome with one page. Use as `with Browser() as browser:`."""
+    """one hidden Chrome with one page. use as `with Browser() as browser:`."""
 
     def __init__(self, width=1400, height=900):
         self.width, self.height = width, height
-        self.errors = []  # script errors and failed requests seen since the last `goto`
+        self.errors = []  # script errors and failed requests since the last `goto`
         self._buffer, self._next, self._session = b"", 0, None
 
     def __enter__(self):
@@ -54,10 +53,10 @@ class Browser:
         to_chrome_read, self._to_chrome = os.pipe()
         self._from_chrome, from_chrome_write = os.pipe()
 
-        def wire_the_pipes():  # Chrome expects its command pipe on 3 and its event pipe on 4
+        def wire_the_pipes():  # Chrome wants its command pipe on 3 and its event pipe on 4
             import fcntl
 
-            commands = fcntl.fcntl(to_chrome_read, fcntl.F_DUPFD, 10)  # move both clear of 3 and 4 first
+            commands = fcntl.fcntl(to_chrome_read, fcntl.F_DUPFD, 10)  # move both off 3 and 4 first
             events = fcntl.fcntl(from_chrome_write, fcntl.F_DUPFD, 10)
             os.dup2(commands, 3)
             os.dup2(events, 4)
@@ -72,28 +71,27 @@ class Browser:
             "--disable-gpu",
             "--hide-scrollbars",
             "--window-size=%d,%d" % (self.width, self.height),
-            # A window that nothing on screen shows can be counted as hidden. A Mac at GitHub has no
-            # screen, so the page said it was hidden there: decoration never moved on the shared beat,
-            # the stars never drew, and the chat never rested. A person's page is in sight.
+            # a window nothing on screen shows can count as hidden. a Mac at GitHub has no screen, so the page
+            # thought it was hidden there: decoration never moved on the shared beat, stars never drew, the chat
+            # never rested. a person's page is in sight.
             "--disable-backgrounding-occluded-windows",
             "--disable-renderer-backgrounding",
             "--disable-background-timer-throttling",
         ]
-        if os.environ.get("CI"):  # GitHub's runners do not allow Chrome's own sandbox
+        if os.environ.get("CI"):  # GitHub's runners don't allow Chrome's own sandbox
             arguments.append("--no-sandbox")
         self._chrome = subprocess.Popen(
             arguments + ["about:blank"],
-            close_fds=False,  # 3 and 4 must survive into Chrome; Python's other files are not inherited anyway
+            close_fds=False,  # 3 and 4 must reach Chrome; Python's other files aren't inherited anyway
             preexec_fn=wire_the_pipes,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         os.close(to_chrome_read)
         os.close(from_chrome_write)
-        # Chrome's first answer is its own start. On GitHub's shared machines that took more than 30
-        # seconds twice on 4 December 2026 ("Chrome did not answer Target.createTarget"), in changes that
-        # touched no page. Every answer after it keeps the 30 seconds, so a page that stops answering is
-        # still found as quickly.
+        # Chrome's first answer is its own start. on GitHub's shared machines that took over 30 seconds twice
+        # on 4 Dec 2026 ("Chrome did not answer Target.createTarget"), in changes that touched no page. every
+        # answer after it keeps the 30 seconds, so a page that stops answering is still caught fast.
         target = self._command("Target.createTarget", STARTING, url="about:blank")["targetId"]
         self._session = self._command("Target.attachToTarget", targetId=target, flatten=True)["sessionId"]
         for domain in ("Page", "Runtime", "Network", "Log"):
@@ -119,19 +117,19 @@ class Browser:
                 os.close(pipe)
             except OSError:
                 pass
-        # Chrome's helper processes can still be writing to the profile for a moment after the main
-        # one has gone, and removing the folder then fails with "Directory not empty" (seen once on
-        # GitHub). Try again briefly; a leftover temporary folder is never a failed check.
+        # Chrome's helpers can still write to the profile for a moment after the main one's gone, and removing
+        # the folder then fails with "Directory not empty" (seen once on GitHub). retry briefly; a leftover
+        # temp folder is never a failed test.
         for _ in range(20):
             shutil.rmtree(self._profile, ignore_errors=True)
             if not os.path.exists(self._profile):
                 break
             time.sleep(0.25)
 
-    # ----- the pipe -----
+    # ---- the pipe ----
 
     def _read(self, seconds):
-        """The next message from Chrome, or None when nothing arrives in time."""
+        """the next message from Chrome, or None when nothing comes in time."""
         import select
 
         deadline = time.monotonic() + seconds
@@ -147,7 +145,7 @@ class Browser:
         return json.loads(raw)
 
     def _note(self, message):
-        """Keep what a check needs from Chrome's events: script errors and requests that failed."""
+        """keep what a test needs from Chrome's events: script errors and failed requests."""
         method, params = message.get("method"), message.get("params", {})
         if method == "Runtime.exceptionThrown":
             detail = params["exceptionDetails"]
@@ -180,24 +178,24 @@ class Browser:
             self._note(answer)
 
     def settle(self, seconds=0.3):
-        """Take in whatever Chrome reports during the next moment."""
+        """take in whatever Chrome reports over the next moment."""
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             message = self._read(max(0.01, deadline - time.monotonic()))
             if message:
                 self._note(message)
 
-    # ----- what a check does -----
+    # ---- what a test does ----
 
     def evaluate(self, script):
-        """Run a line of JavaScript in the page and return its value."""
+        """run a line of JavaScript in the page and return its value."""
         result = self._command("Runtime.evaluate", expression=script, returnByValue=True, awaitPromise=True)
         if "exceptionDetails" in result:
             raise RuntimeError(result["exceptionDetails"].get("text", "script failed"))
         return result["result"].get("value")
 
     def resize(self, width, height):
-        """Give the page a window of this size, as if a person had dragged its edge."""
+        """give the page a window this size, like a person dragged its edge."""
         self.width, self.height = width, height
         self._command(
             "Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False
@@ -205,13 +203,13 @@ class Browser:
         self.settle(0.5)
 
     def goto(self, url, ready, seconds=20):
-        """Open a page and wait until the JavaScript expression `ready` is true. Clears earlier errors."""
+        """open a page and wait till the JavaScript `ready` is true. clears earlier errors."""
         self.errors = []
         self._command("Page.navigate", url=url)
         self.wait_for(ready, seconds)
 
     def wait_for(self, condition, seconds=15):
-        """Wait for the page to reach the state required by the assertion."""
+        """wait for the page to get to the state the assertion needs."""
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             self.settle(0.2)
@@ -224,7 +222,7 @@ class Browser:
         raise AssertionError("The page never reached: " + condition)
 
     def click(self, selector):
-        """Activate the selected page control and let the resulting state settle."""
+        """press the selected control and let things settle."""
         clicked = self.evaluate(
             "(() => { const e = document.querySelector(%s); if (!e) return false; e.click(); return true; })()"
             % json.dumps(selector)
@@ -234,13 +232,13 @@ class Browser:
         self.settle(0.3)
 
     def before_every_page(self, script):
-        """Run this JavaScript in every page opened from now on, before the page's own scripts.
+        """run this JavaScript in every page opened from now on, before the page's own scripts.
 
-        Lets a check watch something a page does not show in its words, such as what it draws on a
-        canvas. Returns a name to pass to `stop_before_every_page`.
+        lets a test watch something a page doesn't say in words, like what it draws on a canvas. returns
+        a name to pass to `stop_before_every_page`.
         """
         return self._command("Page.addScriptToEvaluateOnNewDocument", source=script)["identifier"]
 
     def stop_before_every_page(self, name):
-        """Remove a setup script from future document loads in this browser."""
+        """drop a setup script from pages loaded later."""
         self._command("Page.removeScriptToEvaluateOnNewDocument", identifier=name)

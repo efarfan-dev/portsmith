@@ -1,17 +1,16 @@
-"""A stand-in for GitHub, for checks that need a whole remote build without a real one.
+"""a stand-in for GitHub, for self-tests that need a whole remote build without a real one.
 
 Portsmith never builds a project on this computer: it sends reviewed commands to GitHub, a runner
-there carries them out, and Portsmith downloads and verifies the results. This module plays
-GitHub's side of that conversation from memory.
+there does them, and Portsmith downloads and verifies the results. this plays GitHub's side from
+memory.
 
-Two things keep it honest:
+two things keep it honest:
 
-* Portsmith's own GitHub code (github/jobs.py) is used unchanged. Only the lowest layer, the
-  call that would reach api.github.com, is answered here.
-* The results package is written by the real worker (github/worker_template), the same code a
-  GitHub runner executes. Only the single function that would start a program is replaced, by a
-  script that says what each command "printed" and how it ended. No compiler, build tool or
-  project code is ever started.
+* Portsmith's own GitHub code (github/jobs.py) is used as is. only the lowest layer, the call that
+  would reach api.github.com, is answered here.
+* the results package is written by the real worker (github/worker_template), the same code a
+  runner runs. only the one function that would start a program is swapped, for a script saying
+  what each command "printed" and how it ended. no compiler, build tool or project code ever starts.
 """
 
 import base64
@@ -42,14 +41,14 @@ REPOSITORY = {
     "owner": {"id": 2002, "login": "example-owner"},
 }
 WORKER_COMMIT = "c" * 40
-# What each platform's build machine says it is. 32-bit x86 Linux is built on the 64-bit x86 Linux machine
-# (helper v31), which says x86_64, as GitHub's does.
+# what each platform's build machine says it is. 32-bit x86 Linux is built on the 64-bit x86 Linux
+# machine (helper v31), which says x86_64, like GitHub's does.
 MACHINES = {"x86_64": "x86_64", "arm64": "arm64", "i686": "x86_64"}
 SYSTEMS = {"linux": "Linux", "macos": "Darwin", "windows": "Windows"}
 
 
 def connect(workspace):
-    """Save a GitHub connection that names the stand-in repository and the current worker."""
+    """save a GitHub connection naming the stand-in repo and the current worker."""
     files = worker.bundle(REPOSITORY["full_name"])
     binding = {
         "provider": "github",
@@ -64,10 +63,10 @@ def connect(workspace):
 
 
 def tests(names, failing=(), build_fails=False):
-    """A script for one remote run: the build works (or not) and CTest reports these tests.
+    """a script for one remote run: the build works (or not) and CTest reports these tests.
 
-    `names` are the project's test names, `failing` the ones that fail. CTest's two answers are
-    written the way the real tool writes them: the inventory as JSON, the results as JUnit XML.
+    `names` = the project's test names, `failing` = the ones that fail. CTest's two answers are written
+    the way the real tool writes them: the list as JSON, the results as JUnit XML.
     """
     failing = [name for name in names if name in failing]
 
@@ -107,14 +106,14 @@ def tests(names, failing=(), build_fails=False):
 
 
 class Outcome(SimpleNamespace):
-    """Hold the simulated output and exit state of a stand-in job step."""
+    """the pretend output and exit state of a stand-in step."""
 
     def __init__(self, exit_code=0, stdout=b"", stderr=b"", reason=None):
         super().__init__(exit_code=exit_code, stdout=stdout, stderr=stderr, reason=reason)
 
 
 class _Found:
-    """The helper's `shutil`, with `which` answered by the script."""
+    """the helper's `shutil`, with `which` answered by the script."""
 
     def __init__(self, real, which):
         self._real, self.which = real, which
@@ -125,7 +124,7 @@ class _Found:
 
 @contextlib.contextmanager
 def _worker(repository):
-    """The worker exactly as it would be checked out on a runner, imported from a scratch folder."""
+    """the worker exactly as a runner would check it out, imported from a scratch folder."""
     with tempfile.TemporaryDirectory(prefix="standin-runner-") as folder:
         checkout = Path(folder) / "checkout"
         for name, raw in worker.bundle(repository).items():
@@ -143,7 +142,7 @@ def _worker(repository):
 
 
 def produce(request, run_id, script, artifacts):
-    """Have the real worker write a results package for `request`. Returns (zip bytes, log text)."""
+    """have the real worker write a results package for `request`. returns (zip bytes, log text)."""
     plan = request["capture_plan"]
     target = plan["platform"]
     root = plan["runner"]["workspace"]
@@ -151,7 +150,7 @@ def produce(request, run_id, script, artifacts):
         real_path = module.Path
 
         def mapped(*parts):
-            """The runner's fixed work folder and its results folder live inside the scratch folder."""
+            """the runner's fixed work folder and its results folder live inside the scratch folder."""
             text = real_path(*parts).as_posix() if parts else "."  # the worker's own names, on Windows too
             if text == root or text.startswith(root + "/"):
                 return folder / "work" / text[len(root) :].lstrip("/")
@@ -162,13 +161,13 @@ def produce(request, run_id, script, artifacts):
         asked = {}
 
         def invoke(argv, env, stdin="", seconds=180, keep_going=False):
-            # Since helper v24 a program's check is run twice with the same command: the second time it is
-            # asked for, it is the second step that has it.
+            # since helper v24 a program's check runs twice with the same command: the second ask goes to the
+            # second step.
             same = [s for s in module.ci.approved_steps(request) if s["argv"] == argv]
             times = asked[tuple(argv)] = asked.get(tuple(argv), 0) + 1
             step = same[min(times, len(same)) - 1] if same else None
             if step is not None:
-                # So a script can see how the helper asked for it, and the path it gave the step (helper v26).
+                # so a script can see how the helper asked for it, and the path it gave the step (helper v26).
                 step = dict(step, keep_going=keep_going, path=env.get("PATH", ""))
             outcome = _tool_answer(argv, plan) if step is None else _play(argv, step, plan, mapped, script)
             return dict(
@@ -181,7 +180,7 @@ def produce(request, run_id, script, artifacts):
             )
 
         def directory_of(run):
-            """An earlier run's results, unpacked, as the workflow would download them."""
+            """an earlier run's results, unpacked, as the workflow would download them."""
             if not run:
                 return None
             target_folder = folder / ("earlier-" + str(run))
@@ -193,8 +192,8 @@ def produce(request, run_id, script, artifacts):
         module.invoke = invoke
         found = getattr(script, "found", None)
         if found:
-            # Where this runner's own tools are. The helper asks `shutil.which`; a script that has `found`
-            # answers for the runner it plays (helper v28 knows the CMake it installed by where it is).
+            # where this runner's own tools are. the helper asks `shutil.which`; a script with `found` answers
+            # for the runner it plays (helper v28 knows the CMake it installed by where it is).
             module.shutil = _Found(module.shutil, lambda name: found(name, plan))
         module.platform = SimpleNamespace(
             system=lambda: SYSTEMS[target["os"]],
@@ -215,8 +214,8 @@ def produce(request, run_id, script, artifacts):
         start = subprocess.Popen
 
         def refuse(argv, *rest, **options):
-            # While the run goes on, the app may ask Windows whether its own connections file is
-            # private, which starts one of these three tools of Windows itself. Nothing else is started.
+            # mid-run, the app may ask Windows whether its own connections file is private, which starts one of
+            # these three Windows tools. nothing else starts.
             if os.name == "nt":
                 system = Path(os.environ["SystemRoot"]) / "System32"
                 tools = ("whoami.exe", "icacls.exe", "WindowsPowerShell/v1.0/powershell.exe")
@@ -246,9 +245,9 @@ CL_BANNER = (
 
 
 def _tool_answer(argv, plan):
-    """What the runner's own tools print when asked for their version (or, for Clang, its folder).
+    """what the runner's own tools print when asked their version (or, for Clang, its folder).
 
-    The build helper installs the CMake its requests name; an earlier request named none.
+    the build helper installs the CMake its requests name; an earlier request named none.
     """
     toolchain = plan["runner"]["toolchain"]
     major = toolchain["clang_major"]
@@ -256,7 +255,7 @@ def _tool_answer(argv, plan):
     if argv[1:] == ["-print-resource-dir"]:
         return Outcome(stdout=b"C:/Program Files/LLVM/lib/clang/%d\n" % major)
     if argv == ["cl"]:
-        # Microsoft's compiler, asked with no argument: its name and version go to the error stream.
+        # Microsoft's compiler with no argument: its name and version go to the error stream.
         return Outcome(stdout=b"usage: cl [ option... ] filename... [ /link linkoption... ]\n", stderr=CL_BANNER)
     names = {
         "clang": "clang version %d.1.0" % major,
@@ -269,7 +268,7 @@ def _tool_answer(argv, plan):
 
 
 def _play(argv, step, plan, mapped, script):
-    """Carry out one approved step the way the script says, leaving behind the files a real one would."""
+    """do one approved step the way the script says, leaving the files a real one would."""
     outcome = script(argv, step, plan) or Outcome()
     config = plan["runner"]["config"]
     if step["phase"] == "build" and step["name"].endswith("build") and outcome.exit_code == 0:
@@ -284,13 +283,13 @@ def _play(argv, step, plan, mapped, script):
         receipt = mapped(argv[-1])
         receipt.parent.mkdir(parents=True, exist_ok=True)
         receipt.write_text(outcome.junit)
-    # Files this step leaves in the runner's work folder, such as a header a build generates
-    # beside its source ("source/test/tests.h"), or a submitted file it overwrites.
+    # files this step leaves in the runner's work folder, like a header a build makes beside its source
+    # ("source/test/tests.h"), or a submitted file it overwrites.
     for name, raw in getattr(outcome, "writes", {}).items():
         written = mapped(plan["runner"]["workspace"]) / name
         written.parent.mkdir(parents=True, exist_ok=True)
         written.write_bytes(raw)
-    # Links this step leaves behind, as a build does for a shared library: libname.so -> libname.so.1
+    # links this step leaves, like a build does for a shared library: libname.so -> libname.so.1
     for name, target in getattr(outcome, "links", {}).items():
         link = mapped(plan["runner"]["workspace"]) / name
         link.parent.mkdir(parents=True, exist_ok=True)
@@ -299,7 +298,7 @@ def _play(argv, step, plan, mapped, script):
 
 
 class StandInGitHub(GitHub):
-    """Portsmith's own GitHub class with only the network call replaced."""
+    """Portsmith's own GitHub class with just the network call swapped."""
 
     def __init__(self, workspace, binding, script):
         self.workspace, self.binding = workspace, binding
@@ -308,18 +307,17 @@ class StandInGitHub(GitHub):
         self.script = script
         self.runs, self.artifacts, self.logs_by_run, self.requests = {}, {}, {}, {}
         self.dispatches = 0
-        # What a build repository holds for requests too large for the dispatch message: the
-        # uploaded files by GitHub's own identity for them, and the names that keep them.
+        # what a build repo holds for requests too big for the dispatch message: the uploaded files by
+        # GitHub's own id for them, and the names that keep them.
         self.blobs, self.refs, self.fetches, self.messages = {}, {}, 0, []
-        # For checks of what Portsmith refuses: a function that alters the finished results
-        # package (return None for "the run left no package at all"), and whether GitHub's own
-        # checksum is recomputed afterwards (a careful forger would do that; a corrupted
-        # download would not).
+        # for self-tests of what Portsmith refuses: a function that changes the finished results package (return
+        # None for "the run left no package at all"), and whether GitHub's own checksum is redone afterwards
+        # (a careful forger would; a corrupted download wouldn't).
         self.spoil, self.spoiled_checksum_matches = None, True
         self.checksums = {}
 
     def published(self):
-        """Describe the pretend published helper bound to the simulated repository."""
+        """the pretend published helper tied to the stand-in repo."""
         return dict(
             repository=self.repository,
             workflow=wire.WORKFLOW,
@@ -328,12 +326,12 @@ class StandInGitHub(GitHub):
             files=self.binding["worker"]["files"],
         )
 
-    # For checks of what Portsmith does when GitHub does not answer: a function given this stand-in and
-    # what is asked (route, data, method), which returns the failure to raise, or None to answer as usual.
+    # for self-tests of what Portsmith does when GitHub doesn't answer: a function given this stand-in and
+    # what's asked (route, data, method) that returns the failure to raise, or None to answer as usual.
     trouble = None
 
     def api(self, route, *, data=None, raw=False, limit=8 * 1048576, method=None):
-        """Serve the recorded GitHub behavior expected by the build operation under test."""
+        """answer with the recorded GitHub behavior the build under test expects."""
         failure = self.trouble(route, data, method) if self.trouble else None
         if failure:
             raise failure
@@ -394,7 +392,7 @@ class StandInGitHub(GitHub):
         raise AssertionError("The stand-in GitHub was asked for something it does not play: " + route)
 
     def _reviewed(self, inputs):
-        """The request a run would work from, read the way the real worker reads it."""
+        """the request a run would work from, read the way the real worker reads it."""
         self.messages.append(len(inputs["request_base64"]))
         carried = wire.decode(base64.b64decode(inputs["request_base64"]))
         if set(carried) != {"reference"}:
@@ -440,7 +438,7 @@ class StandInGitHub(GitHub):
 
 
 def rewrite(archive, change):
-    """A results package with its files altered by `change(files)`: a dict of name -> bytes."""
+    """a results package with its files changed by `change(files)`: a dict of name -> bytes."""
     with zipfile.ZipFile(io.BytesIO(archive)) as source:
         files = {name: source.read(name) for name in source.namelist()}
     change(files)

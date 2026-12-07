@@ -1,7 +1,7 @@
-"""Declared dependency context and bounded official manager documentation.
+"""declared dependencies and short official package-manager docs.
 
-No package manager, recipe, compiler or submitted script executes on this host.
-Actual installation/resolution remains in the reviewed GitHub worker protocol.
+no package manager, recipe, compiler or uploaded script runs on this computer.
+installing and resolving stays with the reviewed GitHub worker.
 """
 
 from typing import Any
@@ -60,7 +60,7 @@ class _Redirect(HTTPRedirectHandler):
 
 
 def describe(workspace: Any, project: Any, revision: Any = None) -> Any:
-    """Show the dependency evidence and saved documents available for a project revision."""
+    """dependency evidence and saved docs for a revision."""
     view, files, _ = project_store._load(workspace, project, revision)
     roots = view["inspection"]["build"]["root_candidates"]
     root = roots[0] if len(roots) == 1 else "."
@@ -88,7 +88,7 @@ def describe(workspace: Any, project: Any, revision: Any = None) -> Any:
 
 
 def refresh(workspace: Path, project: str, revision: Any = None, *, renew: bool = False) -> Any:
-    """Refresh dependency documentation for review without installing any packages."""
+    """refresh dependency docs for review. installs nothing."""
     info = describe(workspace, project, revision)
     m = info["metadata"]
     manager = m["manager"]
@@ -162,7 +162,7 @@ def refresh(workspace: Path, project: str, revision: Any = None, *, renew: bool 
 
 
 def context(workspace: Path, revision: Any, identifiers: Any = None) -> Any:
-    """Select the saved dependency documents available to share with a model."""
+    """saved dependency docs that may be shared with a model."""
     rows = [r for r in store.records(workspace, revision) if r["kind"] == "dependency-document"]
     if identifiers is not None:
         selected = [store.get(workspace, k, "dependency-document") for k in identifiers]

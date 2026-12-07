@@ -1,7 +1,7 @@
-"""What Portsmith accepts and refuses at the upload door.
+"""what Portsmith accepts and refuses at the upload door.
 
-Everything in an accepted project can later be sent to a model and to the GitHub repository that
-runs the checks, so this is the first line of protection for a user's computer and secrets.
+everything in an accepted project can later be sent to a model and to the GitHub repo that runs the
+checks, so this is the first line of protection for a user's computer and secrets.
 """
 
 import io
@@ -23,7 +23,7 @@ PRIVATE_KEY = (
 
 
 def project_zip(*entries, compression=zipfile.ZIP_DEFLATED):
-    """A ZIP holding one good source file plus the given (name, bytes) entries."""
+    """a ZIP with one good source file plus the given (name, bytes) entries."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression) as archive:
         archive.writestr("project/main.c", GOOD_C)
@@ -55,7 +55,7 @@ class AcceptedUploads(unittest.TestCase):
                 validate_upload("project.zip", data)
 
 
-# One comment in each language, the way a programmer writes one, and the encoding its projects were saved in.
+# one comment per language, like a programmer writes one, and the encoding its projects were saved in.
 OLDER = {
     "gb18030": "/* 初始化链表：返回头节点的指针，如果内存不够就返回空指针。 */\n/* 在表中查找元素，找到返回它的位置，没有找到返回零。 */\n",
     "big5": "/* 初始化鏈表：返回頭節點的指針，如果記憶體不夠就返回空指針。 */\n/* 在表中查找元素，找到返回它的位置，沒有找到返回零。 */\n",
@@ -70,7 +70,7 @@ CODE = "int find(const int *list, int n, int x) { for (int i = 0; i < n; i++) if
 
 
 class SourceInAnOlderEncoding(unittest.TestCase):
-    """Half the real projects with comments in another language were refused: saved as GBK or Windows-1252."""
+    """half the real projects with comments in another language were refused: saved as GBK or Windows-1252."""
 
     def test_each_encoding_is_read_as_itself_and_no_other(self):
         for encoding, comment in OLDER.items():
@@ -125,21 +125,21 @@ class SourceInAnOlderEncoding(unittest.TestCase):
         self.assertIn("cannot read the text", str(caught.exception))
 
     def test_nothing_is_guessed_when_the_encoding_cannot_be_told(self):
-        """Refused exactly as before, with the same words."""
-        # One decoration character, 0xB0: a degree sign in Windows-1252, a shaded block in the DOS encodings.
+        """refused exactly as before, same words."""
+        # one decoration character, 0xB0: a degree sign in Windows-1252, a shaded block in the DOS encodings.
         self.refused(("project/menu.c", b'int main(void) { puts("| \xb0 COLA \xb0 |"); return 0; }\n'))
-        # Too little to go on: two accented letters, each sitting in a word exactly as Spanish writes them.
+        # too little to go on: two accented letters, each in a word exactly as Spanish writes them.
         self.refused(("project/tiny.c", "/* está aquí */\nint x;\n".encode("cp1252")))
-        # Two encodings in one project: no one reading fits every file.
+        # two encodings in one project: no one reading fits every file.
         self.refused(
             ("project/a.c", (OLDER["gb18030"] + CODE).encode("gb18030")),
             ("project/b.c", (OLDER["cp1252"] + CODE).encode("cp1252")),
         )
-        # Bytes that are no text at all.
+        # bytes that aren't text at all.
         self.refused(("project/noise.c", bytes(range(128, 256)) * 4))
 
     def test_when_two_readings_fit_neither_is_taken(self):
-        """The same bytes can be good text in two encodings. Then there is nothing to choose by, and no guess."""
+        """the same bytes can be good text in two encodings. then there's nothing to choose by, and no guess."""
         from unittest.mock import patch
 
         fits = lambda text, alone: True  # noqa: E731
@@ -150,34 +150,35 @@ class SourceInAnOlderEncoding(unittest.TestCase):
         self.assertEqual((unchanged, converted), ({"a.c": raw}, {}))
 
     def test_each_language_is_refused_when_laid_out_like_another(self):
-        """What keeps one language from being read as another: each near miss must pass no reading."""
-        # Accented letters with no plain letter beside them are not a Western European word.
+        """what keeps one language from being read as another: each near miss has to pass no reading."""
+        # accented letters with no plain letter beside them aren't a Western European word.
         self.assertEqual(encodings.recognise(["/* é é é é é é é é */".encode("cp1252")]), (None, []))
-        # Cyrillic letters one at a time inside plain words are accented letters misread: the same bytes
-        # are an ordinary Western European comment, and that is the only reading that passes.
+        # Cyrillic letters one at a time inside plain words are misread accented letters: the same bytes are
+        # an ordinary Western European comment, and that's the only reading that passes.
         mixed = "/* funci\u043en b\u0443squeda posici\u043en m\u0435moria c\u0435lula */".encode("cp1251")
         self.assertEqual(encodings.recognise([mixed]), ("cp1252", ["cp1252"]))
         self.assertEqual(mixed.decode("cp1252"), "/* funciîn bósqueda posiciîn måmoria cålula */")
-        # Hanzi that are not the common ones: pairs of bytes that merely decode.
+        # Hanzi that aren't the common ones: byte pairs that merely decode.
         rare = "/* 龘靐齉爩鱻麤龗灪吁嚱囖纞 */".encode("gb18030")
         self.assertEqual(encodings.recognise([rare]), (None, []))
 
 
 def link(name, points_at, kind=stat.S_IFLNK):
-    """A ZIP entry that is a link (or, with `kind`, another thing that is not a real file), and what it holds."""
+    """a ZIP entry that's a link (or, with `kind`, another thing that isn't a real file), and what it holds."""
     entry = zipfile.ZipInfo(name)
     entry.external_attr = (kind | 0o777) << 16
     return entry, points_at
 
 
 class LinksInAZip(unittest.TestCase):
-    """GitHub's own ZIP of json-c holds 24 links: `tests/test4.test` and 23 more point at `test_basic.test`
-    beside them. Until 6 December 2026 a ZIP with any link was refused whole, and json-c and libexpat, two of
-    ten libraries we had never seen, never reached a plan.
+    """GitHub's own ZIP of json-c has 24 links: `tests/test4.test` and 23 more point at `test_basic.test`
+    beside them. until 6 Dec 2026 a ZIP with any link was refused whole, and json-c and libexpat, two of
+    ten libraries we'd never seen, never got to a plan.
 
-    A link that points at a file inside the project is kept as a copy of that file. One that points at a
-    folder or at nothing is left out and named. One that points outside the project is refused, as a file
-    named that way is. A link is only ever looked up among the ZIP's own files."""
+    a link to a file inside the project is kept as a copy of that file. one to a folder or to nothing is
+    left out and named. one pointing outside the project is refused, same as a file named that way. a
+    link is only ever looked up among the ZIP's own files.
+    """
 
     def accepted(self, *entries):
         raw = project_zip(*entries)
@@ -245,9 +246,10 @@ class LinksInAZip(unittest.TestCase):
         self.assertEqual(sorted(upload.files), ["project/include/api.h", "project/main.c"])
 
     def test_a_link_too_long_to_read_whole_is_not_followed_by_its_beginning(self):
-        """A link is read up to its limit. One that is longer points somewhere we did not read: its first part
-        may spell a real file, and it is not that file."""
-        whole = "./" * 511 + "r.h"  # exactly as long as a link may be read
+        """a link is read up to its limit. a longer one points somewhere we didn't read: its first part may
+        spell a real file, and it isn't that file.
+        """
+        whole = "./" * 511 + "r.h"  # exactly as long as a link can be read
         self.assertEqual(len(whole), 1025)
         upload = self.accepted(
             ("project/r.h", b"int r;\n"),
@@ -258,8 +260,8 @@ class LinksInAZip(unittest.TestCase):
         self.assertEqual(dict(upload.links_left_out), {"project/far.h": "nothing in the project"})
 
     def test_a_file_of_this_computer_is_never_what_a_link_stands_for(self):
-        """A link names a path. It is looked up among the ZIP's own files and nowhere else."""
-        here = Path(__file__).name  # a file that is certainly on this computer, beside this one
+        """a link names a path. it's looked up among the ZIP's own files and nowhere else."""
+        here = Path(__file__).name  # a file that's surely on this computer, beside this one
         upload = self.accepted(link("project/" + here, here), link("project/tests/" + here, "../../tests/" + here))
         self.assertEqual(dict(upload.links), {})
         self.assertEqual(sorted(upload.links_left_out), ["project/" + here, "project/tests/" + here])
@@ -351,7 +353,7 @@ class RefusedUploads(unittest.TestCase):
             validate_upload(filename, data)
         message = str(caught.exception)
         self.assertIn(saying, message)
-        # Messages are read by people: no error numbers, no stack traces, a full sentence.
+        # messages are read by people: no error numbers, no stack traces, a full sentence.
         self.assertNotIn("Errno", message)
         self.assertNotIn("Traceback", message)
         self.assertTrue(message.rstrip().endswith("."), message)

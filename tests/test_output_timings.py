@@ -1,4 +1,4 @@
-"""Check which parts of nested CMake output affect current and saved results."""
+"""which parts of nested CMake output affect current and saved results."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -27,7 +27,7 @@ def stop_unexpected(*args, **kwargs):
 
 
 def capture(workspace):
-    """Save a check with nested CMake timings changing on the ARM target."""
+    """save a check with nested CMake timings changing on the ARM target."""
     application.initialize(workspace)
     binding = github.connect(workspace)
     passing = github.tests(TEST_NAMES)
@@ -121,7 +121,7 @@ class CMakeTimingOutput(unittest.TestCase):
         self.assertEqual(status["state"]["stage"], "complete")
         result = status["state"]["test_result"]
         self.assertTrue(result["matched"])
-        # New results are made under the current rules; v4 sets CMake's times aside as v3 does.
+        # new results are made under the current rules; v4 sets CMake's times aside like v3 does.
         proof = dict(complete=True, different=[], missing=[], rules=outcomes.OUTPUT_RULES)
         self.assertEqual(result["output_comparison"], proof)
         self.assertEqual(status["recorded_outcome"]["output_comparison"], proof)

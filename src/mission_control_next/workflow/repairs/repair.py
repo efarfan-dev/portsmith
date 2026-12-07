@@ -1,4 +1,4 @@
-"""Evidence-bound Repair Engineer proposals. No source application or execution."""
+"""repair proposals tied to evidence. nothing applied, nothing run."""
 
 from typing import Any, Optional, cast
 from pathlib import Path
@@ -32,11 +32,11 @@ Inspect the supplied actual comparison rules. Keep all meaningful existing asser
 
 
 def schema() -> dict[str, Any]:
-    """Specify the decisions, evidence, and source edits a repair proposal may contain."""
+    """the decisions, evidence and edits a repair proposal may have."""
     string = {"type": "string"}
     strings = {"type": "array", "items": string}
-    # The lists an answer is refused for leaving empty (`_proposal`). The form says so, where it used to allow
-    # an empty list: on 4 December 2026 a real answer for Mustache gave no assumptions and was refused whole.
+    # lists an answer gets refused for leaving empty (`_proposal`). the form says so now; it used to allow
+    # an empty list, and a real Mustache answer with no assumptions got refused whole.
     some = {"type": "array", "items": string, "minItems": 1}
 
     def obj(fields: Any) -> dict[str, Any]:
@@ -108,7 +108,7 @@ def _functions(raw: bytes, names: Any) -> str:
 
 
 def comparison_policy(binding: Any) -> dict[str, Any]:
-    """Inspect the same bundled implementation authenticated for this producer."""
+    """look at the same bundled code that was signed in for this producer."""
     bundle = worker_setup.bundle(binding["repository"]["full_name"])
     if any(binding["worker"]["files"].get(name) != sha256(raw) for name, raw in bundle.items()):
         archives = [
@@ -144,17 +144,18 @@ def comparison_policy(binding: Any) -> dict[str, Any]:
     }
 
 
-# A model replaces a whole file, and a replacement larger than this is refused. A larger file is edited
-# with exact replacements instead (see _replaced): Mustache's 41 KB header and mio's large file were both
-# refused whole, for a change of a line or two.
+# a model replaces a whole file, and a replacement bigger than this is refused. a bigger file gets
+# exact replacements instead (_replaced): Mustache's 41 KB header and mio's big file were refused
+# whole for a one- or two-line change.
 LARGEST_EDIT = 32768
 REPLACEMENTS = 32  # in one file
 EDIT_FIELDS = {"path", "source_sha256", "content", "reason", "finding_ids"}
 
 
 def _replaced(original: str, pieces: Any) -> str:
-    """One file after a model's exact replacements. Each old text must appear in the original file exactly once
-    and no two may overlap: a replacement that could mean two places is refused, never guessed."""
+    """one file after a model's exact replacements. each old text must appear exactly once and none may
+    overlap: a replacement that could mean two places is refused, never guessed.
+    """
     if not isinstance(pieces, list) or not 1 <= len(pieces) <= REPLACEMENTS:
         raise ValueError("A file takes between 1 and 32 replacements.")
     spans = []
@@ -195,7 +196,7 @@ def prepare(
     documentation_ids: Any = None,
     memory_snapshot: Any = None,
 ) -> dict[str, Any]:
-    """Show the source and findings that would be shared for an approved repair request."""
+    """show the source and findings an approved repair request would share."""
     requirements = [] if requirements is None else deepcopy(requirements)
     _texts(requirements, "User requirements", maximum=16)
     view, files, _ = project_store._load(workspace, project, revision)
@@ -222,7 +223,7 @@ def prepare(
         and set(r["roles"]) & {"source", "header", "included_implementation", "documentation"}
         and not set(r["roles"]) & {"build_file", "dependency_manifest", "prebuilt_artifact"}
     ]
-    # Opening a saved request passes the list it was made with, so only a new request is narrowed here.
+    # reopening a saved request passes its own list, so only new requests get narrowed here.
     tests = file_policy.tests_by_name(view["inspection"]["files"])
     editable = sorted([path for path in eligible if path not in tests] if editable_paths is None else editable_paths)
     if not editable or len(editable) != len(set(editable)) or not set(editable) <= set(eligible):
@@ -280,7 +281,7 @@ def prepare(
         "client": CLI_VERSION,
     }
     if b["generated_files"]:
-        # Keep library consumers and Make bridges as read-only context.
+        # keep library consumers and Make bridges as read-only context.
         context["generated_execution_files"] = deepcopy(b["generated_files"])
     from mission_control_next.baseline_creation.dependencies import context as dependency_context
 
@@ -307,10 +308,11 @@ def prepare(
 
 
 def _patch(path: str, old: str, new: str, exact: bool = False) -> str:
-    """A unified diff of one file. Saved proposals are checked again by making their diff again, so the diff of
-    a whole-file edit is made exactly as it always was. Python's diff treats a line found often in a long file
-    (a lone brace, a repeated comment) as noise and can turn one changed line into most of the file; an edit
-    given as replacements, which no saved proposal has, is diffed without that shortcut."""
+    """a unified diff of one file. saved proposals are re-checked by remaking their diff, so a whole-file
+    edit's diff is made exactly as always. Python's diff treats a line seen often in a long file (a lone
+    brace, a repeated comment) as noise and can turn one changed line into most of the file; an edit
+    given as replacements (no saved proposal has one) is diffed without that shortcut.
+    """
     result = []
     lines = (
         _exact_diff(path, old.splitlines(keepends=True), new.splitlines(keepends=True))
@@ -331,7 +333,7 @@ def _patch(path: str, old: str, new: str, exact: bool = False) -> str:
 
 
 def _exact_diff(path: str, old: list[str], new: list[str]) -> list[str]:
-    """difflib.unified_diff, line for line, with no line counted as noise."""
+    """difflib.unified_diff, line for line, no line counted as noise."""
 
     def span(start: int, stop: int) -> str:
         length = stop - start
@@ -355,8 +357,7 @@ def _exact_diff(path: str, old: list[str], new: list[str]) -> list[str]:
 
 
 def _reviewed_paths(context: Any, entries: Any) -> Any:
-    # Read exact supplied paths, allowing explicit annotation separators.
-    # These references do not permit edits.
+    # read exact given paths, allowing explicit note separators. these refs allow no edits.
     known = (
         set(context["source_files"])
         | set(context.get("generated_execution_files", {}))
@@ -366,9 +367,9 @@ def _reviewed_paths(context: Any, entries: Any) -> Any:
     resolved = set()
     for entry in entries:
         if "*" in entry:
-            # A real answer listed "tests/expected/*.txt" among what it had read, and the whole
-            # proposal was thrown away for it. The star stands only for names that were supplied:
-            # it must match at least one, and it can never name anything outside the request.
+            # a real answer listed "tests/expected/*.txt" among what it read, and the whole proposal got thrown
+            # out. the star stands only for names that were given: it must match at least one and can never name
+            # anything outside the request.
             import re
 
             pattern = re.compile(".*".join(re.escape(part) for part in entry.split("*")))
@@ -386,20 +387,20 @@ def _reviewed_paths(context: Any, entries: Any) -> Any:
     return resolved
 
 
-# A compiler definition a repair may add for the target system, and nothing wider.
+# a compiler definition a repair may add for the target system, nothing wider.
 #
-# A real library (cwalk) would not build on Windows: the project turns warnings into errors, and
-# Clang there warns about strcpy unless _CRT_SECURE_NO_WARNINGS is defined, which the project
-# defines for Microsoft's compiler only. The model named the cause exactly and then could only
-# ask, because it had no way to propose that one line. This is that way, kept narrow:
+# cwalk wouldn't build on Windows: warnings are errors there, and Clang warns about strcpy unless
+# _CRT_SECURE_NO_WARNINGS is defined, which the project only does for Microsoft's compiler. the model
+# named the cause exactly and could only ask, with no way to propose that one line. this is that way,
+# kept narrow:
 #
 #   if(WIN32)
 #     add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
 #   endif()
 #
-# The condition must select the target's system, so the original build is untouched. The name must
-# not occur anywhere in the project's own code, so it can only reach the toolchain's headers and
-# can never switch a piece of the project or one of its tests on or off.
+# the condition must pick the target's system, so the original build is untouched. the name must not
+# appear anywhere in the project's own code, so it can only reach the toolchain's headers and never
+# switch part of the project or a test on or off.
 SYSTEM_CONDITIONS = {
     "windows": ("WIN32", 'CMAKE_SYSTEM_NAME STREQUAL "Windows"'),
     "macos": ("APPLE", 'CMAKE_SYSTEM_NAME STREQUAL "Darwin"'),
@@ -418,14 +419,14 @@ _CODE_ROLES = {"source", "header", "included_implementation", "module"}
 
 
 def definition_blocks(source: str) -> list[str]:
-    """Every system-guarded definition block in a build file, as it is written."""
+    """every system-guarded definition block in a build file, as written."""
     return [match[0].strip() for match in _DEFINITION_BLOCK.finditer(source)]
 
 
 def added_definitions(original: str, edited: str, *, system: str, code: Any) -> list[str]:
-    """The compiler definitions an edit adds for the target system; raises unless each is allowed.
+    """definitions an edit adds for the target system; raises unless each is allowed.
 
-    `code` is the text of the project's own source, headers and tests.
+    `code` = text of the project's own source, headers and tests.
     """
     from collections import Counter
 
@@ -437,8 +438,8 @@ def added_definitions(original: str, edited: str, *, system: str, code: Any) -> 
         raise ValueError("A repair may add a target-system compiler definition, never remove or reword one.")
     if after == before:
         return []
-    # The block must be three commands of the build file itself. Written inside another command's
-    # brackets, or inside a comment block, it would read the same here and mean something else.
+    # the block must be three commands of the build file itself. inside another command's brackets or a
+    # comment block it would read the same here and mean something else.
     top = {line: name for name, _, line in commands(edited)}
     names: list[str] = []
     for match in _DEFINITION_BLOCK.finditer(edited):
@@ -466,20 +467,20 @@ def added_definitions(original: str, edited: str, *, system: str, code: Any) -> 
 
 
 def portable_build_contract(source: str, definitions: bool = False) -> list[str]:
-    """Compare the CMake contract after removing only CPU-specific compiler flags.
+    """compare the CMake contract after removing only CPU-specific compiler flags.
 
-    With `definitions`, system-guarded definition blocks are set aside too; `added_definitions`
-    decides separately whether the ones an edit adds are allowed.
+    with `definitions`, system-guarded definition blocks are set aside too; `added_definitions`
+    decides apart whether the ones an edit adds are allowed.
     """
     import re
 
     if definitions:
         source = _DEFINITION_BLOCK.sub("", source)
-    # Lower-case "-m..." only: the capital "-M..." family writes files (-MF, -MJ) and is not a
-    # CPU option, and the comparison below is otherwise case-insensitive.
+    # lowercase "-m..." only: the capital "-M..." family writes files (-MF, -MJ) and isn't a CPU option,
+    # and the comparison below otherwise ignores case.
     cpu_option = r"-(?:(?-i:m)[a-zA-Z0-9_+=.-]+|(?-i:fpack-struct)(?:=[124816]+)?)"
-    # CMake accepts a scope with no remaining options. A generator expression may
-    # also condition a list of CPU flags on the configured processor.
+    # CMake accepts a scope with no options left. a generator expression may also tie a list of CPU
+    # flags to the configured processor.
     selector = r"(?:\$<|>|:|,|\$\{CMAKE_SYSTEM_PROCESSOR\}|[A-Za-z0-9_.-])+"
     conditional = r'"\$<' + selector + ":" + cpu_option + "(?:;" + cpu_option + r')*>"'
     option = "(?:" + cpu_option + "|" + conditional + ")"
@@ -490,9 +491,9 @@ def portable_build_contract(source: str, definitions: bool = False) -> list[str]
     )
     condition = r'[ \t]*if\(CMAKE_SYSTEM_PROCESSOR[ \t]+(?:MATCHES|STREQUAL)[ \t]+"[a-zA-Z0-9_|^$.()\[\]-]+"\)[ \t]*\n'
     source = re.sub("^" + condition + statement + r"[ \t]*endif\(\)[ \t]*(?:\n|$)", "", source, flags=re.M | re.I)
-    # Ordinary "# ..." comment lines are not part of the contract. A CMake bracket comment
-    # ("#[[" ... "]]") is different: it can swallow the real lines after it, so a line that opens
-    # or closes one always counts and cannot be added, removed or moved unnoticed.
+    # ordinary "# ..." comment lines aren't part of the contract. a bracket comment ("#[[" ... "]]") is:
+    # it can swallow real lines after it, so a line opening or closing one always counts and can't be
+    # added, removed or moved unnoticed.
     bracket = re.compile(r"\[=*\[|\]=*\]")
     return [
         line
@@ -567,7 +568,7 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
     diff = []
     seen = set()
     finding_ids = {f["id"] for f in context["target_analysis"]["findings"]}
-    # Present only in a request that offered it: a repair across two systems (see SYSTEM_CONDITIONS).
+    # only in a request that offered it: a repair across two systems (SYSTEM_CONDITIONS).
     allowed, defined = context.get("target_definitions"), []
     definition_files = allowed["files"] if allowed else []
     roles = {row["path"]: set(row["roles"]) for row in context["inspection"]["files"]} if allowed else {}
@@ -576,7 +577,7 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
     ]
     resolved: dict[str, str] = {}
     for edit in edits:
-        # A reply from before replacements existed has no such field; it is read as it always was.
+        # replies from before replacements existed have no such field; read as always.
         if not isinstance(edit, dict) or set(edit) not in (EDIT_FIELDS, EDIT_FIELDS | {"replacements"}):
             raise ValueError("Invalid exact-file edit.")
         name = edit["path"]
@@ -589,8 +590,8 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
                 raise ValueError("An edit gives the whole file or exact replacements, not both.")
             text = _replaced(files[name].decode(), edit["replacements"])
         elif "replacements" in edit and edit["content"] == "":
-            # The instructions say to leave content empty when giving replacements. An answer that leaves
-            # both empty means no change, not an empty file. (A reply from before has no such field.)
+            # the instructions say leave content empty when giving replacements. both empty = no change, not an
+            # empty file. (older replies have no such field.)
             raise ValueError("An edit gives the whole new file or exact replacements; this one gives neither.")
         elif (
             not isinstance(edit["content"], str)
@@ -617,7 +618,7 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
                     + " may change in a reviewed build file."
                 )
         elif offered and _DEFINITION_BLOCK.sub("", files[name].decode()) != _DEFINITION_BLOCK.sub("", text):
-            # A build file with no processor options of its own: the definition and not one character more.
+            # a build file with no CPU options of its own: the definition, not one char more.
             raise ValueError("Only a target-system compiler definition may be added to this build file.")
         if offered:
             defined += added_definitions(files[name].decode(), text, system=allowed["system"], code=project_code)
@@ -639,14 +640,14 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
         raise ValueError("Proposed diff exceeds 64 KiB.")
     candidate = source_tree(files, context["source_manifest"]["directories"])
     if context.get("source_scope"):
-        # Only the files a build reads were sent. The rest of the project is unchanged, and is part
-        # of the result by the fingerprints the request already carries.
+        # only the files a build reads were sent. the rest is unchanged, and part of the result through the
+        # fingerprints the request already carries.
         unsent = [entry for entry in context["source_manifest"]["files"] if entry["path"] not in files]
         candidate["files"] = sorted(candidate["files"] + unsent, key=lambda entry: entry["path"])
     response = deepcopy(reply)
     for edit in response["edits"]:
         if edit.get("replacements"):
-            # Everything after review reads the whole new file; the model's replacements stay beside it.
+            # everything after review reads the whole new file; the model's replacements stay beside it.
             edit["content"] = resolved[edit["path"]]
     return {
         "response": response,
@@ -663,10 +664,10 @@ def _proposal(context: Any, reply: Any) -> dict[str, Any]:
 
 
 class RepairEngineer(CodexConnection):
-    """Provide the model adapter for proposing repairs within approved source limits."""
+    """the model adapter for repairs within the approved source limits."""
 
     def propose(self, context: Any) -> tuple[Any, dict[str, Any]]:
-        """Ask the model for a structured repair proposal for the approved context."""
+        """ask the model for a structured repair for the approved context."""
         return self.request(
             context,
             instructions=context["context"]["instructions"],
@@ -722,7 +723,7 @@ def request(
     answers: Any = None,
     provider: Any = None,
 ) -> dict[str, Any]:
-    """Record an approved repair request and preserve its outcome for review."""
+    """save an approved repair request, keep its outcome for review."""
     current = project_store.open_project(workspace, project, revision)
     history = store.records(workspace, current["revision"]["id"])
     approved = next(
@@ -848,7 +849,7 @@ def _invoke(workspace: Path, saved: Any, provider: Any) -> dict[str, Any]:
 def revise(
     workspace: Path, identifier: str, approved_source_hash: str, *, actor: str, provider: Any = None
 ) -> dict[str, Any]:
-    """Use recorded requested changes; never invent feedback or edit model code."""
+    """use the recorded change requests; never make up feedback or edit model code."""
     previous = reopen(workspace, identifier)
     review = previous["review"]
     if not review or review["document"]["decision"] != "request_changes":
@@ -893,7 +894,7 @@ def revise(
 
 
 def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Recover a repair proposal, evidence, and review state from saved records."""
+    """a repair proposal, its evidence and review state, from saved records."""
     record = store.get(workspace, identifier)
     if record["kind"].startswith("translation-"):
         from mission_control_next.ai.shared.translation import reopen as open_translation
@@ -1040,7 +1041,7 @@ def reopen(workspace: Path, identifier: str) -> dict[str, Any]:
 
 
 def validate_saved_response(workspace: Path, identifier: str) -> dict[str, Any]:
-    """Check a saved model reply so it can become a reviewable proposal."""
+    """check a saved model reply so it can become a proposal to review."""
     saved = reopen(workspace, identifier)
     if saved["proposal"] and (saved["request"]["kind"] != "translation-request" or saved["review"]):
         return saved
@@ -1062,7 +1063,7 @@ def validate_saved_response(workspace: Path, identifier: str) -> dict[str, Any]:
 def review(
     workspace: Path, identifier: str, approved_hash: str, decision: str, *, actor: str, feedback: str = ""
 ) -> dict[str, Any]:
-    """Record the owner's decision about a saved source repair proposal."""
+    """save the owner's decision on a saved repair proposal."""
     saved = reopen(workspace, identifier)
     proposal = saved["proposal"]
     if saved.get("journey_id"):
@@ -1105,7 +1106,7 @@ def review(
 
 
 def project_repairs(workspace: Path, revision: str) -> list[dict[str, Any]]:
-    """List the project's saved repairs requested outside a guided check."""
+    """the project's saved repairs asked for outside a guided check."""
     return [
         reopen(workspace, r["id"])
         for r in store.records(workspace, revision)

@@ -1,4 +1,4 @@
-# Bootstrap functions for the extracted installer and the release entry point.
+# bootstrap functions for the unpacked installer and the release entry point.
 UV_VERSION=0.13.10
 PYTHON_SERIES=3.13
 BOOT_MARKER=Portsmith-managed-Python-v1
@@ -82,7 +82,7 @@ uv_asset() {
             target=$cpu-unknown-linux-$libc ;;
         *) boot_error "This installer supplies Python for macOS and Linux."; return 1 ;;
     esac
-    # GitHub release asset SHA-256 for uv 0.13.10. Never run a downloaded checksum file.
+    # GitHub's release SHA-256 for uv 0.13.10. never run a downloaded checksum file.
     case "$target" in
         aarch64-apple-darwin) digest=e419bf07533bdbf48795fc793601c834dd79db57a8c49ce8e25cfe3a8639958d ;;
         x86_64-apple-darwin) digest=153e03197588204c04fc4c81cc4bafbfa4280222a385e4ee36a87aeec0ae63b4 ;;

@@ -1,4 +1,4 @@
-/* Shows run timing and provider usage on Workbench, Projects, and Settings. */
+/* run timing and provider usage on Workbench, Projects and Settings. */
 import { evidenceDialog } from "./evidence-dialog.js";
 import { get } from "../shared/api-client.js";
 import { button, dialog, el, link } from "../shared/ui.js";
@@ -30,7 +30,7 @@ function total(rows, key, display) {
   return {text:(partial || missing ? "≥ " : "")+display(sum), detail};
 }
 function requestCost(request) {
-  // Saved summaries from earlier versions may contain a provider quote only.
+  // saved summaries from older versions may only have a provider quote.
   return request.token_cost || {usd:request.estimated_cost_usd, basis:"provider"};
 }
 
@@ -286,7 +286,7 @@ function usageViews(modal, runPanel, account, provider) {
       tabs[i].tabIndex = i === index ? 0 : -1;
       tabs[i].setAttribute("aria-selected",String(i === index));
     });
-    // Account reads can enrich the per-request billing receipts.
+    // account reads can add to the per-request billing receipts.
     if (index === 1) account.load();
   }
   tablist.onkeydown = event => {

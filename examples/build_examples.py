@@ -1,4 +1,4 @@
-"""Regenerate the shipped picker ZIPs from editable demonstration projects."""
+"""rebuild the shipped picker ZIPs from the editable demo projects."""
 
 from pathlib import Path
 import sys
@@ -29,7 +29,7 @@ INPUTS = (
 
 
 def archive(name):
-    """Package the named example's source files into an upload fixture."""
+    """pack the named example's source files into an upload fixture."""
     source = ROOT / "examples" / name
     members = {}
     for pattern in INPUTS:

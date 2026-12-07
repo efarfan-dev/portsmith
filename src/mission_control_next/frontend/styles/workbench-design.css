@@ -1,8 +1,8 @@
-/* Styles instrument panels and guided-check cards used by Workbench and related pages. */
-/* In the base layer, under Portsmith's look. The look (look/upgrades.css) is in the same layer and
-   lifts its overriding declarations above it; see the note at the top of that file. */
+/* instrument panels and guided-check cards, Workbench and nearby pages. */
+/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+   this; see the note at its top. */
 @layer base {
-/* Intake and evidence compositions adapted from the connected Thermal Drift design. */
+/* intake and evidence layouts adapted from the Thermal Drift design. */
 body[data-page] { --signal:#baf97f; --green:var(--signal); }
 body.guided-setup main.setup-main {padding-top:clamp(24px,5vh,60px);}
 .intake-grid {display:grid;grid-template-columns:minmax(0,1.68fr) minmax(235px,1fr);gap:clamp(32px,6vw,92px);align-items:start;max-width:1260px;margin-inline:auto;}
@@ -39,7 +39,7 @@ body.guided-setup .app-main h1 {font:670 clamp(2.55rem,5.2vw,4.25rem)/1.04 var(-
 button.delete-confirm {border-color:#926860;color:#ffb9ac;background:#271d1b;}
 .settings-main #connection-settings,.settings-main #repository-settings {border-inline:0;border-radius:0;background:none;}
 .settings-main .connection-row {padding-inline:0;}
-/* Keep decisions in flow when the explanation, questions, or feedback are open. */
+/* decisions stay in flow with the explanation, questions or feedback open. */
 .guided-app #journey-layout .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) > .step-workbench {display:grid;grid-template:'provider actions' auto 'copy actions' auto / minmax(0,1fr) auto;min-height:0;gap:5px 12px;align-items:center;align-content:start;padding:12px 16px;background:#151915;}
 .guided-app #journey-layout .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) .processor {display:none;}
 .guided-app .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) .decision-scroll h2 {font:620 clamp(18px,1.6vw,23px)/1.2 var(--heading);letter-spacing:-.025em;text-wrap:initial;margin:0;}
@@ -56,7 +56,7 @@ button.delete-confirm {border-color:#926860;color:#ffb9ac;background:#271d1b;}
 .dialog-body .review-failure-choice input[type=checkbox] {appearance:auto;display:block;width:18px;height:18px;min-height:0;padding:0;margin:2px 0 0;accent-color:var(--signal);cursor:pointer;}
 .review-failure-choice input:focus-visible {outline:2px solid var(--signal);outline-offset:3px;}
 @media(forced-colors:active) {.review-failure-choice input:focus-visible {outline-color:Highlight;}}
-/* What a person may accept as they approve a target run: set apart from the commands above it. */
+/* what someone may accept when approving a target run: set apart from the commands above. */
 .dialog-body .accept-ahead {min-width:0;margin:24px 0 0;padding:0;border:0;}
 .dialog-body .accept-ahead legend {padding:0;font-weight:600;}
 .dialog-body .accept-ahead p {margin:8px 0 6px;color:var(--muted);}
@@ -66,7 +66,7 @@ button.delete-confirm {border-color:#926860;color:#ffb9ac;background:#271d1b;}
 @container branch (max-width:840px) {.guided-app #journey-layout .branch-shell:is([data-stage=changes],[data-stage=testing],[data-stage=baseline_running]) > .step-workbench {grid-template:'provider' auto 'copy' auto 'actions' auto / minmax(0,1fr);gap:4px;padding:10px 12px;}.guided-app .branch-shell[data-stage=changes] .decision-actions {justify-content:start;}}
 @media(max-width:540px) {.guided-setup .intake-grid .platform-pair {grid-template-columns:minmax(0,1fr);gap:16px;}.source-actions {gap:8px;}.intake-grid {gap:32px;}}
 
-/* Source first. The target package shares the header's second column with recent work. */
+/* source first. the target package shares the header's second column with recent work. */
 .intake-hero {
   display:grid;grid-template-columns:minmax(0,1.68fr) minmax(235px,1fr);align-items:center;
   gap:clamp(32px,6vw,92px);max-width:1260px;margin:0 auto clamp(22px,3.5vh,42px);
@@ -180,7 +180,7 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
   .guided-app #journey-layout .step-workbench .processor {display:none;}
 }
 
-/* The upload plate, instrument image and route share one content edge. */
+/* upload plate, instrument image and route share one content edge. */
 
 body.guided-setup main.setup-main {padding-top:clamp(20px,4vh,40px);}
 .intake-hero {
@@ -261,7 +261,7 @@ body.guided-setup .app-main .source-intake h1 {
 
 }
 
-/* Evidence gets the largest reading surface. Project names and source keep their case. */
+/* evidence gets the biggest reading surface. project names and source keep their case. */
 body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settings-main) h1 {
   color:var(--text);font:700 clamp(25px,2.7vw,40px)/1.13 var(--display);letter-spacing:-.04em;
 }
@@ -293,7 +293,7 @@ body.guided-app #journey-name,body[data-page] .app-main:is(.library-main,.settin
 .guided-app .terminal-output .terminal-command {color:#d7efbd;}
 body[data-page] dialog {background:#1b2022;border:1px solid #576260;border-radius:7px;}
 
-/* Keep both providers' tabs, utility actions, and terminal output on matching rows. */
+/* both providers' tabs, utility actions and terminal output on matching rows. */
 @container branch (min-width:461px) and (max-width:900px) {
   .guided-app .journey-layout-compare .working-bar {
     display:grid;grid-template:"tabs owner" auto "explain history" auto / minmax(0,1fr) auto;
@@ -305,7 +305,7 @@ body[data-page] dialog {background:#1b2022;border:1px solid #576260;border-radiu
   .guided-app .journey-layout-compare .terminal-toolbar .terminal-origin {flex:1 0 100%;}
 }
 
-/* Fine registration marks repeat the processor geometry without entering a reader's text. */
+/* fine registration marks repeat the processor's geometry, never over a reader's text. */
 .intake-hero::after {
   inset:10px;background:
     linear-gradient(var(--phosphor),var(--phosphor)) left top/24px 1px,

@@ -1,4 +1,4 @@
-"""Unchanged published worker, existing gh authentication, exact run receipts."""
+"""runs on GitHub: the published worker as is, the existing gh sign-in, exact run receipts."""
 
 from typing import Any, Optional
 import mission_control_next.github.account as github_account
@@ -15,12 +15,12 @@ from mission_control_next.github.artifacts import EmptyArchive, read_archive
 from mission_control_next.storage.identities import sha256
 
 
-# How long to wait before asking GitHub the same question again, and so how many times it is asked again.
+# how long to wait before asking GitHub the same thing again, and so how many times.
 ASK_AGAIN_AFTER = (2, 5, 10)
 
 
 def log_archive_text(raw: bytes) -> bytes:
-    """Bounded readable projection; original authenticated ZIP is retained too."""
+    """a short readable view of the log. the original signed-in zip is kept too."""
     files = read_archive(raw)
     if sum(len(v) + len(k.encode()) + 12 for k, v in files.items()) > 8 * 1048576:
         raise ValueError("GitHub log archive exceeds the bounded readable log size.")
@@ -34,7 +34,7 @@ class GitHub:
                 "Historical attempt has no account binding. Its saved evidence opens offline; no connection is inferred for remote resume."
             )
         self.workspace, self.binding = workspace, binding
-        # Which account this is, is a question: when GitHub does not answer it is asked again, as every other.
+        # "which account is this" is a question: no answer from GitHub -> ask again, like the rest.
         self.selected, self.client = self.again(lambda: github_account.github_binding(workspace, binding))
         self.repository = binding["repository"]["full_name"]
         self.commit = binding["worker"]["commit"]
@@ -48,28 +48,26 @@ class GitHub:
         return self.client.api("repos/" + self.repository + "/" + route, data, method=method, raw=raw, limit=limit)
 
     def read(self, route: Any, *, raw: bool = False, limit: Any = 8 * 1048576, not_there_yet: bool = False) -> Any:
-        """Ask GitHub a question that changes nothing there, and ask again if GitHub does not answer.
+        """ask GitHub something that changes nothing there; ask again if it doesn't answer.
 
-        A server error or a failed connection says nothing about the run we are asking about. On
-        5 December 2026 GitHub answered 502 to status reads while it went on running our builds, and each
-        one stopped a check until a person resumed it. So the same question is asked again after a short
-        wait, a few times, and then the failure stands as before.
+        a server error or dropped connection says nothing about our run. GitHub has answered 502 to
+        status reads while still building, and each one stopped a check. so: short wait, a few tries,
+        then the failure stands.
 
-        Only questions go through here. What starts a build is sent with `api`, once, and is never repeated:
-        a failed send may have arrived.
+        only questions go through here. what starts a build goes through `api`, once, never repeated:
+        a failed send may still have arrived.
 
-        `not_there_yet` is for the one question whose answer GitHub may not have at once: the log of a run it
-        has just called finished. Until the log is there GitHub answers "not found" (404). That evening a
-        check of libyaml stopped on such an answer seconds after its Windows run ended, and went on when a
-        person resumed it. For that question a 404 is asked again like a failure to answer; for every other
-        one it is final, as it was.
+        `not_there_yet` is for the one question GitHub may not have an answer to yet: the log of a run it
+        just called finished. until the log exists it says 404. for that question a 404 is retried like
+        no answer; for every other one it's final.
         """
         return self.again(lambda: self.api(route, raw=raw, limit=limit), not_there_yet=not_there_yet)
 
     @staticmethod
     def again(ask: Any, *, not_there_yet: bool = False) -> Any:
-        """Do `ask`, and do it again after each wait while it fails in a way that may pass. `ask` must be
-        safe to repeat. With `not_there_yet`, "not found" (404) may pass as well."""
+        """do `ask`, and again after each wait while it fails in a way that may pass. `ask` must be safe to
+        repeat. with `not_there_yet`, a 404 may pass too.
+        """
         for pause in (*ASK_AGAIN_AFTER, None):
             try:
                 return ask()
@@ -77,7 +75,7 @@ class GitHub:
                 later = not_there_yet and error.http_status == "404"
                 if pause is None or not (error.may_pass or later):
                     raise
-                # In the app's log, so a run that had to ask again can be told from one that did not.
+                # in the app log, so a run that had to retry stands out.
                 logging.getLogger("mission_control_next.github").warning(
                     (
                         "GitHub does not have it yet (%s%s). Asking again in %s seconds; what starts a build is"
@@ -93,11 +91,10 @@ class GitHub:
                 wait_before_asking_again(pause)
 
     def published(self) -> Any:
-        """The build helper as it is in the repository now, checked against the one this run was reviewed for.
+        """the build helper in the repo right now, checked against the one this run was reviewed for.
 
-        It is the last thing asked before a build is sent, and it only reads. On 6 December 2026 GitHub
-        answered one of its questions with a server error (502) and a real check stopped with nothing sent;
-        every other question had been asked again since the day before, and this one had not.
+        last thing asked before a build is sent, read-only. it used to be the one question not retried,
+        and a 502 there once stopped a real check with nothing sent.
         """
         result = self.again(lambda: worker_setup.check(self.workspace, self.commit, client=self.client, persist=False))
         if result["connection"] != self.binding:
@@ -112,23 +109,23 @@ class GitHub:
 
     def logs(self, run_id: int) -> bytes:
         wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid saved run ID for log retrieval.")
-        # Same pinned account/repository and first attempt; no gh filesystem cache.
-        # A log is asked for only of a run GitHub has called finished, and is not always there at once.
+        # same pinned account and repo, first attempt; no gh file cache.
+        # a log is only asked for once GitHub calls the run finished, and may not be there at once.
         raw = self.read(
             "actions/runs/" + str(run_id) + "/attempts/1/logs", raw=True, limit=8 * 1048576, not_there_yet=True
         )
         try:
             text = log_archive_text(raw)
         except EmptyArchive:
-            text = b""  # nothing ran, so nothing was written; it never counts as a result
+            text = b""  # nothing ran, nothing written; never counts as a result
         self.log_archive = raw
         return text
 
     def not_started(self, run: dict) -> Optional[str]:
-        """Why GitHub never started a failed run, in GitHub's own words. None when any of it started.
+        """why GitHub never started a failed run, in GitHub's words. None if any of it started.
 
-        A job that never started has no steps and was given no machine. GitHub gives the reason, such
-        as a spending limit, as a note on the job. When that cannot be read, nothing is made up.
+        a job that never started has no steps and no machine. GitHub puts the reason (a spending limit,
+        say) in a note on the job. can't read it -> make nothing up.
         """
         if run.get("conclusion") not in ("failure", "startup_failure"):
             return None
@@ -149,12 +146,12 @@ class GitHub:
         return f"GitHub says: “{words[:400]}”" if words else "GitHub gave no reason."
 
     def dispatch(self, request: dict) -> None:
-        # Asked again when GitHub does not answer. The send below is not: it goes once.
+        # retried when GitHub doesn't answer. the send below isn't: it goes once.
         self.again(lambda: github_account.github_binding(self.workspace, self.binding))
         if request["repository"] != self.repository or request["source_revision"] != self.commit:
             raise ValueError("Request differs from selected connection/repository/worker.")
         wire.validate(request, historical=False)
-        # Storing the request is safe to repeat (see upload). The dispatch below is sent once.
+        # storing the request is safe to repeat (see upload). the dispatch below goes once.
         carried = request if wire.fits_the_dispatch_message(request) else self.again(lambda: self.upload(request))
         self.api(
             "actions/workflows/" + Path(wire.WORKFLOW).name + "/dispatches",
@@ -170,15 +167,13 @@ class GitHub:
         )
 
     def upload(self, request: dict) -> dict:
-        """Put a reviewed request that is too large for the dispatch message into the build repository.
+        """put a reviewed request too big for the dispatch message into the build repo.
 
-        GitHub's manual-dispatch message holds about 60 KiB, which is a project of a few small
-        files. A larger request is stored in the user's own private build repository as one packed
-        file, under a name of its own so GitHub keeps it, and the message carries only where it
-        is and its fingerprint. The worker fetches it, checks the fingerprint, unpacks it and then
-        validates the request and its review hash exactly as it does for one sent in the message.
-        Storing the same request twice gives the same file, so a repeat is harmless: when GitHub does not
-        answer, dispatch does the whole of this again.
+        the dispatch message holds about 60 KiB, a few small files. a bigger request goes into the user's
+        own private build repo as one packed file, under its own name so GitHub keeps it; the message only
+        says where it is and its fingerprint. the worker fetches it, checks the fingerprint, unpacks it,
+        and checks the request and its review hash as if it came in the message. the same request gives
+        the same file, so a retry is harmless.
         """
         raw = wire.packed(request)
         blob = self.api("git/blobs", data={"encoding": "base64", "content": base64.b64encode(raw).decode()})["sha"]
@@ -200,10 +195,10 @@ class GitHub:
         return wire.reference(blob, raw)
 
     def release(self, request: dict) -> bool:
-        """Remove an uploaded request once its run has been collected. Says whether one was removed.
+        """remove an uploaded request once its run is collected. says whether one was removed.
 
-        Nothing depends on this: a name left behind only keeps a packed copy of a request the
-        repository's owner already approved, in their own private repository.
+        nothing depends on this: a leftover is just a packed copy of an already-approved request,
+        in the owner's own private repo.
         """
         if wire.fits_the_dispatch_message(request):
             return False
@@ -236,7 +231,7 @@ class GitHub:
         if run_id:
             wire.require(bool(re.fullmatch(r"[1-9][0-9]*", str(run_id))), "Invalid run ID.")
             return self.check_run(request, self.read("actions/runs/" + str(run_id)))
-        # Page until the request creation date, rather than looking only at the newest runs.
+        # page back to the request's creation date, not just the newest runs.
         import datetime
 
         found, finished = [], False

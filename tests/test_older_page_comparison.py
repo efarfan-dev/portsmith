@@ -1,4 +1,4 @@
-"""Side-by-side comparison reuses tool evidence and keeps branch requests separate."""
+"""side-by-side comparison reuses tool evidence and keeps branch requests apart."""
 
 import unittest
 from unittest.mock import patch

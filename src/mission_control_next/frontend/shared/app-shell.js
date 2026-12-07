@@ -1,13 +1,11 @@
-/* Mounts navigation and shared page chrome on all app pages. */
+/* navigation and shared page chrome on every page. */
 import { el, link, notice } from "./ui.js";
 import { mountBoardWires } from "./board-wires.js";
 import { icon } from "./icons.js";
 
-// A last line of defence. Most failures are caught where they happen and shown next to the
-// thing that failed. Anything that slips through used to vanish: the page simply stopped
-// updating with nothing on screen. Now it is said out loud, once, in plain words. Messages
-// Portsmith wrote itself are shown as they are; a programming error (which would only read as
-// jargon) gets a plain sentence, with the detail left in the browser console.
+// last line of defense. most failures are caught and shown next to what failed; anything that slipped
+// through used to vanish and the page just stopped updating. now it's said once, in plain words. our
+// own messages show as they are; a programming error gets a plain sentence, detail in the console.
 let lastSlip = "";
 function slipped(reason) {
   if (!reason || reason.name === "AbortError") return;
@@ -33,7 +31,7 @@ function saveProjectLocation() {
   if (url.pathname === "/journey.html") url.searchParams.set("project", activeProject.id);
   const record = JSON.stringify({...activeProject, path:url.pathname + url.search + url.hash});
   for (const area of ["sessionStorage", "localStorage"]) {
-    try { window[area].setItem(recentKey, record); } catch { /* Storage is optional. */ }
+    try { window[area].setItem(recentKey, record); } catch { /* storage is optional. */ }
   }
 }
 
@@ -66,9 +64,9 @@ function mountReturnLink(returnTo) {
       try {
         const record = JSON.parse(window[area].getItem(recentKey));
         if (record?.path) candidates.push(record);
-      } catch { /* Private browsing may disable storage. */ }
+      } catch { /* private browsing may turn storage off. */ }
     }
-    // A previously open workbench can predate the saved return location.
+    // an older open workbench may come from before we saved where to return.
     if (document.referrer) {
       const from = new URL(document.referrer);
       const id = from.searchParams.get("project") || from.searchParams.get("draft");
@@ -81,7 +79,7 @@ function mountReturnLink(returnTo) {
         try {
           const journey = await fetch("/api/journey?" + new URLSearchParams({id:url.searchParams.get("journey")}));
           if (journey.ok) id = (await journey.json()).project_id;
-        } catch { /* The journey may have been removed. */ }
+        } catch { /* the journey may have been removed. */ }
       }
       if (id) {
         url.searchParams.set("project", id);
@@ -107,7 +105,7 @@ function mountReturnLink(returnTo) {
         back.title = "Back to project · " + name;
         back.hidden = false;
         return;
-      } catch { /* A closed or private workspace can have no recent project. */ }
+      } catch { /* a closed or private workspace can have no recent project. */ }
     }
     if (current === version) back.hidden = true;
   }
@@ -149,7 +147,7 @@ export function mountShell({ returnTo, mastheadParent } = {}) {
     if (section === "settings") item.id = "settings-button";
     nav.append(item);
   }
-  // A label stays open while its link or label is hovered, or until Escape.
+  // a label stays open while its link or label is hovered, or until Escape.
   for (const item of [brand, ...nav.children]) {
     item.addEventListener("pointerenter", () => item.removeAttribute("data-label-dismissed"));
     item.addEventListener("focus", () => item.removeAttribute("data-label-dismissed"));

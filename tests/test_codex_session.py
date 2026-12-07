@@ -1,9 +1,9 @@
 """Portsmith's live session with the Codex program, played against a stand-in.
 
-Portsmith starts Codex as a program and exchanges one JSON message per line with it. The model
-gets one turn, read-only, with no tools. These tests start standin_codex.py in Codex's place and
-check both that a proper answer comes back whole and that every way a session can go wrong is
-reported as that, never as an answer.
+Portsmith starts Codex as a program and swaps one JSON message per line with it. the model gets one
+turn, read-only, no tools. these self-tests start standin_codex.py in Codex's place and check that a
+proper answer comes back whole, and that every way a session can go wrong is reported as that,
+never as an answer.
 """
 
 import json
@@ -38,7 +38,7 @@ class CodexSession(unittest.TestCase):
         self.assertEqual(stopped.exception.state, state)
         self.assertIn(saying, str(stopped.exception))
 
-    # ----- a proper answer -----
+    # ---- a proper answer ----
 
     def test_a_complete_answer_comes_back_whole_with_what_was_used(self):
         notes = []
@@ -60,7 +60,7 @@ class CodexSession(unittest.TestCase):
         self.assertEqual(reply["decision"], "patch")
         self.assertIsNone(used["estimated_credits_micros"])
 
-    # ----- sessions that must not produce an answer -----
+    # ---- sessions that mustn't give an answer ----
 
     def test_a_model_that_tries_to_use_a_tool_is_stopped(self):
         self.refused("uses_a_tool", "unexpected_tool", "outside the reviewed text-only policy")
@@ -78,9 +78,9 @@ class CodexSession(unittest.TestCase):
         self.refused("hangs_up", "connection_lost", "closed its protocol stream")
 
     def test_a_codex_that_goes_silent_is_asked_once_and_then_given_up_on(self):
-        """After 30 quiet seconds Portsmith asks Codex if it is still there, and stops if that is ignored too.
+        """after 30 quiet seconds Portsmith asks Codex if it's still there, and stops if that's ignored too.
 
-        The clock is sped up here: every look at it moves it 12 seconds on.
+        the clock's sped up here: every look at it moves it 12 seconds on.
         """
         ticks = iter(range(0, 10**6, 12))
         notes = []

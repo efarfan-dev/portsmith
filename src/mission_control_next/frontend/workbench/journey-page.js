@@ -1,4 +1,4 @@
-/* Mounts the Workbench and coordinates its saved run state and actions. */
+/* mounts the Workbench and coordinates its saved run state and actions. */
 import { openCheckReport } from "./check-report.js";
 import { createComparisonOverview } from "./comparison-overview.js";
 import { pickPrimaryModel, setupComparison } from "./model-picker.js";
@@ -275,7 +275,7 @@ export function createWorkbench(host, id, onUpdate = () => {}, compareRuns = () 
   identity.append(laneMark,identityText,clockButton);
   host.before(identity);
   host.parentElement.append(usage.section, area);
-  // Compact windows keep the selected surface in the same space as its sibling.
+  // compact windows keep the picked surface in the same space as its sibling.
   const surfaces = el("div", null, "run-surfaces");
   surfaces.setAttribute("role", "group");
   surfaces.setAttribute("aria-label", slot + " workspace");
@@ -527,7 +527,7 @@ async function main() {
     if (comparison.checked) configure(retained?.id || (parent ? identifier : undefined));
     else disableComparison();
   };
-  // Saved links restore their selected pane. Fresh setups always open the two runs together.
+  // saved links restore their picked pane. fresh setups always open the two runs together.
   if (params.get("compare")==="1") {
     const requested=params.get("peer") || (parent ? identifier : null);
     let match;
@@ -539,7 +539,7 @@ async function main() {
         const peers=await siblingList();
         if (peers.length===1) match=peers[0];
       }
-    } catch { /* The picker offers another saved run and can retry discovery. */ }
+    } catch { /* the picker offers another saved run and can retry finding one. */ }
     if (match) activate(match,params.get("pane") || "overview");
     else {
       comparison.checked=true;comparison.disabled=false;
@@ -549,10 +549,9 @@ async function main() {
   comparison.disabled=false;
 }
 main().catch(error => {
-  // The run could not be opened at all: an old link, a cleared project, or the app not answering.
-  // This used to leave the page saying "Opening your project…" for ever above an empty panel,
-  // with the reason only in a small message. The page itself now says what happened and where
-  // to go next.
+  // the run couldn't be opened at all: an old link, a cleared project, or the app not answering. this used
+  // to leave "Opening your project…" forever above an empty panel. now the page says what happened and
+  // where to go next.
   const main = document.getElementById("main-content"), title = document.getElementById("journey-name");
   if (!main) {
     notice(error.message,true);

@@ -1,6 +1,6 @@
-"""How long the page self-tests wait for Chrome: longer for its start than for any answer after it.
+"""how long the page self-tests wait for Chrome: longer for its start than for any answer after.
 
-Chrome is not started here. Its answers are stood in for, and the waits the helper asked for are recorded.
+Chrome isn't started here. its answers are stood in for, and the waits the helper asked for are recorded.
 """
 
 import os
@@ -12,7 +12,7 @@ import browser as helper
 
 
 class Started:
-    """Stands in for the Chrome process."""
+    """stands in for the Chrome process."""
 
     def terminate(self):
         pass
@@ -27,23 +27,23 @@ class Started:
 @unittest.skipUnless(os.name == "posix", "the helper talks to Chrome through pipes")
 class TheWaits(unittest.TestCase):
     def open(self, answers_after=0):
-        """Open the helper against a stand-in. Returns the seconds it was ready to wait for each answer."""
+        """open the helper against a stand-in. returns the seconds it was ready to wait for each answer."""
         waits = []
 
         def read(browser, seconds):
             waits.append(seconds)
             if len(waits) <= answers_after:
-                return None  # nothing arrived in that time
+                return None  # nothing came in that time
             return {"id": browser._next, "result": {"targetId": "t", "sessionId": "s"}}
 
-        profile = tempfile.TemporaryDirectory()  # ours, so a start that fails leaves nothing behind
+        profile = tempfile.TemporaryDirectory()  # ours, so a failed start leaves nothing behind
         self.addCleanup(profile.cleanup)
         with (
             patch.object(helper.tempfile, "mkdtemp", lambda prefix="": os.path.join(profile.name, "profile")),
             patch.object(helper, "find_chrome", lambda: "chrome"),
             patch.object(helper.subprocess, "Popen", lambda *a, **k: Started()),
             patch.object(helper.Browser, "_read", read),
-            patch.object(helper.os, "write", lambda pipe, data: len(data)),  # nobody is at the other end
+            patch.object(helper.os, "write", lambda pipe, data: len(data)),  # nobody at the other end
         ):
             with helper.Browser():
                 pass

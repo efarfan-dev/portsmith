@@ -1,1 +1,1 @@
-"""Inspect project structure and detect available host hardware."""
+"""look at a project's layout, and this computer's hardware."""

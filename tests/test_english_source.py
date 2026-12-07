@@ -13,10 +13,10 @@ from mission_control_next.llvm_clang import translation_symbols
 
 class EnglishSourceTest(unittest.TestCase):
     def test_the_name_finder_works_on_this_computer(self):
-        """A name is only renamed when clang can say which uses of it belong together.
+        """a name is only renamed when clang can say which uses of it belong together.
 
-        When that is unavailable Portsmith still translates comments and leaves names alone, so
-        the checks below would fail without saying why. This one says why.
+        when that's not there, Portsmith still translates comments and leaves names alone, so the self-tests
+        below would fail without saying why. this one says why.
         """
         found = translation_symbols.analyze(
             {"src/cart.c": b"int total(int cantidad, int b) { return cantidad + b; }\n"}
@@ -91,10 +91,10 @@ class EnglishSourceTest(unittest.TestCase):
 
 
 class OtherLanguages(unittest.TestCase):
-    """The reading aid must work for any language, not only the Spanish demo.
+    """the reading aid has to work for any language, not just the Spanish demo.
 
-    A stand-in plays the model: it is handed the passages Portsmith extracted and answers from a
-    fixed word list, so these checks contact nobody.
+    a stand-in plays the model: it gets the passages Portsmith pulled out and answers from a fixed word
+    list, so these self-tests contact nobody.
     """
 
     CASES = {

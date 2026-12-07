@@ -1,4 +1,4 @@
-/* Mounts the explanation chat and its controls wherever a page opens the explainer. */
+/* mounts the explanation chat and its controls wherever a page opens the explainer. */
 import { el } from "./ui.js";
 import { icon } from "./icons.js";
 import { mountHologram } from "./chat-hologram.js";
@@ -47,8 +47,8 @@ export function chatPresence(dialog, greeting) {
     if (!available || !text || disposed) return;
     if (active) stop();
     let remaining = text.trim();
-    // The natural voice gets the whole reply, so it can read on from one sentence to the next.
-    // The browser's own voice gets a little at a time, because some browsers stop in long texts.
+    // the natural voice gets the whole reply so it reads on between sentences. the browser's own voice
+    // gets a bit at a time, since some browsers stop in long texts.
     let whole = Boolean(synth.natural);
     phase("speaking");
     function nextChunk() {

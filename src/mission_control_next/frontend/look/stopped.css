@@ -1,5 +1,5 @@
-/* Styles the stopped-app page served by the design preview proxy. */
-/* The "Portsmith is not running" page shown by the preview server (see app_proxy.py). */
+/* the stopped-app page from the design preview proxy. */
+/* the "Portsmith is not running" page the preview server shows (see app_proxy.py). */
 :root {color-scheme: dark;}
 body {margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(120% 90% at 50% 40%, #0b1f17, #030806 70%); color: #e9f8f0; font: 500 15px/1.6 "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;}
 main {box-sizing: border-box; width: min(520px, calc(100vw - 40px)); padding: 26px 28px; border: 1px solid rgba(200,238,219,.22); border-radius: 20px; background: linear-gradient(135deg, rgba(236,255,247,.08), rgba(236,255,247,.02) 50%), rgba(6,15,11,.85); box-shadow: inset 1px 1px 0 rgba(240,255,249,.16), 0 24px 60px -24px rgba(0,0,0,.9);}

@@ -1,7 +1,7 @@
-"""Atomic immutable project intake in the independent development database.
+"""save a project in one go, never changed after.
 
-File bytes live in content-addressed SQLite blobs for this increment, so source,
-original upload, manifest and inspection commit together. No extraction occurs.
+file bytes are SQLite blobs keyed by content, so source, original upload, manifest and inspection
+commit together. nothing is unpacked.
 """
 
 from contextlib import contextmanager
@@ -30,14 +30,14 @@ if TYPE_CHECKING:
 
 
 class IntegrityError(ValueError):
-    """Signal that saved project data failed its integrity checks."""
+    """saved project data failed its checks."""
 
     pass
 
 
 @dataclass
 class ProjectReadSnapshot:
-    """Keep related project reads on one consistent database view."""
+    """keep related project reads on one database view."""
 
     path: Path
     connection: sqlite3.Connection
@@ -49,7 +49,7 @@ _snapshot: ContextVar[Optional[ProjectReadSnapshot]] = ContextVar("mission_contr
 
 
 def current_read_snapshot(workspace: Path) -> Optional[ProjectReadSnapshot]:
-    """Return the active read snapshot only for the requested workspace."""
+    """the open read snapshot, only for this workspace."""
     snapshot = _snapshot.get()
     if snapshot is not None and snapshot.path == database_path(workspace):
         return snapshot
@@ -58,7 +58,7 @@ def current_read_snapshot(workspace: Path) -> Optional[ProjectReadSnapshot]:
 
 @contextmanager
 def read_project_snapshot(workspace: Path) -> Iterator[None]:
-    """Hold one read transaction while assembling a single inventory row."""
+    """one read transaction while building one inventory row."""
     with _read_connection(workspace) as connection:
         token = _snapshot.set(ProjectReadSnapshot(database_path(workspace), connection))
         try:
@@ -102,7 +102,7 @@ def save_project(
     original: Optional[str] = "",
     target: Optional[str] = "",
 ) -> dict[str, Any]:
-    """Save an accepted upload and its inspection as a project revision."""
+    """save an accepted upload and its inspection as a revision."""
     if inspection["tree_sha256"] != upload.tree_sha256:
         raise IntegrityError("Inspection belongs to a different source tree.")
     name = name if name is not None else upload.filename
@@ -255,12 +255,12 @@ def _load(
 
 
 def open_project(workspace: Path, project_id: str, revision_id: Optional[str] = None) -> dict[str, Any]:
-    """Read the current or selected saved revision of a project."""
+    """read the current or chosen revision of a project."""
     return _load(workspace, project_id, revision_id)[0]
 
 
 def rename(workspace: Path, project_id: str, name: object) -> dict[str, Any]:
-    """Save a new project display name without changing its source revision."""
+    """save a new project name. source stays the same."""
     if not isinstance(name, str) or not name.strip() or len(name) > 160 or any(ord(c) < 32 for c in name):
         raise ValueError("Use a readable project name of at most 160 characters.")
     open_project(workspace, project_id)
@@ -271,7 +271,7 @@ def rename(workspace: Path, project_id: str, name: object) -> dict[str, Any]:
 
 
 def read_file(workspace: Path, project_id: str, path: str, revision_id: Optional[str] = None) -> bytes:
-    """Read source bytes from the requested saved project revision."""
+    """source bytes from a saved revision."""
     _, files, _ = _load(workspace, project_id, revision_id)
     if path not in files:
         raise ValueError("File is absent from this exact project revision.")
@@ -279,12 +279,12 @@ def read_file(workspace: Path, project_id: str, path: str, revision_id: Optional
 
 
 def original_upload(workspace: Path, project_id: str) -> bytes:
-    """Return the original accepted upload preserved for the project."""
+    """the original upload kept for the project."""
     return _load(workspace, project_id)[2]
 
 
 def list_projects(workspace: Path) -> list[dict[str, Any]]:
-    """List the projects available in the workspace database."""
+    """projects in the workspace database."""
     state = inspect_database(workspace)
     if not state["initialized"] or state["schema_version"] < SCHEMA_VERSION:
         return []

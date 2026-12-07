@@ -1,9 +1,9 @@
-"""A repair may change a large file with exact replacements instead of sending the whole file back.
+"""a repair can change a big file with exact replacements instead of sending the whole file back.
 
-Mustache's fix was in a 41 KB header, and mio's in a large file: both answers were refused because a
-whole replacement file may be at most 32 KB. Each check on an edit still holds: the file's SHA-256, the
-read-only tests, the findings it must cite, the 64 KB diff. A replacement that could mean two places is
-refused, never guessed.
+Mustache's fix was in a 41 KB header and mio's in a big file: both answers were refused because a
+whole replacement file can be at most 32 KB. every check on an edit still holds: the file's SHA-256,
+the read-only tests, the findings it must cite, the 64 KB diff. a replacement that could mean two
+places is refused, never guessed.
 """
 
 import io
@@ -145,7 +145,7 @@ class ALargeFileChangedByReplacements(unittest.TestCase):
 
 
 class TheDiffOfEachKindOfEdit(unittest.TestCase):
-    """A whole-file edit is diffed exactly as before, so saved proposals open; replacements, exactly."""
+    """a whole-file edit is diffed exactly as before, so saved proposals open; replacements, exactly."""
 
     def test_a_whole_file_edit_is_diffed_as_it_always_was(self):
         import difflib

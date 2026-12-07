@@ -1,4 +1,4 @@
-"""Drive the probe with a stand-in for libclang. No native library or project is loaded."""
+"""drive the probe with a stand-in libclang. no native library or project is loaded."""
 
 from pathlib import Path
 import tempfile
@@ -9,7 +9,7 @@ from mission_control_next.llvm_clang import symbol_probe
 
 
 class StandInClang:
-    """Supply cursor locations and strings through the probe's real ctypes structures and visitor."""
+    """give cursor locations and strings through the probe's real ctypes structures and visitor."""
 
     def __init__(self, root):
         self.root = root
@@ -57,8 +57,8 @@ class StandInClang:
 
     @staticmethod
     def export(action):
-        # A CDLL function can carry argtypes/restype attributes. Give each fake
-        # function the same surface without adding a mock call log for every cursor.
+        # a CDLL function can carry argtypes/restype attributes. give each fake function the same surface
+        # without a mock call log for every cursor.
         def call(*args):
             return action(*args)
 

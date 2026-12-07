@@ -1,4 +1,4 @@
-"""Initializes a workspace and reports supported local capabilities."""
+"""set up a workspace, say what this computer can do."""
 
 from typing import Any
 from pathlib import Path
@@ -7,13 +7,13 @@ from mission_control_next.storage.database import initialize_database
 from mission_control_next.storage.database import inspect_database
 
 
-# Keep startup empty in every workspace.
+# start empty in every workspace.
 WORKSPACE = Path.home() / ".mission-control-next"
-Json = Any  # plain data (dicts, lists, text, numbers) as it is saved or sent to the page
+Json = Any  # plain data (dicts, lists, text, numbers), as saved or sent to the page
 
 
 def status(workspace: Path = WORKSPACE) -> Json:
-    """Describe the local workspace and supported workflow for a caller opening Portsmith."""
+    """the workspace and what it supports, for whoever opens Portsmith."""
     return {
         "application": "mission-control-next",
         "version": __version__,
@@ -34,6 +34,6 @@ def status(workspace: Path = WORKSPACE) -> Json:
 
 
 def initialize(workspace: Path = WORKSPACE) -> Json:
-    """Create or open the workspace database so it is ready for saved projects."""
+    """make or open the workspace database."""
     initialize_database(workspace)
     return status(workspace)
