@@ -283,8 +283,8 @@ def _condition_names(read: list) -> set:
     Where our reading and Clang's can differ, every word is counted, because such a place could hide one
     of those lines from us: a literal that runs over a line end, and a comment that opens where Clang may
     see no comment. Those places are the ones we wrote down on 4 December: after a quote on the same line
-    (`0'0'/*'`), after a `<` on the same line (`__has_include(<a/*b>)`), and on a `#` line that is none of
-    the plain ones (`#error x /*`).
+    (`0'0'/*'`), after a `<` that may open a file's name (`__has_include(<a/*b>)`), and on a `#` line that
+    is none of the plain ones (`#error x /*`).
     """
     names: set = set()
     ends = [token["line"] + len(_LINE.findall(token["text"])) for token in read]  # the line each token ends on
@@ -315,13 +315,19 @@ def _condition_names(read: list) -> set:
         start = end
         code = [token for token in row if token["kind"] != "comment"]  # a comment before the `#` is a space
         doubtful = bool(code) and code[0]["text"] == "#" and (len(code) < 2 or code[1]["text"] not in _PLAIN_DIRECTIVES)
+        earlier = ""  # the last thing on the line that is not a comment
         for token in row:
             if token["kind"] == "literal" and _LINE_END.search(token["text"]):
                 names.update(_RUN.findall(token["text"]))
             elif token["kind"] == "comment" and token["text"].startswith("/*") and doubtful:
                 names.update(_RUN.findall(token["text"]))
-            if token["kind"] != "comment" and re.search(r"['\"<]", token["text"]):
-                doubtful = True  # for every comment after this on the line
+            if token["kind"] != "comment":
+                # A `<` opens a file's name only where Clang looks for one: after the bracket of a probe, and
+                # after `#include` and its like, which are not plain `#` lines anyway. `1 << 2` is not that.
+                names_a_file = token["text"] == "<" and earlier == "("
+                if names_a_file or re.search(r"['\"]", token["text"]):
+                    doubtful = True  # for every comment after this on the line
+                earlier = token["text"]
     return names
 
 

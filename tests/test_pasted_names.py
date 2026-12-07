@@ -128,11 +128,24 @@ class WhatCanTakePartInAnIf(unittest.TestCase):
         self.assertLessEqual({"__has_"}, in_conditions("/* c */ #error x /* __has_\n */\n"), "a comment before the #")
         self.assertLessEqual({"__has_"}, in_conditions("#\n/* c */ # /* __has_\n */\n"), "a # with nothing after it")
 
+    def test_a_less_than_sign_is_not_the_start_of_a_files_name(self):
+        # oniguruma: `#define ONIG_SYN_OP2_ESC_V_VTAB (1U<<13) /* \\v as VTAB */`, 30 lines like it.
+        self.assertEqual(in_conditions("#define FLAG (1U<<13) /* v as VTAB */\n"), {"FLAG"})
+        self.assertEqual(in_conditions("#define FLAG (1 << 2) /* ID start: [_A-Za-z], next */\n"), {"FLAG"})
+        self.assertEqual(in_conditions("#if a < b /* has include */\n#endif\n"), {"a", "b"})
+        self.assertEqual(in_conditions("#define T(x) vector<x> /* of has */\n"), {"T", "vector"})
+        # After a bracket or an #include it may be one.
+        self.assertLessEqual({"__has_"}, in_conditions("#if CAT(p, q)(<a/*b>) /* __has_ */\n#endif\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#define C __has_include(<a.h>) /* __has_ */\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#  include <a.h> /* __has_ */\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#include_next <a.h> /* __has_ */\n#import <b.h> /* in */\n"))
+
     def test_an_ordinary_comment_does_not(self):
         # md4c: `#define MD_FLAG_UNDERLINE 0x4000 /* Enable ... (and disables '_' for ...) */`.
         self.assertEqual(in_conditions("#define FLAG 0x4000 /* disables '_' for has include */\n"), {"FLAG"})
         self.assertEqual(in_conditions("int a;\n/*\n * __has_ include _ __\n */\n#if b /* __has_ */\n#endif\n"), {"b"})
         self.assertEqual(in_conditions('int a; /* it\'s __has_ */ int b; // "include"\n'), set())
+        self.assertEqual(in_conditions("#define F 1 /* it's */ /* __has_ */\n"), {"F"}, "a quote inside a comment")
 
 
 class WhatNamesCanSpell(unittest.TestCase):
