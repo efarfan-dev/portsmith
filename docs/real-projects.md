@@ -1035,6 +1035,39 @@ once, before changing anything (`working-notes/ten-unseen-libraries.md`).
 
 Our own 29 flattered us on both steps.
 
+## 7 December 2026, night: a model fixes cargs, ten more libraries we had never used
+
+Five builds and three AI requests, with helper v32 installed.
+
+- **cargs on Windows x64: fixed by a model and proven.** The target's tests stopped on the sanitizer: a call to
+  `fprintf` through a function pointer of another type (`src/cargs.c:482`). Codex proposed a small adapter that
+  calls `vfprintf`, kept the public interface, and touched no test. After the change was accepted, **all 23
+  checks matched on Windows x64.** We asked twice, on two checks of the same failure, and got the same fix
+  both times. That makes four real failures a model has fixed and we've proven on the target: mio, Mustache,
+  cwalk and cargs.
+- **The first rebuild of that fix stopped inside our own helper**, not in cargs: the check had been started under
+  helper v26, and helper v31 couldn't check a baseline that old. Helper v32 can. The stopped check itself can't
+  be run again: after a helper fault on a target run, the app offers no way to run that target again. One
+  build spent for nothing.
+- **magic_enum on Windows: no request could be made.** Even cut down to the files its failure names, the
+  request is 468 KB against a limit of 320 KB. 363 KB of that is the test framework `doctest.h`; the rest of
+  the overflow is our own context (the inspection, the failure excerpts, the analysis). The request never
+  reached the model. We count it as spent anyway.
+- **zip with helper v32:** its C90 setting is now accepted and the build ran. CMake then stopped: zip's tests
+  call `add_sanitizers`, from a git submodule that GitHub's Download ZIP leaves out.
+
+We also measured ten more libraries we had never seen (utf8proc, libdeflate, date, semver, PEGTL,
+tinyobjloader, yaml-cpp, xxHash, uriparser, cmark), picked by name before we looked at them. No build and no
+model for this.
+
+- **Setting up: 0 of 10 planned without help.** Five declare outside packages (CURL, zlib for the tests,
+  GoogleTest, OpenGL, Abseil) with no package manager; four are libraries whose tests are made in loops or
+  functions, with no single program for us to name; two have a file over 2 MB; one asks for C++23.
+- **The check before any build read 8% of their 1,614 source files to the end** (ARM64), 23% at least in part.
+- **What it found to Windows and to 32-bit Linux reads as real:** a `long` shifted past 32 bits in
+  tinyobjloader, `%ld` given a `size_t`, POSIX-only headers in fuzzers and benchmarks, a file opened as text
+  for raw data. Most of it is in code the libraries' own builds don't build by default.
+
 ## What these runs made us fix
 
 None of the three could even be planned when we started. Each of these stopped at least one of
