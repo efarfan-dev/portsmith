@@ -2,7 +2,7 @@
 
 Branch `helper-v24`, on top of `helper-v23` (pull request 7), 4 December 2026.
 
-**v24 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
+**v24 was installed on the build repository on 4 December 2026.** It holds everything
 v23 does, so one install was enough. Two real checks have run with it that day, SPSCQueue and fmt: see
 "What the real runs showed".
 
@@ -59,7 +59,7 @@ One limit is new in a request: `original_test_runs`. New results are made under 
 - **Nobody has to update.** v23 and v22 run every check v24 does. With them there is no second run, so
   nothing is set aside, and a time that differs is said as before.
 - v23 is archived as it was written (`worker_versions/worker_whole_test_output_v23.zip`). It was never
-  installed; if the owner installs it from pull request 7, the app on this branch knows it.
+  installed; if it is installed from pull request 7, the app on this branch knows it.
 - A request made for v23, or for any helper before it, has no second runs. v24 reads it and does not run it.
 - **A plan shows the commands it always did.** The second runs are shown only when the connected helper is
   v24, because only then will they be run.

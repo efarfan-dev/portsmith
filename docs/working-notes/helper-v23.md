@@ -3,7 +3,7 @@
 Branch `helper-v23`, from `main` on 4 December 2026.
 
 **v23 was never installed by itself.** v24 holds everything v23 does, and v24 was installed on the build
-repository on 4 December 2026 with the owner's yes. See [Build helper v24](helper-v24.md) for its one real
+repository on 4 December 2026. See [Build helper v24](helper-v24.md) for its one real
 run. No real run has yet had a passing test print more than the earlier 1,024 bytes.
 
 ## Why
@@ -53,7 +53,7 @@ argument longer. We recorded the pages again and compared the two recordings: 10
 inside that pane. At 1201 and 1395 wide it is the command's own text; at 973 the longer command wraps, so
 the lines under it sit lower. Nothing else differs, and no style file changed.
 
-**The owner has not looked at this.** The self-test's note asks for that before a recording is replaced.
+**Nobody has looked at this yet.** The self-test's note asks for that before a recording is replaced.
 
 ## How to check it
 

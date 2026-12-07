@@ -1,7 +1,7 @@
 # Build helper v27: results read as they were written, and a file the project never compiles
 
 Branch `helper-v27`, from `main` on 5 December 2026. Installed in our build repository the same
-evening, with the owner's yes, and run on real machines (see "What is proven").
+evening and run on real machines (see "What is proven").
 
 ## Why
 

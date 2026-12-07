@@ -549,7 +549,7 @@ The other six, and why they still stop:
 ## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
 
 Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
-them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 the owner approved. We used
+them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 we had set aside. We used
 the build helper already installed (v18b, commit 19951d4e; an earlier version of this page said release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
 came. Each ZIP still names the commit it holds. The libraries' authors had no part in this.
@@ -644,7 +644,7 @@ log so long. The helper is not changed tonight.
 ### Repairs that fit real code
 
 We asked Codex to repair Mustache, and then Claude in a separate check, using four of the ten model requests
-the owner approved for the night.
+we had set aside for the night.
 
 - **It asked before it changed anything.** It found the three `std::isspace` calls and said why it
   would not guess: casting could cut wide characters short, and switching to `std::iswspace` could
@@ -690,14 +690,14 @@ the owner approved for the night.
 
 Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
-is local and costs nothing; the real runs below used all 40 of the GitHub builds the owner approved, and
+is local and costs nothing; the real runs below used all 40 of the GitHub builds we had set aside, and
 no AI request.
 
 **The helper installed in the build repository was not one the app on main knew.** Release 19
 (`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
 never been committed. It is now in the app, archived, and checked by a self-test against the installed
 files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 was installed
-at 00:55 EST on 3 December**, with the owner's yes. The first twelve runs below used v19; the rest used v21.
+at 00:55 EST on 3 December**. The first twelve runs below used v19; the rest used v21.
 
 ### Planning, from Linux x64 to Linux ARM64 and to Windows x64
 
@@ -781,7 +781,7 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 
 ## 3 December 2026, later: magic_enum and fmt with helper v22
 
-The owner asked us to run magic_enum and fmt with v22. That was 4 builds on GitHub, one check each, from
+We ran magic_enum and fmt again with v22. That was 4 builds on GitHub, one check each, from
 Linux x64 to Linux ARM64, with no AI request. **Both worked: same results on both machines.**
 
 | Library | Result | What v22 left out |

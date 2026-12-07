@@ -37,5 +37,5 @@ without a build or an AI request.
 again needs real builds on Linux and Windows, which use the person's GitHub minutes. We have not
 reported the bug to mio's authors.
 
-`test_look_unchanged` fails until the owner has looked at New check and the pages are recorded
+`test_look_unchanged` fails until someone has looked at New check and the pages are recorded
 again. Only New check's four readings differ from the recorded 28.

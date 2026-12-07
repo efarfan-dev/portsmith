@@ -56,7 +56,7 @@ no build ran on GitHub, and no AI was asked anything.
 
 - **Only two real runs so far.** magic_enum and fmt now work, one run each: same results on both
   machines ([real-projects.md](../real-projects.md)). We don't know yet if argh's Windows analysis
-  finishes, or if yyjson builds. Each run needs the owner's yes.
+  finishes, or if yyjson builds. Each run uses real GitHub minutes.
 - zlib still stops. Its build adds folders through a CMake function we don't read.
 - The results page doesn't say yet that build files were left out. The run's files list them.
 - What a passing test prints is still cut at 1,024 bytes and not compared. [Build helper v23](helper-v23.md)

@@ -50,7 +50,7 @@ The command is longer by `install/`. It finds the project from its own place, so
 ## What is not proven
 
 - **No real install was run.** The install check on GitHub's machines (Windows, Mac and Linux, from the
-  release ZIPs) was not started: it uses the owner's minutes. The ZIPs it would use are the same but for
+  release ZIPs) was not started: it uses real GitHub minutes. The ZIPs it would use are the same but for
   those two comment lines.
 - `tests/design-previews/app_icon.py` and the preview relay were not run from their new place. Each finds
   the project by counting folders up from itself, and that count was changed by one.

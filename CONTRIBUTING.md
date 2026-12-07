@@ -7,13 +7,13 @@ this says how to work on it without breaking what people rely on.
 
 1. **Never run a project's code on this computer.** Portsmith checks other people's C and C++.
    Uploaded source is read as data. Builds and tests happen only on GitHub's machines.
-2. **Real services need the owner's yes, each time.** A real build uses the owner's GitHub minutes
-   and a real AI request uses their Codex or Claude sign-in. Do not start either from a script, a
-   test or the running app unless the owner has agreed to that job and its size. Self-tests use
+2. **Real services need a maintainer's yes, each time.** A real build uses the project's GitHub
+   minutes and a real AI request uses a Codex or Claude sign-in. Do not start either from a script,
+   a test or the running app unless a maintainer has agreed to that job and its size. Self-tests use
    stand-ins (`tests/standin_github.py`, `StandInModel`) and need no permission.
-3. **Commit only when the owner says "commit". Push only when they say so, and only `main` or
-   your own work branch.** Never push the local `history/` branches or `backup/` branches, and
-   never use `--all` or `--mirror`. The owner decides when it is public.
+3. **Every change goes through a pull request from your own branch.** Never push the local
+   `history/` branches or `backup/` branches, and never use `--all` or `--mirror`. A maintainer
+   decides when a release is public.
 4. **Saved runs must still open.** People have months of saved checks. A change that makes an
    earlier run, report or plan read differently is a bug, however good the reason.
 5. **Never weaken a check to make it pass.** No deleted assertions, no skipped tests, no widened

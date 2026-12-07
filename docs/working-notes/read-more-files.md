@@ -125,7 +125,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_source_in
 - **An experiment, not part of this change.** With the list on and the include check refusing nothing at
   all, 384 of the 672 files are read in full and 620 at least in part; things reported go from 132 to 280,
   and the reading takes three times as long. cglm goes from 1 file read in full to 54, pugixml to 57,
-  yyjson to 22, utf8.h to 12. Whether the include check may step back that far is the owner's decision:
+  yyjson to 22, utf8.h to 12. Whether the include check may step back that far is still to be decided:
   it would leave the list as the only guard against a project asking whether a file is there.
 - **231 files are still refused.** The reasons, by how many files each costs:
   - a test framework shipped inside the project (doctest, Google Test) that builds `_Pragma` or

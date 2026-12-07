@@ -15,7 +15,7 @@ ran every build. GitHub's API did not always answer.
   then started; one of those steps failed, and we cannot tell which.
 
 A question changes nothing at GitHub. Asking it again is safe. Starting a build is different: a start that
-failed may have arrived, and a second one would run a second build on the owner's minutes.
+failed may have arrived, and a second one would run a second build on our minutes.
 
 ## What changed
 

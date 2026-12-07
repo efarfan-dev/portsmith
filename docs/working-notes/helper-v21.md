@@ -4,7 +4,7 @@ Helper v21 (`native-more-projects-v21`) is the build helper that ships with the 
 work of 2 and 3 December 2026. It builds on v19, which was already installed, and takes the rules first
 written for a v20 that was never installed.
 
-**v21 was installed in the build repository on 3 December at 00:55 EST**, with the owner's yes, as one
+**v21 was installed in the build repository on 3 December at 00:55 EST**, as one
 commit (`4c56f6a6`) on top of v19. Each of its changes was then seen working on one real run, listed
 under [What the real runs showed](#what-the-real-runs-showed). One run each is not proof that it always
 works; see [real-projects.md](../real-projects.md) for every result.
