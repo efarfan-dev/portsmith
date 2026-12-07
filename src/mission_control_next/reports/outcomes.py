@@ -1,4 +1,4 @@
-"""Read a branch outcome from the selected revision and its observed checks."""
+"""a branch's outcome, from its revision and the checks it ran."""
 
 import re
 from typing import Any, Optional
@@ -17,12 +17,12 @@ PLATFORMS = {
 
 
 def platform_name(key: Any) -> str:
-    """Turn a target identifier into the platform label used in reports."""
+    """target id -> the platform name reports use."""
     return PLATFORMS.get(key, "the selected platform")
 
 
 def check_statuses(doc: dict) -> list:
-    """Collect the checks and recorded outcomes visible in a build report."""
+    """checks and outcomes in a build report."""
     checks = []
     for step in doc.get("stages", []):
         if step.get("phase") != "check":
@@ -61,19 +61,17 @@ def check_statuses(doc: dict) -> list:
     return checks
 
 
-# Windows ends a program with this exit code when it cannot find a library (.dll) the program needs
-# (STATUS_DLL_NOT_FOUND), and CTest writes it as the test's failure. On 4 December 2026 three of cJSON's 22
-# tests ended this way on Windows x64: they use a library of cJSON's own that the build had put in another
-# folder. The run said only "The target failed".
+# Windows ends a program with this code when it can't find a .dll it needs (STATUS_DLL_NOT_FOUND),
+# and CTest writes it as the test's failure. we used to say only "The target failed".
 _DLL_NOT_FOUND = (0xC0000135, 0xC0000135 - (1 << 32))
 _CTEST_DLL_NOT_FOUND = re.compile(r"\AExit code 0xc0000135\s*\Z", re.IGNORECASE)
 
 
 def could_not_start(target: Any) -> dict:
-    """For a run that built, and in which every check that failed could not start because Windows did not find
-    a library: the names of those checks, and how many other checks ran. {} for any other run.
+    """for a run that built, where every failed check couldn't start because Windows didn't find a
+    library: those checks' names, and how many others ran. {} for any other run.
 
-    A check that failed any other way makes it {}: then the run failed for more than this.
+    a check failing any other way -> {}: the run failed for more than this.
     """
     stages = (target or {}).get("stages", [])
     missing: list = []
@@ -114,57 +112,39 @@ def could_not_start(target: Any) -> dict:
     return dict(checks=missing, others=others) if missing else {}
 
 
-# What CTest writes where it kept only part of a test's output. The last one is what the CMake that
-# Portsmith pins really writes; a real check of tinyxml2 from Linux to Windows showed that it was not
-# recognised, so two outputs cut off at 1,024 bytes were compared and called different.
+# what CTest writes where it kept only part of a test's output. the last one is what our pinned
+# CMake really writes; missing it, two outputs cut at 1,024 bytes got compared and called different.
 _PART_KEPT_BEFORE = ("output truncated", "output has been truncated")
 _PART_KEPT = _PART_KEPT_BEFORE + ("test output was removed since it exceeds the threshold",)
-# Saved with a result made under these rules. A result without it is read as it was made.
+# saved with a result made under these rules. a result without it reads as it was made.
 _PARTIAL_OUTPUT_RULES = "output-kept-in-part-is-not-compared-v2"
 _CMAKE_TIMING_RULES = "cmake-elapsed-times-v3"
-# The same comparison as v3. A result made under it also names, for each check that differed only in
-# the numbers it printed, the first lines that differ (`numbers_only`). On 3 December SPSCQueue printed
-# "5 ns/iter" on Linux x64 and "9 ns/iter" on ARM64, and frozen printed a different random seed; the run
-# said only that the output differed. The verdict stays exact: a wrong answer can be a number too.
+# v4: same as v3, plus for each check that differed only in the numbers it printed, the first
+# differing lines (`numbers_only`) ("5 ns/iter" vs "9 ns/iter", a random seed). the verdict stays
+# exact: a wrong answer can be a number too.
 _NUMBERS_SHOWN_RULES = "numbers-only-differences-shown-v4"
-# The same comparison as v4, with one thing more. Helper v24 runs each check of the original a second time.
-# Where a check's output differs from the target's only in what the original itself printed differently on
-# that second run, the check is not counted as different: it is listed with the lines that show it
-# (`changes_by_itself`). On 3 and 4 December SPSCQueue printed "5 ns/iter", then "7 ns/iter" on Linux x64 and
-# "9 ns/iter" on ARM64, and each check could only fail. A result with no second run reads exactly as under v4.
+# v5: v4 plus helper v24's second original run. a check whose output differs from the target only
+# where the original printed differently on its own second run isn't counted different; it's listed
+# with the lines that show it (`changes_by_itself`). no second run -> reads as v4.
 _SELF_RULES = "what-changes-by-itself-is-set-aside-v5"
-# The same comparison as v5, with one thing more. Google Test prints how long each test took, and that
-# differs from run to run and from machine to machine. On 4 December 2026 fmt was checked from Linux x64 to
-# ARM64 with everything its 23 tests printed compared for the first time (helper v24). 12 tests differed,
-# and every line shown was one of Google Test's, such as "[       OK ] chrono_test.format_tm (65 ms)"
-# against "(35 ms)". The original had printed the same time on both of its runs, so its second run proved
-# nothing. Under v6 the number in such a line is not compared, for a test that CTest ran. The rest of the
-# line is compared, and so is every other line. The checks concerned are listed (`test_times`).
+# v6: v5, plus Google Test's per-test times aren't compared ("[       OK ] chrono_test.format_tm
+# (65 ms)" vs "(35 ms)") for a test CTest ran. the rest of the line, and every other line, still is.
+# listed under `test_times`.
 _TEST_TIMES_RULES = "google-test-times-are-not-compared-v6"
-# The same comparison as v6, with one thing more. The build helper works in a folder of its own, and that
-# folder has a different name on each system: /tmp/mission-control-project on Linux and
-# C:\mission-control-project on Windows. On 4 December 2026 cJSON was checked from Linux x64 to Windows x64
-# and all 22 of its tests ran and passed there for the first time (helper v26). 21 of them still counted as
-# different: each prints the full name of its own source file with every result, and nothing else in what
-# they printed differed. That folder is ours, not the project's. Under v7, for a test that CTest ran, how
-# that folder is named in a line, and "\" for "/" in the file name that follows it on Windows, is not
-# compared. Everything else in the line is, and so is every other line. The checks concerned are listed
-# (`source_folder`) with the two folders (`folders`), so the result can be read again as it was made.
+# v7: v6, plus the helper's own folder, which has a different name per system
+# (/tmp/mission-control-project on Linux, C:\mission-control-project on Windows). tests that print
+# their source file's full path all differed for that alone. for a test CTest ran, how that folder
+# is named in a line, and "\" for "/" in the file name after it on Windows, isn't compared. the rest
+# is. listed under `source_folder` with the two folders (`folders`), so the result reads as made.
 _FOLDER_RULES = "our-build-folder-is-one-place-v7"
-# The same comparison as v7, with one thing more. Since helper v27 a byte of CTest's results that is not
-# UTF-8 is kept as its number, and since v28 so is such a byte in what any step prints: `\x81`. Two
-# different bytes then read as "\x81" against "\x82", and v4 would name that a difference only in numbers.
-# It is not one a person can weigh as a number: the two machines printed different bytes. Under v8 the two
-# digits of a byte kept this way are not a number. Every other number in the line is one, as before. A
-# result made under v7 reads as it was made.
+# v8: v7, plus since helper v27 a non-UTF-8 byte in CTest's results is kept as its number (`\x81`),
+# and since v28 in any step's output. "\x81" vs "\x82" isn't a number difference a person can weigh:
+# the machines printed different bytes. so the two digits of such a byte aren't a number. v7 results
+# read as made.
 _BYTES_RULES = "a-kept-byte-is-not-a-number-v8"
-# The same comparison as v8, with one thing more. A test that a project runs under valgrind prints
-# valgrind's own report beside what the program prints. That report names the machine: the process, the
-# kernel, the processor, the folders its libraries are in. On 6 December 2026 all six of xml.c's tests passed
-# on Linux x64 and on Linux ARM64, two of them under valgrind for the first time, and the check stopped for
-# those lines. Under v9, for a test that CTest ran, valgrind's own lines are not compared, but for one: its
-# count of errors, which must be the same on both machines. What the program itself prints is compared as
-# before. The checks concerned are listed (`valgrind_lines`). A result made under v8 reads as it was made.
+# v9: v8, plus valgrind's own report lines (which name the machine: process, kernel, CPU, library
+# folders) aren't compared for a test CTest ran, except its error count, which must match. what the
+# program prints is compared as before. listed under `valgrind_lines`. v8 results read as made.
 _VALGRIND_RULES = "valgrinds-own-lines-are-not-compared-v9"
 _VALGRIND_SET_ASIDE = (_VALGRIND_RULES,)
 _BYTES_NOT_NUMBERS = (_BYTES_RULES, *_VALGRIND_SET_ASIDE)
@@ -174,17 +154,16 @@ _SECOND_RUN = (_SELF_RULES, *_TIMES_LEFT_OUT)
 _NUMBERS_SHOWN = (_NUMBERS_SHOWN_RULES, *_SECOND_RUN)
 _TIMING_IGNORED = (_CMAKE_TIMING_RULES, *_NUMBERS_SHOWN)
 OUTPUT_RULES = _VALGRIND_RULES
-# The most a record of one test run may hold (github.wire.JUNIT_BYTES; a self-test keeps the two equal).
-# Helper v23 keeps what a passing test prints up to 64 KiB, so its record can pass 256 KiB. A record made
-# by an earlier helper is never larger than that, and is read as it was.
+# most a test run record may hold (wire.JUNIT_BYTES; a self-test keeps them equal).
+# v23 keeps passing output up to 64 KiB, so a record can pass 256 KiB. older records never do.
 JUNIT_BYTES = 2 * 1048576
 
-# Capture the whole prefix and only discard the numeric field. Splitting preserves the
-# exact prefix, spacing, units and line endings, and cannot collide with a printed placeholder.
+# capture the whole prefix and drop only the number. splitting keeps the exact prefix, spacing,
+# units and line endings, and can't collide with a printed placeholder.
 _CMAKE_ELAPSED = re.compile(r"(?m)^((?:-- )?(?:Configuring|Generating) done \()[0-9]+(?:\.[0-9]+)?(?=s\)(?:\r?\n|\Z))")
-# One whole line of Google Test's that ends with how long something took: a test ("[       OK ] a.b (12 ms)"),
-# a suite ("[----------] 7 tests from a (12 ms total)") or the whole program ("[==========] 7 tests from 1
-# test suite ran. (12 ms total)"). The two groups are everything but the number.
+# one whole Google Test line ending in a time: a test ("[       OK ] a.b (12 ms)"), a suite
+# ("[----------] 7 tests from a (12 ms total)") or the whole program ("[==========] 7 tests from 1
+# test suite ran. (12 ms total)"). the two groups are everything but the number.
 _GTEST_TIME = re.compile(
     r"(\[(?: {7}OK |  FAILED  |  SKIPPED )\] .* \()[0-9]+( ms\))\Z" r"|(\[(?:-{10}|={10})\] .* \()[0-9]+( ms total\))\Z"
 )
@@ -193,11 +172,10 @@ _GTEST_TIME = re.compile(
 def case_outputs(
     stages: list, rules: Optional[str] = None, not_kept: Optional[set] = None, by_ctest: Optional[set] = None
 ) -> dict:
-    """An observed empty output is comparable. Missing or truncated output is unknown.
+    """an empty output we saw can be compared. missing or cut-off output is unknown.
 
-    With `rules` and `not_kept`, the names of tests whose output CTest kept only in part are added
-    to `not_kept`: their output cannot be compared, which is not the same as it being absent.
-    With `by_ctest`, the names of the tests CTest ran are added to it.
+    with `rules` and `not_kept`, tests whose output CTest only partly kept go into `not_kept`: can't
+    be compared, which isn't the same as absent. with `by_ctest`, tests CTest ran go into it.
     """
     markers = _PART_KEPT if rules in (_PARTIAL_OUTPUT_RULES, *_TIMING_IGNORED) else _PART_KEPT_BEFORE
     values = {}
@@ -235,9 +213,9 @@ def case_outputs(
 
 
 def second_outputs(stages: list, rules: Optional[str] = None) -> dict:
-    """What each check printed on its second run of the original (helper v24), read as its first run is.
+    """what each check printed on its second original run (v24), read like the first.
 
-    A second run whose output was kept only in part is left out: it proves nothing.
+    a second run only partly kept is left out: it proves nothing.
     """
     again = [
         dict(stage, phase="check", name=stage["name"][: -len("-again")])
@@ -248,12 +226,13 @@ def second_outputs(stages: list, rules: Optional[str] = None) -> dict:
 
 
 def changes_by_itself(first: tuple, again: Optional[tuple], target: tuple) -> list:
-    """The first lines that show a target's output differs from the original's only where the original's own
-    second run does, each as [first run, second run, target] ([] when anything else differs, or nothing does).
+    """the first lines showing the target differs from the original only where the original's own second
+    run does, each [first, second, target] ([] if anything else differs, or nothing does).
 
-    The three ended the same way, and every stream that differs does so only in such places (`wire.set_aside`).
+    all three ended the same way, and every differing stream differs only in such places
+    (`wire.set_aside`).
     """
-    from mission_control_next.github import wire  # the rule is the build helper's too
+    from mission_control_next.github import wire  # the build helper uses the same rule
 
     if again is None or first == target or not first[2] == again[2] == target[2]:
         return []
@@ -267,7 +246,7 @@ def changes_by_itself(first: tuple, again: Optional[tuple], target: tuple) -> li
 
 
 def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
-    """Compare the observed streams and exit status under the run's recorded rules."""
+    """compare the streams and exit status under the run's recorded rules."""
     if left == right:
         return True
     if rules not in _TIMING_IGNORED or left[2] != right[2]:
@@ -279,7 +258,7 @@ def _same_output(left: tuple, right: tuple, rules: Optional[str]) -> bool:
 
 
 def _only_its_time_differs(left: str, right: str) -> bool:
-    """Two lines of Google Test's that are the same but for how long something took."""
+    """two Google Test lines, the same except for the time."""
     a, b = left.rstrip("\r\n"), right.rstrip("\r\n")
     if left[len(a) :] != right[len(b) :]:
         return False
@@ -288,10 +267,10 @@ def _only_its_time_differs(left: str, right: str) -> bool:
 
 
 def _times_as(reference: Any, text: Any) -> Any:
-    """`text`, with each of Google Test's times written as `reference` has it.
+    """`text` with each Google Test time written as `reference` has it.
 
-    Only where the two have the same number of lines, and only in a line that is the same in both but for
-    that time. Every other line is left as it was printed, so any other difference is still there.
+    only when both have the same number of lines, and only in a line that matches but for that time.
+    every other line stays as printed, so any other difference is still there.
     """
     if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
         return text
@@ -301,15 +280,15 @@ def _times_as(reference: Any, text: Any) -> Any:
     return "".join(a if a != b and _only_its_time_differs(a, b) else b for a, b in zip(theirs, ours))
 
 
-# One line of valgrind's own. "==123== " begins what it reports and "--123-- " what it tells when asked to
-# say more (-v); the number is the process. A line that is only the mark is one too.
+# one of valgrind's own lines. "==123== " starts what it reports, "--123-- " what it says with -v;
+# the number is the process. a line that's just the mark counts too.
 _VALGRIND_LINE = re.compile(r"(?:==[0-9]+==|--[0-9]+--)(?: |\r?\n|\Z)")
-# The one line of its that is compared: how many errors it found, from how many places.
+# its one compared line: how many errors, from how many places.
 _VALGRIND_ERRORS = re.compile(r"==[0-9]+== (ERROR SUMMARY: .*?)\s*\Z", re.S)
 
 
 def _apart_from_valgrind(text: str) -> tuple:
-    """(the lines that are not valgrind's own, how many are, what it says of its count of errors each time)."""
+    """(lines that aren't valgrind's, how many are, what it says of its error count each time)."""
     own, theirs, errors = [], 0, []
     for line in text.splitlines(keepends=True):
         if not _VALGRIND_LINE.match(line):
@@ -323,18 +302,17 @@ def _apart_from_valgrind(text: str) -> tuple:
 
 
 def _valgrind_as(reference: Any, text: Any) -> Any:
-    """`text`, with valgrind's own lines as `reference` has them.
+    """`text` with valgrind's own lines as `reference` has them.
 
-    Only where both hold such lines, each says how many errors it found, and the two say the same. What the
-    program itself printed is then put, line for line and as `text` has it, where `reference` has its own
-    lines, so every other difference is still there. Where the two do not hold the same number of the
-    program's own lines, or valgrind's counts differ, `text` is left as it was printed.
+    only when both have such lines, each states an error count, and the counts match. the program's own
+    lines are then put, line for line as `text` has them, where `reference` has its own, so any other
+    difference stays. different number of program lines, or counts that differ -> `text` as printed.
     """
     if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
         return text
     theirs, _, counted_there = _apart_from_valgrind(reference)
     ours, _, counted_here = _apart_from_valgrind(text)
-    # A report that does not say its count, or is on one machine only, has no count to agree on.
+    # a report with no count, or on one machine only, has no count to agree on.
     if not counted_there or counted_there != counted_here or len(theirs) != len(ours):
         return text
     left = iter(ours)
@@ -342,26 +320,26 @@ def _valgrind_as(reference: Any, text: Any) -> Any:
 
 
 def _with_valgrind_of(reference: tuple, output: tuple) -> tuple:
-    """What a check printed (`output`), with valgrind's own lines as `reference` printed them."""
+    """a check's output with valgrind's lines as `reference` printed them."""
     return (*(_valgrind_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
 
 
 def _with_times_of(reference: tuple, output: tuple) -> tuple:
-    """What a check printed (`output`), with Google Test's times as `reference` printed them."""
+    """a check's output with Google Test's times as `reference` printed them."""
     return (*(_times_as(a, b) for a, b in zip(reference[:2], output[:2])), *output[2:])
 
 
-# What may follow the folder in one printed file name: anything but white space and the characters a
-# Windows file name cannot hold. A name with a space in it ends early, and the rest is compared as it is.
+# what may follow the folder in a printed file name: anything but whitespace and chars a Windows file
+# name can't hold. a name with a space ends early, and the rest is compared as is.
 _NAME_AFTER_FOLDER = r'([^\s:*?"<>|]*)'
 
 
 def _folder_pattern(folder: Any) -> Any:
-    """What finds the build helper's folder in something a program printed, with the name that follows it.
+    """the pattern that finds the helper's folder in printed output, with the file name after it.
 
-    `folder` is as a run's request names it, with "/" between its parts ("C:/mission-control-project").
-    On Windows a program may print it with either slash and the drive letter in either case. On other
-    systems it is found only as it is written. "…-project2" is another folder and is not found.
+    `folder` is as the run's request names it, "/" between parts ("C:/mission-control-project"). on
+    Windows a program may print either slash and either case for the drive. elsewhere only as written.
+    "…-project2" is another folder and isn't found.
     """
     if not isinstance(folder, str) or not folder.strip("/"):
         return None
@@ -373,10 +351,10 @@ def _folder_pattern(folder: Any) -> Any:
 
 
 def _apart_from_folder(line: str, found: Any) -> tuple:
-    """A printed line as the text around each place it names the folder, each such place as it was written,
-    and the file name after the folder in each, with "/" between its parts.
+    """a printed line split into: the text around each place it names the folder, each such place as
+    written, and the file name after the folder each time, "/" between parts.
 
-    Nothing is written in the folder's place, so no word a program prints can be taken for it.
+    nothing is put in the folder's place, so no printed word can pass for it.
     """
     pattern, windows = found
     around, written, names, at = [], [], [], 0
@@ -390,11 +368,11 @@ def _apart_from_folder(line: str, found: Any) -> tuple:
 
 
 def _folder_as(reference: Any, text: Any, found: tuple) -> Any:
-    """`text`, with the build helper's folder written as `reference` has it.
+    """`text` with the helper's folder written as `reference` has it.
 
-    Only where the two have the same number of lines, and only in a line that names the folder as often as
-    the reference's line does, with the same file name after it each time. Everything around those places is
-    left as it was printed, and so is every other line, so any other difference is still there.
+    only when both have the same number of lines, and only in a line naming the folder as often as the
+    reference line, with the same file name after it each time. everything else stays as printed, so
+    any other difference is still there.
     """
     if not isinstance(reference, str) or not isinstance(text, str) or reference == text:
         return text
@@ -415,22 +393,21 @@ def _folder_as(reference: Any, text: Any, found: tuple) -> Any:
 
 
 def _with_folder_of(reference: tuple, output: tuple, folders: tuple) -> tuple:
-    """What a check printed (`output`), with the build helper's folder as `reference` printed it."""
+    """a check's output with the helper's folder as `reference` printed it."""
     return (*(_folder_as(a, b, folders) for a, b in zip(reference[:2], output[:2])), *output[2:])
 
 
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
-# v8: a number does not begin inside a byte kept as its number (`\x81`, two digits of sixteen after `\x`).
+# v8: a number doesn't start inside a byte kept as its number (`\x81`, two hex digits after `\x`).
 _NUMBER_OUTSIDE_A_KEPT_BYTE = re.compile(r"(?<!\\x)(?<!\\x[0-9a-f])[0-9]+(?:\.[0-9]+)?")
 NUMBER_LINES = 3
 
 
 def numbers_only(left: tuple, right: tuple, rules: Optional[str] = None) -> list:
-    """The first lines that differ, when two outputs differ only in the numbers they print ([] otherwise).
+    """the first differing lines, when two outputs differ only in their numbers ([] otherwise).
 
-    Exit status equal, the same lines in the same order, and each line the same once every number in it
-    is set aside. Only lines are given back, at most three, each cut to 160 characters. Under v8 a byte
-    kept as its number is not a number.
+    same exit status, same lines in the same order, each line equal once every number is set aside.
+    lines only, at most three, each cut to 160 chars. under v8 a byte kept as its number isn't a number.
     """
     number = _NUMBER_OUTSIDE_A_KEPT_BYTE if rules in _BYTES_NOT_NUMBERS else _NUMBER
     if left == right or left[2] != right[2]:
@@ -464,24 +441,23 @@ def compare_outputs(
     by_ctest: Optional[set] = None,
     folders: Any = None,
 ) -> dict:
-    """Which checks printed something different, and which could not be compared.
+    """which checks printed something different, and which couldn't be compared.
 
-    `not_kept` names tests whose output was kept only in part on either machine. They are listed
-    as such: whether each passed is still compared, what it printed is not, and they do not count
-    as missing. The key appears only when there are any.
+    `not_kept` names tests whose output was only partly kept on either machine. listed as such: pass or
+    fail is still compared, output isn't, and they don't count as missing. key only there when needed.
 
-    `again` is what each check printed on the original's second run (`second_outputs`). Under v5 a check that
-    differs only where the original differs from itself is listed under `changes_by_itself`, not as different.
+    `again` = each check's output on the original's second run (`second_outputs`). under v5 a check that
+    differs only where the original differs from itself goes under `changes_by_itself`, not different.
 
-    `by_ctest` names the tests CTest ran on the target (`case_outputs`). Under v6 the times Google Test
-    prints for such a test are not compared, and a test in which they differed is listed under `test_times`.
+    `by_ctest` = tests CTest ran on the target. under v6 Google Test's times for such a test aren't
+    compared; a test where they differed goes under `test_times`.
 
-    `folders` names the folder the build helper worked in on the original and on the target, as each run's
-    request has it. Under v7 how that folder is named in a line of such a test is not compared, and a test
-    in which it differed is listed under `source_folder`, with `folders`.
+    `folders` = the helper's folder on original and target, as each request has it. under v7 how that
+    folder is named in such a test's lines isn't compared; a test where it differed goes under
+    `source_folder`, with `folders`.
 
-    Under v9 valgrind's own lines in what such a test printed are not compared, but for its count of errors,
-    and a test in which they differed is listed under `valgrind_lines`.
+    under v9 valgrind's own lines aren't compared except its error count; a test where they differed
+    goes under `valgrind_lines`.
     """
     partly = [name for name in names if name in (not_kept or ())]
     missing = [name for name in names if (name not in left or name not in right) and name not in partly]
@@ -498,7 +474,7 @@ def compare_outputs(
             if name not in by_ctest or name not in left or name not in right:
                 continue
             if rules in _VALGRIND_SET_ASIDE:
-                # First of the three: it puts the lines back in step, which the two after it need.
+                # first of the three: it lines the lines back up, which the next two need.
                 target = _with_valgrind_of(left[name], right[name])
                 if target != right[name]:
                     under_valgrind.append(name)
@@ -544,8 +520,9 @@ def compare_outputs(
 
 
 def _said_of_itself(proof: dict, original_name: str, target_name: str) -> str:
-    """One sentence, with a space after it, for a result that set aside what the original prints differently by
-    itself ("" for any other result, so every other detail reads as it did)."""
+    """one sentence plus a space, for a result that set aside what the original prints differently by
+    itself ("" otherwise, so other details read the same).
+    """
     by_itself = proof.get("changes_by_itself") or {}
     if not by_itself:
         return ""
@@ -559,8 +536,7 @@ def _said_of_itself(proof: dict, original_name: str, target_name: str) -> str:
 
 
 def _said_of_times(proof: dict) -> str:
-    """One sentence, with a space after it, for a result that left Google Test's own times out ("" for any
-    other result, so every other detail reads as it did)."""
+    """one sentence plus a space, for a result that left Google Test's times out ("" otherwise)."""
     timed = proof.get("test_times") or []
     if not timed:
         return ""
@@ -571,8 +547,7 @@ def _said_of_times(proof: dict) -> str:
 
 
 def _said_of_folder(proof: dict) -> str:
-    """One sentence, with a space after it, for a result that read the build helper's folder as one place
-    ("" for any other result, so every other detail reads as it did)."""
+    """one sentence plus a space, for a result that read the helper's folder as one place ("" otherwise)."""
     named = proof.get("source_folder") or []
     if not named:
         return ""
@@ -584,8 +559,7 @@ def _said_of_folder(proof: dict) -> str:
 
 
 def _said_of_valgrind(proof: dict) -> str:
-    """One sentence, with a space after it, for a result that set valgrind's own lines aside ("" for any other
-    result, so every other detail reads as it did)."""
+    """one sentence plus a space, for a result that set valgrind's own lines aside ("" otherwise)."""
     named = proof.get("valgrind_lines") or []
     if not named:
         return ""
@@ -599,7 +573,7 @@ def _said_of_valgrind(proof: dict) -> str:
 def describe(
     root: Any, original_key: Any, revision: Any, runs: Any, imported: Any, target_decision: Any, changed: Any
 ) -> dict:
-    """Explain what can be concluded from the original and target check results."""
+    """what we can conclude from the original and target results."""
     original_name = platform_name(original_key)
     target_name = platform_name(root.get("target"))
     provider = "Claude" if root.get("provider") == "claude" else "Codex"
@@ -668,7 +642,7 @@ def describe(
             ) + target_name
             status = "Failed" if failed else "Unconfirmed"
         else:
-            # Read the outputs by the rules the result was made under, so a saved run reads as it did.
+            # read the outputs by the rules the result was made under, so a saved run reads the same.
             rules = (target.get("output_comparison") or {}).get("rules")
             partly: Optional[set] = set() if rules else None
             left = case_outputs(original.get("stages", []), rules, partly) if original else {}
@@ -683,7 +657,7 @@ def describe(
             by_ctest: set = set()
             right = case_outputs(target.get("stages", []), rules, partly, by_ctest)
             again = second_outputs(original.get("stages", []), rules) if original and rules in _SECOND_RUN else None
-            # The two folders are kept with a result that needed them, so it reads as it was made.
+            # the two folders are kept with a result that needed them, so it reads as made.
             folders = (target.get("output_comparison") or {}).get("folders")
             proof = compare_outputs(
                 left, right, names, partly, rules=rules, again=again, by_ctest=by_ctest, folders=folders
@@ -707,7 +681,7 @@ def describe(
                 name = proof["different"][0]
                 lines = (proof.get("numbers_only") or {}).get(name)
                 if lines:
-                    # Only for a result made under v4: the lines that differ, not the start of each output.
+                    # only for a v4 result: the differing lines, not the start of each output.
                     detail = (
                         f"Only numbers differ. {original_name} printed “{lines[0][0].strip()}”; "
                         f"{target_name} printed “{lines[0][1].strip()}”. " + detail
