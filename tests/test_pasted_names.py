@@ -74,6 +74,80 @@ class WhatCountsAsAName(unittest.TestCase):
         self.assertEqual(names("int a;\n/*\n * __has_ include _ __\n */\nint b;\n"), {"int", "a", "b"})
 
 
+def in_conditions(text):
+    return words._condition_names(words.tokens(text.encode(), words.INCLUDE_CHECK_TOKENS))
+
+
+class WhatCanTakePartInAnIf(unittest.TestCase):
+    """A probe only works inside an `#if` or `#elif`. The words there, and on `#define` lines, are all it can use."""
+
+    def test_the_three_kinds_of_line(self):
+        self.assertEqual(in_conditions("#if alpha > beta\n#elif gamma\n#endif\n"), {"alpha", "beta", "gamma"})
+        self.assertEqual(in_conditions("#define KIT delta + epsilon\n"), {"KIT", "delta", "epsilon"})
+        self.assertEqual(in_conditions("#  if alpha\n# define KIT beta\n#endif\n"), {"alpha", "KIT", "beta"})
+
+    def test_not_ordinary_code_and_not_the_other_hash_lines(self):
+        code = "int __has_ = include(_, has);\nstruct s { int next; };\n"
+        self.assertEqual(in_conditions(code), set())
+        others = '#ifdef __has_\n#ifndef include\n#undef _\n#include "has.h"\n#pragma once\n#line 3\n#endif\n#endif\n'
+        self.assertEqual(in_conditions(others), set())
+        self.assertEqual(in_conditions("int a; # define B __has_\n"), set(), "a # that is not first on its line")
+
+    def test_a_hash_line_as_clang_sees_it(self):
+        self.assertEqual(in_conditions("/* c */ #define A __has_\n"), {"A", "__has_"}, "after a comment")
+        self.assertEqual(in_conditions("/* c\n   d */ #define A __has_\n"), {"A", "__has_"})
+        # A comment that ends on a later line does not end the line for Clang.
+        self.assertEqual(
+            in_conditions("#define A x /* c\n d */ __has_ /* e\n */ include\nint y;\n"), {"A", "x", "__has_", "include"}
+        )
+        self.assertEqual(in_conditions("#if x /* c\n */ && __has_\n#endif\n"), {"x", "__has_"})
+
+    def test_a_macros_parameters_are_not_its_words(self):
+        self.assertEqual(in_conditions("#define CAT(a, b) a##b\n"), {"CAT"})
+        self.assertEqual(in_conditions("#define F(_) std::abort()\n"), {"F", "std", "abort"})
+        self.assertEqual(in_conditions("#define F(first, ...) first __VA_ARGS__ rest\n"), {"F", "__VA_ARGS__", "rest"})
+        self.assertEqual(in_conditions("#define F( _ , next ) _ next other\n"), {"F", "other"})
+
+    def test_only_when_the_bracket_touches_the_name(self):
+        self.assertEqual(in_conditions("#define F (_) x\n"), {"F", "_", "x"}, "a space: `(_) x` is the macro's text")
+        self.assertEqual(in_conditions("#define F/**/(_) x\n"), {"F", "_", "x"}, "a comment is a space to Clang")
+        self.assertEqual(in_conditions("#define F(_ x\n"), {"F", "_", "x"}, "no closing bracket")
+        self.assertEqual(in_conditions("#if F(_)\n#endif\n"), {"F", "_"}, "only on a #define line")
+
+    def test_where_our_reading_and_clangs_can_differ_every_word_counts(self):
+        self.assertLessEqual(
+            {"__has_", "include"}, in_conditions('char *s = "open\n#define A __has_ include "; int a;\n')
+        )
+        self.assertLessEqual({"__has_", "include"}, in_conditions("#error x /*\n#define A __has_ include\n*/\n"))
+        self.assertLessEqual(
+            {"__has_", "include"}, in_conditions("#if __has_include(<a/*b>)\n#define A __has_ include */\n#endif\n")
+        )
+        self.assertLessEqual({"__has_", "include"}, in_conditions("int a = 0'0'/*';\n#define A __has_ include */;\n"))
+        self.assertLessEqual({"__has_"}, in_conditions('char *s = "x"; /* __has_\n */\n'))
+        self.assertLessEqual({"__has_"}, in_conditions("#include <kit.h> /* __has_\n */\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("/* c */ #error x /* __has_\n */\n"), "a comment before the #")
+        self.assertLessEqual({"__has_"}, in_conditions("#\n/* c */ # /* __has_\n */\n"), "a # with nothing after it")
+
+    def test_a_less_than_sign_is_not_the_start_of_a_files_name(self):
+        # oniguruma: `#define ONIG_SYN_OP2_ESC_V_VTAB (1U<<13) /* \\v as VTAB */`, 30 lines like it.
+        self.assertEqual(in_conditions("#define FLAG (1U<<13) /* v as VTAB */\n"), {"FLAG"})
+        self.assertEqual(in_conditions("#define FLAG (1 << 2) /* ID start: [_A-Za-z], next */\n"), {"FLAG"})
+        self.assertEqual(in_conditions("#if a < b /* has include */\n#endif\n"), {"a", "b"})
+        self.assertEqual(in_conditions("#define T(x) vector<x> /* of has */\n"), {"T", "vector"})
+        # After a bracket or an #include it may be one.
+        self.assertLessEqual({"__has_"}, in_conditions("#if CAT(p, q)(<a/*b>) /* __has_ */\n#endif\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#define C __has_include(<a.h>) /* __has_ */\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#  include <a.h> /* __has_ */\n"))
+        self.assertLessEqual({"__has_"}, in_conditions("#include_next <a.h> /* __has_ */\n#import <b.h> /* in */\n"))
+
+    def test_an_ordinary_comment_does_not(self):
+        # md4c: `#define MD_FLAG_UNDERLINE 0x4000 /* Enable ... (and disables '_' for ...) */`.
+        self.assertEqual(in_conditions("#define FLAG 0x4000 /* disables '_' for has include */\n"), {"FLAG"})
+        self.assertEqual(in_conditions("int a;\n/*\n * __has_ include _ __\n */\n#if b /* __has_ */\n#endif\n"), {"b"})
+        self.assertEqual(in_conditions('int a; /* it\'s __has_ */ int b; // "include"\n'), set())
+        self.assertEqual(in_conditions("#define F 1 /* it's */ /* __has_ */\n"), {"F"}, "a quote inside a comment")
+
+
 class WhatNamesCanSpell(unittest.TestCase):
     def could(self, *given, word="__has_include"):
         return words.could_paste(set(given), (word,))
@@ -126,11 +200,20 @@ class TheProbeRule(unittest.TestCase):
         self.assertIn(PROBE, why({"main.c": three}))
 
     def test_the_pieces_may_be_in_any_file_of_the_project(self):
-        project = {"main.c": ROBIN_HOOD, "other.h": "int __has_;\nint include;\n"}
+        project = {"main.c": ROBIN_HOOD, "other.h": "#define A __has_\n#define B include\n"}
         self.assertIn(PROBE, why(project))
-        project = {"main.c": ROBIN_HOOD, "a.h": "int __ha;\n", "b.h": "int s_in;\n", "sub/c.h": "int clude;\n"}
-        self.assertIn(PROBE, why(project))
-        self.assertIsNone(why({"main.c": ROBIN_HOOD, "a.h": "int __ha;\n", "b.h": "int s_in;\n"}), "one piece short")
+        three = {"a.h": "#define P __ha\n", "b.h": "#if s_in\n#endif\n", "sub/c.h": "#if 0\n#elif clude\n#endif\n"}
+        self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, **three}))
+        del three["b.h"]
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, **three}), "one piece short")
+
+    def test_names_in_ordinary_code_are_no_pieces_of_a_probe(self):
+        # A probe only works inside an #if. What an #if works out is made of its own line and of #define
+        # lines; the name of a variable never takes part.
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "other.h": "int __has_;\nint include;\n"}))
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.c": "int _ = 0;\nint has;\nint include;\n"}))
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.c": "#ifdef __has_\n#endif\n#undef include\n"}))
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.c": "void f(void) { g(__has_, include); }\n"}))
 
     def test_pieces_only_in_a_comment_or_a_string_are_none(self):
         self.assertIsNone(why({"main.c": ROBIN_HOOD + "/* __has_ include */\n"}))
@@ -142,14 +225,25 @@ class TheProbeRule(unittest.TestCase):
             with self.subTest(hidden=hidden):
                 self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "other.cpp": hidden}))
 
-    def test_a_single_underscore_as_a_name_keeps_the_old_rule(self):
-        # catch.hpp and others use `_` as a name. With `has` and `include` anywhere, that spells a probe.
-        project = {"main.c": ROBIN_HOOD, "test.c": "int _ = 0;\nint has;\n#define X include\n"}
-        self.assertIn(PROBE, why(project))
+    def test_a_lone_underscore_that_is_pasted_keeps_the_old_rule(self):
+        # utf8.h's tests have `#define UTF8_TEST_NAME3(set, name) set##_##name`. With `has` and `include`
+        # on such lines too, `_`, `_`, `has`, `_`, `include` spells a probe.
+        pasted = "#define NAME3(set, name) set##_##name\n"
+        self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "test.h": pasted + "#define H has\n#define I include\n"}))
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "test.h": pasted + "#define H has\n"}), "no `include`")
+
+    def test_a_macros_own_parameter_is_no_piece(self):
+        # frozen: `#define FROZEN_THROW_OR_ABORT(_) std::abort()`. The `_` stands for what it is handed.
+        more = "#define H has\n#define I include\n"
+        self.assertIsNone(why({"main.c": ROBIN_HOOD, "f.h": "#define THROW_OR_ABORT(_) abort()\n" + more}))
+        self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, "f.h": "#define THROW_OR_ABORT (_) abort()\n" + more}))
 
     def test_a_file_without_the_two_together_is_never_refused_for_this(self):
-        self.assertIsNone(why({"main.c": MAIN, "other.h": "int __has_;\nint include;\n"}))
-        self.assertIsNone(why({"main.c": PASTE + MAIN, "other.h": "int __has_;\nint include;\n"}))
+        pieces = {"other.h": "#define A __has_\n#define B include\n"}
+        self.assertIsNone(why({"main.c": MAIN, **pieces}))
+        self.assertIsNone(why({"main.c": PASTE + MAIN, **pieces}))
+        self.assertIsNone(why({"main.c": ASKS + MAIN, **pieces}))
+        self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, **pieces}))
 
     def test_when_the_projects_text_is_not_known_nothing_is_let_through(self):
         raw = {"main.c": ROBIN_HOOD.encode()}
@@ -179,7 +273,8 @@ class ThePragmaRule(unittest.TestCase):
 
     def test_the_two_rules_are_judged_apart(self):
         # Pieces of a probe do not refuse a file for its pragma, and the other way round.
-        probe_pieces = {"other.h": "int __has_;\nint include;\n"}
+        probe_pieces = {"other.h": "#define A __has_\n#define B include\n"}
+        self.assertIn(PROBE, why({"main.c": ROBIN_HOOD, **probe_pieces}))
         self.assertIsNone(why({"main.c": PASTE + DIAGNOSTIC + MAIN, **probe_pieces}))
         pragma_pieces = {"other.h": "int include_;\nint alias;\n"}
         self.assertIsNone(why({"main.c": ROBIN_HOOD, **pragma_pieces}))
