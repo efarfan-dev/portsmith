@@ -1,1 +1,1 @@
-"""Group model features and provider transports."""
+"""model features and the ways we talk to providers."""

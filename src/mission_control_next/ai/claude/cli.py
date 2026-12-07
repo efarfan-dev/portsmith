@@ -1,4 +1,4 @@
-"""Run the official Claude Code program. Its own login owns all credentials."""
+"""run the official Claude Code program. its own login holds every credential."""
 
 from typing import Any
 from pathlib import Path
@@ -31,7 +31,7 @@ SETTINGS = '{"disableAllHooks":true,"autoMemoryEnabled":false,"disableAutomaticU
 
 
 def environment(directory: Any = None) -> Any:
-    """Set the Claude Code environment for the workspace's selected login directory."""
+    """Claude Code's environment for the workspace's login folder."""
     env = provider_environment()
     env.update(
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
@@ -45,7 +45,7 @@ def environment(directory: Any = None) -> Any:
 
 
 def executable() -> Any:
-    """Find the official Claude Code command needed for sign-in and requests."""
+    """find the official Claude Code command."""
     binary = shutil.which("claude")
     if not binary:
         raise ValueError("Install Claude Code from Anthropic, then check again.")
@@ -53,7 +53,7 @@ def executable() -> Any:
 
 
 def discover(directory: Any = None, binary: Any = None) -> Any:
-    """Read the Claude Code login identity and capabilities without inference."""
+    """read the Claude Code login and what it can do. no guessing."""
     binary = binary or executable()
     env = environment(directory)
     with tempfile.TemporaryDirectory(prefix="mc-claude-status-") as empty:
@@ -73,7 +73,7 @@ def discover(directory: Any = None, binary: Any = None) -> Any:
         help_code, flags = local(["--help"], 131072)
     if code or help_code or not all(flag.encode() in flags for flag in FLAGS):
         raise ValueError("Update Claude Code to a version with bounded print mode and tool controls.")
-    # Display identity and organization come only from the official status command.
+    # name and organization come only from the official status command.
     email = auth.get("email")
     if not isinstance(email, str) or not email or len(email) > 320 or not auth.get("orgId"):
         raise ValueError(
@@ -92,7 +92,7 @@ def discover(directory: Any = None, binary: Any = None) -> Any:
 
 
 def preview(workspace: Path, directory: Any = None) -> Any:
-    """Expose the login details an owner needs before selecting a Claude Code account."""
+    """the login details someone needs before picking a Claude Code account."""
     result = discover(directory)
     return {
         k: result[k]
@@ -104,7 +104,7 @@ def preview(workspace: Path, directory: Any = None) -> Any:
 def connect(
     workspace: Path, expected_identity: Any, actor: Any, directory: Any = None, expected_version: Any = None
 ) -> Any:
-    """Select the Claude Code credentials and verify the recorded account identity."""
+    """pick the Claude Code login and check it's the recorded account."""
     if not isinstance(actor, str) or not actor.strip():
         raise ValueError("Identify who is selecting this connection.")
     binary = executable()
@@ -138,7 +138,7 @@ def connect(
 
 
 def check(selected: Any) -> Any:
-    """Report whether the selected Claude Code login is still usable."""
+    """is the picked Claude Code login still usable?"""
     try:
         current = discover(selected.get("config_dir"), selected.get("executable_path"))
         if not current["authenticated"]:
@@ -178,7 +178,7 @@ def check(selected: Any) -> Any:
 
 
 def parse_result(raw: Any, model: Any, *, allow_substitution: Any = False) -> tuple:
-    """Recover the structured answer and usage from a Claude Code response stream."""
+    """the structured answer and usage from a Claude Code stream."""
     messages = [json.loads(line) for line in raw.splitlines() if line.strip()]
     if not messages or not all(isinstance(event, dict) for event in messages):
         raise ValueError("Claude Code returned an invalid event stream.")
@@ -202,14 +202,12 @@ def parse_result(raw: Any, model: Any, *, allow_substitution: Any = False) -> tu
 
 
 def _the_one_answer(text: str) -> tuple:
-    """The JSON answer in Claude's final text, and the exact characters it was read from.
+    """the JSON answer in Claude's last text, and the exact characters it came from.
 
-    Claude is asked for JSON only, and usually sends just that. Asked to revise after a person's
-    feedback it may answer the person first ("Understood, here is the narrower change:") and then
-    give the JSON, often inside a code fence. That is still one answer, so it is read: either the
-    single fenced block, or everything from the first "{" to the last "}". Two fenced blocks, or
-    anything that is not valid JSON, is refused as before. Reading the answer here decides nothing
-    about it: every rule a proposal must pass is checked afterwards, exactly as for a bare answer.
+    we ask for JSON only and usually get just that. revising after feedback it may talk first
+    ("Understood, here is the narrower change:") then give the JSON, often in a code fence. still one
+    answer, so read it: the one fenced block, or first "{" to last "}". two fences or bad JSON ->
+    refused. reading it decides nothing: every proposal rule is checked after, same as a bare answer.
     """
     try:
         return json.loads(text), text
@@ -228,7 +226,7 @@ def _the_one_answer(text: str) -> tuple:
 
 
 class StreamMeter:
-    """Read only metering from complete JSONL records, independently of output validation."""
+    """read only usage from complete JSONL records, apart from output checks."""
 
     def __init__(self, progress: Any) -> None:
         self.progress = progress
@@ -239,7 +237,7 @@ class StreamMeter:
         self.usage: dict[Any, Any] = {}
 
     def feed(self, chunk: bytes) -> None:
-        """Accept a chunk of Claude Code output so its events can be metered."""
+        """take a chunk of Claude Code output so its events can be metered."""
         self.pending.extend(chunk)
         lines = self.pending.split(b"\n")
         self.pending = lines.pop()
@@ -247,7 +245,7 @@ class StreamMeter:
             self.record(line)
 
     def record(self, raw: Any) -> Any:
-        """Collect usage and model evidence from a Claude Code stream event."""
+        """usage and model evidence from one stream event."""
         try:
             event = json.loads(raw)
         except (ValueError, UnicodeDecodeError):
@@ -263,7 +261,7 @@ class StreamMeter:
                 return
             if isinstance(msg.get("model"), str):
                 self.models.add(msg["model"])
-            # The CLI may emit several content blocks for the same billed message.
+            # the CLI may send several content blocks for one billed message.
             previous = self.messages.setdefault(msg["id"], {})
             if previous and all(previous.get(k) == v for k, v in usage.items()):
                 return
@@ -299,7 +297,7 @@ class StreamMeter:
 
     @property
     def model(self) -> Any:
-        """Identify the assistant model reported by the available stream evidence."""
+        """the model the stream says it used."""
         if len(self.models) == 1:
             return next(iter(self.models))
         return "Multiple models" if self.models else None
@@ -315,7 +313,7 @@ def complete(
     cancel: Any = None,
     progress: Any = None,
 ) -> tuple:
-    """Run the approved request through Claude Code and preserve the answer and metering."""
+    """run the approved request through Claude Code, keep the answer and usage."""
     from mission_control_next.ai.claude.api import binding
 
     selected = settings.load(workspace)["claude"]
@@ -460,7 +458,7 @@ def complete(
 
 
 def account_allowance(selected: Any) -> Any:
-    """Read Claude Code's quota windows without starting a model turn."""
+    """Claude Code's quota windows, without starting a turn."""
     from datetime import datetime
     from mission_control_next.ai.shared.usage import amount
 

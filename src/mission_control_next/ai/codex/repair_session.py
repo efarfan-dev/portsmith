@@ -1,8 +1,8 @@
-"""One tools-disabled Codex app-server turn. Status reads never start a turn.
+"""one Codex app-server turn, tools off. status reads never start a turn.
 
-Portsmith starts the Codex program and exchanges one JSON message per line with it: start a
-session, ask one question, read events until the turn ends. The model works read-only and may
-only write text; anything else ends the session. tests/standin_codex.py plays Codex's side.
+we start the Codex program and swap one JSON message per line: start a session, ask one question,
+read events until the turn ends. the model is read-only and may only write text; anything else
+ends it. tests/standin_codex.py plays Codex's side.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -17,13 +17,13 @@ from typing import Any, Optional, Union
 from mission_control_next.storage.identities import sha256
 from mission_control_next.ai.shared.usage import thread_credits
 
-Json = Any  # plain data as it travels to and from Codex
-EVENT_LIMIT = 2 * 1024 * 1024  # the largest single message accepted from Codex, in bytes
-TEXT_ONLY = ("userMessage", "agentMessage", "reasoning")  # the only kinds of item a turn may contain
+Json = Any  # plain data going to and from Codex
+EVENT_LIMIT = 2 * 1024 * 1024  # biggest single message we take from Codex, in bytes
+TEXT_ONLY = ("userMessage", "agentMessage", "reasoning")  # the only item kinds a turn may have
 
 
 class DeliveryError(ValueError):
-    """Carry the delivery state needed to explain why a repair attempt stopped."""
+    """why a repair attempt stopped, with its delivery state."""
 
     def __init__(self, state: str, message: str) -> None:
         self.state = state
@@ -42,12 +42,12 @@ def complete(
     progress: Optional[Callable[..., None]],
     effort: str = "high",
 ) -> tuple[Json, dict[str, Json]]:
-    """Ask Codex one question and return (its answer, what was used). Raises DeliveryError otherwise."""
+    """ask Codex one question -> (answer, usage). raises DeliveryError otherwise."""
     return _Session(argv, env, cwd, model, instructions, schema, payload, cancel, progress, effort).run()
 
 
 class _Session:
-    """One conversation with the Codex program, from starting it to shutting it down."""
+    """one conversation with the Codex program, start to shutdown."""
 
     def __init__(
         self,
@@ -90,7 +90,7 @@ class _Session:
         for reader in self.readers:
             reader.start()
 
-    # ----- the two pipes coming back from Codex -----
+    # ----- the two pipes back from Codex -----
 
     def _read(self) -> None:
         try:
@@ -174,7 +174,7 @@ class _Session:
             raise DeliveryError("canceled", "The operator canceled this repair.")
 
     def _check_on_a_quiet_session(self) -> None:
-        """After 30 quiet seconds ask Codex whether it is still there; give up if that goes unanswered too."""
+        """after 30 quiet seconds ask if Codex is still there; no answer -> give up."""
         now = time.monotonic()
         if now - self.last > 30 and self.probe is None:
             self.probe = self.next_probe
@@ -192,7 +192,7 @@ class _Session:
             ) from None
 
     def _handle(self, message: dict[str, Json]) -> Optional[tuple[Json, dict[str, Json]]]:
-        """Act on one message from Codex. Returns (answer, what was used) when the turn is over, else None."""
+        """handle one message. returns (answer, usage) when the turn is over, else None."""
         method = message.get("method")
         ident = message.get("id")
         p = message.get("params") or {}
@@ -275,7 +275,7 @@ class _Session:
             self.final[item["id"]] = item.get("text", "")
 
     def _finish(self, turn: dict[str, Json]) -> tuple[Json, dict[str, Json]]:
-        """The turn is over: refuse anything but a completed one, then return its last message as the answer."""
+        """turn over: refuse anything but a completed one, return its last message."""
         if turn.get("status") != "completed":
             raise DeliveryError(
                 "provider_incomplete",
@@ -312,7 +312,7 @@ class _Session:
         )
 
     def _credits_used(self) -> Json:
-        """Ask what the turn cost, for up to two seconds. A missing answer never discards a completed turn."""
+        """ask what the turn cost, for up to two seconds. no answer never throws away a finished turn."""
         credits = None
         try:
             self.send(9, "account/usage/read", {"threadId": self.thread_id})
@@ -345,8 +345,8 @@ class _Session:
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
-        # The program has ended, so both readers reach the end of their pipe. Let them finish, then
-        # release the pipes instead of leaving them open until Python gets round to it.
+        # the program ended, so both readers hit the end of their pipe. let them finish, then close
+        # the pipes instead of waiting for Python to get round to it.
         for reader in self.readers:
             reader.join(timeout=2)
         for pipe in (self.from_codex, self.codex_errors):

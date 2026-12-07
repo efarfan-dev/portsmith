@@ -1,1 +1,1 @@
-"""Connect to the Codex account and run approved Codex requests."""
+"""the Codex account and approved Codex requests."""
