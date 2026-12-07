@@ -1,1 +1,1 @@
-"""Inspect compiler diagnostics, object files, and C/C++ translation details."""
+"""compiler messages, object files, and C/C++ translation details."""
