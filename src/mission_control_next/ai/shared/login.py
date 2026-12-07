@@ -1,4 +1,4 @@
-"""User-initiated browser login. Only the official client handles its credentials."""
+"""browser sign-in the user starts. only the official client touches its credentials."""
 
 from typing import Any
 import os
@@ -40,7 +40,7 @@ def _private_directory(provider: Any, workspace: Path) -> Any:
 
 def _finish(workspace: Path, flow: Any, directory: Any) -> None:
     p = flow["provider"]
-    # A later connection action wins over an older, delayed browser callback.
+    # a newer connection action beats an older, late browser callback.
     if settings.load(workspace).get(p) != flow["previous"]:
         raise ValueError("The selected account changed during sign-in. Try again to use the current account.")
     if p == "codex":
@@ -67,7 +67,7 @@ def _local_directory(workspace: Path, provider: Any) -> Any:
         raise ValueError("Choose a supported provider.")
     saved = settings.load(workspace).get(provider) or {}
     key = "home" if provider == "codex" else "config_dir"
-    # A disconnected account can still be signed in to its original client.
+    # a disconnected account can still be signed in to its own client.
     if not saved.get("active") and saved.get(key):
         return str(settings.credential_home(saved[key], workspace))
     if provider == "codex":
@@ -76,7 +76,7 @@ def _local_directory(workspace: Path, provider: Any) -> Any:
 
 
 def local_account(workspace: Path, provider: str) -> dict[str, Any]:
-    """Offer a named official-client account without changing any selection."""
+    """offer a named official-client account. changes no choice."""
     if provider not in _CLIENTS:
         raise ValueError("Choose a supported provider.")
     installed = bool(shutil.which(_CLIENTS[provider]))
@@ -92,12 +92,12 @@ def local_account(workspace: Path, provider: str) -> dict[str, Any]:
             elif provider == "claude":
                 identity = claude_code.discover(directory).get("identity")
         except (OSError, ValueError, subprocess.SubprocessError):
-            pass  # Browser sign-in is also available when local discovery fails.
+            pass  # browser sign-in still works when local lookup fails.
     return {"installed": installed, "identity": identity}
 
 
 def use_local(workspace: Path, provider: str, expected_identity: str) -> dict[str, Any]:
-    """Select a discovered local login only if its identity matches the owner's choice."""
+    """use a found local login only if it's the account the owner picked."""
     if not isinstance(expected_identity, str) or not expected_identity.strip():
         raise ValueError("Choose a signed-in account.")
     directory = _local_directory(workspace, provider)
@@ -111,7 +111,7 @@ def use_local(workspace: Path, provider: str, expected_identity: str) -> dict[st
 
 
 def _read_prompt(stream: Any, flow: Any) -> None:
-    """Expose only the provider's authorization page or its short device code."""
+    """show only the provider's sign-in page or its short device code."""
     provider = flow["provider"]
     for raw in iter(lambda: stream.readline(16384), b""):
         line = re.sub(rb"\x1b\[[0-9;]*[a-zA-Z]", b"", raw)
@@ -169,7 +169,7 @@ def _launch(workspace: Path, flow: Any, change: Any) -> Any:
 
 
 def _stop_client(process: Any) -> None:
-    # CLI launchers can spawn a child that owns the browser callback listener.
+    # a CLI launcher can start a child that owns the browser callback.
     if process.poll() is None:
         if os.name == "nt":
             subprocess.run(
@@ -223,7 +223,7 @@ def _run(workspace: Path, flow: Any, change: Any) -> None:
 
 
 def cancel(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
-    """Only stop the attempt displayed in the requesting tab."""
+    """only stop the attempt shown in the tab that asked."""
     with _lock:
         flow = _flows.get((str(Path(workspace).resolve()), provider))
         if not flow or flow["id"] != identifier:
@@ -239,7 +239,7 @@ def cancel(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
 
 
 def begin(workspace: Path, provider: str, change: Any = False) -> dict[str, Any]:
-    """Start the provider's sign-in flow for this workspace."""
+    """start the provider's sign-in for this workspace."""
     if provider not in ("codex", "github", "claude") or type(change) is not bool:
         raise ValueError("Choose a supported provider.")
     key = (str(Path(workspace).resolve()), provider)
@@ -260,7 +260,7 @@ def begin(workspace: Path, provider: str, change: Any = False) -> dict[str, Any]
 
 
 def poll(workspace: Path, provider: str, identifier: str) -> dict[str, Any]:
-    """Report the status of the pending sign-in for a workspace and provider."""
+    """status of the pending sign-in."""
     with _lock:
         flow = _flows.get((str(Path(workspace).resolve()), provider))
         if not flow or flow["id"] != identifier:

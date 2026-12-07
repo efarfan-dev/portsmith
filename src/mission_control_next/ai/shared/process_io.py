@@ -1,4 +1,4 @@
-"""Bounded IO for trusted provider CLIs only; never receives project commands."""
+"""bounded IO for trusted provider CLIs only. never gets project commands."""
 
 from typing import Any, Optional, Union
 from pathlib import Path
@@ -9,7 +9,7 @@ import time
 
 
 def provider_environment() -> Any:
-    """Pass the host environment settings a provider process is allowed to inherit."""
+    """the host settings a provider process may inherit."""
     return {
         k: os.environ[k]
         for k in (
@@ -36,10 +36,10 @@ def provider_environment() -> Any:
 
 
 def compiler_environment() -> Any:
-    """What this computer's own Clang is started with: the same, and on Windows the standard folders.
+    """what this computer's own Clang starts with: the same, plus the standard folders on Windows.
 
-    Clang finds the Visual Studio and Windows headers through these. Without them it knows only its
-    own, and every file that includes a standard header could not be read on Windows.
+    Clang finds the Visual Studio and Windows headers through these. without them, every file
+    that includes a standard header can't be read on Windows.
     """
     folders = (
         "ALLUSERSPROFILE",
@@ -56,18 +56,17 @@ def compiler_environment() -> Any:
 
 
 def compiler_switches() -> list[str]:
-    """What this computer's own Clang must be told so that it can read this computer's headers.
+    """what this computer's Clang must be told to read this computer's headers.
 
-    Visual Studio's C++ headers stop any Clang older than the one they were tested with: the newest
-    ask for Clang 22. This is Microsoft's own switch for reading them anyway. Portsmith only reads
-    with it, and never builds with it. A file that still cannot be read is reported as not read.
+    Visual Studio's C++ headers refuse any Clang older than the one they were tested with (the newest
+    want Clang 22). this is Microsoft's own switch to read them anyway. we only read with it, never
+    build. a file that still can't be read is reported as not read.
     """
     return ["-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"] if os.name == "nt" else []
 
 
-# How long a model may take on one request that is not a repair (explanations, test planning,
-# translation, reading aids). It was 120 seconds, which cut off slower, more careful answers at
-# higher reasoning effort. Repairs have no time limit of their own.
+# how long a model may take on one non-repair request (explanations, test planning, translation,
+# reading aids). was 120 s, which cut off slower, careful answers. repairs have no limit of their own.
 MODEL_REQUEST_SECONDS = 900
 
 
@@ -83,7 +82,7 @@ def capture(
     on_output: Any = None,
     on_stdout: Any = None,
 ) -> Any:
-    """Collect bounded process output with support for progress and cancellation."""
+    """collect bounded process output, with progress and cancel."""
     with (
         tempfile.TemporaryDirectory(prefix="mc-provider-io-") as scratch,
         (Path(scratch) / "stdout").open("w+b") as out,

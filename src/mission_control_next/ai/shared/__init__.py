@@ -1,1 +1,1 @@
-"""Share model evidence, provider settings, and request handling."""
+"""model evidence, provider settings and request handling, shared."""

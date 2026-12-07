@@ -1,4 +1,4 @@
-"""Project only provider-reported accounting fields into the local workbench."""
+"""only provider-reported usage fields reach the workbench."""
 
 from typing import Any, Optional
 import math
@@ -6,17 +6,17 @@ from decimal import Decimal, InvalidOperation
 
 
 def count(value: Optional[int]) -> Any:
-    """Accept a token count only when it is a nonnegative integer."""
+    """a token count only if it's a whole number, not negative."""
     return value if type(value) is int and value >= 0 else None
 
 
 def amount(value: Any) -> Any:
-    """Accept only finite, nonnegative usage or cost amounts."""
+    """only finite, non-negative usage or cost amounts."""
     return value if type(value) in (int, float) and math.isfinite(value) and value >= 0 else None
 
 
 def claude_metering(usage: Any) -> Any:
-    """Keep numeric usage and the longer-lived portion of an Anthropic cache write."""
+    """numeric usage, plus the long-lived part of an Anthropic cache write."""
     if not isinstance(usage, dict):
         return {}
     fields = {key: value for key, value in usage.items() if count(value) is not None}
@@ -29,7 +29,7 @@ def claude_metering(usage: Any) -> Any:
 
 
 def thread_credits(response: Any, thread_id: Any) -> Any:
-    """Read credit usage that belongs to the current Codex thread."""
+    """credits used by the current Codex thread."""
     row = response.get("threadUsage") if isinstance(response, dict) else None
     if thread_id and isinstance(row, dict) and row.get("threadId") == thread_id:
         return count(row.get("estimatedUsageCreditsMicros"))
@@ -37,7 +37,7 @@ def thread_credits(response: Any, thread_id: Any) -> Any:
 
 
 def allowance(response: Any) -> Any:
-    """Summarize the credit and time-window evidence reported by Codex."""
+    """the credit and time-window evidence Codex reports."""
     limits = (response.get("rateLimitsByLimitId") or {}).get("codex") or response.get("rateLimits") or {}
     credits = limits.get("credits") or {}
     balance = None
@@ -68,12 +68,12 @@ def allowance(response: Any) -> Any:
 
 
 def token_counts(usage: Any, provider: str) -> Any:
-    """Input and output are additive. A provider may report just the total."""
+    """input and output add up. a provider may report only the total."""
     usage = usage if isinstance(usage, dict) else {}
     incoming = count(usage.get("input_tokens", usage.get("inputTokens")))
     outgoing = count(usage.get("output_tokens", usage.get("outputTokens")))
     if provider == "claude" and incoming is not None:
-        # Claude reports cache reads and writes separately from ordinary input.
+        # Claude reports cache reads and writes apart from normal input.
         cache_read = count(usage.get("cache_read_input_tokens", 0))
         cache_write = count(usage.get("cache_creation_input_tokens", 0))
         incoming = None if cache_read is None or cache_write is None else incoming + cache_read + cache_write
@@ -84,5 +84,5 @@ def token_counts(usage: Any, provider: str) -> Any:
 
 
 def tokens(usage: Any, provider: Any) -> Any:
-    """Read the total reported token usage for a provider."""
+    """total tokens a provider reports."""
     return token_counts(usage, provider)["tokens"]

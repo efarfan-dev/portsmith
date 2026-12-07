@@ -1,4 +1,4 @@
-"""Read model lists from the selected account/client without starting a turn."""
+"""model lists from the picked account or client, without starting a turn."""
 
 from typing import Any
 import json
@@ -10,8 +10,7 @@ from mission_control_next.ai.shared.process_io import capture
 
 
 def preferred_effort(levels: Any, fallback: Any = None) -> Any:
-    """The reasoning effort a model starts on: high wherever the model offers it, so its answers
-    are as careful as it can make them; otherwise the provider's own default, then medium."""
+    """the effort a model starts on: high where it offers it, else the provider's default, then medium."""
     for choice in ("high", fallback, "medium"):
         if choice and choice in levels:
             return choice
@@ -19,7 +18,7 @@ def preferred_effort(levels: Any, fallback: Any = None) -> Any:
 
 
 def read(workspace: Path, provider: Any) -> Any:
-    """List the available model choices and controls for the selected provider."""
+    """the models and controls the picked provider offers."""
     if provider not in ("codex", "claude"):
         raise ValueError("Choose Codex or Claude.")
     selected = settings.load(workspace).get(provider) or {}
@@ -95,7 +94,7 @@ def read(workspace: Path, provider: Any) -> Any:
 
 
 def choose(workspace: Path, provider: Any, model: Any, effort: Any = None) -> Any:
-    """Resolve a supported model and reasoning choice before the workspace saves it."""
+    """settle on a supported model and effort before the workspace saves it."""
     option = next((item for item in read(workspace, provider) if item["id"] == model), None)
     if not option:
         raise ValueError("Choose a model listed by the connected provider.")
@@ -105,6 +104,6 @@ def choose(workspace: Path, provider: Any, model: Any, effort: Any = None) -> An
             raise ValueError("Choose an effort level supported by this model.")
         pair["reasoning_effort"] = effort
     elif option.get("default_effort"):
-        # Nothing was picked: start on the model's preferred effort (high where it has one).
+        # nothing picked: start on the model's preferred effort (high if it has it).
         pair["reasoning_effort"] = option["default_effort"]
     return pair

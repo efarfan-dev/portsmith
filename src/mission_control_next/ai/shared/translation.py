@@ -1,13 +1,12 @@
-"""Source translations saved in the past: how they are reopened and re-checked.
+"""source translations saved in the past: reopening and re-checking them.
 
-Portsmith used to offer translating a project's source before checking it, as a reviewed change
-that became a new version of the source. That is no longer offered (see
-workflow/revisions.TRANSLATE_FIRST_RETIRED): English is a reading view in the Files tab and an
-option when downloading the finished project, both in codex/english_source.py.
+we used to offer translating the source before a check, as a reviewed change that became a new
+version. not offered anymore (workflow/revisions.TRANSLATE_FIRST_RETIRED): English is now a reading
+view in Files and an option on the final download (english_source.py).
 
-What remains here opens the translations people accepted before, exactly as they were saved. Only
-exact comment spans and semantically bound private names could change; a model's answer could
-never replace files or alter code, test, output or interface tokens.
+what's left opens the translations people accepted, exactly as saved. only exact comment spans and
+bound private names could change; a model could never replace files or touch code, tests, output
+or interface tokens.
 """
 
 from typing import Any
@@ -30,7 +29,7 @@ INSTRUCTIONS = """Translate natural-language C/C++ comments and admitted project
 
 
 def schema() -> Any:
-    """Specify the translation decisions, proposed edits, and explanations a model may return."""
+    """the translation decisions, edits and explanations a model may return."""
     string = {"type": "string"}
     strings = {"type": "array", "items": string}
 
@@ -62,7 +61,7 @@ def prepare(
     memory_snapshot: Any = None,
     frozen_index: Any = None,
 ) -> Any:
-    """Show which source and findings a translation request would share before approval."""
+    """show what source and findings a translation request would share, before approval."""
     view, files, _ = project_store._load(workspace, project, revision)
     eligible = {
         row["path"]
@@ -317,13 +316,13 @@ def _edits_from_reply(context: Any, comments: Any, complete_comments: Any, renam
         _texts([item["reason"]], "Comment reason")
         if not isinstance(text, str) or len(text.encode()) > 8192 or "\0" in text:
             raise ValueError("Comment translation must be bounded UTF-8.")
-        # A provider may return the complete comment or its body. Strip only one
-        # matching outer pair before validating token boundaries and line structure.
+        # a provider may return the whole comment or just its body. strip one matching outer pair
+        # before checking token edges and line layout.
         if complete_comments and old.startswith("//") and text.startswith("//"):
             text = text[2:]
         elif complete_comments and old.startswith("/*") and text.startswith("/*") and text.endswith("*/"):
             text = text[2:-2]
-        # Body only; delimiters and every original newline sequence are retained.
+        # body only; delimiters and every original line ending stay.
         if old.startswith("//"):
             if "\n" in text or "\r" in text or text.endswith("\\") or "??/" in text:
                 raise ValueError("Line-comment translation cannot splice or swallow following code.")
@@ -367,10 +366,10 @@ def _edits_from_reply(context: Any, comments: Any, complete_comments: Any, renam
 
 
 class Translator(CodexConnection):
-    """Provide the model adapter for proposing a bounded source translation."""
+    """model adapter for a bounded translation proposal."""
 
     def propose(self, document: Any) -> Any:
-        """Ask for an auditable translation proposal based on the approved request."""
+        """ask for a translation proposal we can audit, from the approved request."""
         return self.request(
             document,
             instructions=document["context"]["instructions"],
@@ -401,7 +400,7 @@ def _result(saved: Any, response: Any, *, version: Any, validation: Any = None) 
 
 
 def validate_response(workspace: Path, saved: Any, response: Any) -> None:
-    """A formatting correction keeps the received reply and all earlier diffs."""
+    """a format fix keeps the received reply and all earlier diffs."""
     if store.child(workspace, saved, "translation-review"):
         return
     old = store.child(workspace, saved, "translation-result")
@@ -415,7 +414,7 @@ def validate_response(workspace: Path, saved: Any, response: Any) -> None:
 
 
 def reopen(workspace: Path, identifier: Any) -> Any:
-    """Recover a saved translation and its review state without applying changes."""
+    """a saved translation and its review state. applies nothing."""
     record = store.get(workspace, identifier)
     if record["kind"] != "translation-request":
         record = store.get(workspace, record["parent_id"], "translation-request")

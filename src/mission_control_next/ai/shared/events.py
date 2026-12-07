@@ -1,4 +1,4 @@
-"""In-process actual provider activity; never a provider or execution trigger."""
+"""live model activity inside this process. never starts a provider or a run."""
 
 from typing import Any
 from functools import wraps
@@ -12,7 +12,7 @@ _lock = Lock()
 
 
 def model_request(function: Any) -> Any:
-    """Track a running model request so progress is visible during long operations."""
+    """track a running model request so long jobs show progress."""
 
     @wraps(function)
     def wrapped(self: Any, context: Any, **kwargs: Any) -> Any:
@@ -55,7 +55,7 @@ def model_request(function: Any) -> Any:
 
 
 def active(workspace: Any, project: Any = None) -> Any:
-    """Read the active model operation visible to this workspace and comparison scope."""
+    """the running model job this workspace and comparison scope can see."""
     name = str(Path(workspace).resolve())
     from mission_control_next.storage import workflow_scope
 
@@ -74,10 +74,10 @@ def active(workspace: Any, project: Any = None) -> Any:
 
 
 def bind_request(request_id: Any, provider: Any, session_id: Any) -> Any:
-    """Associate a saved request with its live progress entry."""
+    """tie a saved request to its live progress entry."""
 
     with _lock:
-        # Each invocation owns its current thread/context, never the peer event.
+        # each call owns its own thread and context, never the other side's event.
         import threading
 
         for value in _active.values():
@@ -86,7 +86,7 @@ def bind_request(request_id: Any, provider: Any, session_id: Any) -> Any:
 
 
 def progress(request_id: Any, state: Any) -> Any:
-    """Publish the latest progress for a running model request."""
+    """publish the latest progress of a running request."""
     with _lock:
         for value in _active.values():
             if value.get("request_id") == request_id:

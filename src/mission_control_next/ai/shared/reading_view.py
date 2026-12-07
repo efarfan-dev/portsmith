@@ -1,4 +1,4 @@
-"""Optional source-bound English annotations; no source transformation or execution."""
+"""optional English notes tied to the source. nothing changed, nothing run."""
 
 from typing import Any
 from pathlib import Path
@@ -20,7 +20,7 @@ INSTRUCTIONS = """Provide an optional English reading aid for the supplied immut
 
 
 def schema() -> Any:
-    """Define the overview and source annotations the model must return."""
+    """the overview and notes the model must return."""
     return {
         "type": "object",
         "properties": {
@@ -50,7 +50,7 @@ def schema() -> Any:
 def prepare(
     workspace: Path, project: str, *, revision: Any = None, paths: Any = None, memory_snapshot: Any = None
 ) -> Any:
-    """Show the eligible source material before the owner approves an English reading view."""
+    """show the source that may be shared before the owner approves an English reading."""
     view, files, _ = project_store._load(workspace, project, revision)
     eligible = [
         n
@@ -135,7 +135,7 @@ def request(
     paths: Any = None,
     provider: Any = None,
 ) -> Any:
-    """Record the owner's approval and request an optional annotated reading view."""
+    """save the owner's approval, ask for the optional annotated reading."""
     view = project_store.open_project(workspace, project, revision)
     history = store.records(workspace, view["revision"]["id"])
     approved = next(
@@ -209,7 +209,7 @@ def request(
 
 
 def reopen(workspace: Path, identifier: Any) -> Any:
-    """Recover the archived reading-view request, result, or failure."""
+    """the saved reading request, result or failure."""
     record = store.get(workspace, identifier)
     if record["kind"] != "annotation-request":
         record = store.get(workspace, record["parent_id"], "annotation-request")
