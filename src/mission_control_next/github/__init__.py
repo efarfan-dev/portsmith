@@ -1,1 +1,1 @@
-"""Connect repositories, prepare workers, dispatch native runs, and retrieve build evidence."""
+"""repos, workers, runs on GitHub, and getting the build evidence back."""

@@ -1,4 +1,4 @@
-"""Read authenticated CI artifacts as bounded data before writing any member."""
+"""read signed-in CI artifacts as bounded data before writing any file."""
 
 from typing import Any
 import io
@@ -10,10 +10,10 @@ Refused = ValueError
 
 
 class EmptyArchive(ValueError):
-    """A ZIP with nothing in it. GitHub sends one as the log of a run that never started."""
+    """an empty zip. GitHub sends one as the log of a run that never started."""
 
 
-# At least what the build helper may keep (wire.LIMITS: artifact_bytes and artifact_files).
+# at least what the build helper may keep (wire.LIMITS: artifact_bytes, artifact_files).
 ZIP_BYTES = 64 * 1048576
 EXPANDED_BYTES = 128 * 1048576
 MEMBER_BYTES = 64 * 1048576
@@ -72,7 +72,7 @@ def read_archive(raw: bytes) -> Any:
         OSError,
         ValueError,
     ):
-        # Do not include a remote filename or archive content in a public error.
+        # no remote file name or zip content in a public error.
         raise Refused("Invalid or unsafe GitHub artifact archive.") from None
     folded = {name.casefold() for name in files}
     if not files:
