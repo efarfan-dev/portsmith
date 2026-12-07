@@ -89,6 +89,60 @@ span-lite and 1 in robin-hood-hashing. All 21 in double-conversion say a plain `
 Two of magic_enum's are the library's own `#error` lines in files written to fail. We have not read the 29
 one by one. On 6 December, of 23 reports of this check that we did read closely, one may have been real.
 
+## 7 December: only names that can reach an `#if`
+
+Branch `claude/names-an-if-can-reach`, from `main` on 7 December 2026.
+
+The rule above counted every name in the project's code as something `##` could join. That is more than
+can happen. **A file probe only works inside an `#if` or an `#elif`.** We asked this computer's Clang
+(Apple Clang 21) with a text of our own: a probe pasted together inside an `#if` works, and the same one
+in ordinary code is an error, "must be used within a preprocessing directive", and Clang does not look.
+
+What an `#if` works out is made of the words on its own line and of the macros it names, and a macro is
+made of the words on its `#define` line. So the names that can be pasted into a probe are the names on
+`#if`, `#elif` and `#define` lines. The name of a variable in a test never takes part.
+
+Three details:
+
+- **A macro's own parameters are not its words.** In `#define FROZEN_THROW_OR_ABORT(_) std::abort()` the
+  `_` stands for what the macro is handed. Only when the bracket touches the macro's name; with a space or
+  a comment between, Clang reads `(_)` as the macro's text, and so do we.
+- **A `#` line is read as Clang reads it.** It is one when only comments come before the `#`, and it runs
+  on through a comment that ends on a later line.
+- **Where our reading and Clang's can differ, every word still counts**: a string that runs over a line
+  end, and a comment that opens after a quote, after a bracket and a `<` (where Clang may be reading a
+  file's name), or on a `#` line that is none of the plain ones. An ordinary comment on a `#define` line
+  does not. oniguruma.h has thirty lines like `#define ONIG_SYN_OP2_ESC_V_VTAB (1U<<13) /* \v as VTAB */`.
+
+The pragma rule is as it was: a pragma's words can come from anywhere a macro is handed something, so for
+it every name in the code still counts.
+
+**What it does, text only, all 39:** files refused by the include check 22 to 18; files not read at all
+because of it 194 to 188 of 1,141. optional-lite (6 files) is no longer held back.
+
+That is a small gain, and less than we hoped. frozen, yyjson, Mustache, cxxopts and utf8.h now pass the
+probe rule and are stopped by the pragma rule instead: each has a file with `_Pragma` and a `##`, and a
+`_` somewhere in its code. argparse was stopped by the pragma rule already. For fmt and oniguruma nothing is
+known of their names: fmt's gtest.h has `??(` in a string, which our reader takes for a trigraph (we wrote
+"a line splice" above, which was wrong), and oniguruma has two files that are not UTF-8 and two with `??'`.
+
+**The whole check with this computer's Clang, Linux x64 to ARM Linux, all 39:** files read to the end 408
+before and after; read in part 369 to 375; reports 255 to 256; time for all 39, 573 s to 602 s. The one
+new report is in optional-lite's test framework and says a plain `char` is read as a number. We have not
+judged it.
+
+Saved checks, recorded with `main` and with this branch on copies of the same two workspaces: 573 of 573
+and 493 of 493 entries are the same.
+
+**Two self-tests said the opposite and were rewritten.** They held that `int __has_; int include;` in
+another file refuses a header with a `##`. That was the rule's first meaning, and it is the meaning this
+change takes back. They now hold that names in ordinary code refuse nothing, and that the same two names
+on `#define` lines do.
+
+34 faults planted in the new code, one at a time, and all 34 now make a self-test fail. On the way, one
+slipped until we added a self-test (a quote inside one comment made the next comment on the line count),
+and two showed words in the rule that did nothing, which we took out.
+
 ## We tried to break it
 
 35 faults planted in the new code, one at a time.
@@ -107,7 +161,7 @@ The older self-tests of this check pass unchanged, with the list switched on and
 PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p "test_pasted_names.py"
 ```
 
-27 self-tests, text only. They load on Python 3.9 and pass there too.
+37 self-tests since 7 December, text only. They load on Python 3.9 and pass there too.
 
 ## What is proven and what is not
 
@@ -121,7 +175,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p
 - **Not counted: names that come from the computer's own headers.** A header of the computer could hold a
   name we do not see. The list of folders is what guards that, which is why the new test is used only with
   it.
-- **Not done:** the libraries that write `_` or `__` as a name. A more exact test would have to follow
-  which names can reach a `##`, and we have not tried.
+- **Not done:** the same narrowing for the pragma rule, which now stops six of the libraries. It would
+  have to tell where a macro is handed something from where a function is called.
 - **Not done:** the real limit that is left. Most C++ files are read in part, for want of the target's
   headers.

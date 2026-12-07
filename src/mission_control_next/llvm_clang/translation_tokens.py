@@ -241,6 +241,96 @@ def _code_names(read: list) -> set:
     return names
 
 
+# A file probe only works inside an `#if` or an `#elif`: anywhere else Clang calls it an error and does not
+# look. What such a line works out is made of the words on the line itself and of the macros it names, and
+# a macro is made of the words on its `#define` line. Code outside those lines never takes part, however
+# the macros are written. So the names that could be pasted into a probe are the names on those three
+# kinds of line, and not the name of every variable in every test.
+#
+# catch.hpp, lest and a dozen test files write `_` by itself as a name in ordinary code. Counted as a piece,
+# it kept nine of 39 libraries refused: `_`, `_`, `has`, `_`, `include` spells a probe.
+_TAKES_PART = ("if", "elif", "define")
+# `#` lines on which Clang reads a comment as we do, when no quote or `<` comes before it.
+_PLAIN_DIRECTIVES = frozenset("if elif ifdef ifndef elifdef elifndef else endif define undef".split())
+_LINE = re.compile(r"\r\n|\r|\n")
+
+
+def _parameters(line: list) -> set:
+    """The parameter names of the macro a `#define` line makes: `a` and `b` in `#define CAT(a, b) a##b`.
+
+    In the macro's text such a name stands for what the macro is handed, so the name itself is never one of
+    the words it gives. frozen has `#define FROZEN_THROW_OR_ABORT(_) std::abort()`. Only when the `(` touches
+    the macro's name: with a space or a comment between, Clang reads `(_)` as the macro's text.
+    """
+    if len(line) < 3 or line[2]["text"] != "(" or line[2]["start"] != line[1]["end"]:
+        return set()
+    found: set = set()
+    for token in line[3:]:
+        if token["text"] == ")":
+            return found
+        if token["kind"] == "identifier":
+            found.add(token["text"])
+    return set()  # no closing bracket: not a list of parameters we can read
+
+
+def _condition_names(read: list) -> set:
+    """The names in a file that can take part in what an `#if` works out: those on its `#if`, `#elif` and
+    `#define` lines.
+
+    A line is a `#` line when only comments come before the `#` on it, and it runs on through a comment
+    that ends on a later line, as it does for Clang.
+
+    Where our reading and Clang's can differ, every word is counted, because such a place could hide one
+    of those lines from us: a literal that runs over a line end, and a comment that opens where Clang may
+    see no comment. Those places are the ones we wrote down on 4 December: after a quote on the same line
+    (`0'0'/*'`), after a `<` that may open a file's name (`__has_include(<a/*b>)`), and on a `#` line that
+    is none of the plain ones (`#error x /*`).
+    """
+    names: set = set()
+    ends = [token["line"] + len(_LINE.findall(token["text"])) for token in read]  # the line each token ends on
+    place = 0
+    while place < len(read):
+        token = read[place]
+        before = place
+        while before > 0 and ends[before - 1] == token["line"] and read[before - 1]["kind"] == "comment":
+            before -= 1
+        first_on_line = before == 0 or ends[before - 1] < token["line"]
+        if token["text"] == "#" and first_on_line:
+            last = place
+            while last + 1 < len(read) and read[last + 1]["line"] <= ends[last]:
+                last += 1
+            line = read[place + 1 : last + 1]
+            if line and line[0]["text"] in _TAKES_PART:
+                handed = _parameters(line) if line[0]["text"] == "define" else set()
+                names.update(o["text"] for o in line[1:] if o["kind"] == "identifier" and o["text"] not in handed)
+            place = last + 1
+        else:
+            place += 1
+    start = 0
+    while start < len(read):
+        end = start
+        while end < len(read) and read[end]["line"] == read[start]["line"]:
+            end += 1
+        row = read[start:end]  # the tokens that begin on one line
+        start = end
+        code = [token for token in row if token["kind"] != "comment"]  # a comment before the `#` is a space
+        doubtful = bool(code) and code[0]["text"] == "#" and (len(code) < 2 or code[1]["text"] not in _PLAIN_DIRECTIVES)
+        earlier = ""  # the last thing on the line that is not a comment
+        for token in row:
+            if token["kind"] == "literal" and _LINE_END.search(token["text"]):
+                names.update(_RUN.findall(token["text"]))
+            elif token["kind"] == "comment" and token["text"].startswith("/*") and doubtful:
+                names.update(_RUN.findall(token["text"]))
+            if token["kind"] != "comment":
+                # A `<` opens a file's name only where Clang looks for one: after the bracket of a probe, and
+                # after `#include` and its like, which are not plain `#` lines anyway. `1 << 2` is not that.
+                names_a_file = token["text"] == "<" and earlier == "("
+                if names_a_file or re.search(r"['\"]", token["text"]):
+                    doubtful = True  # for every comment after this on the line
+                earlier = token["text"]
+    return names
+
+
 def _spells(word: str, names: set, alone: bool) -> bool:
     """Whether `word` is some of `names` put end to end: two or more of them, or one when `alone`."""
     made = [True] + [False] * len(word)  # made[i]: the first i letters are names put end to end
@@ -273,6 +363,7 @@ def project_macros(files: dict) -> Optional[dict]:
     """
     found = ProjectText()
     names: set = set()
+    in_conditions: set = set()
     for raw in files.values():
         read: list = []
         try:
@@ -280,13 +371,14 @@ def project_macros(files: dict) -> Optional[dict]:
         except (ValueError, UnicodeError):
             return None
         names |= _code_names(read)
+        in_conditions |= _condition_names(read)
         if "\0" in visible:
             return None  # Clang reads a NUL as a space, so a "#define" after one is a line we would not see
         for line in _LINE_BREAK.split(visible):
             define = _DEFINE.match(line)
             if define:
                 found.setdefault(define[1], []).append(define[2] + define[3].strip())
-    found.probe_pieces = could_paste(names, _PROBES)
+    found.probe_pieces = could_paste(in_conditions, _PROBES)
     found.pragma_pieces = could_paste(names, _PRAGMA_WORDS)
     return found
 
