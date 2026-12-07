@@ -4,6 +4,7 @@ from typing import Any, Iterator
 from copy import deepcopy
 import re
 
+from mission_control_next.baseline_creation import cmake_reading
 from mission_control_next.github import wire
 
 MINIMUM = 5
@@ -55,8 +56,9 @@ def own_tests_only(plan: dict) -> bool:
         # through another tool (xml.c runs two of its four under valgrind) is still the project's own test.
         return True
     for entry in declared.values():
-        args = entry["arguments"]
-        command = args[args.index("COMMAND") + 1 :] if "COMMAND" in args else args[1:]
+        # As the plan reads it: without CMake's emulator word in front (jsoncpp), or its made-up input
+        # checks would be added to a test program again.
+        command = cmake_reading.command_of(entry["arguments"])
         if not command or command[0] not in (target, "$<TARGET_FILE:" + target + ">"):
             return False
     return True
@@ -122,7 +124,7 @@ def candidates(plan: dict, files: dict) -> Iterator[Any]:
         args = entry["arguments"]
         if "COMMAND" not in args:
             continue
-        command = args[args.index("COMMAND") + 1 :]
+        command = cmake_reading.command_of(args)
         if command and target and command[0] in (target, "$<TARGET_FILE:" + target + ">"):
             if all(re.fullmatch(r"[-+.a-zA-Z0-9_]{1,64}", a) for a in command[1:]):
                 seeds.append(command[1:])

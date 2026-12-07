@@ -13,12 +13,16 @@ On 6 December 2026 jsoncpp was one of ten libraries Portsmith had never seen, an
 Everything here is read as text only. Nothing is built.
 """
 
+import tempfile
 import unittest
+from pathlib import Path
 
 from test_make_and_packaging import KIT
 from test_quoted_and_probed import plan, read
+from test_switches_and_packages import packed
 
-from mission_control_next.baseline_creation import cmake_reading, real_projects
+from mission_control_next import application as app
+from mission_control_next.baseline_creation import cmake_reading, guided_checks, real_projects
 
 EMULATOR = "${CMAKE_CROSSCOMPILING_EMULATOR}"
 
@@ -90,6 +94,59 @@ class TheWholePlan(unittest.TestCase):
         self.assertTrue(any("multiple or no literal targets" in m for m in proposal["missing_configuration"]))
 
 
+def started(files, target="linux-arm64"):
+    """The plan of a check started from these files, as the page shows it. Nothing is built or run."""
+    with tempfile.TemporaryDirectory() as folder:
+        workspace = Path(folder)
+        app.initialize(workspace)
+        view = app.import_submission("kit.zip", packed(files), "kit", workspace, draft=True)
+        return app.start_journey(view["project"]["id"], "linux-x64", target, "", "codex", None, None, workspace)["plan"]
+
+
+def declared(*command, target="kit-test"):
+    """As little of a plan as the list of checks reads: one declared test and the program that is built."""
+    test = {"system": "ctest", "path": "CMakeLists.txt", "line": 3, "arguments": ["NAME", "unit", "COMMAND", *command]}
+    return {
+        "inspection": {"tests": {"declarations": [test]}},
+        "configuration": {"build": {"target": target}},
+        "test_program": target,
+        "checks": [],
+    }
+
+
+class TheChecks(unittest.TestCase):
+    """Found on 6 December 2026 by planning jsoncpp through the running app: the plan was ready, and beside
+    its one test the list of checks held four with made-up input. The list read the command by itself."""
+
+    def test_the_one_test_and_nothing_made_up(self):
+        for target in ("linux-arm64", "windows-x64"):
+            with self.subTest(target=target):
+                value = started(like_jsoncpp(), target)
+                self.assertEqual([case["name"] for case in value["baseline_cases"]], ["unit"])
+                self.assertEqual([case["id"] for case in value["baseline_cases"]], ["ctest:unit"])
+                self.assertTrue(value["own_tests_only"])
+
+    def test_a_test_program_behind_the_emulator_word_is_the_projects_own(self):
+        self.assertTrue(guided_checks.own_tests_only(declared(EMULATOR, "$<TARGET_FILE:kit-test>")))
+        self.assertTrue(guided_checks.own_tests_only(declared(EMULATOR, "kit-test", "--all")))
+        self.assertTrue(guided_checks.own_tests_only(declared("kit-test")), "as it was")
+
+    def test_only_that_word(self):
+        # Another wrapper may be a real program: then the test does not run the test program directly.
+        self.assertFalse(guided_checks.own_tests_only(declared("${SOME_WRAPPER}", "kit-test")))
+        self.assertFalse(guided_checks.own_tests_only(declared("sh", EMULATOR, "kit-test")))
+        self.assertFalse(guided_checks.own_tests_only(declared(EMULATOR, "other-program")))
+        self.assertFalse(guided_checks.own_tests_only(declared(EMULATOR)))
+
+    def test_made_up_arguments_start_from_the_command_after_the_word(self):
+        # For a program that is the project's product: a declared `kit 3` suggests `kit 4`, not the word.
+        product = dict(declared(EMULATOR, "kit", "3", target="kit"), test_program=None)
+        first = next(guided_checks.candidates(product, {}))
+        self.assertEqual(first[0], ["4"])
+        plain = dict(declared("kit", "3", target="kit"), test_program=None)
+        self.assertEqual(next(guided_checks.candidates(plain, {}))[0], ["4"], "as it was")
+
+
 class TheEmulatorWord(unittest.TestCase):
     def program(self, *command):
         return cmake_reading.test_program(["NAME", "unit", "COMMAND", *command])
@@ -102,6 +159,16 @@ class TheEmulatorWord(unittest.TestCase):
 
     def test_alone_it_runs_nothing(self):
         self.assertIsNone(self.program(EMULATOR))
+
+    def test_the_command_is_read_in_one_place(self):
+        self.assertEqual(
+            cmake_reading.command_of(["NAME", "u", "COMMAND", EMULATOR, "kit-test", "-v"]), ["kit-test", "-v"]
+        )
+        self.assertEqual(cmake_reading.command_of(["u", EMULATOR, "kit-test"]), ["kit-test"])
+        self.assertEqual(cmake_reading.command_of(["u", "kit-test", "-v"]), ["kit-test", "-v"], "the short form")
+        self.assertEqual(cmake_reading.test_program(["u", "kit-test", "-v"]), "kit-test")
+        self.assertEqual(cmake_reading.command_of(["NAME", "u", "COMMAND", "sh", EMULATOR]), ["sh", EMULATOR])
+        self.assertEqual(cmake_reading.command_of(["NAME", "u", "COMMAND"]), [])
 
     def test_only_that_word_and_only_in_front(self):
         self.assertEqual(self.program("${SOME_WRAPPER}", "kit-test"), "${SOME_WRAPPER}")

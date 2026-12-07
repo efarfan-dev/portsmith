@@ -622,6 +622,20 @@ def test_name(arguments: list[str]) -> Optional[str]:
 NO_EMULATOR = "${CMAKE_CROSSCOMPILING_EMULATOR}"
 
 
+def command_of(arguments: list[str]) -> list[str]:
+    """The command of a declared test, as CMake runs it on our build machines.
+
+    jsoncpp writes `COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:jsoncpp_test>`. The name is
+    CMake's own, for a build made on one kind of machine to run on another through an emulator. Our builds
+    are made on the machine they run on and set no such thing, so CMake drops the word. Everything that
+    asks what a test runs asks here, so the plan and the list of checks read it the same way.
+    """
+    command = arguments[arguments.index("COMMAND") + 1 :] if "COMMAND" in arguments else arguments[1:]
+    while command and command[0] == NO_EMULATOR:
+        command = command[1:]
+    return command
+
+
 def test_program(
     arguments: list[str], executables: Optional[dict[str, Any]] = None, binary: Optional[str] = None
 ) -> Optional[str]:
@@ -632,15 +646,7 @@ def test_program(
     written names that program; any other path is left as written. `./parse_number`, as cJSON's unit
     tests write it, is counted from the test's own build folder, where CTest runs it.
     """
-    if "COMMAND" in arguments:
-        command = arguments[arguments.index("COMMAND") + 1 :]
-    else:
-        command = arguments[1:]
-    # jsoncpp writes `COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:jsoncpp_test>`. The name is
-    # CMake's own, for a build made on one kind of machine to run on another through an emulator. Our builds
-    # are made on the machine they run on and set no such thing, so CMake drops the word.
-    while command and command[0] == NO_EMULATOR:
-        command = command[1:]
+    command = command_of(arguments)
     if not command:
         return None
     target = re.fullmatch(r"\$<TARGET_FILE:([A-Za-z0-9_.+-]+)>", command[0])
