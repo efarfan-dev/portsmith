@@ -1348,18 +1348,19 @@ def _helper_to_update(github: Any, preview_plan: Any, root: Any) -> dict[str, An
             V28,
             V29,
             V30,
+            V31,
             bundle,
         )
 
-        # v30 down to v19 run picked tests like the current helper, v18b up to ten, so nobody has to update for
+        # v31 down to v19 run picked tests like the current helper, v18b up to ten, so nobody has to update for
         # those. (v22 keeps less passing output; the result says what wasn't compared. only v25+ can build on
         # Windows with Microsoft's compiler, when asked.)
         if (preview_plan or {}).get("packages_need_v22"):
-            releases: tuple = (None, V30, V29, V28, V27, V26, V25, V24, V23, V22)
+            releases: tuple = (None, V31, V30, V29, V28, V27, V26, V25, V24, V23, V22)
         elif kept_off:
-            releases = (None, V30, V29, V28, V27, V26, V25, V24, V23, V22, V21)
+            releases = (None, V31, V30, V29, V28, V27, V26, V25, V24, V23, V22, V21)
         else:
-            earlier = (V30, V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
+            earlier = (V31, V30, V29, V28, V27, V26, V25, V24, V23, V22, V21, V19)
             releases = (None, *earlier, V18B) if named <= guided_checks.MAXIMUM else (None, *earlier)
         producers = {
             sha256(bundle(github["repository"]["full_name"], release=release)["backend/app/project_ci.py"])
@@ -1374,6 +1375,10 @@ def _helper_to_update(github: Any, preview_plan: Any, root: Any) -> dict[str, An
     }
     if github.get("worker") and machines & set(wire.BUILT_ON) and "linux_32_bit" not in connected_limits(github):
         needs.update(needs_check_worker=True, helper_cannot="build for 32-bit Linux")
+    # C90 code needs v32 or later. same: the person is told to update first.
+    build = ((preview_plan or {}).get("configuration") or {}).get("build") or {}
+    if github.get("worker") and build.get("c_standard") == "c90" and "c_standards" not in connected_limits(github):
+        needs.update(needs_check_worker=True, helper_cannot="build C90 code")
     return needs
 
 

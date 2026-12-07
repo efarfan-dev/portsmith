@@ -114,7 +114,11 @@ LINUX_TOOLS = {
 # 64-bit `long` breaks there. GitHub has no 32-bit machine, but its 64-bit x86 Linux one runs 32-bit
 # programs as is, and its Clang has the 32-bit sanitizer library. the 32-bit C and C++ libraries come
 # from Ubuntu's packages by two commands the plan shows. this many 32-bit platforms.
-LIMITS = dict(_V30, linux_32_bit=1)
+_V31 = dict(_V30, linux_32_bit=1)
+# v32 takes C90 code (CMake's C_STANDARD 90): zip asks for it and v31 refused it before anything ran.
+# for a CMake project the standard is the project's own; it's only checked. this many C standards.
+LIMITS = dict(_V31, c_standards=4)
+C_STANDARDS = ("c90", "c99", "c11", "c17")
 # what the 64-bit Linux machine needs before it can build 32-bit, and how it gets it.
 LINUX_32_BIT = (
     ["sudo", "apt-get", "update"],
@@ -165,7 +169,8 @@ _EARLIER_COMMANDS = (_UP_TO_V11, dict(_UP_TO_V11, job_minutes=20, check_seconds=
 # v28 builds like v29, knows its Mac folder by one name.
 # v29 builds like v30, can't put a tool on a Linux machine.
 # v30 builds like v31, can't build 32-bit Linux.
-EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29, _V30)
+# v31 builds like v32, can't build C90 code.
+EARLIER_LIMITS = (*_EARLIER_COMMANDS, _V18, _V19, _V23, _V24, _V25, _V26, _V28, _V29, _V30, _V31)
 PHASES = {
     "original": "baseline",
     "target-analysis": "analysis",
@@ -173,7 +178,7 @@ PHASES = {
     "target-verify": "verification",
     "target-check": "target tests",
 }
-WORKER_RELEASE = "native-linux-32-bit-v31"
+WORKER_RELEASE = "native-c90-v32"
 # one CMake on every runner, installed by the helper from Kitware's build and checked by fingerprint
 # (worker_template/.github/workflows/). 3.31 is the last series that still configures projects
 # written for CMake < 3.5 (4.0 refuses them), so old projects keep their own policy settings.
@@ -758,7 +763,7 @@ def configuration(files, value, *, earlier=False):
     )
     path(b["executable"])
     require(
-        b["c_standard"] in ("c99", "c11", "c17") and b["cxx_standard"] in ("c++11", "c++14", "c++17", "c++20"),
+        b["c_standard"] in C_STANDARDS and b["cxx_standard"] in ("c++11", "c++14", "c++17", "c++20"),
         "Unsupported language standard.",
     )
     require(
@@ -1783,6 +1788,11 @@ def validate(value, *, historical=True):
     require(
         platform_id(p["platform"]) not in BUILT_ON or "linux_32_bit" in r["limits"],
         "This request is for 32-bit Linux, which its build helper cannot build.",
+    )
+    # nor may a request for a helper before v32 be for C90 code.
+    require(
+        r["config"]["build"]["c_standard"] != "c90" or "c_standards" in r["limits"],
+        "This request is for C90 code, which its build helper cannot build.",
     )
     baseline = p.get("baseline_reference")
     if value["phase"] not in ("original", "target-check"):

@@ -77,7 +77,11 @@ LINUX_TOOLS = {'valgrind': [['sudo','apt-get','update'],['sudo','apt-get','insta
 # v31 can build and test for 32-bit x86 Linux, on GitHub's 64-bit x86 Linux machine. Ubuntu's Clang there has
 # the 32-bit sanitizer library; the 32-bit C and C++ libraries are installed from Ubuntu's own packages, by
 # two commands the plan shows. This many 32-bit platforms.
-LIMITS = dict(_V30, linux_32_bit=1)
+_V31 = dict(_V30, linux_32_bit=1)
+# v32 takes C90 code (CMake's C_STANDARD 90): zip asks for it and v31 refused it before anything ran.
+# for a CMake project the standard is the project's own; it's only checked here. this many C standards.
+LIMITS = dict(_V31, c_standards=4)
+C_STANDARDS = ('c90','c99','c11','c17')
 LINUX_32_BIT = (['sudo','apt-get','update'],['sudo','apt-get','install','-y','--no-install-recommends','gcc-multilib','g++-multilib'])
 SOURCE_FILES = LIMITS['source_files']
 SOURCE_FILE_BYTES = LIMITS['source_file_bytes']
@@ -90,7 +94,7 @@ REFERENCE_BYTES = 24*1048576
 REQUEST_BYTES = 32*1048576
 PHASES = {'original': 'baseline', 'target-analysis': 'analysis',
           'target-build': 'build', 'target-verify': 'verification', 'target-check': 'target tests'}
-WORKER_RELEASE = 'native-linux-32-bit-v31'
+WORKER_RELEASE = 'native-c90-v32'
 # One CMake on every runner, installed by this helper's workflow from Kitware's published build and
 # checked by its fingerprint. 3.31 still configures projects written for CMake older than 3.5.
 CMAKE_VERSION = '3.31.10'
@@ -522,7 +526,7 @@ def configuration(files, value, *, earlier=False):
     require('options' not in b or (b['system']=='cmake' and isinstance(b['options'],list) and 0<len(b['options'])<=16 and len(set(b['options']))==len(b['options']) and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,63}=(?:ON|OFF)',v) and not v.startswith(('CMAKE_','VCPKG_','CONAN_')) for v in b['options'])), "Build switches must be the project's own ON/OFF options of its root CMake project.")
     require(b['system'] in ('direct','cmake') and re.fullmatch(r'[A-Za-z_][A-Za-z0-9_.-]{0,79}', b['target']), 'Select direct C/C++ compilation or the existing root CMake target.')
     path(b['executable'])
-    require(b['c_standard'] in ('c99','c11','c17') and b['cxx_standard'] in ('c++11','c++14','c++17','c++20'), 'Unsupported language standard.')
+    require(b['c_standard'] in C_STANDARDS and b['cxx_standard'] in ('c++11','c++14','c++17','c++20'), 'Unsupported language standard.')
     require(isinstance(b['sources'],list) and 0<len(b['sources'])<=SOURCE_UNITS and len(set(b['sources']))==len(b['sources']) and all(n in files and PurePosixPath(n).suffix.lower() in SOURCE for n in b['sources']) and len(json.dumps(b['sources'],separators=(',',':')))<=SOURCE_UNITS_TEXT, 'Select existing C/C++ translation units without duplicates.')
     include_limit = 16 if earlier else LIMITS['include_dirs']
     require(isinstance(b['include_dirs'],list) and len(b['include_dirs'])<=include_limit, 'Too many include directories.')
@@ -847,7 +851,10 @@ def validate(value,*,historical=True):
     # v18 and v18b had smaller limits and the same commands, so only their limits differ here. v19 to v22 let
     # CTest keep 1,024 bytes of what a passing test prints: only their limits and that one argument differ.
     # v23 ran each check of the original once: only its limits and the second runs differ.
-    before=r.get('limits') in (_V18,_V19,_V23)
+    # v24 to v31 build and test as this one does. a baseline one of them made is checked again when a later
+    # target runs here: up to v31 only v18, v19 and v23 were known, so cargs' rebuild on 7 Dec 2026 stopped on
+    # its baseline from v26. the app has always known them all (wire.EARLIER_LIMITS).
+    before=r.get('limits') in (_V18,_V19,_V23,_V24,_V25,_V26,_V28,_V29,_V30,_V31)
     require(historical or not (earlier or before),'This request was reviewed for an earlier build helper; review it again.')
     expected=describe(files,p['checks'],p['platform'],p['nonce'],r['config'],earlier=earlier)
     if earlier:expected=dict(expected,limits=_UP_TO_V17)
@@ -859,6 +866,7 @@ def validate(value,*,historical=True):
     require('library_path' not in r['config']['build'] or 'windows_library_folders' in r['limits'],"This request asks for the build's library folders on a check's path, which its build helper cannot do.")
     require('tools' not in r['config']['build'] or 'linux_tools' in r['limits'],'This request asks for a tool on the build machine, which its build helper cannot install.')
     require(platform_id(p['platform']) not in BUILT_ON or 'linux_32_bit' in r['limits'],'This request is for 32-bit Linux, which its build helper cannot build.')
+    require(r['config']['build']['c_standard']!='c90' or 'c_standards' in r['limits'],'This request is for C90 code, which its build helper cannot build.')
     baseline=p.get('baseline_reference')
     if value['phase'] not in ('original','target-check'):
         require(isinstance(baseline,dict) and set(baseline)=={'record','run_id','artifact','artifact_sha256','report_sha256','source_sha256','profile'} and re.fullmatch('[1-9][0-9]*',baseline['run_id']) and re.fullmatch('[a-f0-9]{32}',baseline['record']) and all(re.fullmatch('[a-f0-9]{64}',baseline[k]) for k in ('artifact_sha256','report_sha256','source_sha256')) and baseline['profile'] in (PROFILE,'dojo-arithmetic-ci-v1'),'Target operation requires the exact authenticated original artifact reference.')

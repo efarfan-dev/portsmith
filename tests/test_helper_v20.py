@@ -26,8 +26,8 @@ from mission_control_next.workflow.guided import journey, journey_execution
 
 V19 = "native-larger-projects-v19"
 # the rules first written for a v20 that was never installed shipped in v21, with more of its own, and
-# every helper since has them too. this is the newest helper's name (v23).
-V20 = "native-linux-32-bit-v31"
+# every helper since has them too. this is the newest helper's name.
+V20 = "native-c90-v32"
 GUARDED = b'option(DOCS "Documents" OFF)\nif(DOCS)\nfind_package(Doxygen REQUIRED)\nendif()\n'
 TWENTY_FIVE = ["t%02d" % i for i in range(1, 26)]
 # each file as installed, with the repo's name taken out of the first one.
@@ -106,6 +106,7 @@ class TheInstalledV19(unittest.TestCase):
                 "mac_folder_names",
                 "linux_tools",
                 "linux_32_bit",
+                "c_standards",
             },
         )
         self.assertEqual(wire.validate(self.request), self.files)
