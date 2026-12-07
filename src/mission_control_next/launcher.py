@@ -1,4 +1,4 @@
-"""Keep the installed desktop launcher's module name available."""
+"""keeps the old desktop launcher module name working."""
 
 from mission_control_next.startup.launcher import (
     default_home as default_home,

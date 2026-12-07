@@ -1,4 +1,4 @@
-"""Intake, reviewed GitHub baselines and unchanged-source compiler analysis."""
+"""Portsmith on the command line: upload, plan, build on GitHub, analyze."""
 
 import mission_control_next.ai.codex.connection as codex_connection
 import mission_control_next.github.account as github_account
@@ -19,7 +19,7 @@ from mission_control_next.storage.project_store import IntegrityError
 
 
 def _project_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Setting up, looking at projects, and starting the server."""
+    """setup, projects, and the server."""
     for name in ("init", "status", "policy", "projects", "reviews"):
         commands.add_parser(name)
     server = commands.add_parser(
@@ -56,7 +56,7 @@ def _project_commands(commands: "argparse._SubParsersAction[argparse.ArgumentPar
 
 
 def _baseline_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Planning the original baseline, and what a model would be shown."""
+    """planning the original baseline, and what a model would see."""
     for name in ("plan", "prepare-test-advice", "suggest-tests"):
         command = commands.add_parser(name)
         command.add_argument("project")
@@ -95,7 +95,7 @@ def _baseline_commands(commands: "argparse._SubParsersAction[argparse.ArgumentPa
 
 
 def _build_and_run_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Planning, approving and running builds and tests on GitHub."""
+    """planning, approving and running builds and tests on GitHub."""
     analysis = commands.add_parser("plan-analysis")
     analysis.add_argument("project")
     analysis.add_argument("--revision")
@@ -158,7 +158,7 @@ def _build_and_run_commands(commands: "argparse._SubParsersAction[argparse.Argum
 
 
 def _repair_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Asking for a repair, and reviewing and accepting it."""
+    """asking for a repair, reviewing it, accepting it."""
     for name in ("prepare-repair", "request-repair"):
         repair = commands.add_parser(
             name, help="Prepare/request an evidence-bound Codex repair assessment; no source application or execution."
@@ -214,7 +214,7 @@ def _repair_commands(commands: "argparse._SubParsersAction[argparse.ArgumentPars
 
 
 def _export_and_evidence_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Downloads, reports, saved translations, reading notes, caches and evidence."""
+    """downloads, reports, saved translations, reading notes, caches and evidence."""
     export = commands.add_parser(
         "prepare-export",
         help="Save a validated exact source ZIP; verification is claimed only with its successful plan.",
@@ -282,7 +282,7 @@ def _export_and_evidence_commands(commands: "argparse._SubParsersAction[argparse
 
 
 def _connection_commands(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Sign-ins, the GitHub repository and its worker."""
+    """sign-ins, the GitHub repo and its worker."""
     for name in (
         "connections-status",
         "codex-status",
@@ -331,7 +331,7 @@ def _connection_commands(commands: "argparse._SubParsersAction[argparse.Argument
 
 
 def _parser() -> argparse.ArgumentParser:
-    """Every command Portsmith accepts on the command line, and the options of each."""
+    """every command and its options."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--workspace",
@@ -777,7 +777,7 @@ def _read_file(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-# Every command and the function that carries it out. "serve" is started by main itself.
+# command -> function that runs it. "serve" is started by main itself.
 COMMANDS: dict[str, Callable[[argparse.Namespace], object]] = {
     "system-info": _system_info,
     "configure": _configure,
@@ -855,12 +855,12 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], object]] = {
 
 
 def _run(args: argparse.Namespace) -> object:
-    """Carry out one command and return its result. Each command hands over to an application service."""
+    """run one command, return its result. each one hands off to an app service."""
     return COMMANDS[args.command](args)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    """Run the requested Portsmith operation and give the shell its result status."""
+    """run the command, give the shell its exit status."""
     parser = _parser()
     args = parser.parse_args(argv)
     try:

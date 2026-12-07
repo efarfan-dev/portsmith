@@ -1,1 +1,1 @@
-"""Start Portsmith from installed commands, a checkout, or a container."""
+"""start Portsmith from installed commands, a checkout, or a container."""
