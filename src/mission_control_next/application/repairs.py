@@ -1,4 +1,4 @@
-"""Reviews and promotes model-proposed changes."""
+"""review and accept model-proposed changes."""
 
 from typing import Optional
 from pathlib import Path
@@ -13,7 +13,7 @@ def prepare_repair(
     editable_paths: Optional[list[str]] = None,
     workspace: Path = WORKSPACE,
 ) -> Json:
-    """Assemble the reviewable source and analysis context for a repair request."""
+    """gather source and analysis for a repair request, for review."""
     from mission_control_next.workflow.repairs.repair import prepare
 
     return prepare(
@@ -38,7 +38,7 @@ def request_repair(
     *,
     answers: Json = None,
 ) -> Json:
-    """Send the approved repair context to the selected model and retain the response."""
+    """send the approved repair context to the model, save the answer."""
     from mission_control_next.workflow.repairs.repair import request
 
     return request(
@@ -55,14 +55,14 @@ def request_repair(
 
 
 def open_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Reopen a saved repair request with its response, proposal, and review evidence."""
+    """reopen a repair request with its answer, proposal and review."""
     from mission_control_next.workflow.repairs.repair import reopen
 
     return reopen(workspace, identifier)
 
 
 def validate_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Check that the retained response still satisfies the original repair contract."""
+    """does the saved answer still meet the repair request?"""
     from mission_control_next.workflow.repairs.repair import validate_saved_response
 
     return validate_saved_response(workspace, identifier)
@@ -71,7 +71,7 @@ def validate_repair(identifier: str, workspace: Path = WORKSPACE) -> Json:
 def review_repair(
     identifier: str, approved_hash: str, decision: str, actor: str, feedback: str = "", workspace: Path = WORKSPACE
 ) -> Json:
-    """Record whether the person accepted, rejected, or requested changes to the exact proposal."""
+    """save accept, reject or "change it" on the exact proposal."""
     from mission_control_next.workflow.repairs.repair import review
 
     return review(workspace, identifier, approved_hash, decision, actor=actor, feedback=feedback)
@@ -80,14 +80,14 @@ def review_repair(
 def request_repair_revision(
     identifier: str, approved_source_hash: str, actor: str, workspace: Path = WORKSPACE
 ) -> Json:
-    """Request a revised proposal within the approved source and feedback."""
+    """ask for a new proposal within the approved source and feedback."""
     from mission_control_next.workflow.repairs.repair import revise
 
     return revise(workspace, identifier, approved_source_hash, actor=actor)
 
 
 def repair_diff(identifier: str, workspace: Path = WORKSPACE) -> Json:
-    """Deliver the saved patch for a proposal that contains source changes."""
+    """the saved patch of a proposal that changes source."""
     saved = open_repair(identifier, workspace)
     if not saved["proposal"] or saved["proposal"]["document"]["response"]["decision"] != "patch":
         raise ValueError("No source patch exists; inspect the saved questions/no-change assessment or failure first.")
@@ -95,7 +95,7 @@ def repair_diff(identifier: str, workspace: Path = WORKSPACE) -> Json:
 
 
 def promote_repair(identifier: str, approved_hash: str, workspace: Path = WORKSPACE) -> Json:
-    """Retain an accepted patch as a child revision of the reviewed source."""
+    """keep an accepted patch as a child revision of the reviewed source."""
     from mission_control_next.workflow.repairs.revisions import promote
 
     return promote(workspace, identifier, approved_hash)
