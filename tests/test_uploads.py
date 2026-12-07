@@ -163,6 +163,188 @@ class SourceInAnOlderEncoding(unittest.TestCase):
         self.assertEqual(encodings.recognise([rare]), (None, []))
 
 
+def link(name, points_at, kind=stat.S_IFLNK):
+    """A ZIP entry that is a link (or, with `kind`, another thing that is not a real file), and what it holds."""
+    entry = zipfile.ZipInfo(name)
+    entry.external_attr = (kind | 0o777) << 16
+    return entry, points_at
+
+
+class LinksInAZip(unittest.TestCase):
+    """GitHub's own ZIP of json-c holds 24 links: `tests/test4.test` and 23 more point at `test_basic.test`
+    beside them. Until 6 December 2026 a ZIP with any link was refused whole, and json-c and libexpat, two of
+    ten libraries we had never seen, never reached a plan.
+
+    A link that points at a file inside the project is kept as a copy of that file. One that points at a
+    folder or at nothing is left out and named. One that points outside the project is refused, as a file
+    named that way is. A link is only ever looked up among the ZIP's own files."""
+
+    def accepted(self, *entries):
+        raw = project_zip(*entries)
+        upload = validate_upload("project.zip", raw)
+        self.assertEqual(upload.original, raw, "the upload is kept as it arrived")
+        return upload
+
+    def test_a_link_to_a_file_beside_it_is_kept_as_a_copy(self):
+        upload = self.accepted(("project/tests/basic.test", b"run\n"), link("project/tests/four.test", "basic.test"))
+        self.assertEqual(upload.files["project/tests/four.test"], b"run\n")
+        self.assertEqual(dict(upload.links), {"project/tests/four.test": "project/tests/basic.test"})
+        self.assertEqual(dict(upload.links_left_out), {})
+
+    def test_as_json_c_many_links_to_one_file(self):
+        names = ["project/tests/t%02d.test" % n for n in range(24)]
+        upload = self.accepted(
+            *(link(name, "test_basic.test") for name in names), ("project/tests/test_basic.test", b"#!/bin/sh\n")
+        )
+        self.assertEqual(sorted(upload.links), names)
+        self.assertEqual({upload.files[name] for name in names}, {b"#!/bin/sh\n"})
+        self.assertEqual(len(upload.files), 26)
+
+    def test_a_link_may_come_before_what_it_points_at_and_reach_up_and_down_inside_the_project(self):
+        upload = self.accepted(
+            link("project/a/first.h", "../b/real.h"),
+            link("project/top.h", "b/real.h"),
+            link("project/a/deep/again.h", "../../b/./real.h"),
+            ("project/b/real.h", b"#define REAL 1\n"),
+        )
+        for name in ("project/a/first.h", "project/top.h", "project/a/deep/again.h"):
+            self.assertEqual(upload.links[name], "project/b/real.h", name)
+            self.assertEqual(upload.files[name], b"#define REAL 1\n")
+
+    def test_a_link_to_a_link_is_followed_to_the_file(self):
+        upload = self.accepted(
+            link("project/one.h", "two.h"), link("project/two.h", "three.h"), ("project/three.h", b"int x;\n")
+        )
+        self.assertEqual(dict(upload.links), {"project/one.h": "project/three.h", "project/two.h": "project/three.h"})
+
+    def test_links_in_a_circle_and_a_chain_that_is_too_long_are_left_out(self):
+        upload = self.accepted(link("project/a.h", "b.h"), link("project/b.h", "a.h"), link("project/self.h", "self.h"))
+        self.assertEqual(sorted(upload.links_left_out), ["project/a.h", "project/b.h", "project/self.h"])
+        self.assertTrue(all("link" in why for why in upload.links_left_out.values()))
+        self.assertFalse(set(upload.links_left_out) & set(upload.files))
+        chain = [link("project/c%02d.h" % n, "c%02d.h" % (n + 1)) for n in range(12)]
+        upload = self.accepted(*chain, ("project/c12.h", b"int end;\n"))
+        self.assertIn("project/c11.h", upload.links, "near the file it is followed")
+        self.assertIn("project/c00.h", upload.links_left_out, "twelve links away it is not")
+        self.assertNotIn("project/c00.h", upload.files)
+
+    def test_a_link_to_a_folder_or_to_nothing_is_left_out_and_named(self):
+        upload = self.accepted(
+            ("project/include/api.h", b"int api;\n"),
+            link("project/headers", "include"),
+            link("project/gone.h", "missing.h"),
+            link("project/empty.h", ""),
+            link("project/bytes.h", b"\xff\xfe"),
+            link("project/long.h", "a/" * 600 + "x.h"),
+        )
+        self.assertEqual(dict(upload.links), {})
+        self.assertEqual(upload.links_left_out["project/headers"], "a folder")
+        for name in ("project/gone.h", "project/empty.h", "project/bytes.h", "project/long.h"):
+            self.assertEqual(upload.links_left_out[name], "nothing in the project", name)
+            self.assertNotIn(name, upload.files)
+        self.assertEqual(sorted(upload.files), ["project/include/api.h", "project/main.c"])
+
+    def test_a_link_too_long_to_read_whole_is_not_followed_by_its_beginning(self):
+        """A link is read up to its limit. One that is longer points somewhere we did not read: its first part
+        may spell a real file, and it is not that file."""
+        whole = "./" * 511 + "r.h"  # exactly as long as a link may be read
+        self.assertEqual(len(whole), 1025)
+        upload = self.accepted(
+            ("project/r.h", b"int r;\n"),
+            link("project/near.h", "./" * 510 + "r.h"),
+            link("project/far.h", whole + "-not-this-file"),
+        )
+        self.assertEqual(dict(upload.links), {"project/near.h": "project/r.h"})
+        self.assertEqual(dict(upload.links_left_out), {"project/far.h": "nothing in the project"})
+
+    def test_a_file_of_this_computer_is_never_what_a_link_stands_for(self):
+        """A link names a path. It is looked up among the ZIP's own files and nowhere else."""
+        here = Path(__file__).name  # a file that is certainly on this computer, beside this one
+        upload = self.accepted(link("project/" + here, here), link("project/tests/" + here, "../../tests/" + here))
+        self.assertEqual(dict(upload.links), {})
+        self.assertEqual(sorted(upload.links_left_out), ["project/" + here, "project/tests/" + here])
+
+    def test_a_link_that_points_outside_the_project_is_refused(self):
+        for label, points_at in {
+            "an absolute path": "/etc/passwd",
+            "up past the top folder": "../../etc/passwd",
+            "exactly the folder above": "../..",
+            "up and back down again": "../../project/main.c",
+            "a backslash": "..\\..\\x.h",
+            "a drive letter": "C:/Windows/win.ini",
+        }.items():
+            with self.subTest(label), self.assertRaises(UploadError) as refused:
+                validate_upload("project.zip", project_zip(link("project/link.h", points_at)))
+            self.assertIn("links that point outside the project folder: project/link.h", str(refused.exception))
+
+    def test_a_link_through_a_link_that_points_outside_is_refused_too(self):
+        with self.assertRaisesRegex(UploadError, "point outside the project folder"):
+            validate_upload("project.zip", project_zip(link("project/a.h", "b.h"), link("project/b.h", "/etc/hosts")))
+
+    def test_what_a_link_stands_for_counts_towards_the_limits(self):
+        big = b"x" * (7 * 1048576)
+        few = [link("project/copy%d.bin" % n, "big.bin") for n in range(7)]
+        self.assertEqual(len(self.accepted(("project/big.bin", big), *few).links), 7)
+        many = [link("project/copy%d.bin" % n, "big.bin") for n in range(9)]
+        with self.assertRaisesRegex(UploadError, "more than 64 MB"):
+            validate_upload("project.zip", project_zip(("project/big.bin", big), *many))
+
+    def test_a_link_is_held_to_the_rules_for_a_file_of_its_name(self):
+        with self.assertRaises(UploadError):
+            validate_upload(
+                "project.zip", project_zip(("project/notes.txt", b"key=1\n"), link("project/.env", "notes.txt"))
+            )
+        with self.assertRaisesRegex(UploadError, "same name"):
+            validate_upload("project.zip", project_zip(("project/a.h", b"int a;\n"), link("project/A.h", "a.h")))
+
+    def test_other_things_that_are_not_real_files_are_still_refused(self):
+        for label, kind in {
+            "a pipe": stat.S_IFIFO,
+            "a device": stat.S_IFCHR,
+            "a disk": stat.S_IFBLK,
+            "a socket": stat.S_IFSOCK,
+        }.items():
+            with self.subTest(label), self.assertRaisesRegex(UploadError, "shortcuts or links instead of real files"):
+                validate_upload("project.zip", project_zip(link("project/odd", "", kind)))
+        with self.assertRaisesRegex(UploadError, "shortcuts or links instead of real files"):
+            validate_upload("project.zip", project_zip(link("project/folder-link/", "")))
+
+    def test_the_project_says_what_its_links_became(self):
+        from mission_control_next.project_analysis import inspection
+
+        plain = inspection.inspect_project(self.accepted())
+        self.assertEqual(
+            plain["limitations"][-1], "All accepted file bytes and the original upload are retained unchanged."
+        )
+        one = inspection.inspect_project(
+            self.accepted(("project/real.h", b"int r;\n"), link("project/alias.h", "real.h"))
+        )
+        self.assertEqual(
+            one["limitations"][-1],
+            "All accepted file bytes and the original upload are retained unchanged. 1 link in the upload points at "
+            "a file inside the project and is kept as a copy of that file: project/alias.h.",
+        )
+        row = next(r for r in one["files"] if r["path"] == "project/alias.h")
+        self.assertEqual(row["link_to"], "project/real.h")
+        self.assertNotIn("link_to", next(r for r in one["files"] if r["path"] == "project/real.h"))
+        links = [link("project/l%d.h" % n, "real.h") for n in range(7)]
+        many = inspection.inspect_project(
+            self.accepted(
+                ("project/real.h", b"int r;\n"), *links, link("project/gone.h", "x.h"), link("project/dir", ".")
+            )
+        )
+        said = many["limitations"][-1]
+        self.assertIn(
+            "7 links in the upload point at files inside the project and are kept as copies of those files: ", said
+        )
+        self.assertIn("project/l0.h, project/l1.h, project/l2.h, project/l3.h, project/l4.h and 2 more.", said)
+        self.assertTrue(
+            said.endswith(
+                " 2 links point at a folder or at nothing in the project and were left out: project/dir, project/gone.h."
+            )
+        )
+
+
 class RefusedUploads(unittest.TestCase):
     def assertRefused(self, filename, data, *, saying):
         with self.assertRaises(UploadError) as caught:

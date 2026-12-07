@@ -6,6 +6,7 @@ import re
 import io
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import stat
 from types import MappingProxyType
 from typing import Mapping, Tuple
@@ -37,6 +38,12 @@ class ValidatedUpload:
     # {path: {"from": encoding, "prints": bool}} for source files that arrived in an older encoding and
     # are kept as UTF-8 copies. `original` is the upload exactly as it arrived.
     converted: Mapping[str, Any] = MappingProxyType({})
+    # {the link: the file it points at} for links in a ZIP that point at a file inside the project. Each is
+    # kept as a copy of that file. `original` still holds the links as they arrived.
+    links: Mapping[str, str] = MappingProxyType({})
+    # {the link: what it points at, in words} for links that point at a folder or at nothing in the
+    # project. They are not in `files`.
+    links_left_out: Mapping[str, str] = MappingProxyType({})
 
     @property
     def tree(self) -> dict:
@@ -143,6 +150,62 @@ def _validate_contents(files: dict) -> Any:
                 )
 
 
+# A link in a ZIP holds the path it points at. json-c's ZIP from GitHub has 24: `tests/test4.test` and 23 more
+# all point at `test_basic.test` beside them. On 6 December 2026 that stopped two of ten libraries we had never
+# seen (json-c and libexpat) at the door, for nothing about their code.
+LINK_BYTES = 1024  # the longest path a link may hold
+LINK_HOPS = 8  # a link may point at a link; this many are followed
+
+
+def _points_at(link: str, held: bytes) -> Any:
+    """The path inside the project that a link points at. None when it holds no path we can read.
+
+    Raises when it points outside the project: an absolute path, another drive, or up past the top folder.
+    A project that reaches outside itself is refused, as a file named that way is.
+    """
+    try:
+        text = held.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    if not text.strip() or len(held) > LINK_BYTES or any(ord(c) < 32 or ord(c) == 127 for c in text):
+        return None
+    outside = UploadError(
+        "That ZIP holds links that point outside the project folder: "
+        + link
+        + ". Remove them, or put real files in their place, then make the ZIP again and upload it."
+    )
+    if text.startswith("/") or "\\" in text or ":" in text:
+        raise outside
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(link), text))
+    if target == ".." or target.startswith("../"):
+        raise outside
+    return None if target == "." else target
+
+
+def _follow_links(held: dict, files: dict, directories: list) -> tuple:
+    """({link: the file it stands for}, {link: what else it points at}) for the links of one ZIP.
+
+    A link is followed only inside the ZIP's own list of files. Nothing on this computer is looked at.
+    """
+    followed, left_out = {}, {}
+    # A ZIP need not list its folders: every folder a file is in counts as one.
+    folders = set(directories) | {str(parent) for name in files for parent in PurePosixPath(name).parents}
+    for link in held:
+        target, seen = _points_at(link, held[link]), {link}
+        while target in held and target not in seen and len(seen) < LINK_HOPS:
+            seen.add(target)
+            target = _points_at(target, held[target])
+        if target in files:
+            followed[link] = target
+        elif target in folders:
+            left_out[link] = "a folder"
+        elif target in held:
+            left_out[link] = "a link that leads back to itself, or through too many links"
+        else:
+            left_out[link] = "nothing in the project"
+    return followed, left_out
+
+
 def validate_upload(filename: Any, raw: Any) -> Any:
     """Check the upload and return only the accepted source, directories, and provenance."""
     if not isinstance(filename, str) or PurePosixPath(filename).name != filename:
@@ -151,6 +214,8 @@ def validate_upload(filename: Any, raw: Any) -> Any:
     if not isinstance(raw, bytes) or len(raw) > policy.LIMITS["upload_bytes"]:
         raise UploadError("That upload is larger than 16 MB. Choose a smaller part of the project.")
     directories = []
+    followed: dict[str, str] = {}
+    left_out: dict[str, str] = {}
     if Path(filename).suffix.lower() != ".zip":
         kind = policy.classify(filename)["kind"]
         if kind not in ("source", "header", "module", "included_implementation", "unsupported_source"):
@@ -165,6 +230,7 @@ def validate_upload(filename: Any, raw: Any) -> Any:
     else:
         path_spellings: dict[Any, Any]
         files, names, path_spellings, expanded = {}, {}, {}, 0
+        held: dict[str, bytes] = {}  # what each link holds: the path it points at
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:
                 entries = archive.infolist()
@@ -182,7 +248,8 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                             "Two files inside that ZIP have the same name, or names that differ only by capital letters. Rename one, make the ZIP again and upload it."
                         )
                     mode = stat.S_IFMT(entry.external_attr >> 16)
-                    if (
+                    is_link = mode == stat.S_IFLNK and not entry.is_dir()
+                    if not is_link and (
                         mode not in (0, stat.S_IFREG, stat.S_IFDIR)
                         or mode == stat.S_IFDIR
                         and not entry.is_dir()
@@ -213,6 +280,11 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                             raise UploadError("A folder inside that ZIP is damaged. Make the ZIP again and upload it.")
                         directories.append(name)
                         continue
+                    if is_link:
+                        # Kept aside until every real file is known: a link may come before what it points at.
+                        with archive.open(entry) as stream:
+                            held[name] = stream.read(LINK_BYTES + 1)
+                        continue
                     expanded += entry.file_size
                     if entry.file_size > policy.LIMITS["file_bytes"] or expanded > policy.LIMITS["expanded_bytes"]:
                         raise UploadError(
@@ -227,6 +299,17 @@ def validate_upload(filename: Any, raw: Any) -> Any:
                             "That ZIP is damaged: a file inside is not the size it claims. Make the ZIP again and upload it."
                         )
                     files[name] = data
+                followed, left_out = _follow_links(held, files, directories)
+                for link, target in followed.items():
+                    # A link counts as the file it stands for: its bytes are in the project a second time.
+                    expanded += len(files[target])
+                    if expanded > policy.LIMITS["expanded_bytes"]:
+                        raise UploadError(
+                            "That ZIP unpacks to more than 64 MB, or holds a file larger than 8 MB. Nothing was added. Choose a smaller part of the project."
+                        )
+                    if len(files) >= policy.LIMITS["files"]:
+                        raise UploadError("That ZIP holds more than 4096 files. Choose a smaller part of the project.")
+                    files[link] = files[target]
                 for name in [*files, *directories]:
                     for parent in PurePosixPath(name).parents:
                         if str(parent) != "." and names.get(collision_key(str(parent))) == "file":
@@ -259,6 +342,8 @@ def validate_upload(filename: Any, raw: Any) -> Any:
         MappingProxyType(dict(files)),
         tuple(sorted(directories)),
         MappingProxyType(dict(converted)),
+        MappingProxyType(dict(sorted(followed.items()))),
+        MappingProxyType(dict(sorted(left_out.items()))),
     )
 
 
