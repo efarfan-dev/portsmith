@@ -1,6 +1,6 @@
 # A target run after the build helper is updated
 
-Branch `claude/target-after-helper-update` (7 December 2026).
+Branch `target-after-helper-update` (7 December 2026).
 
 ## Why
 
