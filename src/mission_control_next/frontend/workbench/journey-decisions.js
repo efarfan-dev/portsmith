@@ -441,6 +441,9 @@ export function createJourneyDecisions(journeyContext) {
         );
       if (journeyContext.value.execution_scope.updated_original)
         box.append(journeyContext.tip(journeyContext.action("Review updated plan", "review_updated_baseline", true), "Review the updated plan for the original run"));
+      // target left no results, helper updated since -> back to the target checks.
+      if (journeyContext.value.execution_scope.updated_target)
+        box.append(journeyContext.tip(journeyContext.action("Review updated plan", "review_updated_target", true), "Review the target checks with the updated build helper"));
       if (journeyContext.value.state.resume_stage === "baseline_running")
         box.append(
           journeyContext.tip(journeyContext.action(

@@ -102,6 +102,15 @@ VALGRIND_REFUSED = (
     "valgrind can be installed only for a check whose original could not start tests for want of it, where both "
     "machines are Linux, the project is built with CMake and the connected build helper can install it."
 )
+# target run left no results, helper updated since -> look at the target plan again, then test.
+TARGET_WITH_UPDATED_HELPER = (
+    "The build helper was updated since the target run left no results. Review the target checks with it before "
+    "running them again."
+)
+TARGET_NEEDS_UPDATED_HELPER = (
+    "Only a target run that left no results can be reviewed again, once the same connection has another build "
+    "helper."
+)
 VALGRIND_NOTE = (
     "valgrind is installed on the build machines for this check, at the person's choice, from Ubuntu's own "
     "packages, so that {count} of the project's tests can run: {tests}."
@@ -1855,6 +1864,48 @@ def _original_platform(value: Any, root: Any) -> Optional[dict[str, Any]]:
     return wire.PLATFORMS.get(chosen)
 
 
+def _target_left_no_results(current: Any, records: Any, states: Any, root: Any) -> Any:
+    """binding of a target run that left no results and stopped the check that way. else None.
+
+    7 Dec 2026: cargs' target hit a helper fault, v32 fixed it, but the check had no way on.
+    """
+    if not (
+        current.get("stage") == "attention"
+        and current.get("resume_stage") == "testing"
+        and "review an updated worker" in (current.get("message") or "")
+    ):
+        return None
+    candidate = next(
+        (r["document"]["candidate_revision"] for r in reversed(states) if r["document"].get("candidate_revision")),
+        root["revision_id"],
+    )
+    plan = next(
+        (
+            r
+            for r in reversed(records)
+            if r["kind"] == "journey-execution-plan" and r["document"]["label"] == "Target tests"
+        ),
+        None,
+    )
+    if not plan or plan["document"].get("revision_id") != candidate:
+        return None
+    left = {r["kind"] for r in records if r["parent_id"] == plan["id"]}
+    if "journey-infrastructure-failure" not in left or "journey-execution-result" in left:
+        return None
+    return plan["document"]["binding"]
+
+
+def _helper_changed_since(github: Any, bound: Any) -> bool:
+    """same connection and repo, another helper."""
+    return bool(
+        github.get("active")
+        and github.get("id") == bound["id"]
+        and github.get("repository") == bound["repository"]
+        and github.get("worker")
+        and github["worker"] != bound["worker"]
+    )
+
+
 def _execution_scope(
     github: Any, current: Any, plans: Any, root: Any, executions: Any, states: Any, records: Any, workspace: Path
 ) -> tuple[Any, Any, dict[str, Any]]:
@@ -1914,6 +1965,10 @@ def _execution_scope(
                 and github.get("worker")
                 and github["worker"] != bound["worker"]
             )
+    no_results = _target_left_no_results(current, records, states, root)
+    if no_results:
+        # key only for such a check -> other saved checks read as before.
+        execution_scope["updated_target"] = _helper_changed_since(github, no_results)
     if failed and not failed["document"]["passed"] and not _built_another_way(workspace, failed, plans):
         previous_plan = journal.get(workspace, failed["document"]["plan_id"], "journey-execution-plan")
         execution_scope["retained_failure"] = True
@@ -2226,6 +2281,10 @@ def _decide(
             )
     if decision == "review_updated_baseline" and not value["execution_scope"].get("updated_original"):
         raise ValueError("A completed failed original run and a different checked worker are required.")
+    if decision == "review_updated_target" and (
+        not value["execution_scope"].get("updated_target") or feedback or options
+    ):
+        raise ValueError(TARGET_NEEDS_UPDATED_HELPER)
     if decision == "baseline_without_sanitizer" and (not value.get("sanitizer_stop") or feedback or options):
         raise ValueError(
             "Only a baseline the sanitizer stopped can be built and tested again without it, "
@@ -2351,6 +2410,7 @@ def _decision_fits_this_run(stage: str, decision: str, root: Any, workspace: Pat
             "continue_without_baseline",
             "retry_proposal",
             "review_updated_baseline",
+            "review_updated_target",
             "baseline_without_sanitizer",
             "baseline_without_missing_tests",
             "baseline_with_valgrind",
@@ -2480,6 +2540,15 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
                 "baseline",
                 "Review the original plan with the updated worker.",
                 candidate_revision=value["candidate_revision"],
+            )
+        elif decision == "review_updated_target":
+            _event(
+                workspace,
+                root,
+                "tests",
+                TARGET_WITH_UPDATED_HELPER,
+                candidate_revision=value["candidate_revision"],
+                changed=value["candidate_revision"] != root["revision_id"],
             )
         elif decision == "baseline_without_sanitizer":
             _plan_without_sanitizer(workspace, root, value, doc)
