@@ -515,6 +515,25 @@ def _copies_a_package_not_fetched(reading: Any, name: str, outside: set[str], un
     return copies > 0 and not found_otherwise
 
 
+def _found_name_of_a_part(name: str, outside: set[str]) -> bool:
+    """`<Package>_<Part>_FOUND` for a package we don't fetch. cmark: `if(Python3_Interpreter_FOUND)`."""
+    return any(re.fullmatch(re.escape(package) + r"_[A-Za-z0-9]{1,40}_FOUND", name) for package in outside)
+
+
+COMPILER_KNOWS = re.compile(r"\S{1,64} IN_LIST CMAKE_(?:C|CXX|CUDA)_COMPILE_FEATURES")
+
+
+def by_compiler_features(named: list) -> list[str]:
+    """tests built only if the compiler knows a standard. semver: `if("cxx_std_23" IN_LIST
+    CMAKE_CXX_COMPILE_FEATURES)` -> depends on each machine's compiler, can't be known before the build.
+    """
+    return [
+        cmake_reading.test_name(t["arguments"]) or ""
+        for t in named
+        if any(COMPILER_KNOWS.search(condition) for condition in t["conditions"])
+    ]
+
+
 def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[str], list[str]]:
     """tests built only when a package we don't fetch is found (fmt's cuda-test, `if (CUDA_FOUND)`;
     jsoncpp's two tests behind a name copied from Python3's found-name), and tests behind a switch whose
@@ -531,7 +550,7 @@ def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[
             for part in condition.split(" AND ")
         ]
         if any(
-            part in unfetched
+            (part in unfetched or _found_name_of_a_part(part, outside))
             and part not in reading.variables
             or _copies_a_package_not_fetched(reading, part, outside, unfetched)
             for part in parts
@@ -543,10 +562,21 @@ def _never_or_maybe(reading: Any, named: list, outside: set[str]) -> tuple[list[
 
 
 def _set_aside_notes(
-    packaging: list, fuzzing: list, generated: list, either: dict, never_found: list, maybe: list
+    packaging: list, fuzzing: list, generated: list, either: dict, never_found: list, maybe: list, compiler: list
 ) -> list:
     """one sentence for tests set aside because they can't be compared."""
     notes = []
+    if compiler:
+        notes.append(
+            "%d test%s only built when the compiler knows a given C or C++ standard (%s). Each build machine's "
+            "compiler decides, which cannot be known before the build, so %s not among the checks."
+            % (
+                len(compiler),
+                " is" if len(compiler) == 1 else "s are",
+                ", ".join(compiler[:8]),
+                "it is" if len(compiler) == 1 else "they are",
+            )
+        )
     if packaging:
         notes.append(
             "%d test%s a separate CMake project as the test (%s). Such a test checks how the project is packaged, "
@@ -706,7 +736,8 @@ def library_tests(
     elsewhere = here + there + under_valgrind + never + packaging + fuzzing + generated
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     never_found, maybe = _never_or_maybe(reading, named, outside or set())
-    elsewhere += [name for name in never_found + maybe if name not in elsewhere]
+    compiler = [name for name in by_compiler_features(named) if name not in never_found + maybe]
+    elsewhere += [name for name in never_found + maybe + compiler if name not in elsewhere]
     named = [t for t in named if cmake_reading.test_name(t["arguments"]) not in elsewhere]
     either = _either_way(reading, named)
     elsewhere += [name for names in either.values() for name in names if name not in elsewhere]
@@ -724,7 +755,7 @@ def library_tests(
     if elsewhere:
         result["elsewhere"] = elsewhere
     result["notes"] += _left_out_notes(reading, here, never, under_valgrind, there, behind, separate, apart)
-    result["notes"] += _set_aside_notes(packaging, fuzzing, generated, either, never_found, maybe)
+    result["notes"] += _set_aside_notes(packaging, fuzzing, generated, either, never_found, maybe, compiler)
     if apart:
         result["apart"] = apart
     if extra:

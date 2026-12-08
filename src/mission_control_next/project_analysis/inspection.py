@@ -17,9 +17,16 @@ def mask_non_code(text: str, cmake: bool = False) -> str:
     """hide comments and literal contents, keep offsets and line breaks."""
     result = list(text)
     i = 0
+    # cmake: a BOM up front isn't code (semver's test/CMakeLists.txt lost its first command to one).
+    if cmake and text.startswith("﻿"):
+        result[0], i = " ", 1
     while i < len(text):
         end = None
-        if cmake and text[i] in "#[":
+        if cmake and text[i] == "\\":
+            # cmake escape outside quotes: `\"` isn't a string, `\(` isn't a paren.
+            # semver: SEMVER_CONFIG_FILE=\"x.hpp\" hid the rest of the file.
+            end = min(i + 2, len(text))
+        elif cmake and text[i] in "#[":
             start = i + (text[i] == "#")
             bracket = re.match(r"\[(=*)\[", text[start:])
             if bracket:
@@ -41,7 +48,8 @@ def mask_non_code(text: str, cmake: bool = False) -> str:
                 close = ")" + raw[1] + '"'
                 stop = text.find(close, i + raw.end())
                 end = len(text) if stop < 0 else stop + len(close)
-        if end is None and text[i] in ('"', "'"):
+        # cmake has no single-quoted strings: `it's` in an argument is just text.
+        if end is None and text[i] in (('"',) if cmake else ('"', "'")):
             # a C++ digit separator isn't the start of a char literal.
             separator = (
                 text[i] == "'" and i > 0 and i + 1 < len(text) and text[i - 1].isalnum() and text[i + 1].isalnum()
