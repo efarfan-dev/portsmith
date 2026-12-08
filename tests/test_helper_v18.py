@@ -1,4 +1,4 @@
-"""release 18 plans and verifies inside the stand-in runner."""
+"""build helper v18: plans and verifies inside the stand-in runner."""
 
 from io import BytesIO
 from pathlib import Path

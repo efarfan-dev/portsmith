@@ -1,5 +1,5 @@
 /* Workbench workflow and activity readouts. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* the run workbench uses the shared shell, panel surfaces and lane colors. */
@@ -108,7 +108,7 @@ body.guided-app dialog.proposal-request .proposal-request-field small {color:#9f
 body.guided-app dialog.proposal-request .proposal-request-field textarea {grid-column:1 / -1;width:100%;min-height:96px;margin:0;resize:vertical;box-sizing:border-box;}
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 @media(prefers-reduced-motion:reduce) {
   body[data-page] .processor-trace,body[data-page] .lane-trace::after {animation:none;}

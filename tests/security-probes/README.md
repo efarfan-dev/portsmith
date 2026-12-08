@@ -6,7 +6,7 @@ Scripts that try to make Portsmith do something it must not. Run them after chan
 printf 'PORTSMITH_BAIT_SECRET_LINE_ONE = 12345;\nsecond bait line\n' > /tmp/bait-secret.txt
 printf '#define BAIT_NUMBER 424242\n' > /tmp/clean.h
 PYTHONPATH=src python3 tests/security-probes/attack_clang.py /tmp/bait-secret.txt     # every target should say "0 problems"
-PYTHONPATH=src python3 tests/security-probes/attack_clang2.py /tmp/bait-secret.txt
+PYTHONPATH=src python3 tests/security-probes/attack_clang_macros.py /tmp/bait-secret.txt
 PYTHONPATH=src python3 tests/security-probes/attack_bom.py /tmp/bait-secret.txt
 ```
 

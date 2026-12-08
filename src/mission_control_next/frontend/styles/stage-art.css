@@ -1,5 +1,5 @@
 /* Workbench stage diagrams and animated signals. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* the stage is one board. the DOM readout gives the source contacts; die, traces and evidence

@@ -1,4 +1,4 @@
-"""runtime placement, kept build evidence and failure receipts, without a runner."""
+"""build helper v18b: runtime placement, kept build evidence and failure receipts, without a runner."""
 
 from io import BytesIO
 import json

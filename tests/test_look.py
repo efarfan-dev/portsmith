@@ -8,8 +8,8 @@ from mission_control_next.frontend import PAGES, ROOT, read_asset, wide_rules
 
 LOOK_FILES = (
     "flag.js",
-    "upgrades.css",
-    "upgrades.js",
+    "look.css",
+    "look.js",
     "cpu3d.js",
     "matrix.js",
     "space.js",
@@ -21,7 +21,7 @@ LOOK_FILES = (
 
 def look_stylesheets():
     """follow the look's public stylesheet entry in cascade order."""
-    entry = ROOT / "look" / "upgrades.css"
+    entry = ROOT / "look" / "look.css"
     imports = re.findall(r'^@import "([a-z-]+\.css)";', entry.read_text(), flags=re.M)
     return [entry, *(entry.parent / name for name in imports)]
 
@@ -33,16 +33,16 @@ class Look(unittest.TestCase):
                 html = (ROOT / folder / name).read_text()
                 head = html[html.index("<head>") : html.index("</head>")]
                 page = name[: -len(".html")]
-                for needed in ('src="/__up/flag.js"', 'href="/__up/upgrades.css"', 'href="/__up/wide-%s.css"' % page):
+                for needed in ('src="/look/flag.js"', 'href="/look/look.css"', 'href="/look/wide-%s.css"' % page):
                     self.assertEqual(head.count(needed), 1, needed)
-                self.assertEqual(head.count('<script type="module" src="/__up/upgrades.js" blocking="render">'), 1)
+                self.assertEqual(head.count('<script type="module" src="/look/look.js" blocking="render">'), 1)
                 first_app_sheet = head.index('href="/styles/') if 'href="/styles/' in head else len(head)
-                self.assertLess(head.index("/__up/upgrades.css"), first_app_sheet)
+                self.assertLess(head.index("/look/look.css"), first_app_sheet)
 
     def test_the_app_serves_every_look_file(self):
         for name in (*LOOK_FILES, *(sheet.name for sheet in look_stylesheets()[1:])):
             with self.subTest(name):
-                served = read_asset("/__up/" + name)
+                served = read_asset("/look/" + name)
                 self.assertIsNotNone(served)
                 self.assertEqual(served[0], (ROOT / "look" / name).read_bytes())
                 self.assertIn(served[1], ("text/javascript", "application/javascript", "text/css"))
@@ -61,20 +61,20 @@ class Look(unittest.TestCase):
         for name in PAGES:
             page = name[: -len(".html")]
             with self.subTest(page):
-                css = read_asset("/__up/wide-%s.css" % page)[0].decode()
+                css = read_asset("/look/wide-%s.css" % page)[0].decode()
                 self.assertEqual(css, wide_rules(page))
-                self.assertTrue(css.startswith('html[data-upgrades="on"] {'), "only applies when the look is on")
+                self.assertTrue(css.startswith('html[data-look="on"] {'), "only applies when the look is on")
                 self.assertNotIn("min-width", css.split("\n")[0])
                 self.assertEqual(css.count("{"), css.count("}"))
         self.assertGreater(len(wide_rules("journey")), 1000)
 
     def test_nothing_else_can_be_reached_through_the_look_address(self):
         for path in (
-            "/__up/../api.py",
-            "/__up/../../../etc/passwd",
-            "/__up/wide-nothere.css",
-            "/__up/wide-../x.css",
-            "/__up/notes.txt.py",
+            "/look/../api.py",
+            "/look/../../../etc/passwd",
+            "/look/wide-nothere.css",
+            "/look/wide-../x.css",
+            "/look/notes.txt.py",
         ):
             with self.subTest(path):
                 self.assertIsNone(read_asset(path))
@@ -87,11 +87,11 @@ class Look(unittest.TestCase):
 
     def test_the_look_is_always_on_and_there_is_no_switch(self):
         flag = (ROOT / "look" / "flag.js").read_text(encoding="utf-8")
-        self.assertIn('document.documentElement.dataset.upgrades = "on";', flag)
+        self.assertIn('document.documentElement.dataset.look = "on";', flag)
         self.assertNotIn(
             'getItem("portsmith-upgrades")', flag, "an old saved choice of Original or Clean must not be honoured"
         )
-        script = (ROOT / "look" / "upgrades.js").read_text()
+        script = (ROOT / "look" / "look.js").read_text()
         for gone in ("up-switch", "mountSwitch", "titlePicker"):
             self.assertNotIn(gone, script)
 
@@ -100,14 +100,14 @@ class Look(unittest.TestCase):
         sheet = re.sub(r"/\*.*?\*/", "", "\n".join(sheet.read_text() for sheet in look_stylesheets()), flags=re.S)
         for gone in (
             r'(?<!:not\()\[data-style\s*=\s*"?clean"?\]',
-            r'\[data-upgrades\s*=\s*"?off"?\]',
-            r':not\(\[data-upgrades\s*=\s*"?on"?\]\)',
+            r'\[data-look\s*=\s*"?off"?\]',
+            r':not\(\[data-look\s*=\s*"?on"?\]\)',
             r"\.up-switch\b",
             r"\.up-titles\b",
         ):
             with self.subTest(gone):
                 self.assertIsNone(re.search(gone, sheet))
-        self.assertNotIn('dataset.style === "clean"', (ROOT / "look" / "upgrades.js").read_text())
+        self.assertNotIn('dataset.style === "clean"', (ROOT / "look" / "look.js").read_text())
 
     def test_the_leftover_not_clean_qualifier_does_not_spread(self):
         """44 rules keep it so they still beat an older rule; it can only go down from there."""
@@ -115,11 +115,11 @@ class Look(unittest.TestCase):
         self.assertLessEqual(sheet.count(':not([data-style="clean"])'), 45)
 
     def test_reload_on_change_only_runs_under_the_preview_relay(self):
-        entry = (ROOT / "look" / "upgrades.js").read_text()
+        entry = (ROOT / "look" / "look.js").read_text()
         self.assertIn('from "./look-preview.js"', entry)
         script = (ROOT / "look" / "look-preview.js").read_text()
         guard = script.index('meta[name="portsmith-preview"]')
-        self.assertLess(guard, script.index('fetch("/__up/stamp"'))
+        self.assertLess(guard, script.index('fetch("/look/stamp"'))
         for name, folder in PAGES.items():
             self.assertNotIn("portsmith-preview", (ROOT / folder / name).read_text())
 
@@ -144,11 +144,11 @@ class Opening(unittest.TestCase):
             html = (ROOT / folder / name).read_text(encoding="utf-8")
             self.assertEqual(html.count("opening.js"), int(name == "index.html"), name)
         html = (ROOT / PAGES["index.html"] / "index.html").read_text(encoding="utf-8")
-        tag = '<script src="/__up/opening.js"></script>'
+        tag = '<script src="/look/opening.js"></script>'
         self.assertIn(tag, html, "it must run before the first paint, so no async, defer or module")
-        self.assertLess(html.index("/__up/flag.js"), html.index(tag))
+        self.assertLess(html.index("/look/flag.js"), html.index(tag))
         self.assertLess(html.index(tag), html.index("<body"))
-        served = read_asset("/__up/opening.js")
+        served = read_asset("/look/opening.js")
         self.assertEqual(served[0], (ROOT / "look" / "opening.js").read_bytes())
 
     def test_it_only_plays_when_the_address_asks_for_it(self):

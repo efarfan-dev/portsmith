@@ -1,3 +1,5 @@
+"""ask a running copy for files outside a project, and with SQL-shaped ids. every answer should be a refusal."""
+
 import json, sys, urllib.request, urllib.parse, urllib.error
 
 A = sys.argv[1]

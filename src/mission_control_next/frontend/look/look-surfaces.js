@@ -40,7 +40,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
       .filter(f => !f.querySelector(".up-cpu"));
     if (!figures.length || cpuLoading) return;
     cpuLoading = true;
-    import("/__up/cpu3d.js").then(m => {figures.forEach(f => m.mountCpu(f)); cpuLoading = false;});
+    import("/look/cpu3d.js").then(m => {figures.forEach(f => m.mountCpu(f)); cpuLoading = false;});
   }
 
   /* ---------- New check's lower panels: each gets its own visual ---------- */
@@ -90,7 +90,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
   function pageBoard() {
     if (document.querySelector("body > .up-pageboard")) return;
     if (!floorMod) {
-      if (!floorLoading) {floorLoading = true; import("/__up/cpu3d.js").then(m => {floorMod = m; scan();});}
+      if (!floorLoading) {floorLoading = true; import("/look/cpu3d.js").then(m => {floorMod = m; scan();});}
       return;
     }
     space.mountSpace(floorMod.ensurePageBoard());       // the same deep star field as the chat, behind every page
@@ -178,7 +178,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     const todo = SCENES.map(([sel, focal, cx, cy]) => [document.querySelector(sel), focal, cx, cy]).filter(([panel]) => panel);
     if (!todo.length) return;
     if (!floorMod) {
-      if (!floorLoading) {floorLoading = true; import("/__up/cpu3d.js").then(m => {floorMod = m; scan();});}
+      if (!floorLoading) {floorLoading = true; import("/look/cpu3d.js").then(m => {floorMod = m; scan();});}
       return;
     }
     for (const [panel, focal, cx, cy] of todo) {
@@ -238,7 +238,7 @@ export function setupSurfaces({ floorStatic, h, matrixStatic, scan, space }) {
     if (document.body.dataset.page !== "setup") return;
     const prefs = titlePrefs(), names = titleNames(prefs);
     if (prefs.style === "matrix" && !matrixMod) {
-      if (!matrixLoading) {matrixLoading = true; import("/__up/matrix.js").then(m => {matrixMod = m; retitle();});}
+      if (!matrixLoading) {matrixLoading = true; import("/look/matrix.js").then(m => {matrixMod = m; retitle();});}
       return;
     }
     for (const [sel, rank] of TITLE_AT) {

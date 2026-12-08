@@ -17,11 +17,11 @@ export function watchPreviewLook({ h }) {
     for (const kind of ["pointerdown", "keydown", "wheel", "input"]) addEventListener(kind, () => {lastTouch = Date.now();}, {passive: true, capture: true});
     const stamp = async () => {
       // the relay stamps only the three entry files. read their parts so an edit to a moved file still reloads.
-      const quick = await fetch("/__up/stamp", {cache: "no-store"}).catch(() => null);
-      const entry = [...document.styleSheets].find(sheet => sheet.href?.endsWith("/__up/upgrades.css"));
+      const quick = await fetch("/look/stamp", {cache: "no-store"}).catch(() => null);
+      const entry = [...document.styleSheets].find(sheet => sheet.href?.endsWith("/look/look.css"));
       const cssParts = [...(entry?.cssRules || [])].filter(rule => rule instanceof CSSImportRule).map(rule => rule.href);
       const parts = [...splitLook, ...cssParts];
-      const names = quick?.ok ? parts : ["upgrades.js", "upgrades.css", "chat3d.js", ...parts];
+      const names = quick?.ok ? parts : ["look.js", "look.css", "chat3d.js", ...parts];
       const texts = await Promise.all(names.map(name => fetch(new URL(name, import.meta.url), {cache: "no-store"}).then(r => r.ok ? r.text() : "")));
       return JSON.stringify([quick?.ok ? await quick.text() : "", ...texts]);
     };

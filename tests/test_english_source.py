@@ -1,3 +1,5 @@
+"""English reading copies of saved source: what the Files tab shows and what a zip download holds."""
+
 import io
 import tempfile
 import unittest

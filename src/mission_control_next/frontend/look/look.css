@@ -1,5 +1,5 @@
 /* the shared Portsmith look and its per-page styling. */
-/* Portsmith's look. every rule starts with html[data-upgrades="on"], which look/flag.js always sets.
+/* Portsmith's look. every rule starts with html[data-look="on"], which look/flag.js always sets.
 
    normal rules go through these layers, lowest to highest:
    - `@layer base`: the look's rules plus the app's own sheets in frontend/styles/ (each wrapped in the same

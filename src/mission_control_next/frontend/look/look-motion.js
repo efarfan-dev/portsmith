@@ -27,7 +27,7 @@ export function setupTabs({ h, scan }) {
   });
   addEventListener("click", event => {
     if (passing || switching || calm.matches || event.button || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    if (document.documentElement.dataset.upgrades !== "on" || !Element.prototype.animate) return;
+    if (document.documentElement.dataset.look !== "on" || !Element.prototype.animate) return;
     const set = TABSETS.find(entry => event.target.closest?.(entry.tab));
     if (!set) return;
     const tab = event.target.closest(set.tab);
@@ -83,7 +83,7 @@ export function setupTabs({ h, scan }) {
 
 export function setupNavigationFade() {
 
-  /* tabs inside a page fade in with CSS alone ("Tabs inside a page" in upgrades.css), so a click is never
+  /* tabs inside a page fade in with CSS alone ("Tabs inside a page" in look.css), so a click is never
      held or lost mid-fade. */
 
   /* to another page: panels fade out, the browser goes, the new page's panels fade in (CSS). nothing holds
@@ -95,9 +95,9 @@ export function setupNavigationFade() {
    const link = e.target instanceof Element && e.target.closest("a[href]");
    if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
    let url; try {url = new URL(link.href, location.href);} catch {return;}
-   if (url.origin !== location.origin || url.pathname.startsWith("/__up/")) return;
+   if (url.origin !== location.origin || url.pathname.startsWith("/look/")) return;
    if (url.pathname === location.pathname && url.search === location.search) return;      // same page, only its # part
-   if (window.__upCarry) return;                 // this browser carries one page into the next by itself (flag.js, upgrades.css)
+   if (window.__lookCarry) return;                 // this browser carries one page into the next by itself (flag.js, look.css)
    e.preventDefault();
    const first = !leavingTo; leavingTo = url.href;
    document.documentElement.classList.add("up-leaving");

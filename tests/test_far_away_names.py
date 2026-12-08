@@ -121,7 +121,7 @@ class ThisTestItself(unittest.TestCase):
 class PageFiles(unittest.TestCase):
     def test_an_address_is_never_a_path(self):
         for name in NAMES:
-            for path in (name, "/" + name, "//" + name, "/__up/" + name, "/shared/" + name, "/examples/" + name):
+            for path in (name, "/" + name, "//" + name, "/look/" + name, "/shared/" + name, "/examples/" + name):
                 with self.subTest(path), Watched() as watched:
                     self.assertIsNone(frontend.read_asset(path))
                 self.assertEqual(watched.far, [])
@@ -145,7 +145,7 @@ class PageFiles(unittest.TestCase):
             "/C:/Windows/win.ini",
             "/C:x.png",
             "/shared\\ui.js",
-            "/__up/..\\shared\\ui.js",
+            "/look/..\\shared\\ui.js",
             "/shared/ui.js::$DATA",
             "/shared/ui.js.",
             "/shared/ui.js ",
@@ -169,7 +169,7 @@ class PageFiles(unittest.TestCase):
                 continue
             addresses = ["/" + name]
             if name.startswith("look/"):
-                addresses.append("/__up/" + name[len("look/") :])
+                addresses.append("/look/" + name[len("look/") :])
             if name.count("/") == 1 and file.suffix in (".css", ".webp") and name.split("/")[0] in ("styles", "images"):
                 addresses.append("/" + file.name)
             for address in addresses:
@@ -300,7 +300,7 @@ class EveryWebAddress(unittest.TestCase):
 
     def test_a_page_address_is_never_a_path(self):
         for name in NAMES:
-            for start in ("/", "/__up/", "/shared/"):
+            for start in ("/", "/look/", "/shared/"):
                 address = start + urllib.parse.quote(name, safe="")
                 with self.subTest(address), Watched() as watched:
                     status = self.ask(address)

@@ -1390,7 +1390,7 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         self.until("%s.map(e => e.textContent.trim().replace(/\\s+/g, ' '))" % self.visible(ACTIONS), actions)
         self.browser.settle(5.0)  # the scene is fetched once the page is idle, within four seconds
         self.assertNoErrors()
-        return self.browser.evaluate(self.SHOWN % json.dumps(self.WAYS_IN)), self.fetched("/__up/chat3d.js")
+        return self.browser.evaluate(self.SHOWN % json.dumps(self.WAYS_IN)), self.fetched("/look/chat3d.js")
 
     def older_page(self):
         self.open("/workspace.html?project=" + self.world.change.project, "document.querySelector('#explainer-button')")
@@ -1493,7 +1493,7 @@ class ChatTurnedOffInSettings(WorkbenchPage, unittest.TestCase):
         self.assertEqual(self.text(self.CHAT + " .evidence-title h2"), "Explanation chat")
         self.browser.settle(5.0)  # long enough for the scene to be fetched and drawn, if it were still on
         self.assertFalse(self.browser.evaluate("Boolean(document.querySelector('%s canvas.up-field'))" % self.CHAT))
-        self.assertFalse(self.fetched("/__up/chat3d.js"), "the scene was fetched")
+        self.assertFalse(self.fetched("/look/chat3d.js"), "the scene was fetched")
         self.assertFalse(self.fetched("/api/weather"), "the weather was asked for")
         self.assertNoErrors()
 

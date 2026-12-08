@@ -1,5 +1,5 @@
 /* page titles and shared display type. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* the Projects lettering, with a shorter reflection for instrument and dialog titles. */
@@ -37,7 +37,7 @@ body[data-page] .title-ink {max-width:100%;width:fit-content;}
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 /* per-section shorthands still set size and line height. */
 body[data-page] :is(main,dialog) :is(h1,h2,h3,h4):not(#intake-title):not(:has(*)),

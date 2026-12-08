@@ -1,5 +1,5 @@
 /* shared project and porting workflow pieces. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* the work area follows the window. each branch owns its scrolling evidence. */
@@ -542,7 +542,7 @@ body[data-page] :is(pre,.patch-lines,.check-scroll,.source-lines) {scrollbar-col
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 .primary,.primary-download,.file-picker.primary,button.primary {color:#14200d;}
 .guided-app #journey-layout:not(.journey-layout-compare):not(.dock-expanded),.guided-app #journey-layout.dock-expanded:not(.journey-layout-compare) {grid-template:"left" minmax(0,1fr) / minmax(0,1fr);}

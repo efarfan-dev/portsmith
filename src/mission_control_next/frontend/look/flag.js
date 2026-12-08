@@ -2,11 +2,11 @@
 /* runs before the app's own scripts. turns the look on before first paint, and routes the chat's
    "Read aloud" voice through the on-device neural voice when there is one. */
 (function () {
-  // the look is always on. while designs were compared it was a choice (Original, Upgraded, Clean) kept in
-  // the browser; a choice saved back then is ignored and cleared.
+  // the look is always on. it used to be a choice kept in the browser while we compared designs; a choice
+  // saved back then is ignored and cleared.
   var on = true, mode = "on";
   try { localStorage.removeItem("portsmith-upgrades"); localStorage.removeItem("portsmith-titles"); } catch (e) {}
-  document.documentElement.dataset.upgrades = "on";
+  document.documentElement.dataset.look = "on";
   /* the chat, its animation, and the moving background can each go off in Settings (chat-setting.js,
      background-setting.js). read here, before first paint, so the chat's button never flashes and the
      background's first frame is already still. a change in another tab applies here too. */
@@ -29,13 +29,13 @@
   // a page restored by Back or Forward must not come back faded out.
   addEventListener("pageshow", function (e) { if (e.persisted) document.documentElement.classList.remove("up-leaving"); });
   /* page to page (New check, Projects, Connections, a draft): where the browser can carry one page into the
-     next, it does ("Page to page" in upgrades.css). others keep the simpler fade in upgrades.js. Upgraded
-     look only, never when the person asked for less motion. */
+     next, it does ("Page to page" in look.css). others keep the simpler fade in look.js. never
+     when the person asked for less motion. */
   /* turned off: frozen midway, the browser's blend showed both pages over each other (ghosting). pages now
-     hand over like tabs do (upgrades.js). left here, off, with the test aid below, in case browsers get better. */
+     hand over like tabs do (look.js). left here, off, with the test aid below, in case browsers get better. */
   var carry = false;
-  window.__upCarry = carry && on && mode !== "clean";
-  var still = function () { return !window.__upCarry || matchMedia("(prefers-reduced-motion: reduce)").matches; };
+  window.__lookCarry = carry && on && mode !== "clean";
+  var still = function () { return !window.__lookCarry || matchMedia("(prefers-reduced-motion: reduce)").matches; };
   addEventListener("pageswap", function (e) {
     if (!e.viewTransition) return;
     if (still()) { e.viewTransition.skipTransition(); return; }
@@ -57,7 +57,7 @@
       window.__held.forEach(function (a) { a.pause(); a.currentTime = +hold; });
     }, function () {});
   });
-  window.__upVoice = {level: 0, speaking: false};
+  window.__lookVoice = {level: 0, speaking: false};
   var real = window.speechSynthesis;
   if (!on || !real || !window.SpeechSynthesisUtterance || !window.AudioContext) return;
 
@@ -87,7 +87,7 @@
       analyser.getByteTimeDomainData(samples);
       var sum = 0;
       for (var i = 0; i < samples.length; i++) { var x = (samples[i] - 128) / 128; sum += x * x; }
-      window.__upVoice.level = Math.min(1, Math.sqrt(sum / samples.length) * 4.2);
+      window.__lookVoice.level = Math.min(1, Math.sqrt(sum / samples.length) * 4.2);
       raf = requestAnimationFrame(tick);
     })();
   }
@@ -96,7 +96,7 @@
     playing.forEach(function (n) { try { n.onended = null; n.stop(); } catch (e) {} });
     playing = [];
     cancelAnimationFrame(raf);
-    window.__upVoice.level = 0; window.__upVoice.speaking = false;
+    window.__lookVoice.level = 0; window.__lookVoice.speaking = false;
   }
   /* the natural voice is optional (web_api/voice.py). an empty answer means there's none here, so stop
      asking. asking needs this session's key, like every action. */
@@ -160,7 +160,7 @@
       if (ctx.state === "suspended") await ctx.resume();
       if (!analyser) { analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.connect(ctx.destination); }
       cancelAnimationFrame(raf); meter();
-      window.__upVoice.speaking = true;
+      window.__lookVoice.speaking = true;
       fire(u, "start");
       for (; i < parts.length; i++) {
         var buffer = await ctx.decodeAudioData(await clip(v, parts[i].text));
@@ -176,7 +176,7 @@
       await ended;
       if (mine !== token) return;
       cancelAnimationFrame(raf);
-      window.__upVoice.level = 0; window.__upVoice.speaking = false;
+      window.__lookVoice.level = 0; window.__lookVoice.speaking = false;
       fire(u, "end");
     } catch (e) {
       if (mine !== token) return;
@@ -195,7 +195,7 @@
     pause: function () {}, resume: function () {},
     addEventListener: function () {}, removeEventListener: function () {},
     get natural() { return natural; },
-    get speaking() { return window.__upVoice.speaking; }, pending: false, paused: false
+    get speaking() { return window.__lookVoice.speaking; }, pending: false, paused: false
   };
   try { Object.defineProperty(window, "speechSynthesis", {configurable: true, get: function () { return shim; }}); } catch (e) {}
 })();

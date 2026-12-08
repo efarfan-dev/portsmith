@@ -1,3 +1,5 @@
+"""a byte-order mark in front of a directive mustn't get it past the local inspection."""
+
 import sys, json
 from mission_control_next.llvm_clang import local_analysis, translation_tokens
 from mission_control_next.github import wire

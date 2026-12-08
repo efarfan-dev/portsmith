@@ -1,5 +1,5 @@
 /* shared dialogs, consent forms and review panels. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* shared dialog chrome; each tool keeps its own content and scroll areas. */
@@ -194,7 +194,7 @@ body[data-page] dialog.mc-dialog.explanation-chat.evidence-dialog {
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 body[data-page] .mc-dialog button.primary:disabled:not([aria-busy=true]) {color:#b2c9cf;}
 body[data-page] .execution-review .review-actions .primary:disabled {color:#b2c9cf;}

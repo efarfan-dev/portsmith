@@ -199,7 +199,7 @@ class PagesInABrowser(unittest.TestCase):
     def assertNoErrors(self, page):
         page.settle(1.0)
         self.assertEqual(page.errors, [], "the page reported errors")
-        self.assertEqual(page.evaluate("document.documentElement.dataset.upgrades"), "on", "the look is applied")
+        self.assertEqual(page.evaluate("document.documentElement.dataset.look"), "on", "the look is applied")
 
     def texts(self, page, selector):
         return page.evaluate(
