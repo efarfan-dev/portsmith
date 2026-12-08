@@ -1,6 +1,6 @@
 # A test that cannot find its library says so
 
-Branch `claude/missing-dll-said`, 4 December 2026, on top of build helper v25.
+Branch `missing-dll-said`, 4 December 2026, on top of build helper v25.
 
 ## Why
 
@@ -46,7 +46,7 @@ the project's build files can put right.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_missing_library
 ```
 
-## What is proven
+## What we know
 
 Everything here ran on one computer with stand-ins. Nothing was built on GitHub and no AI was asked.
 
@@ -61,7 +61,7 @@ Everything here ran on one computer with stand-ins. Nothing was built on GitHub 
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **No new real run.** The proof on cJSON is a replay of saved records. A new check would be 3 builds.
 - **cJSON still does not pass on Windows.** This change only says why. Putting the build's own library

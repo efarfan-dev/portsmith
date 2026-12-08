@@ -15,4 +15,4 @@ We added these seven modules to the mypy file list.
 
 The storage annotations describe SQLite connections, optional records, validated uploads, and returned bytes. Saved JSON and external GitHub responses still use their existing runtime validation and decoding. We did not verify live services.
 
-Run `mypy` from the repository root to check the 81-file list. The seven added files also pass when checked on their own with `--python-version 3.9`. For the full list, that extra check reports the same five diagnostics as the branch base in `api.py` and `api_requests.py`, involving request state and local type inference. The full self-tests, Ruff, and Black commands are in `AGENTS.md`.
+Run `mypy` from the repository root to check the 81-file list. The seven added files also pass when checked on their own with `--python-version 3.9`. For the full list, that extra check reports the same five diagnostics as the branch base in `api.py` and `api_requests.py`, involving request state and local type inference. The full self-tests, Ruff, and Black commands are in `CONTRIBUTING.md`.

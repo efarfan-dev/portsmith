@@ -1,6 +1,6 @@
 """what a check's report says first: the answer, why, what changed, and each check by name.
 
-we read three saved reports like a user would (mio, Mustache, termcolor). short, honest, and they
+we read three saved reports like a user would (mio, Mustache, termcolor). short and accurate, but they
 hid the answer: termcolor's said "Tests failed" when its one test passed on both machines and only
 line endings differed; mio's never quoted the failure. two thirds of a page was limits.
 

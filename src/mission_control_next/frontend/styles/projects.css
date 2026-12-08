@@ -1,5 +1,5 @@
 /* Projects: library rows and saved-run history. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* collection controls stay close to the records they affect. */

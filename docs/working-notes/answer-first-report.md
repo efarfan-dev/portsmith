@@ -1,6 +1,6 @@
 # A report that says the answer first
 
-Branch `claude/clearer-report`, from `main` on 3 December 2026.
+Branch `clearer-report`, from `main` on 3 December 2026.
 
 ## Why
 
@@ -70,7 +70,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_answer_fi
 To see that saved checks read as they did, follow [Compare saved runs](../saved-runs-compare.md) with `main`
 and this branch.
 
-## What is proven
+## What we know
 
 - **Saved checks read the same.** We ran `tests/saved_runs_compare.py` on a copy of a real workspace (95
   checks) under `main` and under this branch: all 573 entries are identical, among them 51 saved reports
@@ -82,7 +82,7 @@ and this branch.
   branch together. The report led with the answer, quoted the line that differs with its line endings
   written out (`#b58900\n` against `#b58900\r\n`), and listed both GitHub runs. It also showed the two
   faults above, which we fixed and self-tested.
-- **Two more reports from real runs, read after the fix** (the same night, the same two branches together):
+- **Two more reports from real runs, read after the fix** (the same day, the same two branches together):
   - SPSCQueue, Linux x64 to ARM64 (2 builds). Its first paragraph now reads: "Only numbers differ. Linux
     x86-64 printed “7 ns/iter”; Linux ARM64 printed “9 ns/iter”", then who accepted that and why.
   - Mustache, Linux x64 to ARM64, with a model's change (3 builds, 3 AI requests). The heading is "One check
@@ -98,7 +98,7 @@ and this branch.
   repaired check) and read each one. Seven things we fixed after reading them, such as backslashes written
   twice and a change that had lost its indentation.
 
-## What is not proven
+## What we don't know yet
 
 - **Three reports from real runs**, each of a check with one test. A long list of tests, and a failed test
   in a real CTest log, have not been read in a real report.

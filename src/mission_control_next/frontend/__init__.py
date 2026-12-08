@@ -26,10 +26,10 @@ PUBLIC_EXTENSIONS = {".html", ".js", ".css", ".json", ".txt", ".woff2", ".webp",
 
 
 # ---- the look -----------------------------------------------------------------------------
-# Portsmith's look lives in "look" and every page loads it from /__up/ addresses. each page also gets
+# Portsmith's look lives in "look" and every page loads it from /look/ addresses. each page also gets
 # one generated stylesheet: the app's wide-screen rules (its min-width:1280px blocks) for that page,
 # minus the width condition, so the side-panel layout holds at any window width.
-LOOK_PREFIX = "__up/"
+LOOK_PREFIX = "look/"
 _WIDE_BLOCK = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 _STYLE_LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
 
@@ -58,7 +58,7 @@ def wide_rules(page: str) -> Optional[str]:
                 end += 1
             blocks.append("/* %s */\n%s" % (href, css[found.end() : end - 1]))
             at = end
-    return 'html[data-upgrades="on"] {\n%s\n}\n' % "\n".join(blocks)
+    return 'html[data-look="on"] {\n%s\n}\n' % "\n".join(blocks)
 
 
 def _file_named(name: str) -> Optional[Path]:

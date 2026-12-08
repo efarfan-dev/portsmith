@@ -11,10 +11,10 @@ import { setupPace } from "./pace.js";
    plates, the 3D chip and its floor, the dot-matrix titles, the particle field behind the chat. always on. */
 /* loaded up front (not on demand) so the board, floors and dot titles are there on first paint instead
    of popping in. */
-import * as floorStatic from "/__up/cpu3d.js";
-import * as matrixStatic from "/__up/matrix.js";
-import * as space from "/__up/space.js";
-const on = document.documentElement.dataset.upgrades === "on";
+import * as floorStatic from "/look/cpu3d.js";
+import * as matrixStatic from "/look/matrix.js";
+import * as space from "/look/space.js";
+const on = document.documentElement.dataset.look === "on";
 const h = (tag, cls, text) => {const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n;};
 
 if (on) {
@@ -42,10 +42,10 @@ if (on) {
 
   const SCAN_STEPS = [["dress", () => dress()], ["plates", () => plates()], ["titles", () => titles()], ["cpu", () => cpu()], ["lowerPanels", () => lowerPanels()], ["scenes", () => scenes()], ["rail", () => rail()], ["coreButton", () => coreButton()], ["pageBoard", () => pageBoard()], ["retitle", () => retitle()], ["emptyGuide", () => emptyGuide()], ["firstRun", () => firstRun()], ["shortTimes", () => shortTimes()], ["exampleLink", () => exampleLink()], ["uploadLabel", () => uploadLabel()], ["fitResume", () => fitResume()], ["termBar", () => termBar()], ["runControls", () => runControls()], ["toolRow", () => toolRow()], ["checkSlots", () => checkSlots()], ["noticeClose", () => noticeClose()], ["lostContact", () => lostContact()], ["replayLabel", () => replayLabel()], ["tabInk", () => tabInk()], ["overviewBoth", () => overviewBoth()]];
   function scan() {
-    {const t = performance.now(); fit(); const c = window.__upScanCost || (window.__upScanCost = {scans: 0}); c.fit = (c.fit || 0) + performance.now() - t;}
+    {const t = performance.now(); fit(); const c = window.__lookScanCost || (window.__lookScanCost = {scans: 0}); c.fit = (c.fit || 0) + performance.now() - t;}
     document.querySelectorAll(".lane-identity .header-choices[popover]").forEach(keepRow);
-    /* each step is timed to find the slow ones: window.__upScanCost holds total ms per step and the scan count. */
-    const cost = window.__upScanCost || (window.__upScanCost = {scans: 0});
+    /* each step is timed to find the slow ones: window.__lookScanCost holds total ms per step and the scan count. */
+    const cost = window.__lookScanCost || (window.__lookScanCost = {scans: 0});
     cost.scans++;
     for (const [name, step] of SCAN_STEPS) {const t = performance.now(); step(); cost[name] = (cost[name] || 0) + performance.now() - t;} howTo(); fullNames();
     const dialog = document.querySelector("dialog.explanation-chat");

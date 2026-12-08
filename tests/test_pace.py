@@ -111,7 +111,7 @@ class SharedBeat(unittest.TestCase):
         )
         # the two "like" copies stay with the test, which moves them by hand to compare.
         self.js("for (const id of ['#like-blink', '#like-swing']) of(id).pause()")
-        self.js("import('/__up/pace.js').then(m => {window.pace = m; m.setupPace(); frames_(2); return true;})")
+        self.js("import('/look/pace.js').then(m => {window.pace = m; m.setupPace(); frames_(2); return true;})")
 
     def tearDown(self):
         self.assertEqual(self.browser.errors, [])

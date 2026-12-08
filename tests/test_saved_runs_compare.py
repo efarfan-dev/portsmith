@@ -1,4 +1,4 @@
-"""push on the offline comparison using only kept stand-in evidence."""
+"""try to break the offline comparison, using only kept stand-in evidence."""
 
 import hashlib
 import json

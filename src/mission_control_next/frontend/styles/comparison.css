@@ -1,5 +1,5 @@
 /* provider comparison panels and verdicts, Projects and Workbench. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* a host reading belongs to the workspace; its value stays put during refresh. */
@@ -227,7 +227,7 @@ body.guided-app dialog.mc-dialog.evidence-dialog:is(.comparison-picker,.comparis
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 body.guided-app #journey-layout.journey-layout-compare {grid-template:none / minmax(0,1fr);}
 body.guided-app #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-columns:repeat(2,minmax(0,1fr));}

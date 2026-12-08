@@ -1,8 +1,8 @@
 # Build helper v25
 
-Branch `claude/helper-v25`, from `main` on 4 December 2026.
+Branch `helper-v25`, from `main` on 4 December 2026.
 
-**v25 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds
+**v25 was installed on the build repository on 4 December 2026.** It holds
 everything v24 does. Three real checks ran with it that day: see "What the real runs showed".
 
 ## Why
@@ -85,7 +85,7 @@ The rules are written twice, as always: in the app and in the helper. One limit 
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v25 test_helper_v24 test_clang_cl_wall
 ```
 
-## What is proven
+## What we know
 
 Everything here ran on one computer with stand-ins. No project code ran, no real compiler was started by
 these self-tests, nothing was built on GitHub, and no AI was asked.
@@ -151,7 +151,7 @@ step both go through. Its one check then differs only in line endings, which a p
   cannot find a DLL of the project's own. On Linux the build writes into each program where its libraries
   are; on Windows nothing does.
 
-## What is not proven
+## What we don't know yet
 
 - **A real check that passed because of this choice.** cJSON got from "does not build" to 19 of 22 tests.
   We have not seen one go all the way.

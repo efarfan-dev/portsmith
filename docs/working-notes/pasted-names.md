@@ -1,6 +1,6 @@
 # The before-build check reads files it refused for a `##`
 
-Branch `claude/pasted-probe-pieces`, from `main` on 6 December 2026. It follows
+Branch `pasted-probe-pieces`, from `main` on 6 December 2026. It follows
 [The before-build check reads more files](read-more-files.md) and rests on
 [The compiler sees only the project](only-these-folders.md).
 
@@ -91,7 +91,7 @@ one by one. On 6 December, of 23 reports of this check that we did read closely,
 
 ## 7 December: only names that can reach an `#if`
 
-Branch `claude/names-an-if-can-reach`, from `main` on 7 December 2026.
+Branch `names-an-if-can-reach`, from `main` on 7 December 2026.
 
 The rule above counted every name in the project's code as something `##` could join. That is more than
 can happen. **A file probe only works inside an `#if` or an `#elif`.** We asked this computer's Clang
@@ -163,7 +163,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p
 
 37 self-tests since 7 December, text only. They load on Python 3.9 and pass there too.
 
-## What is proven and what is not
+## What we know and what we don't yet
 
 - Proven by self-tests: what counts as a name, what names can spell, both rules with and without the
   project's names, and that a probe or a pragma word that *is* pasted together is still refused.
@@ -171,7 +171,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p
 - Saved checks: recorded with `main` and with this branch on copies of two saved workspaces, with
   `tests/saved_runs_compare.py`. 573 of 573 and 493 of 493 entries are the same. A saved check keeps the
   reading it was made with.
-- **Not proven: that any of the newly read files holds a real fault**, or that a new report is right.
+- **Not shown yet: that any of the newly read files holds a real fault**, or that a new report is right.
 - **Not counted: names that come from the computer's own headers.** A header of the computer could hold a
   name we do not see. The list of folders is what guards that, which is why the new test is used only with
   it.

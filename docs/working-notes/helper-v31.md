@@ -1,6 +1,6 @@
 # Build helper v31: a check to 32-bit Linux
 
-Branch `claude/helper-v31`, from `main` on 6 December 2026, on top of [build helper v30](helper-v30.md).
+Branch `helper-v31`, from `main` on 6 December 2026, on top of [build helper v30](helper-v30.md).
 
 ## Why
 
@@ -84,7 +84,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **Two real checks**, on 6 December 2026, after v31 was installed (4 builds, no model asked):
 
@@ -151,7 +151,7 @@ The before-build self-tests run this computer's real Clang.
   this one; each holds the new platform to its own rule now. ruff, black, and mypy for Linux and for a Mac
   are clean. The new self-tests also load on Python 3.9.
 
-## What is not proven
+## What we don't know yet
 
 - **More than two real checks**, and one that finds a real difference. See above.
 - **The two sides do not use the same version of GCC's libraries. We measured it.** In both real checks the

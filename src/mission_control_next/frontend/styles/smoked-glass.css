@@ -1,5 +1,5 @@
 /* shared panels, surfaces and status chrome. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* rim and reflection are painted on the surface; children keep their own contrast. */
@@ -953,7 +953,7 @@ body[data-page] dialog.mc-dialog.usage-dialog.evidence-dialog {
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 #main-content.workbench-workspace {
   #journey-layout[data-reader-layout] {

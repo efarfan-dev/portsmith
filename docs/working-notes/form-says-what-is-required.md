@@ -1,6 +1,6 @@
 # The repair form says what the app requires
 
-Branch `claude/form-says-what-is-required`, from `main` on 4 December 2026.
+Branch `form-says-what-is-required`, from `main` on 4 December 2026.
 
 ## What happened
 
@@ -33,7 +33,7 @@ A saved request holds the words and the form it was sent with, so a saved check 
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_form_says_what_is_required
 ```
 
-## What is proven
+## What we know
 
 - **One real retry.** With this change, and a note saying what was missing, the same model answered the same
   check again and the answer was accepted. Its one assumption read: "No additional behavioral assumptions
@@ -43,7 +43,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_form_says
   for with at least one entry, and no other is.
 - Four faults planted one at a time each made a self-test fail.
 
-## What is not proven
+## What we don't know yet
 
 - **Whether the note or the form made the difference.** The retry had both. We have not asked a model
   with the corrected form and no note.

@@ -1,6 +1,6 @@
 # A shorter front page
 
-Branch `claude/tidy-front-page`, from `main` at the launcher fix (3 December 2026).
+Branch `tidy-front-page`, from `main` at the launcher fix (3 December 2026).
 
 The project's front page on GitHub showed 18 entries. Five of them did not have to be at the top, and are
 now inside folders that were already there. The page shows 13: six folders and seven files.
@@ -35,7 +35,7 @@ python3 install/mission_control.py test
 
 The command is longer by `install/`. It finds the project from its own place, so it works from any folder.
 
-## What is proven
+## What we know
 
 - **The three installer ZIPs are the same.** We built them from `main` before the change and from this
   branch, and compared them file by file: the same 346, 347 and 347 files, the same names in the same
@@ -47,10 +47,10 @@ The command is longer by `install/`. It finds the project from its own place, so
 - The self-tests, `ruff`, `black` and `mypy`: see the pull request for the counts from the run on this
   branch.
 
-## What is not proven
+## What we don't know yet
 
 - **No real install was run.** The install check on GitHub's machines (Windows, Mac and Linux, from the
-  release ZIPs) was not started: it uses the owner's minutes. The ZIPs it would use are the same but for
+  release ZIPs) was not started: it uses real GitHub minutes. The ZIPs it would use are the same but for
   those two comment lines.
 - `tests/design-previews/app_icon.py` and the preview relay were not run from their new place. Each finds
   the project by counting folders up from itself, and that count was changed by one.

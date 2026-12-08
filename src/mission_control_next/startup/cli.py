@@ -226,7 +226,7 @@ def _export_and_evidence_commands(commands: "argparse._SubParsersAction[argparse
     download.add_argument("export")
     download.add_argument("--output", type=Path)
     report = commands.add_parser(
-        "generate-report", help="Save an evidence PDF, including honest failed/partial/unverified assessments."
+        "generate-report", help="Save an evidence PDF, including failed, partial or unverified assessments."
     )
     report.add_argument("project")
     report.add_argument("--revision")

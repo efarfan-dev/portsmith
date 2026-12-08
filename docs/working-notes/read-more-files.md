@@ -1,6 +1,6 @@
 # The before-build check reads more files
 
-Branch `claude/read-more-files`, 4 December 2026, on top of `claude/compiler-sees-only-the-project`.
+Branch `read-more-files`, 4 December 2026, on top of `compiler-sees-only-the-project`.
 
 **Kept on one computer until 6 December 2026**, with the branch under it: see
 [The compiler sees only the project](only-these-folders.md). It needs that branch, and says why below.
@@ -98,7 +98,7 @@ fmt, magic_enum, argparse, cglm and yyjson are still refused, each for another r
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_source_inspection
 ```
 
-## What is proven
+## What we know
 
 - 13 new self-tests of the rule, and 4 that run the real compiler: eleven small projects each try to reach
   a bait file through a name or a wrapper, on three targets, and none gets it. One project with the three
@@ -117,7 +117,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_source_in
   the lines this branch had moved into a function of their own. The function now has the faster lines. The
   self-tests that time a 2 MB file and the ones of this note both pass on the result.
 
-## What is not proven, and what is left
+## What we don't know yet, and what is left
 
 - **Nobody else has tried to break it.** We found three ways ourselves in one night, which says there may
   be more. With the list of folders on, a way past this rule reaches no outside file; we ask that it is
@@ -125,7 +125,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_source_in
 - **An experiment, not part of this change.** With the list on and the include check refusing nothing at
   all, 384 of the 672 files are read in full and 620 at least in part; things reported go from 132 to 280,
   and the reading takes three times as long. cglm goes from 1 file read in full to 54, pugixml to 57,
-  yyjson to 22, utf8.h to 12. Whether the include check may step back that far is the owner's decision:
+  yyjson to 22, utf8.h to 12. Whether the include check may step back that far is still to be decided:
   it would leave the list as the only guard against a project asking whether a file is there.
 - **231 files are still refused.** The reasons, by how many files each costs:
   - a test framework shipped inside the project (doctest, Google Test) that builds `_Pragma` or

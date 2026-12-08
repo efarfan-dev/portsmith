@@ -5,14 +5,14 @@ export function setupChatLook({ h }) {
   /* ---------- 3 · Chat: particle field behind the existing dialog ---------- */
   let chatLoading = false;
   /* the chat's picture is fetched while the page is idle, so the button opens it at once. */
-  (window.requestIdleCallback || (run => setTimeout(run, 1500)))(() => {if (chatOn() && animationOn()) import("/__up/chat3d.js").catch(() => {});}, {timeout: 4000});
+  (window.requestIdleCallback || (run => setTimeout(run, 1500)))(() => {if (chatOn() && animationOn()) import("/look/chat3d.js").catch(() => {});}, {timeout: 4000});
   function field(dialog) {
     if (!chatOn() || dialog.querySelector(".up-field") || chatLoading) return;
     /* animation off in Settings -> the chat opens without the scene (and without the weather, which is drawn
        in it). everything else is the same. */
     if (animationOn()) {
       chatLoading = true;
-      import("/__up/chat3d.js").then(m => {m.mountChat(dialog); chatLoading = false;});
+      import("/look/chat3d.js").then(m => {m.mountChat(dialog); chatLoading = false;});
     }
     speakByDefault(dialog);
     voiceToggle(dialog);

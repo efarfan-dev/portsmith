@@ -1,8 +1,8 @@
-"""serve the real Portsmith app with an Original / Upgraded switch.
+"""serve the real Portsmith app with a few extras for working on its look.
 
-every request goes on to the running Portsmith, so the app works as usual. HTML pages get one more
-stylesheet and two scripts from tests/design-previews/upgrade/; on Original those do nothing.
-nothing in src/ changes, and nothing leaves loopback.
+every request goes on to the running Portsmith, so the app works as usual. pages reload when a look
+file changes, and saved earlier states of a run can be shown again. nothing in src/ changes, and
+nothing leaves loopback.
 
     .venv/bin/python tests/design-previews/app_proxy.py --port 57075 --app 56934
 """
@@ -22,16 +22,16 @@ import serve  # noqa: E402  (speech rendering and the loopback checks)
 
 # the look is part of the app now. the relay reads the same files, for the "not running" page and to
 # tell an open page when one changed.
-UPGRADE = Path(__file__).resolve().parents[2] / "src" / "mission_control_next" / "frontend" / "look"
+LOOK = Path(__file__).resolve().parents[2] / "src" / "mission_control_next" / "frontend" / "look"
 # the overlay script blocks the first paint (blocking="render"), so a page shows up already dressed;
 # keeps page-to-page fades clean instead of pieces popping in late.
 INJECT = (
-    b'<script src="/__up/flag.js"></script>'
-    b'<link rel="stylesheet" href="/__up/wide.css?p=%s">'
-    b'<link rel="stylesheet" href="/__up/upgrades.css">'
-    b'<link rel="modulepreload" href="/__up/cpu3d.js">'
-    b'<link rel="modulepreload" href="/__up/matrix.js">'
-    b'<script type="module" src="/__up/upgrades.js" blocking="render"></script>'
+    b'<script src="/look/flag.js"></script>'
+    b'<link rel="stylesheet" href="/look/wide.css?p=%s">'
+    b'<link rel="stylesheet" href="/look/look.css">'
+    b'<link rel="modulepreload" href="/look/cpu3d.js">'
+    b'<link rel="modulepreload" href="/look/matrix.js">'
+    b'<script type="module" src="/look/look.js" blocking="render"></script>'
 )
 WIDE = re.compile(r"@media\s*\(\s*min-width\s*:\s*1280px\s*\)\s*\{")
 LINK = re.compile(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"|<link[^>]+href="([^"]+)"[^>]+rel="stylesheet"')
@@ -68,7 +68,7 @@ def replay(headers):
 STOPPED = (
     b'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="4">'
     b'<meta name="viewport" content="width=device-width, initial-scale=1"><title>Portsmith is not running</title>'
-    b'<link rel="stylesheet" href="/__up/stopped.css"></head><body><main><h1>Portsmith is not running</h1>'
+    b'<link rel="stylesheet" href="/look/stopped.css"></head><body><main><h1>Portsmith is not running</h1>'
     b"<p>The page cannot reach the app on this computer. Start Portsmith again; this page keeps trying and will open by itself.</p>"
     b'<p class="quiet">Nothing you saved is affected.</p></main></body></html>'
 )
@@ -136,7 +136,8 @@ class Handler(serve.Handler):
             # the app carries the look itself; the relay just marks the page as a preview, which turns on the
             # preview-only extras (reload on change). an older build without the look still gets it added here.
             marker = b'<meta name="portsmith-preview" content="relay">'
-            if b"/__up/upgrades.js" in data:
+            # builds from before 7 December load the look from /__up/upgrades.js.
+            if b"/look/look.js" in data or b"/__up/upgrades.js" in data:
                 data = data.replace(b"<head>", b"<head>" + marker, 1)
             else:
                 data = data.replace(b"<head>", b"<head>" + marker + INJECT % page, 1)
@@ -156,14 +157,14 @@ class Handler(serve.Handler):
 
     def _wide(self, page):
         """the app's own wide-screen rules (its min-width:1280px blocks) for one page, without the width
-        condition, so the side panel layout holds at any width. Upgraded and Clean only; Original untouched.
+        condition, so the side panel layout holds at any width.
         """
         key = (self.server.app_port, page)
         if key not in _wide_cache:
             out = []
             for a, b in LINK.findall(self._fetch(page)):
                 href = a or b
-                if not href.startswith("/") or href.startswith("/__up/"):
+                if not href.startswith("/") or href.startswith("/look/"):
                     continue
                 css, i = self._fetch(href), 0
                 while True:
@@ -176,7 +177,7 @@ class Handler(serve.Handler):
                         j += 1
                     out.append("/* %s */\n%s" % (href, css[m.end() : j - 1]))
                     i = j
-            _wide_cache[key] = 'html[data-upgrades="on"] {\n%s\n}\n' % "\n".join(out)
+            _wide_cache[key] = 'html[data-look="on"] {\n%s\n}\n' % "\n".join(out)
         return _wide_cache[key]
 
     def do_GET(self):
@@ -184,7 +185,7 @@ class Handler(serve.Handler):
         if not self._trusted():
             return
         path = self.path.split("?", 1)[0]
-        if path == "/__up/wide.css":
+        if path == "/look/wide.css":
             page = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("p", ["/"])[0]
             if not re.fullmatch(r"/[A-Za-z0-9._/-]*", page) or ".." in page:
                 return self._send(400, b"Bad page", "text/plain")
@@ -198,22 +199,22 @@ class Handler(serve.Handler):
             asked = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0]
             if snapshot and snapshot.get("id") == asked:
                 return self._send(200, json.dumps(snapshot).encode(), "application/json; charset=utf-8")
-        if path == "/__up/stamp":
+        if path == "/look/stamp":
             # the open page asks every few seconds whether the look's files changed. it used to download all three
             # each time (about 700 KB); this answers in a few bytes.
             parts = []
-            for name in ("upgrades.js", "upgrades.css", "chat3d.js"):
+            for name in ("look.js", "look.css", "chat3d.js"):
                 try:
-                    info = (UPGRADE / name).stat()
+                    info = (LOOK / name).stat()
                     parts.append("%s:%d:%d" % (name, info.st_size, info.st_mtime_ns))
                 except OSError:
                     parts.append(name + ":missing")
             return self._send(200, "|".join(parts).encode(), "text/plain; charset=utf-8")
-        if path.startswith("/__up/"):
+        if path.startswith("/look/"):
             if "\\" in path or ":" in path or path[6:].startswith("/"):
                 return self._app()  # on Windows such a name could be on another computer
-            target = (UPGRADE / path[6:]).resolve()
-            if UPGRADE not in target.parents or not target.is_file():
+            target = (LOOK / path[6:]).resolve()
+            if LOOK not in target.parents or not target.is_file():
                 return self._app()  # the app builds some of the look's files itself (wide-<page>.css)
             kind = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
             if target.suffix == ".js":
@@ -255,7 +256,7 @@ def main():
     args = cli.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.port, server.app_port = args.port, args.app
-    print("Portsmith with upgrades on http://127.0.0.1:%d/" % args.port, flush=True)
+    print("Portsmith preview on http://127.0.0.1:%d/" % args.port, flush=True)
     server.serve_forever()
 
 

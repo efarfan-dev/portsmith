@@ -1,5 +1,5 @@
 /* Workbench header, layout frame and narrow layouts. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* rail, project header and view picker belong to the window. each reader owns its overflow, the
@@ -471,7 +471,7 @@ body.guided-app .check-report .report-search {background:var(--reader-inset);bor
 }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 body.guided-app #journey-layout.journey-layout-compare {grid-template-rows:auto auto clamp(170px,19dvh,214px) minmax(0,1fr);}
 @media(max-width:650px),(max-height:800px) {

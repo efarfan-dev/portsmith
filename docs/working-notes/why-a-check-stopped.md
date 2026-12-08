@@ -1,6 +1,6 @@
 # A check that stops says why
 
-Branch `claude/says-why-it-stopped`, from `main` on 5 December 2026.
+Branch `says-why-it-stopped`, from `main` on 5 December 2026.
 
 ## Why
 
@@ -90,7 +90,7 @@ it, and still hold that it reads the same when opened.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_why_a_check_stopped
 ```
 
-## What is proven
+## What we know
 
 - **Two real checks stopped with the new words.** On 5 December 2026 we ran optional-lite and xml.c again
   from Linux x64 through this branch, with helper v26 (1 build each, no AI request). Each stopped at its
@@ -124,7 +124,7 @@ The rest ran on one computer with stand-ins.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **A real target run that stops with these words.** The two real runs above stopped at the original.
   magic_enum and cxxopts, which stop at the target, were read again, not run again: 2 builds each.
@@ -135,9 +135,9 @@ The rest ran on one computer with stand-ins.
 
 ## A build that fails says its first error
 
-Added on its own branch, `claude/a-failed-build-says-why`, on 6 December 2026.
+Added on its own branch, `a-failed-build-says-why`, on 6 December 2026.
 
-That night we checked xml.c from Linux x64 to Windows x64. Its tests include `<alloca.h>`, which Windows does
+That day we checked xml.c from Linux x64 to Windows x64. Its tests include `<alloca.h>`, which Windows does
 not have, and the Windows build stopped there. That is exactly what a check is for. The check said only "The
 target failed", and the line that said why was in a log.
 
@@ -165,7 +165,7 @@ Full self-tests: 1577, OK (4 skipped), on top of the branch for a test the targe
 for Linux and for a Mac are clean; the saved checks read the same (all 573 entries); the new self-tests load
 on Python 3.9.
 
-**Not proven**: a real run. A compiler in another language than English. An error printed only after more
+**Not shown yet**: a real run. A compiler in another language than English. An error printed only after more
 than a log holds.
 
 ## What these runs showed that is still open

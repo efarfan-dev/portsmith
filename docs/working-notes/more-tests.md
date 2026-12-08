@@ -31,7 +31,7 @@ The tests establish the behavior of these cases under controlled evidence. They 
 Run the new cases with
 
 ```sh
-PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p 'test_overnight_*.py'
+PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_saved_accounts test_portable_capture test_saved_report_scope test_saved_records test_source_bound_replies
 ```
 
 The before run passed 300 self-tests. The after run passed 315, with and without coverage. Ruff, Black, and mypy also passed.

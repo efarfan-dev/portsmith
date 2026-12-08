@@ -350,9 +350,9 @@ export function mountChat(dialog) {
       const dt = reduce.matches || asleep ? 0 : Math.min((now - last) / 1000, .05); t += dt;
       if (!wasOpen) {wasOpen = true; opened = t;}
       const boot = reduce.matches ? 1 : clamp((t - opened) / 3.2);           // 0 to 1 while it assembles
-      const phase = dialog.dataset.voicePhase, speaking = phase === "speaking" || window.__upVoice?.speaking, thinking = phase === "thinking";
+      const phase = dialog.dataset.voicePhase, speaking = phase === "speaking" || window.__lookVoice?.speaking, thinking = phase === "thinking";
       const voiceOn = dialog.dataset.upVoice !== "off";
-      lvl += ((speaking ? (window.__upVoice?.level || .3) : 0) - lvl) * .25;
+      lvl += ((speaking ? (window.__lookVoice?.level || .3) : 0) - lvl) * .25;
       mixT += ((thinking ? 1 : 0) - mixT) * .05; mixS += ((speaking ? 1 : 0) - mixS) * .08;
       lx += (tx - lx) * .05; ly += (ty - ly) * .05;
       px = lx + (reduce.matches ? 0 : Math.sin(t * .1) * .34); py = ly + (reduce.matches ? 0 : Math.sin(t * .073 + 1.3) * .24);   // the view drifts a little by itself
@@ -470,7 +470,7 @@ export function mountChat(dialog) {
         set tearing(value) { tearing = value; },
       });
     }
-    restful = !(dialog.dataset.voicePhase === "thinking" || dialog.dataset.voicePhase === "speaking" || window.__upVoice?.speaking || dragging || energy > .05 || mixT > .02 || mixS > .02
+    restful = !(dialog.dataset.voicePhase === "thinking" || dialog.dataset.voicePhase === "speaking" || window.__lookVoice?.speaking || dragging || energy > .05 || mixT > .02 || mixS > .02
       || Math.abs(dragVX) + Math.abs(dragVY) > .002 || now - settleAt < 4500 || t < glitchEnd + .2);
     lastCost = performance.now() - began; costSum += lastCost; costN++;
     if (costN >= 90) {c.upStats = {quality, ms: +(costSum / costN).toFixed(2), pace: +pace.toFixed(1), heldPace: +heldPace.toFixed(1), resting}; costSum = 0; costN = 0;}     // for checking: how much work a frame is, and at which level

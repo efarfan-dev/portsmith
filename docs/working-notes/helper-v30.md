@@ -1,6 +1,6 @@
 # Build helper v30: valgrind on the Linux build machines, when a person chooses it
 
-Branch `claude/helper-v30`, from `main` on 6 December 2026, on top of [build helper v29](helper-v29.md) and
+Branch `helper-v30`, from `main` on 6 December 2026, on top of [build helper v29](helper-v29.md) and
 of [going on without a test the original lacks](tests-the-original-lacks.md).
 
 ## Why
@@ -71,7 +71,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **One real run**, on 6 December 2026, after v30 was installed: xml.c from Linux x64 to Linux ARM64 (3 builds).
 
@@ -116,7 +116,7 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 - **Full self-tests:** 1548, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
   self-tests also load on Python 3.9.
 
-## What is not proven
+## What we don't know yet
 
 - **More than one library.** xml.c ran twice; the second time its check finished.
 - **Linux ARM64 beyond xml.c.** There is a known report of wrong rounding under valgrind on ARM64; a test

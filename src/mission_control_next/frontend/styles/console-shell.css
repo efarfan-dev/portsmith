@@ -1,5 +1,5 @@
 /* the shared navigation rail and shell on every page. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* shared instrument frame. the matte surface sits under scrolling reading areas too. */

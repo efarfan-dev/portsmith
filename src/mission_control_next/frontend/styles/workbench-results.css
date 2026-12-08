@@ -1,5 +1,5 @@
 /* Workbench results, outcome cards and finish controls. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* the same glass finish on the overview and each run. */
@@ -530,7 +530,7 @@ body.guided-app .history-reader:has(.history-records > :only-child .history-empt
 .history-reader .history-records .history-empty {margin:4px 0;}
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 @media (min-width:1101px) {
   #main-content.split-workspace #journey-layout.journey-layout-compare[data-active-run=split] {grid-template-rows:repeat(7,max-content) minmax(9rem,1fr);}

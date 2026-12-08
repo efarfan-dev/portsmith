@@ -1,6 +1,6 @@
 # Accepting a harmless difference
 
-Branch `claude/accept-named-difference`, from `main` on 3 December 2026.
+Branch `accept-named-difference`, from `main` on 3 December 2026.
 
 ## Why
 
@@ -68,7 +68,7 @@ What may be accepted is still worked out from the run itself. The record only sa
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_difference
 ```
 
-## What is proven
+## What we know
 
 - 14 new self-tests, with stand-ins for GitHub's machines and for the model. They try to get more accepted
   than is allowed: a real difference, a difference as another kind, another run's difference, numbers
@@ -89,7 +89,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_di
 - In a browser, on a throwaway check with stand-in machines: the card names the difference, the pop-up
   opens, and accepting finishes the check with the new heading.
 
-## What is not proven
+## What we don't know yet
 
 - **One real run of line endings.** On 4 December 2026 we checked termcolor from Linux x64 to Windows
   x64 on GitHub's machines (2 builds, no AI request). The difference was offered as line endings, we accepted
@@ -100,14 +100,14 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accept_di
     text changed with them.
   - The accepted result began with the start of what each machine printed, two dumps that read the same.
     An accepted result no longer begins with them.
-- **One real run of numbers.** The same night we checked SPSCQueue from Linux x64 to Linux ARM64 (2 builds).
+- **One real run of numbers.** The same day we checked SPSCQueue from Linux x64 to Linux ARM64 (2 builds).
   Its test printed "7 ns/iter" on one machine and "9 ns/iter" on the other, and the difference was offered
   as numbers. We accepted it in the page: the pop-up's button stayed off until a reason was typed, and the
   check finished as "Only printed numbers differ on Linux ARM64 · accepted".
 - The .exe kind has not been through a real run.
 - A check of 4 December that stopped because a person asked to review a failed run was offered its
   difference without its message saying so. Such a check is not offered it now. We know of none outside our
-  own trial workspaces of that night.
+  own trial workspaces of that day.
 - The comparison of saved checks ran on one workspace of ours. Another person's saved checks may hold a
   state we have not seen.
 - The pop-up does not show the lines that differ; the message behind it does.

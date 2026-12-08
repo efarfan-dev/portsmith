@@ -1,7 +1,7 @@
 # Build helper v29: on a Mac our folder is one folder by either of its names
 
-Branch `claude/helper-v29`, from `main` on 5 December 2026, on top of [build helper v28](helper-v28.md).
-Installed in our build repository the same night, with the owner's yes, and run on real machines.
+Branch `helper-v29`, from `main` on 5 December 2026, on top of [build helper v28](helper-v28.md).
+Installed in our build repository the same day and run on real machines.
 
 ## Why
 
@@ -68,7 +68,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **Four real checks to a Mac, and all four finished and matched.** On 5 December 2026, with v29 installed, we
 checked four libraries from Linux x64 to macOS ARM64 (8 builds, no AI request).
@@ -108,7 +108,7 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 - **Full self-tests:** 1494, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
   self-tests also load on Python 3.9.
 
-## What is not proven
+## What we don't know yet
 
 - **More than four libraries on a Mac, and more than one run of each.** The first Mac check found a fault at
   once; the next libraries may show others.

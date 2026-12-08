@@ -1,6 +1,6 @@
 # Line endings and the .exe can be accepted when a run is approved
 
-Branch `claude/chosen-once`, from `main` on 5 December 2026.
+Branch `chosen-once`, from `main` on 5 December 2026.
 
 ## Why
 
@@ -75,7 +75,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accepted_
 
 Five of these self-tests run the page's own code with `node`, and are skipped where there is none.
 
-## What is proven
+## What we know
 
 - **Two real runs, and neither stopped.** On 5 December 2026 we checked argh from Linux x64 to Windows x64
   through this branch, twice, with helper v26 (2 builds each, no AI request). The first:
@@ -113,7 +113,7 @@ The rest ran on one computer with stand-ins.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **One real library.** argh, twice, with line endings.
 - **The `.exe` choice in a real run.** It is self-tested. cJSON is the real project that has it, and a run of

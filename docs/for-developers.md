@@ -4,7 +4,7 @@ This page is for anyone who wants to work on Portsmith's own code. If you just w
 
 **What it's made with:** Python, FastAPI and SQLite on the server; plain HTML, CSS and JavaScript in the browser, with no framework; clang and LLVM for reading code; and CMake, CTest and GitHub Actions for building and testing.
 
-If you use an AI coding tool, have it read [AGENTS.md](../AGENTS.md) first.
+Read [CONTRIBUTING.md](../CONTRIBUTING.md) first.
 
 ## Start it from source
 
@@ -72,8 +72,8 @@ Portsmith's look (the glass panels, the star field, the 3D chip, the one button 
 
 | File | What it is |
 | --- | --- |
-| `src/mission_control_next/frontend/look/upgrades.css` | Loads the look's style files, the ones named `look-….css`, in order. Their rules win over the app's older style files, and later ones win over earlier ones. The top of the file explains how |
-| `src/mission_control_next/frontend/look/upgrades.js` | Page adjustments the styles cannot do alone. Some headings are replaced here: the upload page reads "Load project" |
+| `src/mission_control_next/frontend/look/look.css` | Loads the look's style files, the ones named `look-….css`, in order. Their rules win over the app's older style files, and later ones win over earlier ones. The top of the file explains how |
+| `src/mission_control_next/frontend/look/look.js` | Page adjustments the styles cannot do alone. Some headings are replaced here: the upload page reads "Load project" |
 | `src/mission_control_next/frontend/look/cpu3d.js`, `chat3d.js`, `space.js`, `matrix.js` | The 3D chip, the chat scene, the star field and the title lettering |
 | `src/mission_control_next/frontend/look/pace.js` | The shared beat that moves all endless decoration together. A new endless CSS animation joins it by itself. If it shows that work is going on, make sure `decoration` in that file does not count it, or it will stop when nobody is there |
 
@@ -97,4 +97,4 @@ python3 install/mission_control.py test
 
 ## What we tried on real code
 
-seven small open-source libraries, exactly as their authors publish them, each built and tested on a second machine. Five behave the same there (ARM Linux for three, Windows for two). On the sixth, the sanitizer we build with stops inside the library's own test code; with it off, 991 of its 992 tests pass, and the one that fails is our doing. On the seventh, mio, the same test passes on Linux and is stopped on Windows, where the library reads a value it never set: a real fault, found with nothing configured by hand. A model then proposed a one-line fix, and with it the test passes on Windows and on Linux. We also asked two AI models, Codex and Claude, about two real build failures. Two more libraries, cglm and cxxopts, were built on both machines after a new build helper: cglm behaves the same on ARM Linux. cxxopts passes all ten of its tests on both; Portsmith first reported it as different because of a timing CMake prints, which it now leaves out. Of nineteen libraries we tried, Portsmith can plan thirteen as published. We have not built the four newest of those on real machines. Each of the other six needs something it does not read yet. What worked and what did not is in [docs/real-projects.md](real-projects.md); what Clang's analysis found in nineteen libraries is in [docs/clang-analysis.md](clang-analysis.md).
+Seven small open-source libraries, exactly as their authors publish them, each built and tested on a second machine. Five behave the same there (ARM Linux for three, Windows for two). On the sixth, the sanitizer we build with stops inside the library's own test code; with it off, 991 of its 992 tests pass, and the one that fails is our doing. On the seventh, mio, the same test passes on Linux and is stopped on Windows, where the library reads a value it never set: a real fault, found with nothing configured by hand. A model then proposed a one-line fix, and with it the test passes on Windows and on Linux. We also asked two AI models, Codex and Claude, about two real build failures. Two more libraries, cglm and cxxopts, were built on both machines after a new build helper: cglm behaves the same on ARM Linux. cxxopts passes all ten of its tests on both; Portsmith first reported it as different because of a timing CMake prints, which it now leaves out. Of nineteen libraries we tried, Portsmith can plan thirteen as published. We have not built the four newest of those on real machines. Each of the other six needs something it does not read yet. What worked and what did not is in [docs/real-projects.md](real-projects.md); what Clang's analysis found in nineteen libraries is in [docs/clang-analysis.md](clang-analysis.md).

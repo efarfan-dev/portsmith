@@ -1,6 +1,6 @@
 # Build helper v32: C90 code
 
-Branch `claude/helper-v32`, on top of [build helper v31](helper-v31.md), the short-comments branch and the
+Branch `helper-v32`, on top of [build helper v31](helper-v31.md), the short-comments branch and the
 cleanup branch (7 December 2026).
 
 ## Why
@@ -28,7 +28,7 @@ Two things were in the way:
   standard.
 - **Nothing else.** `c89`, `c23`, `gnu90` and the rest are still refused, by both sides.
 
-**A second fix, found by a real run the same night.** After a model's fix for cargs on Windows was accepted,
+**A second fix, found by a real run the same day.** After a model's fix for cargs on Windows was accepted,
 the rebuild stopped inside the helper: "Commands, dependencies, configuration or platform changed." A target
 run checks its original's request again, and cargs' original was made on 5 December for v26. Up to v31 the
 helper knew only v18's, v19's and v23's limits as earlier ones; the app has always known them all. So a check
@@ -60,7 +60,7 @@ too. It still runs only requests made for itself.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v32
 ```
 
-## What is proven
+## What we know
 
 - **24 new self-tests** (`tests/test_helper_v32.py`): the release (v32 new, v31 an archive, one limit new,
   the helper's tables the same as the app's, no command changed anywhere, one file changed, a v31 request
@@ -85,7 +85,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v3
   `add_sanitizers`, a command from a git submodule the upload doesn't have. So C90 is accepted on a real machine;
   zip itself doesn't check yet.
 
-## What is not proven
+## What we don't know yet
 
 - **zip doesn't check** (see above). No C90 project has finished a real check yet.
 - **The stuck check isn't fixed.** A check whose target run hit a helper fault can't be run again; we proved the

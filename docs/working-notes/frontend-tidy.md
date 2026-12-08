@@ -1,6 +1,6 @@
 # Frontend tidy
 
-We cut `codex/frontend-tidy` from `codex/labels` at `c2cd148`. Appearance comparisons use
+We cut `frontend-tidy` from `labels` at `c2cd148`. Appearance comparisons use
 `main` at `6abf25a5944b`. The frontend tree is byte-identical at the later `main`
 tip, `01534ad`. All page and workflow verification uses saved stand-in data.
 

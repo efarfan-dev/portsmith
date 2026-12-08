@@ -4,7 +4,7 @@ Portsmith never builds a project on this computer: it sends reviewed commands to
 there does them, and Portsmith downloads and verifies the results. this plays GitHub's side from
 memory.
 
-two things keep it honest:
+two things keep it close to the real thing:
 
 * Portsmith's own GitHub code (github/jobs.py) is used as is. only the lowest layer, the call that
   would reach api.github.com, is answered here.

@@ -83,5 +83,5 @@
   background: linear-gradient(106deg, #edfdf4 10%, #c8eedb 50%, #91dfc0 92%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   -webkit-mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat; mask: linear-gradient(112deg, #000 42%, transparent 58%) 100% 0 / 300% 100% no-repeat;}
 /* while the P is on its way, the side panel's own P is hidden. */
-html[data-upgrades="on"].opening-landing body[data-page] #app-shell .app-rail .brand::after {opacity: 0;}
+html[data-look="on"].opening-landing body[data-page] #app-shell .app-rail .brand::after {opacity: 0;}
 }

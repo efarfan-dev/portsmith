@@ -1,5 +1,5 @@
 /* shared fonts, page defaults, forms and accessibility patterns. */
-/* base layer, under the look. look/upgrades.css shares the layer and lifts its overrides above
+/* base layer, under the look. look/look.css shares the layer and lifts its overrides above
    this; see the note at its top. */
 @layer base {
 /* Portsmith · a calm engineering workspace */
@@ -1467,7 +1467,7 @@ footer {
 @media (forced-colors: active) { .platform-pair select:not([hidden]) { appearance: auto; } }
 }
 
-/* same cascade layer as the matching rules in look/upgrades.css. */
+/* same cascade layer as the matching rules in look/look.css. */
 @layer look-priority {
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -242,7 +242,7 @@ class ProjectsAndSettings(Page, unittest.TestCase):
     def test_an_expired_connection_never_also_says_it_is_connected(self):
         """the expired GitHub card used to say "GitHub is connected." too.
 
-        the "how to connect" block look/upgrades.js adds under a card (howTo) counted an account as set up as
+        the "how to connect" block look/look.js adds under a card (howTo) counted an account as set up as
         soon as it was chosen. now it goes by the card's own status: an expired, changed or signed-out
         account isn't connected.
         """

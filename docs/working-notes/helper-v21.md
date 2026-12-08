@@ -4,7 +4,7 @@ Helper v21 (`native-more-projects-v21`) is the build helper that ships with the 
 work of 2 and 3 December 2026. It builds on v19, which was already installed, and takes the rules first
 written for a v20 that was never installed.
 
-**v21 was installed in the build repository on 3 December at 00:55 EST**, with the owner's yes, as one
+**v21 was installed in the build repository on 3 December**, as one
 commit (`4c56f6a6`) on top of v19. Each of its changes was then seen working on one real run, listed
 under [What the real runs showed](#what-the-real-runs-showed). One run each is not proof that it always
 works; see [real-projects.md](../real-projects.md) for every result.
@@ -49,7 +49,7 @@ One run each, on GitHub's machines, on 3 December.
 | --- | --- | --- |
 | Package behind a switch that is off | base64, SPSCQueue | SPSCQueue configured, built and ran on both machines. base64 configured and built on Linux x64, where both its tests then stopped with an illegal instruction, so it never reached ARM64 |
 | Package only in a folder such a switch adds | frozen | Configured, built and ran on both machines |
-| A switch only read | magic_enum | Configured and built twice. With planning fixed the same night, all 25 chosen tests passed on Linux x64; the run then stopped keeping its evidence, because the helper keeps every file a build makes (see below) |
+| A switch only read | magic_enum | Configured and built twice. With planning fixed the same day, all 25 chosen tests passed on Linux x64; the run then stopped keeping its evidence, because the helper keeps every file a build makes (see below) |
 | Scripts | argtable3 | Its build ran its own script, which had stopped with Error 126 before |
 | Long logs | argh to Windows | Its build printed 262 KB of warnings and ran to its end. The LLVM analysis step after it still stops at the log limit: that step is not one that keeps going (see below) |
 | Large IR | argparse to Windows | 3 `.ll` files kept, 32 named in `ir-left-out.txt`; the app read the run and compared its checks |

@@ -63,7 +63,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 `test_helper_v20.py` checks each archived v19 file by its fingerprint. It also runs a whole check with
 v19's own code, from the plan to the saved result.
 
-## Not proven
+## What we don't know yet
 
 - Any real build with v20, of base64, SPSCQueue or anything else.
 - Installing v20 over v19 in a real build repository.

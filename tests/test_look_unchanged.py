@@ -22,7 +22,7 @@ when this fails, first find out whether the look changed or the page did:
 
 lists every property that differs between that commit's style files and these, in one go (and, with
 each control hovered and keyboard-focused, at the widths given by --interact). if the change is
-wanted (the owner has looked at it), record the pages again:
+wanted (someone has looked at it), record the pages again:
 
     PYTHONPATH=src:tests python tests/look_compare.py record
 

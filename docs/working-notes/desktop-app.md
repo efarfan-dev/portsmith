@@ -49,7 +49,7 @@ The **Release** workflow is manual and runs from `main` only. It builds and
 tries the four [ready-to-run apps](app-bundle.md), makes the three
 installers and the two one-line scripts from the same commit, and attaches
 all nine files to one draft. It makes no draft if an app fails its trial, or
-if a file is missing or has an unexpected name. Only the owner publishes it.
+if a file is missing or has an unexpected name. Only a maintainer publishes it.
 Use a fresh version for a new draft.
 
 The installers have `Installer` in their names because the ready-to-run
@@ -126,7 +126,7 @@ On an earlier check, the pinned uv archive installed and started Python
 Python provisioning. One earlier saved-run comparison matched all 69
 fingerprints across six stand-in workspaces against `main`.
 
-The owner's run at `2793872` passed six cases. The Windows no-Python trial
+Our run at `2793872` passed six cases. The Windows no-Python trial
 stopped before it reached the installer because the copied environment
 held `SYSTEMROOT` in uppercase. The self-test reproduces that failure
 and passes with the case-independent lookup. The workflow linter passed,
@@ -134,7 +134,7 @@ and a local evaluation selected one job for each of the seven choices,
 seven for all or omitted input, and four quick jobs for an install-branch
 push.
 
-The owner's Windows-only rerun at `e9f888e` got past the environment-key
+Our Windows-only rerun at `e9f888e` got past the environment-key
 error and reached step 2. Windows PowerShell 5.1 then failed at
 `Get-FileHash`. The Python trial had passed along PowerShell 7's
 `PSModulePath`, so Windows PowerShell could not load its own Utility
@@ -148,7 +148,7 @@ self-test fail. With autoloading disabled in PowerShell 7 on macOS, a local
 ZIP downloaded, verified, and unpacked. A mismatched digest stopped before
 launch, and a stand-in child received the Windows module path while the
 caller kept its original path. The Windows fix remains unproven on a real
-Windows machine until the owner runs `windows-latest-no-python` again. The public one-line
-URLs also need verification after the owner makes a download public.
+Windows machine until we run `windows-latest-no-python` again. The public one-line
+URLs also need verification after a download is made public.
 We started no workflow, published nothing, and ran no real project build
 or AI request.

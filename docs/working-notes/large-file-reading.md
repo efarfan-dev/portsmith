@@ -1,7 +1,7 @@
 # Reading large files without slowing down
 
-Branch `claude/large-file-reading`, from released 0.7.0. This work was written on 30 November and never
-saved: it sat as unsaved edits in a work folder (`lanes/together`) while the rest of that folder reached
+Branch `large-file-reading`, from released 0.7.0. This work was written on 30 November and never
+saved: it sat as unsaved edits in a separate work folder while the rest of that folder reached
 `main` another way. We found it on 3 December while cleaning up, and carried it over as it was.
 
 ## What was wrong
@@ -47,7 +47,7 @@ long (six kinds of text at 2 MB), every include of the largest project is looked
 as a code (`é`) is still one name, and a comment is found wherever it is when letters before it take
 several bytes.
 
-## What is proven
+## What we know
 
 - On the released code the two timing self-tests fail: 19 to 82 seconds for each kind of text against a
   limit of 15, and 86 seconds for the includes against a limit of 30. With the change they pass.
@@ -56,7 +56,7 @@ several bytes.
   strings, comments, escapes, letters of several bytes, unfinished text that must be refused), and the
   include folders on our example projects and 400 made-up projects.
 
-## What is not proven
+## What we don't know yet
 
 - The timings are one run on one Mac.
 - We did not trace every page that reads tokens, so we cannot say which ones were slow for a person.

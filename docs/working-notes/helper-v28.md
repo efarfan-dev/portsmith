@@ -1,7 +1,7 @@
 # Build helper v28: our CMake is one place, and a step may print any bytes
 
-Branch `claude/helper-v28`, from `main` on 5 December 2026, on top of [build helper v27](helper-v27.md).
-Installed in our build repository the same evening, with the owner's yes, and run on a real machine.
+Branch `helper-v28`, from `main` on 5 December 2026, on top of [build helper v27](helper-v27.md).
+Installed in our build repository the same evening and run on a real machine.
 
 ## Why
 
@@ -109,7 +109,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **One real run, and it finished.** On 5 December 2026, with v28 installed, we checked cxxopts again from
 Linux x64 to Windows x64 (2 builds, no AI request), with the `.exe` accepted as the run was approved.
@@ -164,7 +164,7 @@ The rest ran on one computer, where the stand-in GitHub runs the helper's own co
 - **Full self-tests:** 1472, OK (4 skipped), with the corrected v27 branch merged in. ruff, black, and mypy for
   Linux and for a Mac are clean. The new self-tests also load on Python 3.9.
 
-## What is not proven
+## What we don't know yet
 
 - **More than one real run.** cxxopts, once.
 - **macOS.** No library has been checked on a Mac yet. If CTest there names our CMake by another path than

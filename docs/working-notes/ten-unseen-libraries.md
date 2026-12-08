@@ -107,7 +107,7 @@ closely, and none we are sure of. Our own measure for this check is that 8 of 10
   analyzer are more than half of all reports to Windows and to 32-bit Linux. Keeping them apart from what
   differs between the two computers would change what a person reads first.
 
-## What is not proven
+## What we don't know yet
 
 - **Ten libraries, chosen by us.** We named them before measuring, but we know which libraries are well
   known. It is fairer than our own 29, not a random sample.

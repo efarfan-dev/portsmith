@@ -1,6 +1,6 @@
 # A report says what stopped each run
 
-Branch `claude/report-says-why`, from `main` on 6 December 2026. It follows
+Branch `report-says-why`, from `main` on 6 December 2026. It follows
 [a report that says the answer first](answer-first-report.md).
 
 ## Why
@@ -73,14 +73,14 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_report_sa
 
 The whole checks in them need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **One real check has been reported this way**: xml.c from Linux x64 to Linux ARM64 with valgrind installed,
 on 6 December 2026. Its report says "What stopped the check on the way" and gives the check's own words: "2
 of 6 tests did not run on the original: xml-test-c-valgrind, xml-test-cpp-valgrind. CTest could not find the
 program “valgrind”."
 
-That report showed two faults, fixed on the branch `claude/report-says-the-choice` the same day:
+That report showed two faults, fixed on the branch `report-says-the-choice` the same day:
 
 - **It quoted one line that says nothing**: "The following tests FAILED:", CTest's heading, alone. Where the
   check's own words are used, that heading is no longer quoted.
@@ -127,7 +127,7 @@ The rest ran on one computer with the stand-in machines.
 - **Full self-tests:** 1701, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
   self-tests also load on Python 3.9, where the whole checks are skipped for want of the app's packages.
 
-## What is not proven
+## What we don't know yet
 
 - **More than one real check reported this way**, and one that ends with an accepted difference.
 - **A real answer of a model that was refused or was a question**, in a report. The words are self-tested

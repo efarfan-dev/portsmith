@@ -1,9 +1,9 @@
 # Build helper v26
 
-Branch `claude/helper-v26`, 4 December 2026, on top of [a test that cannot find its library](missing-library.md).
+Branch `helper-v26`, 4 December 2026, on top of [a test that cannot find its library](missing-library.md).
 
-**v26 was installed on the build repository on 4 December 2026, with the owner's yes.** It holds everything
-v25 does. One real check ran with it that night: see "What the real run showed".
+**v26 was installed on the build repository on 4 December 2026.** It holds everything
+v25 does. One real check ran with it that day: see "What the real run showed".
 
 ## Why
 
@@ -79,7 +79,7 @@ One limit is new in a request, `windows_library_folders`, so the app knows which
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v26 test_missing_library test_helper_v25
 ```
 
-## What is proven
+## What we know
 
 Everything in this section ran on one computer with stand-ins. No project code ran, nothing was built on
 GitHub, and no AI was asked. The real run is in the next section.
@@ -140,7 +140,7 @@ is the reason. Two things are:
 Neither is offered to a person today, because the run has two kinds of difference at once. That is the next
 change, in the comparison and not in the helper.
 
-## What is not proven
+## What we don't know yet
 
 - **A real check that finished because of this choice.** cJSON went from 19 of 22 tests to 22 of 22, and
   the check still stopped for the two reasons above. The sentence a finished check says about the library

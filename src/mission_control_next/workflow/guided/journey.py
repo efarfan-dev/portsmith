@@ -2583,7 +2583,7 @@ def _transition(workspace: Path, root: Any, value: Any, doc: Any) -> Any:
                 workspace,
                 root,
                 "packaging",
-                "Preparing the available source and an honest partial assessment.",
+                "Preparing the available source and a partial assessment that says what is missing.",
                 candidate_revision=value["candidate_revision"],
                 changed=value["candidate_revision"] != root["revision_id"],
                 proposal_unavailable=value["state"].get("resume_stage") in ("proposing", "analyzing"),
@@ -2964,7 +2964,7 @@ def _files_the_failure_names(
 
     kept: build files, the files the failed target run names on its error lines (else anywhere in its
     output; with no such run, files a finding points at), and the project headers they include. None when
-    nothing names a file, or that leaves nothing out: then there's no honest way to send less.
+    nothing names a file, or that leaves nothing out: then there's no safe way to send less.
     """
     output = ""
     if failed:

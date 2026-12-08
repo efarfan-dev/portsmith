@@ -1,10 +1,10 @@
 # The compiler sees only the project
 
-Branch `claude/compiler-sees-only-the-project`, from `main` on 4 December 2026.
+Branch `compiler-sees-only-the-project`, from `main` on 4 December 2026.
 
 **Kept on one computer until 6 December 2026.** The repository is public, and this note says how the
-released app (0.7.0) can be asked a question it should not answer. The owner decided when the note and the
-fix went up, and said so on 5 December.
+released app (0.7.0) can be asked a question it should not answer. We decided when the note and the
+fix went up on 5 December.
 
 ## What we found
 
@@ -77,7 +77,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_only_thes
 PYTHONPATH=src python tests/this_computer.py      # says whether this computer's Clang keeps to the list
 ```
 
-## What is proven
+## What we know
 
 Everything here ran on this Mac. Hostile source was written by us and read as text by Clang. Nothing was
 built or run.
@@ -91,7 +91,7 @@ built or run.
   - With the list off as well, the same sources do reach it. So these self-tests can fail.
   - The check of names: a hidden include does not tell which names the file has, and a hidden question is
     answered no.
-- **Honest code reads the same.** We read our 29 trial libraries for two targets, with `main` and with this
+- **Ordinary code reads the same.** We read our 29 trial libraries for two targets, with `main` and with this
   branch: all 58 results are the same byte for byte, once the switch itself is taken out of the saved
   commands. It took 380 seconds where `main` took 376. A small project and the two bundled examples are
   compared the same way in a self-test, for three targets.
@@ -108,7 +108,7 @@ built or run.
   black, and mypy for Linux and for a Mac are clean. The saved checks read the same: all 573 entries of a
   real workspace's 95 checks. The changed self-tests also pass on Python 3.9.
 
-## What is not proven
+## What we don't know yet
 
 - **Only this Mac** (Apple Clang 21). The self-tests run the real compiler, so GitHub's Linux machines will
   try it when the branch is pushed. Nothing here ran on Windows. There the list holds folders such as

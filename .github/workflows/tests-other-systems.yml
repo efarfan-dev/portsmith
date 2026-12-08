@@ -2,7 +2,7 @@
 #
 # it only runs in two cases, so merging this file to main costs nothing:
 #  - started by hand (Actions > Tests on Windows and macOS > Run workflow);
-#  - a push to a work branch made for it (claude/lane-g-*).
+#  - a push to a work branch made for it (other-systems-*).
 # GitHub counts a Windows minute twice and a macOS minute ten times against the account's minutes, and
 # the self-tests take several minutes, so this is for now and then, not every change.
 # it builds nobody's project and makes no AI request.
@@ -26,7 +26,7 @@ on:
           - both
   push:
     branches:
-      - "claude/lane-g-*"
+      - "other-systems-*"
 permissions:
   contents: read
 jobs:
