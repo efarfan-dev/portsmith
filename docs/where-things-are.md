@@ -4,8 +4,6 @@ Portsmith serves plain HTML, CSS, and JavaScript from a Python app. A page calls
 API, which opens a project or starts an approved workflow operation. Saved checks and their
 evidence live in the workspace. Use the links below to find the file that owns a change.
 
-The [code review](working-notes/code-review.md) records findings from before the frontend split. The [Python move plan](working-notes/organize-python.md) records the old and new module paths.
-
 ## Contents
 
 - [The pages](#the-pages)
@@ -704,17 +702,6 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 - [`known_portability_bugs.json`](../tests/evidence/known_portability_bugs.json): 72 known portability bugs with their fixed versions. They were locked before they were measured.
 - [`ordinary_cpp.cpp`](../tests/evidence/ordinary_cpp.cpp): Ordinary C++ with nothing wrong in it, to check that its library is understood.
-- [`workbench-build-panel-qa.md`](../tests/evidence/workbench-build-panel-qa.md): Prior evidence for the Workbench build panel.
-
-### `tests/security-probes`
-
-- [`README.md`](../tests/security-probes/README.md): The boundaries and purpose of the opt-in security probes.
-- [`attack_bom.py`](../tests/security-probes/attack_bom.py): A byte-order mark in front of a directive mustn't get it past the local inspection.
-- [`attack_clang.py`](../tests/security-probes/attack_clang.py): Try to make the local source inspection read a file outside the project (a harmless bait file).
-- [`attack_clang_macros.py`](../tests/security-probes/attack_clang_macros.py): Ways round the inspection's word rules: __has_include behind a macro, pasted together, spaced out.
-- [`attack_upload.py`](../tests/security-probes/attack_upload.py): Hostile uploads against the blank copy. Each should be refused, and nothing may land outside the workspace.
-- [`normal_check.py`](../tests/security-probes/normal_check.py): Normal projects: the inspection result must be the same with and without the new check.
-- [`probe_read.py`](../tests/security-probes/probe_read.py): Ask a running copy for files outside a project, and with SQL-shaped ids. Every answer should be a refusal.
 
 ## Built-in examples
 

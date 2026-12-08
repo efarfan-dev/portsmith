@@ -236,8 +236,7 @@ checks could not work. These are the faults we found and fixed:
   v18b: it keeps its own limits and still runs up to ten chosen tests. Portsmith asks for v19 only
   when you choose more. Saved checks are read with the limits they were made with.
 - **Not tried on a real build machine yet.** The helper's own code has run with stand-ins, with a
-  project of 4,000 files and almost 16 MB and with a check of 25 tests. See
-  [helper-v19.md](docs/working-notes/helper-v19.md).
+  project of 4,000 files and almost 16 MB and with a check of 25 tests.
 
 ### Real projects
 
@@ -376,8 +375,7 @@ checks could not work. These are the faults we found and fixed:
   is found in exactly the plans or reports it touches. See
   [docs/saved-runs-compare.md](docs/saved-runs-compare.md).
 - The style files force 763 values where they forced 1,334, and the pages measure the same,
-  property by property, on stand-in pages in Chrome. See
-  [the second style cleanup notes](docs/working-notes/style-cleanup-2.md).
+  property by property, on stand-in pages in Chrome.
 - The build helper that runs on GitHub is at release `native-runtime-evidence-v18b`. A project
   with an optional outside package, or with up to 20 include folders, can be planned; a test
   program is found where the project's own build files put it; and a missing program or

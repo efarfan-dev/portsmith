@@ -88,4 +88,4 @@ The download you just unzip and open uses the same folder, so you'll see the sam
 
 ## How we test it
 
-We test the installer on Linux, Mac and Windows. See [how we tested it](working-notes/desktop-app.md).
+We test the installer on Linux, Mac and Windows.

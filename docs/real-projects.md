@@ -696,7 +696,7 @@ no AI request.
 **The helper installed in the build repository was not one the app on main knew.** Release 19
 (`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
 never been committed. It is now in the app, archived, and checked by a self-test against the installed
-files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 was installed
+files. On top of it we wrote v21. **v21 was installed
 on 3 December**. The first twelve runs below used v19; the rest used v21.
 
 ### Planning, from Linux x64 to Linux ARM64 and to Windows x64
@@ -774,8 +774,7 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 - **fmt still had no result after those runs**, though its plan was right: its ARM64 evidence did not fit. It
   has one now, with v22 (next section).
 - **Helper v22** fixes argh's analysis, yyjson's Xcode package, and results too big to keep (magic_enum,
-  fmt). We wrote it later on 3 December and installed it the same morning
-  ([build helper v22](working-notes/helper-v22.md)). We ran magic_enum and fmt with it that morning (next
+  fmt). We wrote it later on 3 December and installed it the same morning. We ran magic_enum and fmt with it that morning (next
   section). We haven't run argh or yyjson with it yet.
 - **zlib and parson** still stop, for the reasons in the table above.
 
@@ -843,10 +842,9 @@ of its own ("The before-build check reads more files") has the numbers and a fir
 
 - No run in this section used a new build helper: v23 and v24 were written and not installed. v24, v25 and v26
   were installed later the same day. Their real runs (SPSCQueue and fmt; cJSON, cwalk and argh to Windows;
-  cJSON to Windows again, where all 22 of its tests then passed and the check still did not match) are in
-  their working notes (`helper-v24.md`, `helper-v25.md`, `helper-v26.md`). On 5 December the cJSON check to
-  Windows finished, once the name of the build helper's folder was no longer compared
-  (`working-notes/build-folder.md`).
+  cJSON to Windows again, where all 22 of its tests then passed and the check still did not match) are not
+  written up here. On 5 December the cJSON check to Windows finished, once the name of the build helper's
+  folder was no longer compared.
 - mio was not taken to Windows, and no model was asked about it.
 - None of these results was repeated.
 
@@ -887,9 +885,8 @@ fail.
 earlier try at cJSON the same day, stopped for good when the request that starts its third build never
 arrived: Portsmith does not send a request twice. Its two builds are not in the count above.
 
-What we changed because of these runs is in `working-notes/why-a-check-stopped.md` (a check that stops says
-why) and `working-notes/github-asked-again.md` (a question GitHub does not answer is asked again). The
-faults themselves are listed in the first of those, and are not fixed yet.
+Because of these runs, a check that stops now says why, and a question GitHub does not answer is asked
+again. The faults themselves are the ones in the table above, and are not fixed yet.
 
 ### What we did not do
 
@@ -940,7 +937,7 @@ from where it was, and nothing was sent again. A 404 is not one of the answers w
 with helper v28 (2 builds), built on the Mac, and its one test passed and printed the same. The check
 stopped because the Mac's list of tests named our build folder by its other name: `/tmp/...`, where the
 helper knows it as `/private/tmp/...`. No library with CTest tests could finish a check to a Mac. The check
-said so in words. The fix is build helper v29 (`working-notes/helper-v29.md`).
+said so in words. The fix is build helper v29.
 
 ## 5 December 2026, midnight: four libraries from Linux x64 to a Mac
 
@@ -978,7 +975,7 @@ What they showed:
 - **optional-lite's check cannot be taken up again.** It stopped at its target before the target's choice
   existed, and a stopped check keeps the words and choices it had. It needs a new check.
 - **A build that fails said only "The target failed".** The line that said why (`'alloca.h' file not found`)
-  was in a log. A failed build now quotes its first error (`working-notes/why-a-check-stopped.md`); that
+  was in a log. A failed build now quotes its first error; that
   has not run on a real machine.
 - **valgrind's own lines need a rule.** They name the kernel, the processor, library folders and a process
   number, so they differ between any two machines. Until they are set aside, a check with tests under
@@ -1002,7 +999,7 @@ install the 32-bit C and C++ libraries. Both worked at the first try. The progra
 
 Not done: a library with a 32-bit mistake in it, which is what such a check is for. And the two sides were
 linked with different versions of GCC's libraries (14.2 and 13.3), because Ubuntu gives 32-bit parts for one
-version only (`working-notes/helper-v31.md`).
+version only.
 
 ## 6 December 2026, later: a check with tests under valgrind finishes
 
@@ -1023,7 +1020,7 @@ stopped it on the way in the check's own words.
 ## 6 December 2026: ten libraries we had never used
 
 No build and no model for this. We took ten libraries Portsmith had never seen and measured two steps on them
-once, before changing anything (`working-notes/ten-unseen-libraries.md`).
+once, before changing anything.
 
 - **Setting up: 2 of 10 planned without help**, against 25 of our own 29. Three were refused at upload for
   something about the ZIP (links, an encoding), one asks for the C90 standard, one is over the size limit,

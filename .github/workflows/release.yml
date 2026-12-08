@@ -1,5 +1,5 @@
 # makes one DRAFT release with every download: the four ready-to-run apps, the three installers and the
-# two one-line installers. only the owner can see a draft, and only the owner publishes it.
+# two one-line installers. only we can see a draft, and only we publish it.
 #
 # started by hand, from main only. the apps are built and tried here, from the same commit as the rest
 # of the release, so no download can be older than the page it sits on. if any app fails its trial, or
