@@ -22,7 +22,3 @@ credentials.json
 *.pem
 *.key
 
-
-# Personal tool settings, never part of the project
-.claude/
-.impeccable/

@@ -115,7 +115,7 @@ html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .r
 html[data-upgrades="on"] body[data-page="setup"] #recent-work > .draft-record .record-time {min-width: max-content;}
 
 /* ---- Workbench: shorter stage and run panels ----
-   the owner asked for them "a bit shorter": about a seventh off their combined height by tightening
+   a bit shorter: about a seventh off their combined height by tightening
    gaps, not shrinking anything you read or press. the margin under the action buttons stays. */
 @container run-lane (max-width: 1500px) {
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .step-workbench {--stage-h: 104px; --lane-h: 118px; }
@@ -228,7 +228,7 @@ html[data-upgrades="on"] #main-content.workbench-workspace #journey-layout .bran
 }
 
 /* ---- chat: no flashes ----
-   the owner asked: "remove the random flashes, those hurt my eyes". dips, tear and sweeping band are
+   random flashes were hard on the eyes, so dips, tear and sweeping band are
    gone (chat3d.js); real events get a slow faint ring. here: a new message fades in. */
 @keyframes up-turn-in {from {opacity: 0; transform: translateY(8px);}}
 html[data-upgrades="on"] body[data-page] dialog.explanation-chat .up-veil.dim {background-color: transparent;}

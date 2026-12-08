@@ -319,7 +319,7 @@ class HonestCode(unittest.TestCase):
 class TheIdentifierCheck(unittest.TestCase):
     """the check of names used for translations parses the project too, and nothing looks at what it opened."""
 
-    HONEST = {
+    ORDINARY = {
         "main.c": b'#include <stdio.h>\n#include "lib.h"\nint main(void){return lib + 1;}\n',
         "lib.h": b"int lib;\n",
     }
@@ -329,7 +329,7 @@ class TheIdentifierCheck(unittest.TestCase):
         # asked without the list: with it, a list that hid the project would make this check "not available",
         # and every self-test here would be skipped without a word.
         with patch.object(only_these_folders, "works", lambda compiler: False):
-            if not translation_symbols.analyze(dict(cls.HONEST)).get("available"):
+            if not translation_symbols.analyze(dict(cls.ORDINARY)).get("available"):
                 raise unittest.SkipTest("the identifier check is not available on this computer")
         cls.folder = tempfile.TemporaryDirectory()
         cls.bait = Path(cls.folder.name).resolve() / "secret.h"
@@ -373,9 +373,9 @@ class TheIdentifierCheck(unittest.TestCase):
             )
 
     def test_honest_code_gets_the_same_answer(self):
-        with_list = translation_symbols.analyze(dict(self.HONEST))
+        with_list = translation_symbols.analyze(dict(self.ORDINARY))
         with patch.object(only_these_folders, "works", lambda compiler: False):
-            without = translation_symbols.analyze(dict(self.HONEST))
+            without = translation_symbols.analyze(dict(self.ORDINARY))
         self.assertTrue(with_list["available"])
         self.assertEqual(with_list, without)
 

@@ -45,7 +45,7 @@ export async function state() {
 }
 // an action usually confirms within seconds; long work goes on in the background and the page follows
 // it. without a limit, a server that stops answering would leave the button busy forever. uploads are
-// exempt: a big project can honestly take longer.
+// exempt: a big project can really take longer.
 const ACTION_LIMIT = 180000;
 async function submit(path, options, renewed = false) {
   if (!session) await state();

@@ -49,7 +49,7 @@ export function setupWorkbenchLook({ h, tabInk }) {
 
   /* ---------- Workbench: while a step is running ----------
      while a step runs the app shows Pause and Cancel at the panel's top right, where the processor now
-     sits. the owner's call: they sit just right of Work time, in room always kept for them, so nothing moves
+     sits. our call: they sit just right of Work time, in room always kept for them, so nothing moves
      when a run starts or stops. they belong to Work time, not the action row, which the app removes while a
      step runs. in a narrow panel they go where that row was (look-workbench-and-dialogs.css). stand-ins:
      pressing one presses the app's own button, copying its wording and whether it can be pressed. if the

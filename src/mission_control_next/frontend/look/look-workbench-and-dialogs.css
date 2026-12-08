@@ -307,17 +307,17 @@ html[data-upgrades="on"]:not([data-style="clean"]) body[data-page="workspace"] #
 }
 
 /* ---- no "Request changes" button ----
-   the user's call: when a model proposes a change, you accept it or reject it and keep the original.
+   when a model proposes a change, you accept it or reject it and keep the original.
    "Request changes" (a box to type feedback for another try) is out of the Upgraded and Clean looks.
    "Answer questions" stays: it only shows when the model asks something, and a run can't go on without it. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content button[data-decision="revise"] {display: none !important;}
 
 /* ---- no "Stage details" button ----
-   the user's call, like "Request changes" above: out of the Upgraded and Clean looks. */
+   like "Request changes" above: out of the Upgraded and Clean looks. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content .lane-identity :is(.up-stage-details, .stage-notes) {display: none !important;}
 
 /* ---- the run panel keeps one size, whatever the run's doing ----
-   the user's rule: the panel can't get thicker when its buttons change, and buttons can't push in from
+   the panel can't get thicker when its buttons change, and buttons can't push in from
    nowhere. so the action area is always exactly one row. this step's actions sit on it in the app's
    order (main first); any that don't fit wait behind a small "more" at the end and open as a sheet over
    the panel below, moving nothing. the stage keeps one height too: its row is as tall as the number
@@ -402,7 +402,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content.workbench-wor
 }
 
 /* ---- Overview fits the window: no page scrolling ----
-   the user's call: Overview doesn't scroll; it all fits, with room for the most checks a project can have
+   Overview doesn't scroll; it all fits, with room for the most checks a project can have
    (ten). so the page is budgeted, not stacked:
    - the summary up top is compact: headline and note share a line, each run card is a short strip
      (name, step and status left, matched count right);
@@ -469,7 +469,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-o
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #comparison-overview .verdict-run.up-run-card > .verdict-run-name {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 
 /* ---- no page scrolling anywhere on the Workbench ----
-   the user's call (replaces the earlier short-window page scroll): the page never scrolls. run panels up
+   this replaces the earlier short-window page scroll: the page never scrolls. run panels up
    top keep their size; the panel below (terminal, files, changes, checks) takes whatever height is left,
    however little, and scrolls inside itself like it already does for a long log. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .branch-shell > .working-area {height: auto !important; }
@@ -556,7 +556,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 }
 
 /* ---- single-run views: the model on top too ----
-   the user's call: Primary and Comparison tabs read in the same order as side by side. the run's
+   Primary and Comparison tabs read in the same order as side by side. the run's
    identity (whose run, the model, its work time, and the file or target note beside it) is a band across
    the top in that run's color; the stage (step, headline, chip picture) under it; actions at the foot.
    same parts, moved; same panel height. */
@@ -578,7 +578,7 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
   html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout[data-up-lanes="1"] .branch-shell > .lane-identity .choice-context {display: none !important;}
 }
 /* ---- Pause and Cancel, just right of Work time ----
-   the owner's call. their room is kept whether a run is going or not, so Work time never moves. a run
+   their room is kept whether a run is going or not, so Work time never moves. a run
    bar of 480px or less has no room beside Work time: there they stand in the action row, which the app
    removes while a step runs. that's also why the bar keeps that row's height (its min-height in
    look-layout.css), or the panel would get shorter each time a run started. between 820px and 1100px the
@@ -621,15 +621,15 @@ html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layo
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #journey-layout .step-workbench .board-input > div {flex: 1 1 auto;}
 
 /* ==== one button system ====
-   the user's call: every button in the app looks the same and uses the same lettering. a survey found
+   every button in the app looks the same and uses the same lettering. a survey found
    action buttons in at least seven sizes (text 12 to 13.8px, 30 to 38px tall, corners 2 to 10px) and
    three fonts, different page by page. from here on, one button in three strengths, taken from the
-   action row the user approved:
+   Workbench action row:
    - main      (filled mint)      the one thing to do next
    - standard  (outlined glass)   everything else worth a button
    - plain     (words only)       the minor or back-out choice
-   all three: Onest 600 12.5px, 10px corners, 32px tall (a touch under the first 13px / 34px, at the
-   user's ask on 2026-11-27, to give crowded rows more room). two places keep their own height since the
+   all three: Onest 600 12.5px, 10px corners, 32px tall (a touch under the first 13px / 34px, since
+   27 November, to give crowded rows more room). two places keep their own height since the
    layout round them is fixed: the terminal's tool row (30px) and the three equal action places in a
    narrow side-by-side half (44px, for two-line labels). tabs, the look switch, cards and icon-only
    buttons aren't "buttons" here and are left alone. the (#_) bits in the selectors only add weight, so
@@ -761,7 +761,7 @@ html[data-upgrades="on"]:not(#_) body[data-page="workspace"] .lane-identity .cho
 html[data-upgrades="on"]:not(#_) body[data-page="workspace"] .lane-identity .choice-strip.up-has-more button[data-decision="undo_changes"] svg {display: none !important;}
 
 /* ---- every button has the same box ----
-   the user's call ("all the buttons should look the same"): no more words-only kind. what used to be a
+   all the buttons should look the same: no more words-only kind. what used to be a
    plain-text button now has the same glass box as the rest, so a row reads as a row of buttons. the one
    thing still different is the single main action, which stays mint so the next step's obvious. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.quiet, .report-reset):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):not(.primary, .secondary, .explanation-trigger, .edit-checks, .jump-latest) {background: rgba(236,255,247,.06) !important; -webkit-text-fill-color: currentColor;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
@@ -771,7 +771,7 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(but
 }
 
 /* ---- the main button matches the rest ----
-   the user's call ("Make it match"): no mint fill, so every button is the same glass box with the same
+   no mint fill either, so every button is the same glass box with the same
    light lettering. which action comes first is told by its place (always first in the row), not a color. */
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *) {background: rgba(236,255,247,.06) !important; -webkit-text-fill-color: currentColor;  box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important; filter: none !important; }
 html[data-upgrades="on"]:not(#_):not(#_):not(#_):not(#_) body[data-page] :is(button, a):is(.primary, .primary-download):not(.verdict-run, .cost-inspect, .dialog-close, .lane-clock, .shelf-history-tab, .ram-refresh, .up-more, .up-notice-close, .lane-options, .comparison-usage, .report-case, .up-first-choice, .jump-latest, [hidden]):not(dialog.explanation-chat *):is(:hover, :focus-visible):not(:disabled) { background: rgba(236,255,247,.1) !important; filter: none !important; box-shadow: inset 0 1px 0 rgba(240,255,249,.1) !important;}
@@ -789,7 +789,7 @@ html[data-upgrades="on"]:not(#_):not(#_):not(#_) body[data-page="workspace"] #wo
    row 1   name and route  ·  RAM
    row 2   the four tabs at the left  ·  the buttons at the right, on one level
    the two summary sentences that sat here ("The primary run took ... less overall", "Shared original
-   baseline ...") were removed at the user's ask; the Overview tab says both.
+   baseline ...") were removed; the Overview tab says both.
    under 960px tabs and buttons don't fit side by side, so the older wrapping stays. */
 html[data-upgrades="on"] body[data-page="workspace"] #main-content #workbench-header #comparison-notes {display: none !important;}
 @media (min-width: 960px) {
