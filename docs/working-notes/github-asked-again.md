@@ -37,7 +37,7 @@ again, whatever the failure was.
 are not asked again. Nor is a fault on this computer: a file that cannot be written, a certificate that
 does not check, the CLI's cache.
 
-**One exception, added the same evening: a run's log that is not there yet.** That night we checked eight
+**One exception, added the same evening: a run's log that is not there yet.** That day we checked eight
 libraries a second time, with the change above merged. One check, libyaml, stopped once: seconds after its
 Windows run ended, GitHub answered "not found" (404) to a question about that run. Resumed, the check went
 on from where it was. Of the questions Portsmith asks at that point, only the run's log can be "not found"
@@ -75,7 +75,7 @@ Nothing is shown in the page while it waits: at most 17 seconds pass.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_github_asked_again
 ```
 
-## What is proven
+## What we know
 
 All of it ran on one computer, with the stand-in GitHub made to fail.
 
@@ -105,7 +105,7 @@ All of it ran on one computer, with the stand-in GitHub made to fail.
 
 Added on its own branch, `asked-again-before-a-send`, on 6 December 2026.
 
-That night a real check (span-lite) stopped with nothing sent: "GitHub API retrieval failed: GitHub's
+That day a real check (span-lite) stopped with nothing sent: "GitHub API retrieval failed: GitHub's
 servers had an error (HTTP 502)". Taken up again by hand, the app sent the build once and the check went on.
 
 Two questions are asked just before a build is sent, and neither was asked again:
@@ -132,10 +132,10 @@ Proven on one computer with stand-ins:
 - Full self-tests: 1681, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The saved
   checks read the same (all 573 entries). The self-tests of this note also pass on Python 3.9.
 
-Not proven: a real failure of GitHub's at that moment. We do not know which of the two questions failed on
+Not shown yet: a real failure of GitHub's at that moment. We do not know which of the two questions failed on
 6 December; the message a check keeps does not name it.
 
-## What is not proven
+## What we don't know yet
 
 - **A real failure of GitHub's.** We cannot make GitHub answer 502. The five real ones of 5 December were
   each followed by a resume that found the run at once, which is why we think asking again within seconds

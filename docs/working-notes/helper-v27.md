@@ -1,7 +1,7 @@
 # Build helper v27: results read as they were written, and a file the project never compiles
 
 Branch `helper-v27`, from `main` on 5 December 2026. Installed in our build repository the same
-evening and run on real machines (see "What is proven").
+evening and run on real machines (see "What we know").
 
 ## Why
 
@@ -74,7 +74,7 @@ says `not_built`.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v27 test_helper_v26
 ```
 
-## What is proven
+## What we know
 
 **Two real runs, one for each fault.** On 5 December 2026, with v27 installed, we checked both libraries
 again from Linux x64 to Windows x64 (4 builds, no AI request).
@@ -120,7 +120,7 @@ The rest ran on one computer. The stand-in GitHub runs the helper's own code; no
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **More than one real run of each.** tinyxml2 once and magic_enum once.
 - **Whether the sanitizer's report in magic_enum is a real fault.** It is in the library's own header, on

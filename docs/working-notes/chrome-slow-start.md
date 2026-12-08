@@ -24,13 +24,13 @@ self-test, with the same message.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_browser_start
 ```
 
-## What is proven
+## What we know
 
 - Two new self-tests with a stand-in for Chrome: the first wait is the long one and all later ones are 30
   seconds; a Chrome that never answers still raises.
 - Four faults planted one at a time; each made a self-test fail.
 
-## What is not proven
+## What we don't know yet
 
 - **That 180 seconds is enough.** We saw two failures in about a dozen jobs in one night, and do not know how
   long those starts would have taken. If it fails again with this change, the cause is something else.

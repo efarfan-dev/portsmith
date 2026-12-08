@@ -60,7 +60,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_valgrinds
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 - **One real check finished.** xml.c from Linux x64 to Linux ARM64 again, on 6 December 2026 after this was
   merged (3 builds): "All 6 checks matched on Linux ARM64". The two tests under valgrind are listed as set
@@ -93,7 +93,7 @@ The whole checks in it need the clang compiler and the app's installed packages,
 - **Full self-tests:** 1691, OK (4 skipped). ruff, black, and mypy for Linux and for a Mac are clean. The new
   self-tests also load on Python 3.9, where the whole checks are skipped for want of the app's packages.
 
-## What is not proven
+## What we don't know yet
 
 - **More than one real check**, and one in which valgrind's counts differ. xml.c's are 0 on both machines.
 - **Other tools of valgrind's**, and other versions. We read memcheck 3.22's lines.

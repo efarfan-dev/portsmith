@@ -70,7 +70,7 @@ and two of them also hold v6 to v5 word for word where no line of Google Test's 
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_google_test_times
 ```
 
-## What is proven
+## What we know
 
 - **One real run.** On 4 December 2026 we checked fmt again from Linux x64 to Linux ARM64 through this
   branch, with helper v24 (2 builds, no AI request). It finished without stopping: "All 23 checks matched on
@@ -99,7 +99,7 @@ The rest ran on one computer with stand-ins.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this code and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **One real run of one library.** fmt, once. In that run 8 tests had times that differed; in the run
   before it 13 did. How many differ changes from run to run, as the times do.

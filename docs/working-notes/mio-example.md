@@ -27,7 +27,7 @@ with a real bug, described in [what happened with real projects](../real-project
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_first_launch test_example_drafts test_app_bundle
 ```
 
-## What is proven
+## What we know
 
 Opening mio plans the one test that Linux and Windows share, `mio.test`, with nothing missing. It
 names the three tests that are only for Windows and leaves them out. A packed Mac app finished mio

@@ -117,7 +117,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_build_fol
 
 Eight of these self-tests run the Checks view's own code with `node`, and are skipped where there is none.
 
-## What is proven
+## What we know
 
 - **One real run, and it finished.** On 5 December 2026 we checked cJSON from Linux x64 to Windows x64
   through this branch, with helper v26 (4 builds, no AI request).
@@ -168,7 +168,7 @@ The rest ran on one computer with stand-ins.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **One real run of one library.** cJSON, once.
 - **"Matched · folder name not compared" on a real check.** In the real run every test that named the folder

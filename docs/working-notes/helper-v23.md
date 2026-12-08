@@ -9,7 +9,7 @@ run. No real run has yet had a passing test print more than the earlier 1,024 by
 ## Why
 
 CTest keeps only the first 1,024 bytes of what a passing test prints. Portsmith does not compare output
-that was cut, and says so in the result. That is honest, but it leaves a hole: on 3 December, what 16 of
+that was cut, and says so in the result. That is fair, but it leaves a hole: on 3 December, what 16 of
 fmt's 23 tests printed was not compared, and 5 of cJSON's 22. A difference after the first kilobyte of any
 of them could not have been seen.
 
@@ -64,7 +64,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v2
 To see that saved checks read as they did, follow [Compare saved runs](../saved-runs-compare.md) with `main`
 and this branch.
 
-## What is proven
+## What we know
 
 Everything here ran on this computer with stand-ins. No project code ran, no build ran on GitHub, and no
 AI was asked anything.
@@ -91,7 +91,7 @@ AI was asked anything.
 - The full self-tests, ruff, black and mypy for Linux and Mac are clean. The helper self-tests also pass
   on Python 3.9, except the two whole checks, which need a PDF package our Mac's 3.9 does not have.
 
-## What is not proven
+## What we don't know yet
 
 - **No real CTest has run with the new argument.** We read CTest's documentation; we have not watched it
   keep 64 KiB on GitHub's machines. The first real run with v23 should be fmt or cJSON, where we know

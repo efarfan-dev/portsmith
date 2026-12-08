@@ -48,7 +48,7 @@ What this means in plain words:
   109 files.
 - **What remains is mostly false alarms from the plain-char check.** 87 of its 102 reports (29 of
   34 distinct functions) are code that gives the same answer either way. That check needs work next (see "What did not work").
-- **Later the same night we cut those by thirteen.** The plain-char check now reports 21 functions
+- **Later the same day we cut those by thirteen.** The plain-char check now reports 21 functions
   where it reported 34, and the 73 distinct reports are 60. All four real differences are still
   reported. See "A second pass on the plain-char check".
 - **The next day we cut seven more, and found one we had misjudged.** The plain-char check now
@@ -394,7 +394,7 @@ and a test now covers the ninth.
 
 - **The target syntax check still reads almost nothing to the end.** Without the target's system
   headers, every file stops at its first `#include <...>` of one. Of 168 files compiled, one was
-  read to the end. The analysis now says so honestly, but it is not yet a useful check. Giving
+  read to the end. The analysis now says so, but it is not yet a useful check. Giving
   it real headers would change that: the macOS SDK on a Mac for macOS targets, Clang's own
   freestanding headers for every target, or a downloaded sysroot.
 - **The plain-char check is mostly false alarms on real code.** 87 of its 102 reports are
@@ -405,7 +405,7 @@ and a test now covers the ninth.
   name and fails to compile; we did not confirm that. (It turned out to be the debug records;
   see "A second pass on the plain-char check", which removed thirteen of these reports.)
 - **Some libraries are still mostly refused by the include check.** That check is not ours to
-  change tonight (it lives in `translation_tokens.py`).
+  change here (it lives in `translation_tokens.py`).
   - pugixml is not analysed at all: 69 translation units against a limit of 64. Its
     `pugixml.cpp` is also over the include check's limit of 20,000 tokens per file.
   - cglm: 53 of 54 files are refused. One comment in `simd/arm.h` contains `???`, which the

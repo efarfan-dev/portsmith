@@ -4,7 +4,7 @@ The Bundle workflow packages Portsmith with PyInstaller 6.22.3. It uses a
 directory bundle and uploads a ZIP for each system as a private workflow
 artifact. It has read-only repository permissions and does not create a
 release. It is started by hand. While it was being made, a push to
-`codex/app-bundle` also started it, as the results below say. The
+`app-bundle` also started it, as the results below say. The
 **Release** workflow runs the same jobs on `main` and attaches the four ZIPs
 they make to its draft. The installers in that draft have `Installer` in
 their names, so no two downloads share one.
@@ -71,7 +71,7 @@ unattended. [Apple's modal alert documentation](https://developer.apple.com/docu
 ## Verification
 
 **Two of six Bundle runs used.** Both were triggered by pushes to
-`codex/app-bundle`.
+`app-bundle`.
 
 - Push `333310c` passed on Apple silicon, Windows and Linux.
   [Bundle run 46350581210](https://github.com/efarfan-dev/portsmith/actions/runs/46350581210)
@@ -123,11 +123,11 @@ versions, real project builds, and AI sign-in and requests are outside
 these results.
 [PyInstaller platform details](https://pyinstaller.org/en/stable/usage.html)
 
-The first manual dispatch on `codex/app-bundle` returned
+The first manual dispatch on `app-bundle` returned
 `HTTP 404 Not Found` before creating a run. GitHub requires a manual workflow
 file on the default branch, where this file is absent. That request used
 zero of the six available runs. The push trigger remains in place. Every
-push to `codex/app-bundle` starts a Bundle run, so the final results were
+push to `app-bundle` starts a Bundle run, so the final results were
 committed locally. The default branch and build helper are untouched.
 The repository and artifacts remain private. No release was created.
 [GitHub workflow dispatch requirements](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_dispatch)

@@ -52,7 +52,7 @@ button for it.
 
 ## The same choice for tests that need a program the original lacks
 
-Added on its own branch, `tests-whose-program-is-missing`, the same night.
+Added on its own branch, `tests-whose-program-is-missing`, the same day.
 
 xml.c runs two of its six tests under valgrind. Our build machines do not have valgrind. CTest could not
 start those two, the other four passed, and on 5 December the check stopped at its original run:
@@ -123,7 +123,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_tests_the
 
 The whole checks in it need the clang compiler and the app's installed packages, and are skipped without.
 
-## What is proven
+## What we know
 
 **Two real checks took the first choice, on 6 December 2026** (Linux x64 to Windows x64, helper v29).
 
@@ -189,7 +189,7 @@ The rest ran on one computer with the stand-in machines.
   stops met, the button pressed in the real page. The result names both tests left out and where each was
   missing. It took 5 builds for that one check.
 
-## What is not proven
+## What we don't know yet
 
 - **More real runs than these.** Two libraries of one family, by the same author.
 - **The button by a self-test.** It was seen and pressed in a real check. The page's own lines for it are not

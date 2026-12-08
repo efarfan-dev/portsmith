@@ -1,6 +1,6 @@
 # Organize the Python package
 
-We start from `codex/frontend-tidy` at `3290e30`. Paths in the table are relative to
+We start from `frontend-tidy` at `3290e30`. Paths in the table are relative to
 `src/mission_control_next/`. Each row names a module or resource affected by the move.
 The existing GitHub directory, both frozen capture files, the frontend, and the other
 domain packages stay at their current paths.

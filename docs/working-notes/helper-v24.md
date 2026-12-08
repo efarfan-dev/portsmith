@@ -77,7 +77,7 @@ are not repeated. The 60-minute limit of a run is unchanged.
 PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_helper_v24 test_helper_v23 test_helper_v20 test_numbers_only
 ```
 
-## What is proven
+## What we know
 
 Everything here ran on this computer with stand-ins. No project code ran, no build ran on GitHub, and no AI
 was asked anything.
@@ -119,7 +119,7 @@ time as it did before v24, and offered it to a person as numbers.
   as "[       OK ] chrono_test.format_tm (65 ms)" against "(35 ms)". The original had printed each of those
   the same on both runs.
 - So fmt, which matched with v22 while most of its output went uncompared, stopped with v24. That is the
-  more honest result, and a worse one to meet. The app now leaves Google Test's times out by name: see
+  more accurate result, and a harder one to meet. The app now leaves Google Test's times out by name: see
   [Google Test's times](google-test-times.md).
 
 **What this says about the second run.** It shows the values that happened to change between two runs made
@@ -131,7 +131,7 @@ Across separate checks the same machine kind printed 5, 7, 7, 8 and 7 ns/iter; i
 the helper commit it last checked. We had installed v24 from another workspace, and this one went on asking
 for the earlier commit without saying so. Checking the helper again in that workspace moved it to v24.
 
-## What is not proven
+## What we don't know yet
 
 - **Two real runs, and one line set aside.** See "What the real runs showed". We have not seen a real check
   that matched only because of its second run.

@@ -57,7 +57,7 @@ question where the decision is a person's.
 We said yes and ran it again with that one definition: cwalk builds on Windows and all ten tests
 pass with the same results as on Linux.
 
-Two honest notes on this:
+Two notes on this:
 
 - That first time we added the definition through the plan's settings by hand, because the model
   had no way to propose it. It has one now: in a check between two systems, a model may add a
@@ -164,7 +164,7 @@ compatibility option.
 Two failures, three requests, one model. Claude was run on both the next night; see "The AI step,
 continued" below.
 
-## The night of 28 November 2026
+## 28 November 2026
 
 Twenty more builds on GitHub's machines and seven more AI requests. This is what they showed.
 
@@ -185,7 +185,7 @@ every machine, so the same build file is read the same way everywhere.
 | tinyxml2 as it was in 2019 | Stopped at CMake's first step on Windows | Configures, builds, and its test passes on both. See the next section |
 | libhydrogen | Matched | Matches |
 | Our Thermal Drift example, with Windows as the original | Not tried | Its 6 tests pass on Windows; the ARM Linux target fails the checks we planted a bug for, as designed |
-| A program needing a library through vcpkg | Passed | Broke, then fixed the same night. See below |
+| A program needing a library through vcpkg | Passed | Broke, then fixed the same day. See below |
 
 A project that uses vcpkg or Conan on Windows is still built with plain Clang, as before.
 
@@ -446,7 +446,7 @@ Portsmith can now plan nine of the nineteen trial libraries as published, up fro
 
 - **mio's three Windows-only tests were not run at all.** There is nothing on Linux to compare
   them with, so they are left out. Running them and reporting what they do would be worth having.
-- **The other direction is now handled the same way, but not proven on a real machine.** A test
+- **The other direction is now handled the same way, but not yet tried on a real machine.** A test
   the target's system does not build is left out too and named, so checking mio from Windows
   against Linux compares the one test both have. We have only run mio from Linux to Windows.
 - **A test that runs something the project does not build** is still run with the suite. When it
@@ -546,9 +546,9 @@ The other six, and why they still stop:
 - **picohttpparser** has no CMake build, and the ZIP does not include `picotest`, a separate project
   its tests need.
 
-## 2 December 2026: real builds overnight, ten more libraries, and repairs that fit real code
+## 2 December 2026: real builds, ten more libraries, and repairs that fit real code
 
-Overnight we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
+On 2 December we built eleven libraries on GitHub's machines, from Linux x64 to Linux ARM64, and six of
 them again from Linux x64 to Windows x64: 40 GitHub runs in all, the 40 we had set aside. We used
 the build helper already installed (v18b, commit 19951d4e; an earlier version of this page said release 19) and sent nothing to a model except where this section says so. Every library came from its authors' own
 public GitHub repository, as GitHub's "Download ZIP" of the default branch, and was uploaded as it
@@ -612,8 +612,8 @@ All other plans are identical, apart from a fingerprint that includes each throw
 | termcolor | **Same behaviour.** Its test matches | Runs. Its output differs only in line endings (`\r\n` against `\n`), and the run says so |
 | argparse | **Same behaviour** | No result: one LLVM file the build helper keeps as evidence is larger than it may keep |
 | argh | **Same behaviour** | Builds, but its build log is larger than the build helper keeps, so the build counts as failed (see cJSON on Windows) |
-| libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before tonight | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below). Run again after that change, the run says so |
-| cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before tonight | **Does not build.** See below. Run again after that change, the run says why |
+| libyaml | **Same behaviour**, 3 of 3 tests. Could not be planned before this | All 3 tests pass and print the same; the run failed only because CTest lists `test-reader.exe` (see below). Run again after that change, the run says so |
+| cJSON | **Same behaviour**, 10 of 10 checks. Could not be planned before this | **Does not build.** See below. Run again after that change, the run says why |
 | Mustache | **A real difference.** It builds and passes on x64; on ARM64 it does not compile. **Repaired**: after Codex's change, the test matches on ARM64. See below | No result: the same LLVM evidence limit as argparse |
 | argtable3 | No baseline: its build runs a script from the project, and an uploaded file is not marked as one that may run (`Error 126`) | not run |
 | jansson | First run: no baseline, because the first ten of its tests included memcheck tests, which need valgrind. **After the planning fix (above): same behaviour, 10 of 10 checks** | not run |
@@ -639,12 +639,12 @@ comparison stays the verdict, and the run now says that the `.exe` is all that d
 
 Three of these Windows results meet limits in the build helper (v18b): the evidence it keeps and
 the length of a build log. clang-cl reads `-Wall` as every warning there is, which is what made argh's
-log so long. The helper is not changed tonight.
+log so long. We did not change the helper for this.
 
 ### Repairs that fit real code
 
 We asked Codex to repair Mustache, and then Claude in a separate check, using four of the ten model requests
-we had set aside for the night.
+we had set aside for that day.
 
 - **It asked before it changed anything.** It found the three `std::isspace` calls and said why it
   would not guess: casting could cut wide characters short, and switching to `std::iswspace` could
@@ -688,7 +688,7 @@ we had set aside for the night.
 
 ## 3 December 2026: build helper v21, and real runs with v19 and v21
 
-Overnight we worked on what stops Portsmith from checking more projects and bigger ones: outside
+We worked on what stops Portsmith from checking more projects and bigger ones: outside
 packages, size limits, the build helper's own limits, Make projects, and repairs of large code. Planning
 is local and costs nothing; the real runs below used all 40 of the GitHub builds we had set aside, and
 no AI request.
@@ -697,7 +697,7 @@ no AI request.
 (`native-larger-projects-v19`) was installed on 1 December and ran two real checks, but its code had
 never been committed. It is now in the app, archived, and checked by a self-test against the installed
 files. On top of it we wrote v21; see [build helper v21](working-notes/helper-v21.md). **v21 was installed
-at 00:55 EST on 3 December**. The first twelve runs below used v19; the rest used v21.
+on 3 December**. The first twelve runs below used v19; the rest used v21.
 
 ### Planning, from Linux x64 to Linux ARM64 and to Windows x64
 
@@ -771,10 +771,10 @@ time or a random seed changes from run to run, but a wrong answer can be a numbe
 
 - **No AI request** was made; the repair change was tried with a stand-in model only.
 - **Every result above is one run.** None was repeated to see whether it always comes out the same.
-- **fmt still had no result that night**, though its plan was right: its ARM64 evidence did not fit. It
+- **fmt still had no result after those runs**, though its plan was right: its ARM64 evidence did not fit. It
   has one now, with v22 (next section).
 - **Helper v22** fixes argh's analysis, yyjson's Xcode package, and results too big to keep (magic_enum,
-  fmt). We didn't write it that night. We wrote it later on 3 December and installed it at 10:36 EST
+  fmt). We wrote it later on 3 December and installed it the same morning
   ([build helper v22](working-notes/helper-v22.md)). We ran magic_enum and fmt with it that morning (next
   section). We haven't run argh or yyjson with it yet.
 - **zlib and parson** still stop, for the reasons in the table above.
@@ -841,7 +841,7 @@ of its own ("The before-build check reads more files") has the numbers and a fir
 
 ### What we did not do
 
-- No run that night used a new build helper: v23 and v24 were written and not installed. v24, v25 and v26
+- No run in this section used a new build helper: v23 and v24 were written and not installed. v24, v25 and v26
   were installed later the same day. Their real runs (SPSCQueue and fmt; cJSON, cwalk and argh to Windows;
   cJSON to Windows again, where all 22 of its tests then passed and the check still did not match) are in
   their working notes (`helper-v24.md`, `helper-v25.md`, `helper-v26.md`). On 5 December the cJSON check to

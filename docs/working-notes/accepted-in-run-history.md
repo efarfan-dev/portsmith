@@ -66,7 +66,7 @@ PYTHONPATH=src:tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_accepted_
 
 Four of these self-tests run the page's own code with `node`, and are skipped where there is none.
 
-## What is proven
+## What we know
 
 - **One real run, and its place in the run history says what happened.** On 5 December 2026 we checked argh
   from Linux x64 to Windows x64 through this branch, with helper v26 (2 builds, no AI request).
@@ -99,7 +99,7 @@ The rest ran on one computer with stand-ins.
 - **Saved checks read the same.** `tests/saved_runs_compare.py` on a copy of a real workspace (95 checks):
   all 573 entries are identical under this branch and under `main` as it was before 4 December.
 
-## What is not proven
+## What we don't know yet
 
 - **One real run of one library.** argh, once, with line endings accepted before the run.
 - **The `.exe` in a real run, here or when a run is approved.** We tried: cJSON from Linux x64 to Windows

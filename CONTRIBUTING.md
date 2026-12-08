@@ -53,7 +53,7 @@ The running app reads it from disk and checks its fingerprints, so:
 ## Working alongside someone else
 
 - Work on your own branch. Two people never edit the same file at the same time.
-- Leave a note with each branch: what changed, how to run it, what is proven and what is not.
+- Leave a note with each branch: what changed, how to run it, what you know works and what you don't yet.
 - Tests you add should try to break the thing, not only confirm it. Plant a fault and watch your
   test fail before you trust it.
 

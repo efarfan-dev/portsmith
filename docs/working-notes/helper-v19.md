@@ -88,7 +88,7 @@ size of the compile command list at both limits. The local Clang size is tested 
 With 10 and with 25 tests, the Workbench panels were the same size at 1440, 1280 and 1000 pixels
 wide: waiting, finished and failed. The page did not scroll, and every test could be reached.
 
-## Not proven
+## What we don't know yet
 
 - Any real build with v19, on any system. The sizes GitHub accepts were not tried.
 - A real project near the new limits, and how long one takes to build.

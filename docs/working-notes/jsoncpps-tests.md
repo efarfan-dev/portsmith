@@ -123,7 +123,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p
 
 25 self-tests since the fix above. They load on Python 3.9 and pass there too.
 
-## What is proven and what is not
+## What we know and what we don't yet
 
 - Proven by self-tests: both rules, each case listed above, and a whole plan of a small project written
   the way jsoncpp's is, for ARM Linux and for Windows.
@@ -135,7 +135,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -p
   same and 3 differ, and those 3 are what we meant to change: the plan Portsmith would write now for
   jsoncpp, for each of three targets. jsoncpp is in that workspace because we planned it there on
   6 December. Its saved check, which stopped that day, reads as it did.
-- **Not proven: a real build.** jsoncpp has not been built or run on GitHub's machines. A plan that is
+- **Not shown yet: a real build.** jsoncpp has not been built or run on GitHub's machines. A plan that is
   ready is not a check that finished; we do not know yet that `jsoncpp_test` builds there or gives the same
   result on two machines.
 - **Not done: the two Python tests.** Every build machine has Python. Treating `find_package(Python3)` as

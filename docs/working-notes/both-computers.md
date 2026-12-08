@@ -84,7 +84,7 @@ also listed once for each of them. Other messages about the same line stay. 17 m
 - **A project can try to imitate our messages,** for example with `#warning`. Only messages that
   our own declarations cause are accepted.
 
-## Not proven
+## What we don't know yet
 
 - Other versions of Clang, or this check on Windows or Linux. Their wording could differ, and then
   something could be missed.

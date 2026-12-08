@@ -814,7 +814,7 @@ those sheets directly, and the server derives each generated wide stylesheet fro
 
 ## Verify the labels revision
 
-Run the syntax check from the `codex/labels` worktree.
+Run the syntax check from the `labels` branch.
 
 ```sh
 python tests/check_comment_only.py --before 6abf25a5944b

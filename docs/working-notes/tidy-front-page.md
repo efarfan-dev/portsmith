@@ -35,7 +35,7 @@ python3 install/mission_control.py test
 
 The command is longer by `install/`. It finds the project from its own place, so it works from any folder.
 
-## What is proven
+## What we know
 
 - **The three installer ZIPs are the same.** We built them from `main` before the change and from this
   branch, and compared them file by file: the same 346, 347 and 347 files, the same names in the same
@@ -47,7 +47,7 @@ The command is longer by `install/`. It finds the project from its own place, so
 - The self-tests, `ruff`, `black` and `mypy`: see the pull request for the counts from the run on this
   branch.
 
-## What is not proven
+## What we don't know yet
 
 - **No real install was run.** The install check on GitHub's machines (Windows, Mac and Linux, from the
   release ZIPs) was not started: it uses real GitHub minutes. The ZIPs it would use are the same but for

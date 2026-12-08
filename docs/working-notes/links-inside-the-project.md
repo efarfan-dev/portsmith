@@ -76,7 +76,7 @@ PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python -m unittest tests.test_uploads
 
 The 14 new self-tests are in the class `LinksInAZip`.
 
-## What is proven and what is not
+## What we know and what we don't yet
 
 - Proven by self-tests: each case in the list above, the limits, and that no file of this computer can be
   what a link stands for.
@@ -84,6 +84,6 @@ The 14 new self-tests are in the class `LinksInAZip`.
   as before.
 - Saved checks: we recorded two saved workspaces with `main` and with this branch, on copies, with
   `tests/saved_runs_compare.py`. The 573 entries of one and the 493 of the other are the same on both.
-- **Not proven:** a real build of a project with links. None has been run, so we have not seen a copied
+- **Not shown yet:** a real build of a project with links. None has been run, so we have not seen a copied
   link behave on GitHub's machines.
 - **Not done:** json-c's tests made in a loop, and libexpat's size. Each is its own change.

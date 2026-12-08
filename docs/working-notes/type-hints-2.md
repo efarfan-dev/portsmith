@@ -1,11 +1,11 @@
 # More modules under mypy
 
-We added 17 modules to the mypy file list on top of `codex/type-hints`.
+We added 17 modules to the mypy file list on top of `type-hints`.
 
-- Providers and storage — `providers/claude.py`, `providers/login.py`, `providers/runtime.py`, `storage/host_files.py`
-- Codex — `codex/connection.py`, `codex/explanation.py`, `codex/english_source.py`, `codex/test_planner.py`
-- Workflow — `workflow/portable_baseline.py`, `workflow/model_operations.py`, `workflow/repair.py`, `workflow/journey.py`
-- Clang and baseline — `llvm_clang/translation_symbols.py`, `llvm_clang/symbol_probe.py`, `llvm_clang/object_probe.py`, `baseline_creation/observations.py`, `baseline_creation/planner.py`
+- Providers and storage: `providers/claude.py`, `providers/login.py`, `providers/runtime.py`, `storage/host_files.py`
+- Codex: `codex/connection.py`, `codex/explanation.py`, `codex/english_source.py`, `codex/test_planner.py`
+- Workflow: `workflow/portable_baseline.py`, `workflow/model_operations.py`, `workflow/repair.py`, `workflow/journey.py`
+- Clang and baseline: `llvm_clang/translation_symbols.py`, `llvm_clang/symbol_probe.py`, `llvm_clang/object_probe.py`, `baseline_creation/observations.py`, `baseline_creation/planner.py`
 
 The five Python 3.9 API diagnostics are resolved. Starlette's generic request-state type hid the application-owned comparison field at three sites, one read in `api.py` and two writes in `api_requests.py`. We cast those sites to Starlette's dynamic `State` type. The other two reports were missing local types for the upload result and comparison lookup returned through `run_in_threadpool`.
 
