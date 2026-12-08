@@ -36,7 +36,7 @@ Your project list starts empty. Projects and sign-ins are saved in your own user
 | `install/start-here/` | The file a person opens in a download. The download builder puts it at the top of each ZIP |
 | `pyproject.toml` | Version, dependencies and which files are packaged |
 
-The [Portsmith code map](where-things-are.md) explains what each file does and where to start a change. The [working notes](working-notes/index.md) record earlier changes and how we checked them.
+The [Portsmith code map](where-things-are.md) explains what each file does and where to start a change.
 
 ## Where to change things
 
